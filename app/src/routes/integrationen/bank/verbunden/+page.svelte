@@ -6,6 +6,7 @@
 	// here – a dev server on localhost – the address the bank sent can be
 	// pasted instead.
 	import { onMount } from 'svelte';
+	import { keepBankSessionsIfHosted } from '$lib/integrations/hosted-status.svelte.js';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n/index.js';
 	import { btn } from '$lib/ui/styles.js';
@@ -65,6 +66,8 @@
 			// renewal clears "Braucht dich", a short consent shows there.
 			const store = currentStore();
 			if (store) await rememberConsents(store.settings, await bridgeClient().enableBankingLinks());
+			// A hosted bridge keeps the link in memory only: the books keep it across a stop (#1059).
+			await keepBankSessionsIfHosted();
 			phase = 'linked';
 		} catch (e) {
 			phase = 'failed';

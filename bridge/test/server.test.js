@@ -215,6 +215,7 @@ describe('bridge server', () => {
 		assert.deepEqual(kept, [
 			'backup.put',
 			'bridge.health',
+			'enablebanking.sealed',
 			'lanRelay.status',
 			'node.invite',
 			'session.pair',

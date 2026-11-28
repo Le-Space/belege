@@ -1031,7 +1031,7 @@ export default {
 				name: 'Hosted bridge (Aleph Cloud, confidential VM, AMD)',
 				text: 'Only once you start or unlock a hosted bridge under Integrations → Bridge: the bridge in a confidential VM (AMD SEV-SNP) on Aleph, which your browser attests first.',
 				leaves:
-					'To Aleph’s node list (crns-list.aleph.sh): the request for which nodes can start a confidential VM. To Aleph’s API (api2.aleph.im, or api.aleph.im when it does not answer): on start the INSTANCE and the forward of port 443, on stop a FORGET, all signed with the books’ Aleph key and paid from its credits or, with a plan, by Le Space’s account for these books only – public on Aleph, as every Aleph message is, with nothing of your books in them. With a plan, to credits.le-space.de (Le Space): the signed request to authorize the books’ key on that account, the choice of plan, paid from the balance, and when unlocking the signed request for the balance, which names that account. To the node you choose (its operator’s address in Aleph’s list): that it should start the VM, and requests for its state. To Aleph’s API and IPFS (ipfs.aleph.im): requests for the INSTANCE, for the VMs the books’ Aleph key started, and for Aleph’s SEV-SNP runtime; the runtime (public, about 15 MB) stays in this browser’s cache afterwards. To AMD’s key service (kdsintf.amd.com): requests for the processor’s certificate and AMD’s revocation list. To the relay with /attest: the encrypted connection to the VM; the relay sees only sizes and times. Only when the books’ Aleph key pays and you press “Build the bridge image”: to Aleph’s API a V-PROGRAM for a build service (public on Aleph, as every Aleph message is) and afterwards its FORGET; through Le Space’s relays with /attest to that build service, only after its attestation holds, the passphrase of your own image, and back the image sealed with it (just under 1 GB, unreadable without the passphrase); the sealed image with a STORE message to Aleph’s API, paid by the books’ Aleph key. To the VM itself, only after the attestation holds: the image’s passphrase, the bridge’s key, its peer id, these books’ relays and devices, and the accounts and settings you keep for the hosted bridge (mail, Kraken, Paperless, Alchemy, Enable Banking and, only when it runs in LibertAI’s attested enclave, the language model with its key; Integrations → Bridge), signed with the books’ Aleph key. After that your devices reach the bridge through the relays and under the VM’s name at 2n6.me. Le Space sees no key.',
+					'To Aleph’s node list (crns-list.aleph.sh): the request for which nodes can start a confidential VM. To Aleph’s API (api2.aleph.im, or api.aleph.im when it does not answer): on start the INSTANCE and the forward of port 443, on stop a FORGET – with “Stop by itself” the VM sends a FORGET this browser signed for exactly it to Aleph’s API itself –, all signed with the books’ Aleph key and paid from its credits or, with a plan, by Le Space’s account for these books only – public on Aleph, as every Aleph message is, with nothing of your books in them. With a plan, to credits.le-space.de (Le Space): the signed request to authorize the books’ key on that account, the choice of plan, paid from the balance, and when unlocking the signed request for the balance, which names that account. To the node you choose (its operator’s address in Aleph’s list): that it should start the VM, and requests for its state. To Aleph’s API and IPFS (ipfs.aleph.im): requests for the INSTANCE, for the VMs the books’ Aleph key started, and for Aleph’s SEV-SNP runtime; the runtime (public, about 15 MB) stays in this browser’s cache afterwards. To AMD’s key service (kdsintf.amd.com): requests for the processor’s certificate and AMD’s revocation list. To the relay with /attest: the encrypted connection to the VM; the relay sees only sizes and times. Only when the books’ Aleph key pays and you press “Build the bridge image”: to Aleph’s API a V-PROGRAM for a build service (public on Aleph, as every Aleph message is) and afterwards its FORGET; through Le Space’s relays with /attest to that build service, only after its attestation holds, the passphrase of your own image, and back the image sealed with it (just under 1 GB, unreadable without the passphrase); the sealed image with a STORE message to Aleph’s API, paid by the books’ Aleph key. To the VM itself, only after the attestation holds: the image’s passphrase, the bridge’s key, its peer id, these books’ relays and devices, with “Stop by itself” the setting and its signed FORGET, and the accounts and settings you keep for the hosted bridge (mail, Kraken, Paperless, Alchemy, Enable Banking and, only when it runs in LibertAI’s attested enclave, the language model with its key; Integrations → Bridge), signed with the books’ Aleph key. After that your devices reach the bridge through the relays and under the VM’s name at 2n6.me. Le Space sees no key.',
 				technical:
 					'Before anything is sent the browser checks: the INSTANCE is paid by the books’ Aleph key or by Le Space’s account for these books (on which the books’ key is authorized in its security aggregate), boots the published image (its STORE) and pins the measurement the browser computes itself from Aleph’s published runtime and the books’ key’s address – when Le Space pays too, the measurement names that key, and only it unlocks. Then the VM proves that measurement in the RA-TLS handshake (AMD signature, bound to its TLS key) and with a fresh report on a nonce of the browser’s (@le-space/attest-wasm). The secrets land in the VM’s memory, not on its disk; after a restart the browser attests again. What that proves is which image runs, not what it does; there is no independent audit yet.'
 			},
@@ -5469,6 +5469,44 @@ export default {
 			usageHours: '{hours} h',
 			stop: 'Stop',
 			stopped: 'Stopped {date}',
+			stoppedItself: 'Stopped itself {date}',
+			autoStop: {
+				title: 'Stop by itself',
+				intro:
+					'The VM costs credits while it runs. Choose here when it stops by itself: after a while without a request from a device, daily at a time, or both – never while a request runs. For this, this browser signs a FORGET of exactly this VM with the key that pays for it; the VM sends it to Aleph when the time has come. It holds no key.',
+				idle: 'After a quiet time',
+				idleOff: 'Never',
+				idleMinutes: '{minutes} minutes',
+				idleHours: '{hours} hours',
+				idleOne: '1 hour',
+				idleOther: 'Another time',
+				idleCustom: 'Minutes without a request ({min}–{max})',
+				daily: 'Daily at (empty: never)',
+				zone: 'Time zone: {zone}',
+				postponed: 'Postponed until {date}',
+				save: 'Save',
+				saving: 'Saving …',
+				saved: 'Saved.',
+				savedHandedOver: 'Saved and handed to the running VM.',
+				savedNotHandedOver:
+					'Saved. The running VM does not have it yet: {reason} It applies from the next unlock.',
+				off: 'Off: the VM runs until you stop it.',
+				defaultOff:
+					'Off for now, until a paid test run on a real node has passed. An image without this ability ignores the setting.',
+				ownerOnly: 'Only an owner’s device can set this.',
+				imageCannot: 'This VM’s image cannot stop itself yet.',
+				due: {
+					idle: 'Stops itself around {time} if no request comes until then.',
+					schedule: 'Stops itself around {time} (daily time).'
+				},
+				stopping: 'Is stopping itself (since {time}).',
+				warning: {
+					idle: 'The hosted bridge stops itself around {time}: no request came for a while.',
+					schedule: 'The hosted bridge stops itself around {time} (daily time).'
+				},
+				later: '1 hour later',
+				laterFailed: 'Could not postpone: {reason}'
+			},
 			alreadyStopped:
 				'The VM was already stopped on {date}: Aleph had forgotten it before, nothing more went to Aleph.',
 			alephUnknown:

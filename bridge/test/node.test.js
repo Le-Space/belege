@@ -18,6 +18,7 @@ import { createConsumer, parseInvitation } from '@le-space/ucep';
 import { SEALED, handoverSecret, isSealed, sealCall } from '@le-space/bridge-protocol/seal';
 
 import { PAIR_SCOPE, fileStore, parseHandover, startBridgeNode } from '../src/node.js';
+import { createActivity } from '../src/activity.js';
 import { REQUEST_LIMIT } from '../src/stream.js';
 import { emptyCommands } from './support/commands.js';
 
@@ -679,6 +680,44 @@ describe('calls sealed above the connection', () => {
 			const plain = await own.consumer.call(node.peerId, 'belege-bridge', 'request', args);
 			assert.equal(plain.status, 200);
 			assert.ok(!isSealed(plain));
+		} finally {
+			await own.stop();
+			await node.stop();
+		}
+	});
+
+	test('armed: a device’s command counts for the auto-stop, a status read does not (#1059)', async () => {
+		const own = await device(AUTH_KEY);
+		const activity = createActivity();
+		const node = await startBridgeNode({
+			dir: join(dir, 'activity'),
+			authKey: AUTH_KEY,
+			relays: [],
+			devices: [own.peerId],
+			commands: emptyCommands(),
+			transports: [memory()],
+			listen: ['/memory/bridge-activity'],
+			activity
+		});
+		try {
+			await own.libp2p.dial(
+				/** @type {any} */ (await import('@multiformats/multiaddr')).multiaddr(
+					`/memory/bridge-activity/p2p/${node.peerId}`
+				)
+			);
+			assert.equal(await waitFor(() => own.gate?.isProved(node.peerId) === true), true);
+			const call = (/** @type {string} */ name, /** @type {any} */ args) =>
+				own.consumer.call(node.peerId, 'belege-bridge', name, args);
+			await call('request', { method: 'GET', path: '/health' });
+			await call('help', {});
+			assert.equal(activity.snapshot().lastCommandAt, null, 'status reads and help do not count');
+			const before = Math.floor(Date.now() / 1000);
+			await call('request', { method: 'GET', path: '/chains' });
+			const s = activity.snapshot();
+			assert.ok(s.lastCommandAt !== null && s.lastCommandAt >= before);
+			assert.equal(s.running, 0, 'it ended');
+			await call('chains.list', {});
+			assert.equal(activity.snapshot().running, 0);
 		} finally {
 			await own.stop();
 			await node.stop();

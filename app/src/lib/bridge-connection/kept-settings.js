@@ -81,3 +81,19 @@ export async function takeOverBridgeSettings() {
 	const exported = await createBridgeClient().settingsExport();
 	return keepHostedSettings(exported);
 }
+
+/**
+ * After a bank was linked or unlinked on a hosted bridge (#1059): it keeps
+ * the sessions only in its memory, so the books take its sealed Enable
+ * Banking file back – as it is, sealed with the `enablebanking` key they
+ * hold – and hand it over at the next unlock. Only an owner's device; false
+ * when nothing was kept (another device, or an image without the command).
+ */
+export async function keepHostedBankSessions() {
+	if (!ctx.session?.store || ctx.app.member) return false;
+	const { createBridgeClient } = await import('../bridge/client.js');
+	const sealed = await createBridgeClient().enableBankingSealed();
+	if (typeof sealed !== 'string' || !sealed) return false;
+	await keepHostedSettings({ files: { enablebanking_sealed: sealed } });
+	return true;
+}

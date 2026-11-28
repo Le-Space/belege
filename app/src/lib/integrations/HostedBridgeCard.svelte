@@ -33,6 +33,7 @@
 		unlockHostedBridge
 	} from '$lib/session.svelte.js';
 	import HackathonBand from './HackathonBand.svelte';
+	import HostedAutoStop from './HostedAutoStop.svelte';
 	import BuildJourney from '@le-space/build-journey/BuildJourney.svelte';
 	import { stationOfBuildStep, withFacts } from '@le-space/build-journey';
 	import { BRIDGE_BUILDER } from './bridge-builder.js';
@@ -584,7 +585,9 @@
 				>
 				{t('integrationen.hostedBridge.running', { date: when(vm.startedAt) })}
 			{:else}
-				{t('integrationen.hostedBridge.stopped', { date: when(vm.stoppedAt) })}
+				{vm.stoppedItself
+					? t('integrationen.hostedBridge.stoppedItself', { date: when(vm.stoppedAt) })
+					: t('integrationen.hostedBridge.stopped', { date: when(vm.stoppedAt) })}
 			{/if}
 			{#if used}
 				· <span data-testid="hosted-bridge-usage"
@@ -667,6 +670,12 @@
 			</div>
 		{/if}
 	{/if}
+
+	<HostedAutoStop
+		instance={running && !halfway && /** @type {any} */ (kept)?.instance === vm?.instance
+			? vm.instance
+			: null}
+	/>
 
 	{#if online}
 		{#if running && !halfway}

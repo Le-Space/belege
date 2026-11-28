@@ -280,6 +280,8 @@ try {
 		// For a TEE quote's report data (#696): the node key's hash next to it.
 		publishKeyHash: hosted,
 		llmEnclaveOnly: hosted,
+		// The VM's auto-stop (#1059) reads when a device last called a command.
+		autoStop: hosted,
 		// Hosted, the log is the host's: no invitation, no pairing code in it (#585 pairs after attestation).
 		logPairing: !hosted
 	});

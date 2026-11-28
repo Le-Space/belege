@@ -33,7 +33,7 @@ trap 'rm -rf "$work"' EXIT
 keyring=/usr/share/keyrings/debian-archive-keyring.gpg
 [ -s "$keyring" ] || { echo "missing $keyring (apt install debian-archive-keyring)" >&2; exit 1; }
 debootstrap --variant=minbase --keyring="$keyring" \
-  --include=systemd,systemd-sysv,dbus,python3,openssh-server,caddy,ca-certificates,curl,iproute2,procps,util-linux,kmod,jq,nftables \
+  --include=systemd,systemd-sysv,dbus,python3,openssh-server,caddy,ca-certificates,curl,iproute2,procps,util-linux,kmod,jq,nftables,tzdata \
   bookworm "$root" https://deb.debian.org/debian >/dev/null
 
 # Debian's security fixes on top: sshd and Caddy face the network.
@@ -65,11 +65,11 @@ install -m 644 "$attest" "$root/usr/local/lib/attest-relay/attest-relay.cjs"
 
 install -D -m 644 "$here/files/Caddyfile" "$root/etc/caddy/Caddyfile"
 for unit in belege-bridge.service belege-bridge-status.service belege-bridge-forget-passphrase.service \
-  belege-bridge-net-hardening.service attest-relay.service; do
+  belege-bridge-net-hardening.service belege-bridge-auto-stop.service attest-relay.service; do
   install -D -m 644 "$here/files/$unit" "$root/etc/systemd/system/$unit"
 done
 for script in belege-bridge-run belege-bridge-https belege-bridge-status belege-bridge-forget-passphrase \
-  belege-bridge-net-hardening belege-bridge-check; do
+  belege-bridge-net-hardening belege-bridge-auto-stop belege-bridge-check; do
   install -D -m 755 "$here/files/$script" "$root/usr/local/sbin/$script"
 done
 
@@ -78,7 +78,8 @@ printf 'PermitRootLogin prohibit-password\nPasswordAuthentication no\nUseDNS no\
 echo belege-bridge > "$root/etc/hostname"
 : > "$root/etc/resolv.conf"
 chroot "$root" systemctl enable caddy.service ssh.service belege-bridge.service belege-bridge-status.service \
-  belege-bridge-forget-passphrase.service belege-bridge-net-hardening.service attest-relay.service >/dev/null 2>&1
+  belege-bridge-forget-passphrase.service belege-bridge-net-hardening.service belege-bridge-auto-stop.service \
+  attest-relay.service >/dev/null 2>&1
 
 rm -rf "$root"/var/cache/apt/* "$root"/var/lib/apt/lists/* "$root"/usr/share/doc/* \
   "$root"/usr/share/man/* "$root"/usr/share/info/* "$root"/usr/share/locale/*

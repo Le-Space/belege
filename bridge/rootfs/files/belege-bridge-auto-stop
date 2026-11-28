@@ -1,0 +1,283 @@
+#!/bin/sh
+# belege-bridge-auto-stop: is the stop the person chose in the app due now
+# (docs/hosted-auto-stop.md, #1059)? Then send the FORGET of this VM that the
+# owner's browser signed for it, so Aleph ends it and stops billing it. Run
+# once a minute by belege-bridge-auto-stop.service.
+#
+# The setting comes from the owner's browser over the attested channel, like
+# every secret, at the unlock and again whenever it changes:
+# /tmp/secrets/auto_stop, JSON
+#   {"v":1,"idleMinutes":60,"dailyAt":"18:00","tz":"Europe/Berlin",
+#    "utcOffsetMinutes":60,"postponeUntil":0,
+#    "forget":{"api":"https://api2.aleph.im","message":{...signed FORGET...}}}
+# It is moved at once into a directory in /run (a tmpfs) that only root reads,
+# and the copy in /tmp/secrets is zeroed and removed. idleMinutes (15 to
+# 1440) or dailyAt may be null; both null, no forget, or no secret: off.
+#
+# Due:
+#   - idle: no command from a device for idleMinutes, counted from the latest
+#     of the last command (the bridge's activity.json, activity.js) and the
+#     moment this setting arrived (a new setting starts the count anew; the
+#     same one handed over again, or only postponed, does not);
+#   - schedule: the latest occurrence of dailyAt in the zone tz (Python's
+#     zoneinfo, tzdata in the image; the fixed offset without it) if the
+#     setting was here already then, once nothing came for SCHEDULE_QUIET;
+#   - never before postponeUntil (Unix seconds), never while a command runs.
+#     A command counts as running only while the bridge writes its file
+#     (FRESH), and for at most MAX_RUN: a hung one does not keep the VM up.
+#
+# The FORGET (a FORGET of this one VM, signed by the books' key for the
+# account that pays it) is sent as it is: this VM holds no key. Aleph checks
+# the signer's right when it processes the message. Outcome in forget.json:
+# "sent" until Aleph has processed it, "done" once it has, "refused" when
+# Aleph rejected it (the VM then runs until it is stopped in the app, or a
+# new setting comes), "failed" when Aleph could not be reached (tried again
+# after RETRY seconds).
+#
+# What faces outside: belege-bridge-status puts `autoStop` into
+# /bridge/status.json from public.json: the reason (idle, schedule) and a
+# time – when the stop is due, or when it was sent – and nothing else. The
+# message is never printed or logged.
+#
+# Usage: belege-bridge-auto-stop [now] (now: Unix seconds, for the tests; the
+# tests set BELEGE_AUTO_STOP_TEST_API to a local stand-in for Aleph)
+set -u
+in="${BELEGE_SECRETS_DIR:-/tmp/secrets}"
+run="${BELEGE_BRIDGE_RUN_DIR:-/run/belege-bridge}"
+state="${BELEGE_AUTO_STOP_DIR:-/run/belege-bridge-auto-stop}"
+now="${1:-$(date +%s)}"
+case "$now" in ''|*[!0-9]*) echo "belege-bridge-auto-stop: now must be Unix seconds" >&2; exit 2 ;; esac
+umask 077
+mkdir -p "$state"
+chmod 700 "$state"
+
+# A hand-over (the unlock, a change, a postpone): moved out of /tmp/secrets.
+f="$in/auto_stop"
+if [ -f "$f" ] && [ ! -L "$f" ]; then
+  size="$(wc -c < "$f" 2>/dev/null | tr -d ' ' || echo 0)"
+  if [ "$size" -gt 0 ] && [ "$size" -le 65536 ]; then
+    cp "$f" "$state/auto_stop.tmp" && mv "$state/auto_stop.tmp" "$state/auto_stop"
+  fi
+  [ "$size" -gt 0 ] && dd if=/dev/zero of="$f" bs="$size" count=1 conv=notrunc 2>/dev/null
+  rm -f "$f"
+fi
+if [ ! -s "$state/auto_stop" ]; then
+  rm -f "$state/public.json"
+  exit 0
+fi
+
+exec python3 -I - "$now" "$state" "$run/activity.json" <<'PY'
+import json, os, re, sys, urllib.error, urllib.request
+from datetime import datetime, timedelta, timezone
+
+now, state, activity_path = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+SCHEDULE_QUIET, RETRY, FRESH, MAX_RUN = 600, 300, 300, 3 * 3600
+HEX64 = re.compile(r"[0-9a-f]{64}")
+
+def load(path, limit=65536):
+    try:
+        with open(path) as f:
+            return json.loads(f.read(limit))
+    except Exception:
+        return None
+
+def save(name, value):
+    path = os.path.join(state, name)
+    with open(path + ".tmp", "w") as f:
+        json.dump(value, f)
+        f.write("\n")
+    os.replace(path + ".tmp", path)
+
+def drop(name):
+    try:
+        os.remove(os.path.join(state, name))
+    except OSError:
+        pass
+
+def intin(v, lo, hi):
+    return isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi
+
+def forget_of(raw):
+    """The signed FORGET and where to send it, checked; None otherwise."""
+    forget = raw.get("forget")
+    if not isinstance(forget, dict):
+        return None
+    api, message = forget.get("api"), forget.get("message")
+    if not (isinstance(api, str) and re.fullmatch(r"https://[A-Za-z0-9.-]+(:[0-9]{1,5})?", api)):
+        return None
+    if not isinstance(message, dict) or message.get("type") != "FORGET":
+        return None
+    item = message.get("item_hash")
+    if not (isinstance(item, str) and HEX64.fullmatch(item)):
+        return None
+    try:
+        content = json.loads(message.get("item_content", ""))
+    except Exception:
+        return None
+    hashes = content.get("hashes") if isinstance(content, dict) else None
+    # Exactly one VM, nothing else forgotten with it.
+    if not (isinstance(hashes, list) and len(hashes) == 1 and isinstance(hashes[0], str) and HEX64.fullmatch(hashes[0])):
+        return None
+    if content.get("aggregates") not in (None, []):
+        return None
+    return {"api": api, "message": message, "item": item}
+
+def setting():
+    raw = load(os.path.join(state, "auto_stop"))
+    if not isinstance(raw, dict):
+        return None
+    idle = raw.get("idleMinutes") if intin(raw.get("idleMinutes"), 15, 1440) else None
+    daily = raw.get("dailyAt")
+    if not (isinstance(daily, str) and re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", daily)):
+        daily = None
+    tz = raw.get("tz") if isinstance(raw.get("tz"), str) and re.fullmatch(r"[A-Za-z0-9_+/-]{1,64}", raw.get("tz")) else None
+    offset = raw.get("utcOffsetMinutes") if intin(raw.get("utcOffsetMinutes"), -840, 840) else 0
+    postpone = raw.get("postponeUntil") if intin(raw.get("postponeUntil"), 1, 2**40) else 0
+    forget = forget_of(raw)
+    if (idle is None and daily is None) or forget is None:
+        return None
+    return {"idleMinutes": idle, "dailyAt": daily, "tz": tz, "utcOffsetMinutes": offset,
+            "postponeUntil": postpone, "forget": forget}
+
+def zone(cfg):
+    if cfg["tz"]:
+        try:
+            from zoneinfo import ZoneInfo
+            return ZoneInfo(cfg["tz"])
+        except Exception:
+            pass
+    return timezone(timedelta(minutes=cfg["utcOffsetMinutes"]))
+
+def daily_at(cfg, at):
+    """The latest occurrence of the daily hour at or before `at`, Unix seconds."""
+    tz = zone(cfg)
+    h, m = (int(x) for x in cfg["dailyAt"].split(":"))
+    day = datetime.fromtimestamp(at, tz).date()
+    for back in range(0, 3):
+        d = day - timedelta(days=back)
+        # A wall time that does not exist (spring) comes out an hour later
+        # through the round trip over UTC; one that exists twice takes fold 0.
+        t = int(datetime(d.year, d.month, d.day, h, m, tzinfo=tz).timestamp())
+        if t <= at:
+            return t
+    return None
+
+def next_daily(cfg, at):
+    """The first occurrence of the daily hour after `at`."""
+    t = daily_at(cfg, at + 2 * 86400)
+    while t is not None:
+        earlier = daily_at(cfg, t - 1)
+        if earlier is None or earlier <= at:
+            return t
+        t = earlier
+    return None
+
+cfg = setting()
+if cfg is None:
+    drop("public.json")
+    sys.exit(0)
+forget = cfg["forget"]
+
+# When this setting arrived: the same again (or only postponed) keeps the time.
+same = {k: v for k, v in cfg.items() if k not in ("postponeUntil", "forget")}
+seen = load(os.path.join(state, "seen.json"))
+if isinstance(seen, dict) and seen.get("setting") == same and intin(seen.get("since"), 0, now):
+    arrived = seen["since"]
+else:
+    arrived = now
+    save("seen.json", {"setting": same, "since": now})
+
+activity = load(activity_path)
+if not isinstance(activity, dict):
+    activity = {}
+last = activity.get("lastCommandAt") if intin(activity.get("lastCommandAt"), 0, now + FRESH) else None
+fresh = intin(activity.get("at"), now - FRESH, now + FRESH)
+running = activity.get("running") if fresh and intin(activity.get("running"), 0, 10**6) else 0
+since = activity.get("runningSince") if intin(activity.get("runningSince"), 0, now + FRESH) else None
+if running and since is not None and since < now - MAX_RUN:
+    running = 0
+active = max(t for t in (arrived, last) if t is not None)
+
+idle_at = active + cfg["idleMinutes"] * 60 if cfg["idleMinutes"] else None
+latest = daily_at(cfg, now) if cfg["dailyAt"] else None
+pending_daily = latest is not None and arrived < latest
+
+# What Aleph said of this FORGET so far.
+sent = load(os.path.join(state, "forget.json"))
+if not (isinstance(sent, dict) and sent.get("itemHash") == forget["item"]):
+    sent = None
+status = sent.get("status") if sent else None
+
+reason = None
+if status is None or status == "failed":
+    retry_wait = status == "failed" and now < (sent.get("at") or 0) + RETRY
+    if not running and now >= cfg["postponeUntil"] and not retry_wait:
+        if pending_daily and now >= active + SCHEDULE_QUIET:
+            reason = "schedule"
+        elif idle_at is not None and now >= idle_at:
+            reason = "idle"
+
+def request(method, path, body=None):
+    api = os.environ.get("BELEGE_AUTO_STOP_TEST_API") or forget["api"]
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(api + path, data=data, method=method,
+                                 headers={"Content-Type": "application/json"} if data else {})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.status, json.loads(r.read(65536) or b"null")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read(65536) or b"null")
+        except Exception:
+            return e.code, None
+
+def outcome(value):
+    value["itemHash"] = forget["item"]
+    value["at"] = now
+    save("forget.json", value)
+    return value
+
+try:
+    if reason:
+        code, _ = request("POST", "/api/v0/messages", {"sync": False, "message": forget["message"]})
+        if code >= 500:
+            sent = outcome({"status": "failed", "reason": reason, "code": code})
+        elif code >= 400:
+            sent = outcome({"status": "refused", "reason": reason, "code": code})
+        else:
+            sent = outcome({"status": "sent", "reason": reason, "sentAt": now})
+            print(f"belege-bridge-auto-stop: sent the FORGET ({reason})")
+    elif status == "sent":
+        code, answer = request("GET", f"/api/v0/messages/{forget['item']}")
+        said = answer.get("status") if isinstance(answer, dict) else None
+        if said == "processed":
+            sent = outcome({**sent, "status": "done"})
+        elif said == "rejected":
+            sent = outcome({**sent, "status": "refused"})
+            print("belege-bridge-auto-stop: Aleph rejected the FORGET")
+        elif code == 404:
+            # Aleph does not know it (yet): sent again at the next round.
+            sent = outcome({**sent, "status": "failed"})
+except Exception as e:
+    sent = outcome({"status": "failed", "reason": reason or (sent or {}).get("reason"), "error": type(e).__name__})
+
+# What the status page may say: the reason and a time, nothing else.
+status = sent.get("status") if sent else None
+if status in ("sent", "done"):
+    save("public.json", {"reason": sent.get("reason"), "at": sent.get("sentAt") or sent.get("at"), "stopping": True})
+elif status == "refused":
+    drop("public.json")
+else:
+    due = []
+    if idle_at is not None:
+        due.append((idle_at, "idle"))
+    if cfg["dailyAt"]:
+        occurrence = latest if pending_daily else next_daily(cfg, now)
+        if occurrence is not None:
+            due.append((max(occurrence, active + SCHEDULE_QUIET), "schedule"))
+    if due:
+        at, why = min(due)
+        save("public.json", {"reason": why, "at": max(at, cfg["postponeUntil"], now if running else 0), "stopping": False})
+    else:
+        drop("public.json")
+PY

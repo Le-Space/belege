@@ -12,6 +12,7 @@
 	import PageQr from '$lib/PageQr.svelte';
 	import LanguageSwitch from '$lib/LanguageSwitch.svelte';
 	import SampleBanner from '$lib/sample/SampleBanner.svelte';
+	import HostedAutoStopWarning from '$lib/integrations/HostedAutoStopWarning.svelte';
 	import WordsOffer from '$lib/keys/WordsOffer.svelte';
 	import OtherBooksOffer from '$lib/keys/OtherBooksOffer.svelte';
 	import VaultHandoverDialog from '$lib/sync/VaultHandoverDialog.svelte';
@@ -209,6 +210,7 @@
 			</main>
 		{:else}
 			<SampleBanner />
+			<HostedAutoStopWarning />
 			<WordsOffer />
 			<OtherBooksOffer banner />
 			<VaultHandoverDialog />
