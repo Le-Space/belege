@@ -1880,7 +1880,21 @@ export default {
 		installWhat:
 			'Belege lässt sich als App installieren: eigenes Fenster und Symbol, startet auch offline. Die Bücher bleiben auf diesem Gerät.',
 		install: 'Als App installieren',
-		later: 'Nicht jetzt'
+		later: 'Nicht jetzt',
+		// The install dialog's pictures and the installed icon's shortcuts (lib/web-manifest.js, #1061).
+		manifest: {
+			screens: {
+				home: 'Home: wie viele Zahlungen einen Beleg haben, und was noch offen ist',
+				payments: 'Zahlungen mit ihren Belegen, automatisch zusammengeführt',
+				crypto: 'Eine Krypto-Buchung mit dem Kurs ihres Tages und seiner Quelle',
+				export: 'Der Monat für die Steuerberatung: DATEV-Export mit allen Belegen'
+			},
+			shortcuts: {
+				receipts: 'Belege hochladen',
+				questions: 'Offene Rückfragen',
+				export: 'Monat exportieren'
+			}
+		}
 	},
 	walletBooks: {
 		fee: 'Netzwerkgebühr',

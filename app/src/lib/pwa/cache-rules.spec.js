@@ -4,14 +4,20 @@ import { FALLBACK, START, cacheDecision, shellFiles, shellFor } from './cache-ru
 
 const origin = 'http://localhost:4173';
 const build = ['/_app/immutable/entry/app.js', '/_app/immutable/x.js.map'];
-const files = ['/favicon.svg', '/social/belege-de.png', '/en/index.html', '/robots.txt'];
+const files = [
+	'/favicon.svg',
+	'/social/belege-de.png',
+	'/en/index.html',
+	'/robots.txt',
+	'/screenshots/home-narrow-de.png'
+];
 const assets = new Set(shellFiles(build, files));
 /** @param {string} href @param {{ method?: string, mode?: string }} [r] */
 const decide = (href, { method = 'GET', mode = 'cors' } = {}) =>
 	cacheDecision(new URL(href, origin), { origin, assets, method, mode });
 
 describe('what the service worker caches', () => {
-	it('the shell: built and static files, both pages; no source maps, nothing only previews read', () => {
+	it('the shell: built and static files, both pages; no source maps, nothing only previews and the install dialog read', () => {
 		expect([...assets]).toEqual(['/_app/immutable/entry/app.js', '/favicon.svg', START, FALLBACK]);
 		expect(decide('/_app/immutable/entry/app.js')).toBe('asset');
 		expect(decide('/favicon.svg')).toBe('asset');

@@ -39,8 +39,11 @@ export function cacheDecision(url, { origin, assets, method, mode }) {
 	return 'network';
 }
 
-/** What only link previews read (issue #343): never part of the offline shell. */
-const PREVIEW_ONLY = /^\/(social|en)\/|^\/robots\.txt$/;
+/**
+ * What only link previews (issue #343) and the install dialog (its
+ * screenshots, #1061) read: never part of the offline shell.
+ */
+const PREVIEW_ONLY = /^\/(social|en|screenshots)\/|^\/robots\.txt$/;
 
 /**
  * The paths one version caches: the build and static files (source maps and

@@ -113,3 +113,30 @@ The two older scenes bake their captions and have no narrator yet
 `@le-space/video-kit/captions`); porting them to the kit is a matter of
 replacing `say(page, …)` with `scene.say(…)` and the clicks with
 `scene.click(…)`.
+
+## Install dialog screenshots
+
+`screens.spec.js` photographs the app with its sample data for the web app
+manifest (`src/lib/web-manifest.js`, #1061): Chrome shows these pictures in
+its larger install dialog, narrow ones (412×915) on a phone and wide ones
+(1280×800) on a desktop, in the page's language. The README shows the
+English ones.
+
+```bash
+pnpm screens                     # both languages, into static/screenshots/
+pnpm screens --project de        # German only
+```
+
+It builds the app as the specs do and serves it on port 4421 (`E2E_PORT`);
+its bridge address is a port where nothing listens (4422), so no bridge on
+the machine reaches a picture. optipng, where installed, makes the files
+smaller. Look at every picture before committing it: sample data only.
+
+Which screens, their order and their labels are in `web-manifest.js` and the
+catalogues (`pwa.manifest`); the unit test `web-manifest.spec.js` fails when
+a file the manifest names is missing or not of its size. The service worker
+never caches them: only the install dialog fetches them.
+
+The landing page (Le-Space/landing) can show the same files from
+`https://belege.le-space.de/screenshots/<name>-<form>-<lang>.png`, or copy
+them; that is its own pull request.

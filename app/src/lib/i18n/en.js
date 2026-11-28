@@ -1846,7 +1846,21 @@ export default {
 		installWhat:
 			'Belege can be installed as an app: its own window and icon, starts offline too. The books stay on this device.',
 		install: 'Install as app',
-		later: 'Not now'
+		later: 'Not now',
+		// The install dialog's pictures and the installed icon's shortcuts (lib/web-manifest.js, #1061).
+		manifest: {
+			screens: {
+				home: 'Home: how many payments have a receipt, and what is still open',
+				payments: 'Payments with their receipts, matched automatically',
+				crypto: 'A crypto booking with its day’s rate and where the rate comes from',
+				export: 'The month for the tax adviser: DATEV export with every receipt'
+			},
+			shortcuts: {
+				receipts: 'Upload receipts',
+				questions: 'Open questions',
+				export: 'Export a month'
+			}
+		}
 	},
 	walletBooks: {
 		fee: 'Network fee',
