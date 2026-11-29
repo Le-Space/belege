@@ -10,6 +10,13 @@ name: Bridge on a confidential node
 # paperless-anywhere's try.yml. No secret of a person: the bridge starts
 # unpaired with nothing but its relays.
 #
+# With auto_stop_minutes (#1059, phase 3, docs/hosted-auto-stop.md) the unlock
+# also hands over `auto_stop`: that idle time and a FORGET of this INSTANCE,
+# pre-signed with ALEPH_PRIVATE_KEY (payer and owner here) as the app builds
+# it. After the checks nothing is sent to the VM; the run waits until Aleph
+# has processed the VM's own FORGET, and passes only then. "Forget the
+# instance" still runs on any failure or timeout.
+#
 # Secrets: ALEPH_PRIVATE_KEY (pays and owns the VM), BRIDGE_LUKS_PASSPHRASE.
 
 on:
@@ -34,6 +41,11 @@ on:
         required: false
         default: '5'
         type: string
+      auto_stop_minutes:
+        description: 'Idle minutes for auto-stop, 15–60 (empty = off): hand it over and wait for the VM to forget itself'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -51,11 +63,13 @@ env:
   RELAY: ${{ inputs.relay }}
   NAME: belege-bridge-try-${{ github.run_id }}
   VCPUS: '2'
+  AUTO_STOP_MINUTES: ${{ inputs.auto_stop_minutes }}
 
 jobs:
   try:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # Boot and checks take about 30 minutes; auto-stop waits up to 60 + 15 more.
+    timeout-minutes: 150
     steps:
       - name: Check inputs
         run: |
@@ -63,6 +77,10 @@ jobs:
           [[ "$CRN" =~ ^[0-9a-f]{6,64}$ ]] || { echo "::error::crn is not a hash or prefix"; exit 1; }
           [[ "$RELAY" =~ ^[a-z0-9.-]+$ ]] || { echo "::error::relay is not a host name"; exit 1; }
           [[ "${{ inputs.keep_minutes }}" =~ ^[0-9]{1,2}$ ]] || { echo "::error::keep_minutes must be a number up to 99"; exit 1; }
+          if [ -n "$AUTO_STOP_MINUTES" ]; then
+            [[ "$AUTO_STOP_MINUTES" =~ ^[0-9]{2}$ ]] && [ "$AUTO_STOP_MINUTES" -ge 15 ] && [ "$AUTO_STOP_MINUTES" -le 60 ] \
+              || { echo "::error::auto_stop_minutes must be empty or a number from 15 to 60"; exit 1; }
+          fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -78,9 +96,19 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/aleph" https://github.com/aleph-im/aleph-rs/releases/download/v0.22.0/aleph-cli-linux-x86_64
           echo "41b8ced717d9962683ce2d4409725774e826643be0bae1bfc623f6c0c7fb19d7  $RUNNER_TEMP/aleph" | sha256sum -c -
           sudo install -m 755 "$RUNNER_TEMP/aleph" /usr/local/bin/aleph
-          # The browser's attestation code, run in Node.
-          mkdir -p "$RUNNER_TEMP/attest" && cp bridge/rootfs/test/attest-live.mjs bridge/rootfs/test/release.mjs "$RUNNER_TEMP/attest/"
-          (cd "$RUNNER_TEMP/attest" && npm init -y >/dev/null && npm install --no-audit --no-fund --loglevel=error @le-space/attest-wasm@0.12.4 ethers@6.16.0)
+          # The browser's attestation code, run in Node, and the app's own code for the
+          # auto-stop's FORGET and for recognising it (#1059), at their paths in the repository.
+          mkdir -p "$RUNNER_TEMP/attest"
+          cp --parents bridge/rootfs/test/attest-live.mjs bridge/rootfs/test/release.mjs \
+            bridge/rootfs/test/auto-stop-secret.mjs bridge/rootfs/test/wait-self-stop.mjs \
+            app/src/lib/hash.js app/src/lib/integrations/hosted-vm.js app/src/lib/integrations/hosted-auto-stop.js \
+            "$RUNNER_TEMP/attest/"
+          (cd "$RUNNER_TEMP/attest" && npm init -y >/dev/null && npm pkg set type=module && npm install --no-audit --no-fund --loglevel=error @le-space/attest-wasm@0.12.4 ethers@6.16.0)
+          # The app modules are ES modules (type=module, as in app/package.json); its hash.js imports
+          # @le-space/ledger: this checkout's, not one from the registry.
+          mkdir -p "$RUNNER_TEMP/attest/node_modules/@le-space"
+          ln -s "$GITHUB_WORKSPACE/packages/ledger" "$RUNNER_TEMP/attest/node_modules/@le-space/ledger"
+          echo "ATTEST_LIVE=$RUNNER_TEMP/attest/bridge/rootfs/test/attest-live.mjs" >> "$GITHUB_ENV"
           # The stream test uses the bridge's own libp2p.
           pnpm install --frozen-lockfile --filter @belege/bridge...
 
@@ -154,7 +182,7 @@ jobs:
           ok=""
           for i in $(seq 1 12); do
             if PASSPHRASE_FILE="$RUNNER_TEMP/luks.pass" SECRETS_FILE="$RUNNER_TEMP/secrets.json" \
-                node "$RUNNER_TEMP/attest/attest-live.mjs" unlock "$HASH" "$CRN_HASH" "wss://$RELAY/attest" > "$RUNNER_TEMP/unlock.json" 2> "$RUNNER_TEMP/unlock.log"; then
+                node "$ATTEST_LIVE" unlock "$HASH" "$CRN_HASH" "wss://$RELAY/attest" > "$RUNNER_TEMP/unlock.json" 2> "$RUNNER_TEMP/unlock.log"; then
               ok=1; break
             fi
             tail -3 "$RUNNER_TEMP/unlock.log"
@@ -164,6 +192,10 @@ jobs:
           done
           [ -n "$ok" ] || { cat "$RUNNER_TEMP/unlock.log"; exit 1; }
           cat "$RUNNER_TEMP/unlock.json"
+          if [ -n "$AUTO_STOP_MINUTES" ]; then
+            [ "$(jq -r '.autoStop.idleMinutes // empty' "$RUNNER_TEMP/unlock.json")" = "$AUTO_STOP_MINUTES" ] \
+              || { echo "::error::the unlock did not hand over auto_stop"; exit 1; }
+          fi
           echo "T_UNLOCK=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
           echo "UNLOCKED_AT=$(date +%s)" >> "$GITHUB_ENV"
 
@@ -191,7 +223,7 @@ jobs:
             if [ "$i" = 9 ]; then
               echo "no SSH after 90 s; unlocking again"
               PASSPHRASE_FILE="$RUNNER_TEMP/luks.pass" SECRETS_FILE="$RUNNER_TEMP/secrets.json" \
-                node "$RUNNER_TEMP/attest/attest-live.mjs" unlock "$HASH" "$CRN_HASH" "wss://$RELAY/attest" > /dev/null 2> "$RUNNER_TEMP/unlock2.log" || tail -3 "$RUNNER_TEMP/unlock2.log"
+                node "$ATTEST_LIVE" unlock "$HASH" "$CRN_HASH" "wss://$RELAY/attest" > /dev/null 2> "$RUNNER_TEMP/unlock2.log" || tail -3 "$RUNNER_TEMP/unlock2.log"
             fi
             sleep 10
           done
@@ -244,7 +276,7 @@ jobs:
           HASH: ${{ steps.create.outputs.item_hash }}
           HOST: ${{ steps.net.outputs.hostname }}
         run: |
-          node "$RUNNER_TEMP/attest/attest-live.mjs" attest "$HASH" "$CRN_HASH" "wss://$HOST/attest" | tee "$RUNNER_TEMP/attest.json"
+          node "$ATTEST_LIVE" attest "$HASH" "$CRN_HASH" "wss://$HOST/attest" | tee "$RUNNER_TEMP/attest.json"
           echo "T_ATTEST_MS=$(jq -r .timings.attested "$RUNNER_TEMP/attest.json")" >> "$GITHUB_ENV"
 
       - name: What faces the network, memory, size
@@ -253,6 +285,45 @@ jobs:
           ssh $SSH_ARGS 'belege-bridge-check; echo; free -m | sed -n 2p; df -h / | tail -1; cat /run/belege-bridge-status/net-hardening.json; ls /run/belege-bridge/secrets' | tee "$RUNNER_TEMP/guest.txt"
           echo "MEM_USED_MB=$(awk '/^Mem:/ {print $3; exit}' "$RUNNER_TEMP/guest.txt")" >> "$GITHUB_ENV"
           echo "MEM_TOTAL_MB=$(awk '/^Mem:/ {print $2; exit}' "$RUNNER_TEMP/guest.txt")" >> "$GITHUB_ENV"
+          # The last the run does with the VM. dial.mjs dials as a stranger and calls no
+          # command, so the bridge's own quiet time counts from the hand-over at the unlock.
+          echo "LAST_TOUCH_AT=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Wait for the VM to forget itself
+        id: self
+        if: env.AUTO_STOP_MINUTES != ''
+        # wait-self-stop.mjs gives up after idle minutes + 15 by itself.
+        timeout-minutes: 80
+        env:
+          HASH: ${{ steps.create.outputs.item_hash }}
+          HOST: ${{ steps.net.outputs.hostname }}
+        run: |
+          # No SSH, no command from here on: only the status page Caddy serves, and Aleph.
+          set -o pipefail
+          node "$RUNNER_TEMP/attest/bridge/rootfs/test/wait-self-stop.mjs" "$HASH" "https://$HOST/bridge/status.json" "$AUTO_STOP_MINUTES" \
+            > "$RUNNER_TEMP/self-stop.json" || status=$?
+          cat "$RUNNER_TEMP/self-stop.json"
+          at="$(jq -r '.forget.at // empty' "$RUNNER_TEMP/self-stop.json" 2>/dev/null || true)"
+          expected="$(jq -r '.autoStop.forgetHash // empty' "$RUNNER_TEMP/unlock.json" 2>/dev/null || true)"
+          {
+            echo "## Auto-stop"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Idle minutes | $AUTO_STOP_MINUTES |"
+            if [ -n "$at" ]; then
+              recv=$(date -d "$at" +%s)
+              echo "| The VM's own FORGET | \`$(jq -r .forget.hash "$RUNNER_TEMP/self-stop.json")\`$([ "$(jq -r .forget.hash "$RUNNER_TEMP/self-stop.json")" = "$expected" ] && echo ' (the one handed over)') |"
+              echo "| Aleph received it (\`reception_time\`) | $at |"
+              echo "| From the unlock (hand-over) | $(( (recv - UNLOCKED_AT) / 60 )) min $(( (recv - UNLOCKED_AT) % 60 )) s |"
+              echo "| From the run's last contact with the VM | $(( (recv - LAST_TOUCH_AT) / 60 )) min $(( (recv - LAST_TOUCH_AT) % 60 )) s |"
+            else
+              echo "| Result | **did not forget itself**: $(jq -r '.error // "no answer"' "$RUNNER_TEMP/self-stop.json" 2>/dev/null) |"
+            fi
+            echo "| Status page, first and last | \`$(jq -c '.autoStop.first' "$RUNNER_TEMP/self-stop.json" 2>/dev/null)\` → \`$(jq -c '.autoStop.last' "$RUNNER_TEMP/self-stop.json" 2>/dev/null)\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ -z "${status:-}" ] || { echo "::error::the VM did not forget itself"; exit 1; }
+          echo "forgotten=1" >> "$GITHUB_OUTPUT"
 
       - name: What the guest says, when something failed
         if: failure() && env.SSH_ARGS != ''
@@ -283,14 +354,20 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep it running
-        if: success() && inputs.keep_minutes != '0'
+        if: success() && inputs.keep_minutes != '0' && env.AUTO_STOP_MINUTES == ''
         run: sleep $(( ${{ inputs.keep_minutes }} * 60 ))
 
       - name: Forget the instance
         if: always()
         env:
           HASH: ${{ steps.create.outputs.item_hash }}
+          SELF_FORGOTTEN: ${{ steps.self.outputs.forgotten }}
         run: |
+          # Still runs on any failure or timeout, so a failed try leaves no paid VM.
+          if [ "$SELF_FORGOTTEN" = 1 ]; then
+            echo "The VM forgot itself (auto-stop); nothing to forget."
+            exit 0
+          fi
           hashes="$HASH $(aleph instance list --json --chain eth 2>/dev/null | jq -r --arg n "$NAME" '.[] | select((.name // .metadata.name // "") == $n) | (.item_hash // .hash)' || true)"
           for h in $(printf '%s\n' $hashes | sort -u); do
             echo y | aleph instance delete "$h" --reason "belege bridge try ${GITHUB_RUN_ID}" --chain eth || true

@@ -135,5 +135,21 @@ through the VM's own `/attest`, checks what faces the network, and forgets the V
 starts unpaired, with nothing but the relay's address; the browser pairs it with the unlock
 ("Gehostete Bridge" in the app, #585).
 
+With **auto_stop_minutes** (15 to 60; empty by default) the run tries auto-stop (#1059, phase 3;
+[docs/hosted-auto-stop.md](../../docs/hosted-auto-stop.md)). The unlock also hands over the secret
+`auto_stop`: those idle minutes and a FORGET of this INSTANCE, pre-signed with `ALEPH_PRIVATE_KEY`
+(payer and owner in CI) by `test/auto-stop-secret.mjs`, which builds it with the app's own code.
+After the checks the run sends the VM nothing. `test/wait-self-stop.mjs` reads
+`/bridge/status.json` (`autoStop`) and asks Aleph until it has processed a FORGET with the fixed
+reason that names this VM, for at most the idle minutes + 15. The step summary gives that FORGET's
+`reception_time` and the time from the unlock and from the run's last contact with the VM. The run
+passes only if the VM forgot itself. "Forget the instance" still runs on any failure or timeout;
+after a self-stop it has nothing to do. `keep_minutes` does not apply then.
+
+The workflow copies these scripts and the app modules they import into one directory at their
+paths in the repository, and links this checkout's `packages/ledger` next to them.
+`bridge/test/try-auto-stop.test.js` runs the hand-over through `belege-bridge-auto-stop` against
+the fake Aleph, and the wait's verdicts.
+
 Both workflows need the `ALEPH_PRIVATE_KEY` and `BRIDGE_LUKS_PASSPHRASE` secrets; the image
 workflow run with **plain** only needs the first.
