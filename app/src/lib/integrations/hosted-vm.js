@@ -173,13 +173,18 @@ export const forward443Content = (payer, instance, now) => ({
 	time: now ?? Date.now() / 1000
 });
 
-/** The FORGET that stops the VM. @param {string} payer @param {string} instance @param {number} [now] */
-export const forgetContent = (payer, instance, now) => ({
+/**
+ * The FORGET that stops the VM; `reason` another than the stop's own for the
+ * one the VM sends itself (hosted-auto-stop.js, #1059).
+ *
+ * @param {string} payer @param {string} instance @param {number} [now] @param {string} [reason]
+ */
+export const forgetContent = (payer, instance, now, reason = 'belege: hosted bridge stopped') => ({
 	address: payer,
 	time: now ?? Date.now() / 1000,
 	hashes: [instance],
 	aggregates: [],
-	reason: 'belege: hosted bridge stopped'
+	reason
 });
 
 /**
@@ -269,7 +274,9 @@ function isoOfAlephTime(time) {
 }
 
 /**
- * @typedef {{ status: string, forgottenBy: string[], forgottenAt: string | null }} InstanceStatus
+ * @typedef {{ hash: string, sender: string | null, reason: string | null, hashes: string[], at: string | null }} ForgetSeen
+ * a FORGET that forgot the INSTANCE: `at` when Aleph received it
+ * @typedef {{ status: string, forgottenBy: string[], forgottenAt: string | null, forgets: ForgetSeen[] }} InstanceStatus
  */
 
 /**
@@ -286,26 +293,42 @@ function isoOfAlephTime(time) {
 export async function instanceStatus(hash, { apiHost, fetch: f = fetch }) {
 	if (!HASH.test(String(hash ?? ''))) throw new Error('not an INSTANCE hash');
 	const res = await f(`${apiHost}/api/v0/messages/${hash}`, { cache: 'no-store' });
-	if (res.status === 404) return { status: 'unknown', forgottenBy: [], forgottenAt: null };
+	if (res.status === 404)
+		return { status: 'unknown', forgottenBy: [], forgottenAt: null, forgets: [] };
 	if (!res.ok) throw new Error(`Aleph answered ${res.status} for the INSTANCE`);
 	const body = /** @type {any} */ (await res.json().catch(() => null));
 	const status = String(body?.status ?? 'unknown');
-	if (status !== 'forgotten') return { status, forgottenBy: [], forgottenAt: null };
+	if (status !== 'forgotten') return { status, forgottenBy: [], forgottenAt: null, forgets: [] };
 	/** @type {string[]} */
 	const forgottenBy = (Array.isArray(body?.forgotten_by) ? body.forgotten_by : [])
 		.map(String)
 		.filter((/** @type {string} */ h) => HASH.test(h));
 	/** @type {string | null} */
 	let forgottenAt = null;
+	/** @type {ForgetSeen[]} */
+	const forgets = [];
 	for (const forget of forgottenBy.slice(0, 4)) {
 		const r = await f(`${apiHost}/api/v0/messages/${forget}`, { cache: 'no-store' }).catch(
 			() => null
 		);
 		const m = r?.ok ? /** @type {any} */ (await r.json().catch(() => null)) : null;
-		const at = isoOfAlephTime(m?.message?.time ?? m?.message?.content?.time);
+		// When Aleph received it: a FORGET the VM sends itself was signed long before (#1059).
+		const at =
+			isoOfAlephTime(m?.reception_time) ??
+			isoOfAlephTime(m?.message?.time ?? m?.message?.content?.time);
 		if (at && (!forgottenAt || at < forgottenAt)) forgottenAt = at;
+		const content = m?.message?.content;
+		forgets.push({
+			hash: forget,
+			sender: typeof m?.message?.sender === 'string' ? m.message.sender : null,
+			reason: typeof content?.reason === 'string' ? content.reason.slice(0, 200) : null,
+			hashes: Array.isArray(content?.hashes)
+				? content.hashes.map(String).filter((/** @type {string} */ h) => HASH.test(h))
+				: [],
+			at
+		});
 	}
-	return { status, forgottenBy, forgottenAt };
+	return { status, forgottenBy, forgottenAt, forgets };
 }
 
 /**

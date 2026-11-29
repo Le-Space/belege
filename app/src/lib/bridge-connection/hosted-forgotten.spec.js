@@ -194,6 +194,31 @@ describe('the card’s check on load', () => {
 		expect(used).toEqual({ hours: 24, credits: 2400 });
 	});
 
+	it('the VM’s own FORGET (#1059): stopped by itself, when Aleph received it, not when it was signed', async () => {
+		said[VM] = forgottenVm();
+		const received = '2026-01-03T08:15:00.000Z';
+		said[FORGET] = {
+			status: 'processed',
+			item_hash: FORGET,
+			reception_time: received,
+			message: {
+				type: 'FORGET',
+				item_hash: FORGET,
+				sender: OWNER,
+				// Signed at the unlock, a day before it was sent.
+				time: FORGOTTEN_AT,
+				content: { hashes: [VM], reason: 'belege: hosted bridge stopped itself' }
+			}
+		};
+		const r = await aleph.reconcileHostedVm();
+		expect(r.state).toBe('forgotten');
+		expect(r.record.stoppedAt).toBe(received);
+		expect(r.record.stoppedItself).toBe(true);
+		expect(settings.get(VM_SETTING)).toMatchObject({ stoppedAt: received, stoppedItself: true });
+		expect(removeDevice).toHaveBeenCalledWith('bridge-peer');
+		expect(posts()).toEqual([]);
+	});
+
 	it('leaves a VM Aleph holds as it is: one question', async () => {
 		said[VM] = { status: 'processed', item_hash: VM, message: {} };
 		const r = await aleph.reconcileHostedVm();

@@ -752,6 +752,14 @@ export function createBridgeClient({
 			await command('enablebanking.unlink', { id });
 		},
 		/**
+		 * A hosted bridge's sealed Enable Banking file as it is now (#1059), for the books to keep.
+		 *
+		 * @returns {Promise<string>}
+		 */
+		async enableBankingSealed() {
+			return (await command('enablebanking.sealed')).sealed;
+		},
+		/**
 		 * Kraken's non-zero balances (bridge/src/kraken.js).
 		 *
 		 * @returns {Promise<{ balances: KrakenBalance[] }>}

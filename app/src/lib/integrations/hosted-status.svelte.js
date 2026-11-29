@@ -1,7 +1,12 @@
 // What the hosted bridges' cards last read (HostedBridgeCard, NearBridgeCard),
 // shared with the status block above them (BridgeStatus.svelte) so a start,
 // an unlock or a stop on a card shows there at once.
-import { hostedBridgeRecord, hostedVmRecord, nearHostedRecord } from '$lib/session.svelte.js';
+import {
+	hostedBridgeRecord,
+	hostedVmRecord,
+	keepHostedBankSessions,
+	nearHostedRecord
+} from '$lib/session.svelte.js';
 import { bridge } from './bridge-state.svelte.js';
 import { hostedBridgeOf } from './bridge-status.js';
 
@@ -75,3 +80,14 @@ export async function loadHostedPeers() {
 
 /** The books' bridge is a hosted one: what is asked over the stream goes to the VM. */
 export const booksBridgeHosted = () => hostedBridgeOf(bridge.peerId, hosted.peers);
+
+/**
+ * After a bank was linked or unlinked: on a hosted bridge, which keeps it in
+ * memory only, the books take the sealed file back (#1059). Never in the
+ * way of the link itself.
+ */
+export async function keepBankSessionsIfHosted() {
+	await loadHostedPeers().catch(() => {});
+	if (!booksBridgeHosted()) return false;
+	return keepHostedBankSessions().catch(() => false);
+}

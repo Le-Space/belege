@@ -17,6 +17,7 @@
 	import { syncEnableBanking } from '$lib/bank/enablebanking-sync.js';
 	import { CONSENT_WARN_DAYS, rememberConsents } from './alerts.js';
 	import { loadIntegrationFacts } from './facts.svelte.js';
+	import { keepBankSessionsIfHosted } from './hosted-status.svelte.js';
 
 	/** @typedef {import('$lib/bridge/client.js').EnableBankingBank} Bank */
 	/** @typedef {import('$lib/bridge/client.js').EnableBankingLink} Link */
@@ -208,6 +209,8 @@
 		error = null;
 		try {
 			await bridgeClient().enableBankingUnlink(l.id);
+			// A hosted bridge forgot it in memory only: the books keep that across a stop (#1059).
+			await keepBankSessionsIfHosted();
 			await loadLinks();
 		} catch (e) {
 			error = message(e);

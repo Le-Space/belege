@@ -231,6 +231,8 @@ const relayPeerOf = (addr) => /\/p2p\/(12D3KooW[1-9A-HJ-NP-Za-km-z]{44})/.exec(a
  * @param {string[]} [p.announce] public addresses of a TLS proxy in front of that WebSocket (the hosted VM's Caddy)
  * @param {any[]} [p.transports] tests: the memory transport
  * @param {string[]} [p.listen] tests: listen addresses instead of the relays and the WebSocket
+ * @param {import('./activity.js').Activity | null} [p.activity] counts the devices' commands, for the hosted
+ *   bridge's auto-stop (activity.js); null: not counted
  * @param {(line: string) => void} [p.log] counts and peer ids, never a key
  * @returns {Promise<BridgeNode>}
  */
@@ -248,6 +250,7 @@ export async function startBridgeNode({
 	announce = [],
 	transports,
 	listen,
+	activity = null,
 	log = () => {}
 }) {
 	const privateKey = await peerKeyOf(dir);
@@ -386,6 +389,28 @@ export async function startBridgeNode({
 			throw error;
 		}
 		deviceGrants.record(peerId, command.name, true);
+	}
+
+	/**
+	 * A device's command, counted from the moment it is let through until it
+	 * ended, however it ends (activity.js, #1059): the hosted bridge stops
+	 * itself only when none runs and none came for a while.
+	 *
+	 * @template T
+	 * @param {string} peerId
+	 * @param {(authorize: (command: { name: string, scope: string }) => Promise<void>) => Promise<T>} run
+	 * @returns {Promise<T>}
+	 */
+	async function counted(peerId, run) {
+		let end = () => {};
+		try {
+			return await run(async (command) => {
+				await authorizeCall(peerId, command);
+				if (activity) end = activity.begin(command.name);
+			});
+		} finally {
+			end();
+		}
 	}
 
 	// What a call carries is sealed above the connection when the device seals
@@ -566,17 +591,19 @@ export async function startBridgeNode({
 							'One bridge call: { method, path, body? } → { status, contentType, json | base64 } (the commands of src/commands.js)',
 						handler: async ({ argsJson, peerId, limited, sealed }) => {
 							assertDevice(peerId);
-							return answerRequest({
-								commands,
-								args: argsJson,
-								limited,
-								sealed: sealed === true,
-								authorize: (command) => authorizeCall(peerId, command),
-								spent: (command, json) => {
-									if (command.scope === 'bridge:llm') deviceGrants.spent(peerId, json);
-								},
-								log
-							});
+							return counted(peerId, (authorize) =>
+								answerRequest({
+									commands,
+									args: argsJson,
+									limited,
+									sealed: sealed === true,
+									authorize,
+									spent: (command, json) => {
+										if (command.scope === 'bridge:llm') deviceGrants.spent(peerId, json);
+									},
+									log
+								})
+							);
 						}
 					}
 				}
@@ -594,18 +621,20 @@ export async function startBridgeNode({
 			description: spec.description,
 			handler: async ({ argsJson, peerId, limited, sealed }) => {
 				assertDevice(peerId);
-				return answerNamed({
-					command,
-					args: argsJson,
-					limited,
-					sealed: sealed === true,
-					blocks: blocksFor(peerId),
-					authorize: (c) => authorizeCall(peerId, c),
-					spent: (c, json) => {
-						if (c.scope === 'bridge:llm') deviceGrants.spent(peerId, json);
-					},
-					log
-				});
+				return counted(peerId, (authorize) =>
+					answerNamed({
+						command,
+						args: argsJson,
+						limited,
+						sealed: sealed === true,
+						blocks: blocksFor(peerId),
+						authorize,
+						spent: (c, json) => {
+							if (c.scope === 'bridge:llm') deviceGrants.spent(peerId, json);
+						},
+						log
+					})
+				);
 			}
 		};
 	}

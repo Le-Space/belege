@@ -1,0 +1,14 @@
+[Unit]
+Description=belege-bridge-auto-stop (see /usr/local/sbin/belege-bridge-auto-stop)
+
+[Service]
+Type=simple
+# Once a minute: is the stop the person chose due? Then send the FORGET the
+# owner's browser signed for this VM (#1059). As root: it reads the secret
+# the unlock brought and the bridge's activity file in its tmpfs.
+ExecStart=/bin/sh -c 'while :; do /usr/local/sbin/belege-bridge-auto-stop; sleep 60; done'
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

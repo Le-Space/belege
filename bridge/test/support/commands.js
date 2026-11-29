@@ -3,10 +3,14 @@
 // single service behind it. Made-up config; nothing is called.
 import { createCommands } from '../../src/commands.js';
 
-/** @param {{ node?: any }} [o] the node's handle (index.js), for `device.scopes` */
-export function emptyCommands({ node = null } = {}) {
+/**
+ * @param {{ node?: any, bankSessionsSealed?: (() => Promise<string | null>) | null }} [o] the node's
+ *   handle (index.js), for `device.scopes`; a hosted bridge's sealed bank file (#1059)
+ */
+export function emptyCommands({ node = null, bankSessionsSealed = null } = {}) {
 	return createCommands({
 		node,
+		bankSessionsSealed,
 		config: /** @type {any} */ ({
 			appOrigins: [],
 			hibiscus: { ibanSuffixes: [] },
