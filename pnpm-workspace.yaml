@@ -13,8 +13,13 @@ onlyBuiltDependencies:
   # libp2p's WebRTC in Node (the app's unit specs); the browser build does not use it.
   - node-datachannel
 # Same pin as Le-Space/simple-todo: OrbitDB's sync needs gossipsub on libp2p v3.
+# react-native-webrtc: @libp2p/webrtc imports it only from its "react-native"
+# entry, which neither Node nor a browser loads, and its peer react-native
+# brought ~290 MiB (react-native, Babel, Metro, Hermes) into the bridge's
+# image, which must stay below Aleph's 1 GiB upload once encrypted.
 overrides:
   '@libp2p/gossipsub': 16.1.0
+  react-native-webrtc: '-'
 # Playwright records its videos as VP8 capped at 1 Mbit/s, too soft for text
 # on a 1080p page (the demo films, app/e2e-video). The patch raises the cap.
 # @libp2p/circuit-relay-v2: after the first reservation it dropped a queued

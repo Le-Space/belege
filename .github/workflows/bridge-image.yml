@@ -23,10 +23,14 @@ name: Bridge image
 
 on:
   # A pull request that changes the image builds and converts it, unencrypted
-  # and unpublished.
+  # and unpublished. The bridge's dependencies are most of the image, so a
+  # change to them runs it too.
   pull_request:
     paths:
       - 'bridge/rootfs/**'
+      - 'bridge/package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
       - '.github/workflows/bridge-image.yml'
       - '.github/publish-store/**'
   workflow_dispatch:
@@ -104,17 +108,22 @@ jobs:
           echo "PLAIN_BYTES=$(stat -c %s "$RUNNER_TEMP/bridge.ext4")" >> "$GITHUB_ENV"
           echo "PLAIN_SHA256=$(sha256sum "$RUNNER_TEMP/bridge.ext4" | cut -d' ' -f1)" >> "$GITHUB_ENV"
 
-      # The same conversion the action below runs (the same script at the same
-      # commit), kept this time: the action removes its plain copy. A pull
-      # request runs it too, without publishing, so the size and the limit
-      # are known before a run that costs.
+      # The same conversion the action below runs (make-confidential-rootfs.sh
+      # is the same at RELAY_BUTTON_COMMIT and at the action's commit), kept
+      # this time: the action removes its plain copy. A pull request runs it
+      # too, without publishing, and so does every run before anything is
+      # paid: the encrypted size is known from it, and a run that would end
+      # above Aleph's limit stops here.
       - name: Convert the plain image
         id: plain
-        if: inputs.plain || github.event_name == 'pull_request'
+        if: inputs.plain || inputs.publish || github.event_name == 'pull_request'
         env:
-          # What Le-Space/paperless-anywhere's image builder takes: Aleph's
-          # 1 GiB upload, less the 32 MiB the encryption adds.
+          # What Le-Space/paperless-anywhere's image builder takes.
           MAX_BYTES: 1040187392
+          # Aleph takes at most 1 GiB in one upload (publish-store.mjs).
+          MAX_ENCRYPTED_BYTES: 1073741824
+          # Below this much room under the limit, a run still passes but warns.
+          WARN_HEADROOM_MIB: 32
         run: |
           sudo apt-get install -y -qq e2fsprogs jq qemu-utils rsync >/dev/null
           plain="$RUNNER_TEMP/bridge-plain.ext4"
@@ -123,6 +132,25 @@ jobs:
             "$RUNNER_TEMP/bridge.ext4" "$plain" "$RUNNER_TEMP/plain-authorized_keys"
           sudo chown "$(id -u):$(id -g)" "$plain"
           bytes="$(stat -c %s "$plain")"
+          # The action's encrypt step: a LUKS file of the converted image's
+          # whole MiB plus 64 MiB (header and room), into which the filesystem
+          # is grown; what it uploads is that file, whatever the content.
+          encrypted_mib=$(( bytes / 1048576 + 64 ))
+          headroom_mib=$(( MAX_ENCRYPTED_BYTES / 1048576 - encrypted_mib ))
+          {
+            echo "### Image sizes"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Built (bridge.ext4) | $(( PLAIN_BYTES / 1048576 )) MiB |"
+            echo "| Converted, plain | $(( bytes / 1048576 )) MiB ($bytes bytes) |"
+            echo "| Encrypted, as the action makes it | ${encrypted_mib} MiB |"
+            echo "| Room under Aleph's 1 GiB upload | ${headroom_mib} MiB |"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "converted ${bytes} bytes; encrypted ${encrypted_mib} MiB; ${headroom_mib} MiB under 1 GiB"
+          [ $(( encrypted_mib * 1048576 )) -le "$MAX_ENCRYPTED_BYTES" ] || { echo "::error::encrypted, the image would have ${encrypted_mib} MiB; Aleph takes at most 1024 MiB in one upload"; exit 1; }
+          [ "$headroom_mib" -ge "$WARN_HEADROOM_MIB" ] || echo "::warning::encrypted, the image has only ${headroom_mib} MiB left under Aleph's 1 GiB upload"
           [ "$bytes" -le "$MAX_BYTES" ] || { echo "::error::the plain image has $bytes bytes; an image builder takes at most $MAX_BYTES"; exit 1; }
           # Stored gzipped. The SHA-256 stays that of the image itself: a
           # builder unpacks it and checks what it unpacked.
@@ -131,6 +159,7 @@ jobs:
             echo "sha256=$(sha256sum "$plain" | cut -d' ' -f1)"
             echo "bytes=$bytes"
             echo "stored_bytes=$(stat -c %s "$plain.gz")"
+            echo "encrypted_mib=$encrypted_mib"
           } >> "$GITHUB_OUTPUT"
           rm -f "$plain"
 
@@ -197,6 +226,7 @@ jobs:
           SEALABLE_SHA256: ${{ steps.plain.outputs.sha256 }}
           SEALABLE_BYTES: ${{ steps.plain.outputs.bytes }}
           SEALABLE_STORED_BYTES: ${{ steps.plain.outputs.stored_bytes }}
+          ENCRYPTED_ESTIMATE_MIB: ${{ steps.plain.outputs.encrypted_mib }}
           PROVENANCE: ${{ steps.provenance.outputs.attestation-url }}
         run: |
           node --input-type=module > "$RUNNER_TEMP/bridge-image.json" <<'EOF'
@@ -240,9 +270,15 @@ jobs:
             echo "|---|---|"
             echo "| Encrypted rootfs (STORE) | \`${STORE:-not published}\` |"
             echo "| Plain image | $(( ${PLAIN_BYTES:-0} / 1048576 )) MiB, sha256 \`${PLAIN_SHA256}\`, built in ${BUILD_SECONDS:-?} s |"
-            echo "| Encrypted image | ${SIZE_MIB:-–} MiB |"
+            if [ -n "$SIZE_MIB" ]; then
+              echo "| Encrypted image | ${SIZE_MIB} MiB |"
+            elif [ -n "$ENCRYPTED_ESTIMATE_MIB" ]; then
+              echo "| Encrypted image | not made; ${ENCRYPTED_ESTIMATE_MIB} MiB as the action would make it |"
+            else
+              echo "| Encrypted image | – |"
+            fi
             echo "| Built from | commit \`${GITHUB_SHA}\` |"
-            if [ -n "$SEALABLE_SHA256" ]; then
+            if [ -n "$SEALABLE_STORE" ]; then
               echo
               echo "### Plain image, as it is sealed"
               echo

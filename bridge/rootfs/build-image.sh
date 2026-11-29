@@ -87,6 +87,7 @@ rm -rf "$root"/var/cache/apt/* "$root"/var/lib/apt/lists/* "$root"/usr/share/doc
 # Little room on top: the instance grows the filesystem to its disk at boot,
 # and free space costs full upload once the image is encrypted.
 size_mib=$(( $(du -sm "$root" | cut -f1) * 108 / 100 + 64 ))
-echo "rootfs content: $(du -sh "$root" | cut -f1), image ${size_mib} MiB"
+echo "rootfs content: $(du -sh "$root" | cut -f1), image ${size_mib} MiB; largest directories (MiB):"
+du -xm --max-depth=3 "$root" | sort -n | tail -12 | sed "s|$root||"
 truncate -s "${size_mib}M" "$out"
 mkfs.ext4 -q -b 4096 -T default -L belege-bridge -d "$root" "$out"

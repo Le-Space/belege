@@ -111,8 +111,19 @@ sha256sum bridge-plain.ext4                                    # sealable.sha256
 gh attestation verify bridge-plain.ext4 --repo Le-Space/belege
 ```
 
-A pull request that changes the image converts it too and fails if it has grown beyond what an
-image builder takes (Aleph's 1 GiB upload, less what the encryption adds); it publishes nothing.
+A pull request that changes the image, or the bridge's dependencies, converts it too; it
+publishes nothing. Every run that publishes converts it first, before anything is paid. The run
+fails if the image would not fit:
+
+- **Encrypted**, it must fit Aleph's 1 GiB upload. relay-button's action makes the LUKS file
+  from the converted image's whole MiB plus 64 MiB, so the converted image may have at most
+  960 MiB. Below 32 MiB of room the run warns.
+- **Plain**, it must stay within what an image builder takes (992 MiB).
+
+The step summary shows the sizes: built, converted, encrypted, and the room left. Most of the
+image is the bridge's `node_modules`. `react-native-webrtc` is removed in `pnpm-workspace.yaml`:
+`@libp2p/webrtc` loads it only on React Native, and its peer `react-native` alone added some
+290 MiB.
 
 ## Trying it
 
