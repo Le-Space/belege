@@ -14,6 +14,7 @@
 import de from './de.js';
 import en from './en.js';
 import { locale } from './locale.svelte.js';
+import { linkManifest } from '../web-manifest.js';
 
 /** @typedef {string | string[] | { [key: string]: Catalogue }} Catalogue */
 /** @typedef {import('./locale.svelte.js').Locale} Locale */
@@ -139,7 +140,11 @@ export function setLocale(next) {
 	} catch {
 		// Blocked: this session only.
 	}
-	if (typeof document !== 'undefined') document.documentElement.lang = next;
+	if (typeof document !== 'undefined') {
+		document.documentElement.lang = next;
+		// The install dialog in the same language (#1061).
+		linkManifest(next);
+	}
 }
 
 /**
@@ -153,7 +158,10 @@ export function startLocale() {
 		return;
 	}
 	locale.current = initialLocale({ hinted: null });
-	if (typeof document !== 'undefined') document.documentElement.lang = locale.current;
+	if (typeof document !== 'undefined') {
+		document.documentElement.lang = locale.current;
+		linkManifest(locale.current);
+	}
 }
 
 /**

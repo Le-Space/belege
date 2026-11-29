@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Install dialog with screenshots** (#1061). The web app manifest is built from the catalogues, in German and English (`manifest.webmanifest`, `manifest.en.webmanifest`); the language switch points the page at the one of its language. It carries the description, categories, shortcuts (_Belege hochladen_, _Offene Rückfragen_, _Monat exportieren_) and six screenshots of the sample books per language, narrow for phones and wide for desktops, so Chrome shows its larger install dialog. `id`, `start_url` and `scope` are unchanged: an installed app stays the same app. The service worker never caches the screenshots. `pnpm screens` takes them again; the README shows them.
+
 ## [0.66.0] – 2026-11-29
 
 ## [0.65.1] – 2026-11-28

@@ -10,6 +10,21 @@ Local-first pre-accounting for a small business: bank and crypto transactions ma
 
 **Use it:** [belege.le-space.de](https://belege.le-space.de/) – the latest [release](https://github.com/Le-Space/belege/releases/latest). Still early: keep your statements and receipts somewhere else as well. What changed: [CHANGELOG.md](CHANGELOG.md).
 
+## How it looks
+
+<p>
+  <img src="app/static/screenshots/home-narrow-en.png" width="200" alt="Home: how many payments have a receipt, and what is still open" />
+  <img src="app/static/screenshots/payments-narrow-en.png" width="200" alt="Payments with their receipts, matched automatically" />
+  <img src="app/static/screenshots/crypto-narrow-en.png" width="200" alt="A crypto booking with its day’s rate and where the rate comes from" />
+  <img src="app/static/screenshots/export-narrow-en.png" width="200" alt="The month for the tax adviser: DATEV export with every receipt" />
+</p>
+<p>
+  <img src="app/static/screenshots/payments-wide-en.png" width="410" alt="A payment and the receipt matched to it, with why" />
+  <img src="app/static/screenshots/export-wide-en.png" width="410" alt="The export page of a month" />
+</p>
+
+The app's own sample data (“Look around first”), everything made up. The same pictures, in German and English, are what Chrome shows when it offers to install Belege; `pnpm --filter @belege/app screens` takes them again ([`app/e2e-video/README.md`](app/e2e-video/README.md#install-dialog-screenshots)).
+
 ## What makes it different
 
 - **Local-first.** The app runs entirely in the browser. Every device holds a full copy of the books, each record and each receipt file sealed with keys derived from a passkey (WebAuthn PRF). There is no account and no backend; the app itself is static files served from IPFS.
