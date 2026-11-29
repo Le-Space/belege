@@ -874,6 +874,20 @@ export const COMMANDS = [
 		description: 'Forget a linked bank'
 	},
 	{
+		name: 'enablebanking.sealed',
+		version: 1,
+		scope: 'bridge:bank:link',
+		method: 'GET',
+		path: '/enablebanking/sealed',
+		args: 'none',
+		answer: 'json',
+		via: 'stream',
+		request: none,
+		response: answerWith(['sealed']),
+		description:
+			'A hosted bridge’s sealed Enable Banking file, for the books to keep across a stop (#1059)'
+	},
+	{
 		name: 'chains.list',
 		version: 1,
 		scope: 'bridge:chains:read',

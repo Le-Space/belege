@@ -122,6 +122,9 @@ export { createPortalManager, buildRecipes, isPdf } from './portals/index.js';
  * @param {boolean} [options.publishKeyHash] the hosted bridge (#583, #696): write the SHA-256 of the
  *   node's public key (its protobuf encoding, as the peer id carries it) as hex to
  *   `<config dir>/node/public-key.sha256`, for a TEE quote's report data to bind
+ * @param {boolean} [options.autoStop] the hosted bridge (#1059): write when a device last called a
+ *   command, and whether one runs, to `<config dir>/activity.json` for the VM's auto-stop (activity.js),
+ *   and offer `enablebanking.sealed`, so the books keep what is linked across a stop
  * @param {number} [options.port] overrides the config
  * @param {(line: string) => void} [options.print] the console; gets the pairing code
  * @param {(line: string) => void} [options.log]
@@ -165,6 +168,7 @@ export async function startBridge({
 	publishKeyHash = false,
 	llmEnclaveOnly = false,
 	logPairing = true,
+	autoStop = false,
 	port,
 	print = (line) => console.log(line),
 	log = (line) => console.error(`[bridge] ${line}`)
@@ -407,6 +411,15 @@ export async function startBridge({
 				})
 			: null;
 
+	// The hosted bridge's auto-stop reads when a device last called a command (#1059).
+	const activity = autoStop
+		? (await import('./activity.js')).createActivity({
+				file: join(dirname(configPath), 'activity.json'),
+				log
+			})
+		: null;
+	await activity?.start();
+
 	// The bridge's own libp2p node (#573): unarmed until a device hands the
 	// bridge's own key over by the invitation printed below, armed after.
 	/** @type {import('./node.js').BridgeNode | null} */
@@ -447,6 +460,7 @@ export async function startBridge({
 			commands: bridge.commands,
 			wsPort,
 			announce: config.node.announce,
+			activity,
 			...(nodeTransports ? { transports: nodeTransports } : {}),
 			...(nodeListen ? { listen: nodeListen } : {}),
 			onHandover: async ({ authKey, relays, devices }) => {
@@ -599,6 +613,14 @@ export async function startBridge({
 	const bridge = createBridgeServer({
 		config,
 		settingsExport,
+		bankSessionsSealed: autoStop
+			? async () => {
+					const { readFile } = await import('node:fs/promises');
+					return readFile(join(dirname(configPath), 'enablebanking.sealed'), 'utf8').catch(
+						() => null
+					);
+				}
+			: null,
 		node: nodeHandle,
 		legacyRoutes,
 		lanRelay: lanRelay
@@ -743,6 +765,7 @@ export async function startBridge({
 		async close() {
 			portals.close();
 			await node?.stop().catch(() => {});
+			await activity?.stop().catch(() => {});
 			await lanRelay?.stop().catch(() => {});
 			return bridge.close();
 		}

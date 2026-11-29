@@ -26,6 +26,8 @@ function fullTable() {
 			// A wallet service with one chain, so `/{chain}/wallet` matches.
 			wallets: { has: (/** @type {string} */ c) => c === 'akash' },
 			settingsExport: async () => ({ config: {}, secrets: {} }),
+			// A hosted bridge's sealed bank file (#1059).
+			bankSessionsSealed: async () => null,
 			llmKeyPresent: async () => false,
 			log: () => {}
 		})

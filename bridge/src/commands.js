@@ -260,6 +260,8 @@ export function errorJson(error) {
  * @param {{ status: () => object, disarm: () => Promise<void>, invite?: () => Promise<string | null>, setScopes?: (peerId: unknown, scopes: unknown) => Promise<string[]> } | null} [deps.node] the bridge's libp2p node (node.js, #573)
  * @param {(() => Promise<{ config: object, secrets: Record<string, string> }>) | null} [deps.settingsExport]
  *   what a hosted bridge may take over (#728)
+ * @param {(() => Promise<string | null>) | null} [deps.bankSessionsSealed] the hosted bridge (#1059): its
+ *   sealed Enable Banking file as it is now, for the books to keep across a stop
  * @param {(message: string) => void} deps.log
  * @returns {Command[]}
  */
@@ -298,6 +300,7 @@ export function createCommands({
 	portals = null,
 	node = null,
 	settingsExport = null,
+	bankSessionsSealed = null,
 	log
 }) {
 	const suffixes = config.hibiscus.ibanSuffixes;
@@ -1542,6 +1545,27 @@ export function createCommands({
 				}
 			}
 		},
+		// A hosted bridge keeps what it links only in its memory (#1059): after a
+		// link or an unlink the books take the sealed file back, as it is –
+		// sealed with the `enablebanking` key the books hold, so it opens
+		// nowhere else – and hand it over again at the next unlock. Over the
+		// stream only, with the scope that links.
+		...(bankSessionsSealed
+			? [
+					/** @type {Command} */ ({
+						name: 'enablebanking.sealed',
+						method: 'GET',
+						path: '/enablebanking/sealed',
+						scope: 'bridge:bank:link',
+						streamOnly: true,
+						run: async () => {
+							const sealed = await bankSessionsSealed();
+							if (!sealed) return notSetUpAnswer.enablebanking;
+							return json(200, { sealed });
+						}
+					})
+				]
+			: []),
 		// What a hosted bridge may take over from this one (#728): the accounts
 		// it reads and the integrations' non-secret settings. Over the stream
 		// only, and only for the device that paired this bridge

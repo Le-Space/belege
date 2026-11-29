@@ -106,6 +106,171 @@ function alephSaid(error) {
 }
 
 /**
+ * What the guest must prove before anything goes to it: the measurement this
+ * browser computes from Aleph's published SEV-SNP runtime and the owner's
+ * address – or, in an E2E build, the one the test names, with a check of
+ * that measurement only (the fake agent's reports carry no AMD signature, as
+ * in bridge/test/support/fake-attest-agent.js).
+ *
+ * @param {{ owner: string, vcpus: number, apiHost: string, alephGet: typeof fetch, onProgress: (p: any) => void }} p
+ * @returns {Promise<{ wasm: any, published: any, verify: any }>}
+ */
+async function guestPins({ owner, vcpus, apiHost, alephGet, onProgress }) {
+	const hosted = await import('../integrations/hosted-bridge.js');
+	const wasm = await import('@le-space/attest-wasm/pkg/relay_button_attest.js');
+	await wasm.default();
+	if (import.meta.env.VITE_E2E === 'true') {
+		const pins = globalThis.localStorage?.getItem(hosted.E2E_HOSTED_PINS_KEY);
+		if (pins) {
+			const verify = async (/** @type {any} */ { report, expectedMeasurements }) => {
+				const m = Array.from(report.subarray(0x90, 0xc0), (/** @type {number} */ b) =>
+					b.toString(16).padStart(2, '0')
+				).join('');
+				if (!expectedMeasurements.includes(m)) throw new Error('measurement not pinned');
+				return { verified: true, measurement: m, policy: '0x30000', launchTcb: {} };
+			};
+			return { wasm, published: JSON.parse(pins), verify };
+		}
+	}
+	const { confidentialTrustedExecution } = await import('@le-space/attest-wasm/instance');
+	const published = await confidentialTrustedExecution({
+		wasm,
+		owner,
+		vcpus,
+		apiHost,
+		fetch: alephGet,
+		onProgress
+	}).catch((e) => {
+		throw alephSaid(e);
+	});
+	return { wasm, published, verify: undefined };
+}
+
+/**
+ * The auto-stop the books keep for their hosted bridge (#1059), or null when
+ * it is off.
+ *
+ * @returns {Promise<import('../integrations/hosted-auto-stop.js').AutoStop | null>}
+ */
+export async function hostedAutoStop() {
+	if (!ctx.session?.store) return null;
+	const as = await import('../integrations/hosted-auto-stop.js');
+	return as.autoStopSetting(await getSetting(ctx.session.store.settings, as.AUTO_STOP_SETTING));
+}
+
+/**
+ * The secret `auto_stop` for the VM `hash`: the kept setting and a FORGET of
+ * exactly this VM, signed here with the books' key for `payer` – the key
+ * itself, or Le Space's sub-account whose delegate it is. Aleph checks that
+ * right when the VM sends it. The "off" value when auto-stop is off.
+ *
+ * @param {{ hash: string, payer: string, key: Uint8Array, owner: string }} p
+ */
+async function autoStopSecretFor({ hash, payer, key, owner }) {
+	const as = await import('../integrations/hosted-auto-stop.js');
+	const setting = await hostedAutoStop();
+	if (!setting) return as.autoStopSecret(null);
+	const vm = await import('../integrations/hosted-vm.js');
+	const { alephEndpoints } = await import('../backup/keeper.js');
+	const { alephSign } = await import('../backup/aleph-signer.js');
+	const message = await vm.signedMessage({
+		type: 'FORGET',
+		content: vm.forgetContent(payer, hash, undefined, as.SELF_STOP_REASON),
+		sign: async (/** @type {string} */ payload) => alephSign(key, payload),
+		sender: owner
+	});
+	return as.autoStopSecret(setting, { forget: { api: alephEndpoints().apiHost, message } });
+}
+
+/**
+ * Keep the hosted bridge's auto-stop (#1059) in the sealed settings – only
+ * an owner's device – and hand it to the running VM at once, with a new
+ * FORGET, after attesting it again. `handedOver` says whether it reached
+ * the VM; `error` why not, when it was tried.
+ *
+ * @param {unknown} raw `{ idleMinutes, dailyAt, tz, postponeUntil }`; null or nothing valid: off
+ * @returns {Promise<{ setting: import('../integrations/hosted-auto-stop.js').AutoStop | null, handedOver: boolean, error?: string }>}
+ */
+export async function keepHostedAutoStop(raw) {
+	if (!ctx.session?.store || ctx.app.member)
+		throw new Error(t('messages.hostedSettings.ownerOnly'));
+	const as = await import('../integrations/hosted-auto-stop.js');
+	const setting = as.autoStopSetting(raw);
+	await setSetting(ctx.session.store.settings, as.AUTO_STOP_SETTING, setting ?? { off: true });
+	try {
+		return { setting, handedOver: await handOverHostedAutoStop() };
+	} catch (e) {
+		return { setting, handedOver: false, error: e instanceof Error ? e.message : String(e) };
+	}
+}
+
+/**
+ * Hand the kept auto-stop to the running VM the books unlocked: Aleph's
+ * INSTANCE held against the published image and pins as at the unlock, the
+ * guest attested again through the relay's /attest, and only then the
+ * secret `auto_stop`, signed by the owner's key. False when no VM of these
+ * books runs unlocked.
+ *
+ * @returns {Promise<boolean>}
+ */
+export async function handOverHostedAutoStop() {
+	refuseWhilePaused();
+	const record = await hostedVmRecord();
+	const kept = await hostedBridgeRecord();
+	if (!record || record.stoppedAt || kept?.instance !== record.instance) return false;
+	if (!ctx.session?.online) throw new Error(t('messages.bridge.needsSync'));
+	const hosted = await import('../integrations/hosted-bridge.js');
+	const { alephEndpoints } = await import('../backup/keeper.js');
+	const { alephSign } = await import('../backup/aleph-signer.js');
+	const { key, owner } = await hostedOwner();
+	const { apiHost } = alephEndpoints();
+	const relayUrl = hosted.attestUrlOf(ctx.session.relays ?? []);
+	if (!relayUrl) throw new Error(t('messages.hostedBridge.noRelay'));
+	const alephGet = await alephFetchFor(apiHost, () => {});
+	const hash = record.instance;
+	const { content, crn, vcpus } = await hosted
+		.fetchInstance(hash, { apiHost, fetch: alephGet })
+		.catch((e) => {
+			throw alephSaid(e);
+		});
+	const { wasm, published, verify } = await guestPins({
+		owner,
+		vcpus,
+		apiHost,
+		alephGet,
+		onProgress: () => {}
+	});
+	const image = typeof record.image === 'string' ? record.image : hosted.HOSTED_IMAGE;
+	const payers = [owner, ...(typeof record.payer === 'string' ? [record.payer] : [])];
+	const pins = hosted.releaseCheck({ instance: content, published, image, owner, payers });
+	const secret = await autoStopSecretFor({ hash, payer: content.address, key, owner });
+	const { attestGuest, injectSecrets, websocketTransport } = await import(
+		'@le-space/attest-wasm/ratls'
+	);
+	const url = `${relayUrl}${relayUrl.includes('?') ? '&' : '?'}crn=${crn}&vm=${hash}`;
+	// As unlockInstance attests (AMD's key service through the browser's own fetch), then the secret.
+	const attested = await attestGuest(
+		/** @type {any} */ ({
+			wasm,
+			transport: websocketTransport(url),
+			...pins,
+			...(verify ? { verify } : {})
+		})
+	);
+	try {
+		await injectSecrets({
+			wasm,
+			attested,
+			secrets: { auto_stop: secret },
+			sign: async (/** @type {string} */ payload) => alephSign(key, payload)
+		});
+	} finally {
+		attested.channel.close();
+	}
+	return true;
+}
+
+/**
  * "Gehostete Bridge" (Integrationen → Bridge, #585): attest the bridge's VM
  * from this browser and unlock it, paired in the same step
  * (integrations/hosted-bridge.js). The VM is the books' Aleph key's: the
@@ -189,40 +354,13 @@ export async function unlockHostedBridge({
 		const sub = await leSpaceVmAccount(ownerKey).catch(() => null);
 		if (sub) payers.push(sub);
 	}
-	const wasm = await import('@le-space/attest-wasm/pkg/relay_button_attest.js');
-	await wasm.default();
-	/** @type {any} */
-	let published = null;
-	/** @type {any} */
-	let verify;
-	if (import.meta.env.VITE_E2E === 'true') {
-		// The fake agent's reports carry no AMD signature: the test names the
-		// measurement, and only it is checked (as in bridge/test/support/fake-attest-agent.js).
-		const pins = globalThis.localStorage?.getItem(hosted.E2E_HOSTED_PINS_KEY);
-		if (pins) {
-			published = JSON.parse(pins);
-			verify = async (/** @type {any} */ { report, expectedMeasurements }) => {
-				const m = Array.from(report.subarray(0x90, 0xc0), (/** @type {number} */ b) =>
-					b.toString(16).padStart(2, '0')
-				).join('');
-				if (!expectedMeasurements.includes(m)) throw new Error('measurement not pinned');
-				return { verified: true, measurement: m, policy: '0x30000', launchTcb: {} };
-			};
-		}
-	}
-	if (!published) {
-		const { confidentialTrustedExecution } = await import('@le-space/attest-wasm/instance');
-		published = await confidentialTrustedExecution({
-			wasm,
-			owner,
-			vcpus,
-			apiHost,
-			fetch: alephGet,
-			onProgress
-		}).catch((e) => {
-			throw alephSaid(e);
-		});
-	}
+	const { wasm, published, verify } = await guestPins({
+		owner,
+		vcpus,
+		apiHost,
+		alephGet,
+		onProgress
+	});
 
 	// The bridge's own peer key: the one made for this VM before, or a new one.
 	const kept = await readHostedRecord(settings);
@@ -254,6 +392,18 @@ export async function unlockHostedBridge({
 	// What else it starts with (#728): the accounts and settings kept for a hosted bridge.
 	const { withHostedSettings } = await import('../integrations/hosted-settings.js');
 	const startWith = withHostedSettings(secrets, await ctx.keptHostedSettings());
+	// The auto-stop (#1059): the setting and this VM's FORGET, signed here for its payer. Only on
+	// an owner's device (a member's holds no key to sign with), and only while it fits the
+	// agent's limit; without it the VM runs until it is stopped.
+	if (!ctx.app.member) {
+		const as = await import('../integrations/hosted-auto-stop.js');
+		if ((await hostedAutoStop()) && Object.keys(startWith).length + 1 < as.MAX_GUEST_SECRETS) {
+			const payer = /^0x[0-9a-fA-F]{40}$/.test(String(content?.address ?? ''))
+				? content.address
+				: owner;
+			startWith.auto_stop = await autoStopSecretFor({ hash, payer, key: ownerKey, owner });
+		}
+	}
 
 	signal?.throwIfAborted();
 	const nodesOf = await import('../integrations/hosted-nodes.js');
@@ -1034,7 +1184,14 @@ export async function reconcileHostedVm() {
 		return { state: 'unreachable', record };
 	}
 	if (said.status !== 'forgotten') return { state: 'running', record };
-	const stopped = { ...record, stoppedAt: said.forgottenAt ?? isoNow() };
+	// The VM's own FORGET (#1059): stopped when Aleph received it, by itself.
+	const { selfForgetOf } = await import('../integrations/hosted-auto-stop.js');
+	const own = selfForgetOf(said.forgets ?? [], record.instance);
+	const stopped = {
+		...record,
+		stoppedAt: own?.at ?? said.forgottenAt ?? isoNow(),
+		...(own ? { stoppedItself: true } : {})
+	};
 	// A device that may not write the settings still shows it stopped; the next one records it.
 	if (ctx.session?.store)
 		await setSetting(ctx.session.store.settings, vm.VM_SETTING, stopped).catch(() => {});

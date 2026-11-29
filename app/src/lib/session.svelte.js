@@ -470,6 +470,9 @@ export const hostedSettingsView = async (...args) =>
 /** @type {KeptSettings['keepHostedSettings']} */
 export const keepHostedSettings = async (...args) =>
 	(await keptSettings()).keepHostedSettings(...args);
+/** @type {KeptSettings['keepHostedBankSessions']} */
+export const keepHostedBankSessions = async (...args) =>
+	(await keptSettings()).keepHostedBankSessions(...args);
 /** @type {KeptSettings['forgetHostedSettings']} */
 export const forgetHostedSettings = async (...args) =>
 	(await keptSettings()).forgetHostedSettings(...args);
@@ -508,6 +511,11 @@ export const hostedBridgeRecord = async (...args) =>
 /** @type {HostedAleph['unlockHostedBridge']} */
 export const unlockHostedBridge = async (...args) =>
 	(await hostedAleph()).unlockHostedBridge(...args);
+/** @type {HostedAleph['hostedAutoStop']} */
+export const hostedAutoStop = async (...args) => (await hostedAleph()).hostedAutoStop(...args);
+/** @type {HostedAleph['keepHostedAutoStop']} */
+export const keepHostedAutoStop = async (...args) =>
+	(await hostedAleph()).keepHostedAutoStop(...args);
 /** @type {HostedAleph['hostedVmRecord']} */
 export const hostedVmRecord = async (...args) => (await hostedAleph()).hostedVmRecord(...args);
 /** @type {HostedAleph['hostedOwnImage']} */

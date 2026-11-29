@@ -4,7 +4,9 @@
 # /bridge/status.json): whether the bridge answers, its peer id and public
 # addresses, whether a relay holds a reservation for it, and when each step
 # was first seen. No secrets: the bridge's /health is public, and a peer id
-# names, it does not open.
+# names, it does not open. With an auto-stop (#1059, belege-bridge-auto-stop):
+# its reason and a time – when it is due, or when the VM sent its FORGET –
+# and nothing else; `capabilities.autoStop` says this image can stop itself.
 set -u
 dir=/run/belege-bridge-status
 pub=/run/belege-bridge-public
@@ -16,9 +18,9 @@ while :; do
   health="$(curl -fsS --max-time 5 http://127.0.0.1:8765/health 2>/dev/null || true)"
   cert=false
   [ -n "$(find /run/caddy -name '*.crt' 2>/dev/null | head -1)" ] && cert=true
-  python3 - "$dir" "$cert" "$health" > "$pub/status.json.tmp" <<'PY' && mv "$pub/status.json.tmp" "$pub/status.json"
+  python3 - "$dir" "$cert" "$health" "${BELEGE_AUTO_STOP_DIR:-/run/belege-bridge-auto-stop}/public.json" > "$pub/status.json.tmp" <<'PY' && mv "$pub/status.json.tmp" "$pub/status.json"
 import json, os, sys, time
-d, cert, raw = sys.argv[1], sys.argv[2] == "true", sys.argv[3]
+d, cert, raw, auto_stop_path = sys.argv[1], sys.argv[2] == "true", sys.argv[3], sys.argv[4]
 now = int(time.time())
 try:
     health = json.loads(raw) if raw else None
@@ -38,13 +40,22 @@ for step, done in (("bridge", health is not None), ("node", bool(node.get("peerI
 json.dump(timeline, open(os.path.join(d, "timeline.json.tmp"), "w"))
 os.replace(os.path.join(d, "timeline.json.tmp"), os.path.join(d, "timeline.json"))
 phase = "ready" if health is not None and node.get("peerId") else "starting"
-print(json.dumps({
+status = {
     "v": 1,
     "phase": phase,
     "node": {"peerId": node.get("peerId"), "armed": bool(node.get("armed")), "addrs": public, "relayed": relayed},
     "timeline": timeline,
+    "capabilities": {"autoStop": 1},
     "at": now,
-}))
+}
+# The auto-stop's reason and time, only these, checked again here.
+try:
+    a = json.load(open(auto_stop_path))
+except Exception:
+    a = None
+if isinstance(a, dict) and a.get("reason") in ("idle", "schedule") and isinstance(a.get("at"), int) and not isinstance(a.get("at"), bool):
+    status["autoStop"] = {"reason": a["reason"], "at": a["at"], "stopping": a.get("stopping") is True}
+print(json.dumps(status))
 PY
   chmod 644 "$pub/status.json" 2>/dev/null
   sleep 5

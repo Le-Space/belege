@@ -25,7 +25,12 @@ customer portals.
 | `attest-relay` | relay-button's attest relay on 127.0.0.1:8787, behind Caddy's `/attest`, as on orbitdb-relay |
 | `belege-bridge-status` | the start's phase, the node's peer id and public addresses, and when each step was first seen; no secrets |
 | `belege-bridge-forget-passphrase` | zeroes and removes a disk passphrase handed over a second time |
+| `belege-bridge-auto-stop` | once a minute: is the stop the person chose due (quiet time, daily hour)? Then it sends the FORGET the owner's browser signed for this VM (#1059, [docs/hosted-auto-stop.md](../../docs/hosted-auto-stop.md)) |
 | `belege-bridge-net-hardening` | the interim CVE-2026-98432 filter, as in paperless-anywhere |
+
+`belege-bridge-status` also says `capabilities.autoStop: 1` and, with an auto-stop, its reason
+(`idle`, `schedule`) and a time – when it is due, or when the VM sent its FORGET – nothing else.
+The image has `tzdata`, so a daily hour stays the person's across daylight saving time.
 
 `belege-bridge-check` (run by the try workflow over SSH) fails if anything but Caddy (443), the
 attestation agent (8443) and sshd (22, only with a key a test sent) listens beyond loopback. The
@@ -47,8 +52,11 @@ the bridge's user can read:
 | `bridge_peer_key` (base64 protobuf) | the node's peer key, so the peer id is the one the books know |
 | `enablebanking_sealed` | the sealed Enable Banking file |
 | `https_hostname`, `acme_email` | Caddy's site and the ZeroSSL contact |
+| `auto_stop` (JSON) | moved at once to `/run/belege-bridge-auto-stop/` (root only), the copy in `/tmp/secrets` zeroed: the setting and a FORGET of this VM, signed by the books' key for its payer. Never reaches the bridge's user, never logged |
 
-What the bridge writes while it runs (a handover's key, `bridge.json`) stays in that tmpfs, and
+What the bridge writes while it runs (a handover's key, `bridge.json`, `activity.json`, a bank
+linked here, which the app takes back into the books with `enablebanking.sealed`) stays in that
+tmpfs, and
 Caddy keeps its certificate in `/run/caddy`. Nothing goes onto the rootfs; a restart attests
 again and gets everything again. The disk passphrase never reaches the bridge.
 

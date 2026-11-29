@@ -335,6 +335,13 @@ no books.
   stream, and only to the device that paired this bridge; never over HTTP to a page. The app
   keeps them sealed in the books and hands them only to an attested VM at its start. This
   bridge keeps its own.
+- **A hosted bridge that stops itself (#1059, [docs/hosted-auto-stop.md](../docs/hosted-auto-stop.md)):**
+  started with `--hosted`, the bridge writes when a device last called a command and how many
+  run to `activity.json` beside its config (`src/activity.js`; in the VM its tmpfs, read by the
+  image's `belege-bridge-auto-stop`). Times and counts only, no command name; status reads
+  (`bridge.health`, `backup.status`, `llm.status`, `lanRelay.status`) do not count. No listener,
+  no route. It also offers `enablebanking.sealed`: after a link or an unlink the app takes the
+  sealed Enable Banking file back into the books, as it is, so what was linked survives a stop.
 - **What a device may call (#579):** getting through the gate is not all. Each device holds a set
   of scopes (`src/grants.js`, kept in `~/.config/belege/node/device-grants.json`), and `request`
   refuses a command whose scope the device does not hold (`SCOPE_MISSING`). A device the books
@@ -418,6 +425,7 @@ scope (#579, above); a public command needs none. `test/readme.test.js` keeps th
 | `enablebanking.transactions` | `GET /enablebanking/transactions` | `bridge:bank:read` | yes |
 | `enablebanking.links` | `GET /enablebanking/links` | `bridge:bank:read` | yes |
 | `enablebanking.unlink` | `DELETE /enablebanking/links/<session id>` | `bridge:bank:link` | yes |
+| `enablebanking.sealed` | `GET /enablebanking/sealed` | `bridge:bank:link` | **only** over the stream, and only on a hosted bridge (#1059) |
 | `chains.list` | `GET /chains` | `bridge:chains:read` | yes |
 | `lanRelay.status` | `GET /lan-relay` | `bridge:chains:read` | yes |
 | `chains.bitcoinKey` | `GET /bitcoin/key` | `bridge:chains:read` | yes |

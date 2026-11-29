@@ -60,7 +60,11 @@
 //                          address or a delegate allowed that key.
 //   GET  /api/v0/messages/<item hash>   the INSTANCE with its content and
 //                          status, and `forgotten_by` once forgotten; a
-//                          FORGET with its time and content
+//                          FORGET with its sender, time and content, and
+//                          `reception_time`: when it came (a pre-signed one,
+//                          #1059, carries an older `time`). The right to
+//                          forget is checked when the FORGET comes, against
+//                          the delegations then, not when it was signed.
 //   POST /api/v0/price/estimate   the VM's price, per second
 //   GET  /crns.json        Aleph's node list: the fake node (FAKE_CRN), at this
 //                          server's address, confidential, with room
@@ -200,7 +204,7 @@ export async function startFakeAleph({ accounts: given, messages = {} }) {
 	const aggregates = new Map();
 	/** Other aggregates, by checksummed address, then key. @type {Map<string, Record<string, any>>} */
 	const kept = new Map();
-	/** The FORGET messages taken, by item hash. @type {Map<string, { status: string, errorCode?: number, time?: number, content?: any }>} */
+	/** The FORGET messages taken, by item hash. @type {Map<string, { status: string, errorCode?: number, time?: number, content?: any, sender?: string, receivedAt?: number }>} */
 	const forgets = new Map();
 	/**
 	 * The INSTANCE messages taken, by item hash; `placed` once the node was told.
@@ -626,7 +630,15 @@ export async function startFakeAleph({ accounts: given, messages = {} }) {
 						if (vm) forgetInstance(vm, m.item_hash);
 					}
 				}
-				forgets.set(m.item_hash, { ...verdict, time: m.time, content });
+				// When it came, as Aleph's `reception_time`: a FORGET signed long before (the hosted
+				// bridge's own, #1059) carries its signing time in `time`.
+				forgets.set(m.item_hash, {
+					...verdict,
+					time: m.time,
+					content,
+					sender: m.sender,
+					receivedAt: Date.now() / 1000
+				});
 				return answer(verdict.status);
 			}
 
@@ -899,11 +911,15 @@ export async function startFakeAleph({ accounts: given, messages = {} }) {
 				status: forget.status,
 				item_hash: msg[1],
 				...(forget.errorCode !== undefined ? { error_code: forget.errorCode } : {}),
+				...(forget.receivedAt !== undefined
+					? { reception_time: new Date(forget.receivedAt * 1000).toISOString() }
+					: {}),
 				...(forget.time !== undefined
 					? {
 							message: {
 								type: 'FORGET',
 								item_hash: msg[1],
+								...(forget.sender ? { sender: forget.sender } : {}),
 								time: forget.time,
 								content: forget.content
 							}
@@ -961,6 +977,21 @@ export async function startFakeAleph({ accounts: given, messages = {} }) {
 			]);
 		},
 		/**
+		 * `address` takes back what `delegate` may send for it, as a new `security`
+		 * aggregate without it would.
+		 *
+		 * @param {string} address @param {string} delegate
+		 */
+		revoke(address, delegate) {
+			const key = toChecksumAddress(address);
+			authorizations.set(
+				key,
+				(authorizations.get(key) ?? []).filter(
+					(a) => String(a?.address).toLowerCase() !== delegate.toLowerCase()
+				)
+			);
+		},
+		/**
 		 * Aleph forgets an INSTANCE on a FORGET sent from elsewhere (another
 		 * device of the books), sent at `at` (seconds); its hash is returned.
 		 * Messages about the VM from the books' own record are left as they are.
@@ -977,7 +1008,7 @@ export async function startFakeAleph({ accounts: given, messages = {} }) {
 				aggregates: [],
 				reason: 'made up'
 			};
-			forgets.set(forget, { status: 'processed', time: at, content });
+			forgets.set(forget, { status: 'processed', time: at, content, receivedAt: at });
 			if (vm) forgetInstance(vm, forget);
 			return forget;
 		},

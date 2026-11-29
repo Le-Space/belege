@@ -8,6 +8,7 @@
 
 import { twoN6Host } from '$lib/ucep/net.js';
 import { networkPause } from '$lib/network-pause.js';
+import { autoStopOf, imageKnowsAutoStop } from './hosted-auto-stop.js';
 
 /** After this long without the next step the card says the start is stuck. */
 export const STUCK_AFTER_S = 3 * 60;
@@ -79,24 +80,32 @@ export function hostedStartHint(status, stuckAfter = STUCK_AFTER_S) {
 	return timeline.node && at - timeline.node >= stuckAfter ? 'noRelay' : 'starting';
 }
 
+/** In E2E builds only: where the test serves a VM's status page instead of its 2n6.me name. */
+export const E2E_STATUS_URL_KEY = 'belege.e2e.hostedStatusUrl';
+
 /**
- * Reads the status of the VM with this INSTANCE hash. `null` when the VM
- * does not serve it: not unlocked, its disk not open, an image from before
- * the file existed, or no network.
+ * The VM's status page as JSON, or null when it does not serve it: not
+ * unlocked, its disk not open, an image from before the file existed, or no
+ * network.
  *
  * @param {string} instance the INSTANCE's item hash
  * @param {{ fetch?: typeof fetch, signal?: AbortSignal }} [opts]
- * @returns {Promise<StartStatus | null>}
+ * @returns {Promise<unknown>}
  */
-export async function fetchStartStatus(instance, opts = {}) {
+async function fetchStatusJson(instance, opts = {}) {
 	if (!/^[0-9a-f]{64}$/.test(instance)) return null;
 	// "Alles pausieren": the VM is not asked either.
 	if (networkPause()) return null;
-	// An E2E build's VMs are the tests' own and have no name at 2n6.me: ask nobody.
-	if (import.meta.env.VITE_E2E === 'true' && !opts.fetch) return null;
+	let url = `https://${twoN6Host(instance)}/bridge/status.json`;
+	if (import.meta.env.VITE_E2E === 'true' && !opts.fetch) {
+		// An E2E build's VMs are the tests' own and have no name at 2n6.me: only a test's stand-in.
+		const e2e = globalThis.localStorage?.getItem(E2E_STATUS_URL_KEY);
+		if (!e2e) return null;
+		url = `${e2e}/bridge/status.json`;
+	}
 	const doFetch = opts.fetch ?? fetch;
 	try {
-		const res = await doFetch(`https://${twoN6Host(instance)}/bridge/status.json`, {
+		const res = await doFetch(url, {
 			cache: 'no-store',
 			credentials: 'omit',
 			redirect: 'error',
@@ -106,8 +115,35 @@ export async function fetchStartStatus(instance, opts = {}) {
 		if (!res.ok) return null;
 		const text = await res.text();
 		if (text.length > 16_384) return null;
-		return parseStartStatus(JSON.parse(text));
+		return JSON.parse(text);
 	} catch {
 		return null;
 	}
+}
+
+/**
+ * Reads the status of the VM with this INSTANCE hash. `null` when the VM
+ * does not serve it.
+ *
+ * @param {string} instance the INSTANCE's item hash
+ * @param {{ fetch?: typeof fetch, signal?: AbortSignal }} [opts]
+ * @returns {Promise<StartStatus | null>}
+ */
+export async function fetchStartStatus(instance, opts = {}) {
+	return parseStartStatus(await fetchStatusJson(instance, opts));
+}
+
+/**
+ * What the VM says of its own auto-stop (#1059): whether its image can stop
+ * itself, and the coming stop's reason and time. `null` when the VM does not
+ * serve its status page.
+ *
+ * @param {string} instance
+ * @param {{ fetch?: typeof fetch, signal?: AbortSignal }} [opts]
+ * @returns {Promise<{ knows: boolean, state: import('./hosted-auto-stop.js').AutoStopState | null } | null>}
+ */
+export async function fetchAutoStopStatus(instance, opts = {}) {
+	const raw = await fetchStatusJson(instance, opts);
+	if (!parseStartStatus(raw)) return null;
+	return { knows: imageKnowsAutoStop(raw), state: autoStopOf(raw) };
 }
