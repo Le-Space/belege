@@ -6,16 +6,23 @@
 // runtime and the owner's address – not read from the node.
 //
 //   node attest-live.mjs unlock <instance hash> <node hash> <relay wss url>
-//     env: ALEPH_PRIVATE_KEY (the owner), IMAGE, PASSPHRASE_FILE, SECRETS_FILE (JSON, optional), VCPUS
+//     env: ALEPH_PRIVATE_KEY (the owner), IMAGE, PASSPHRASE_FILE, SECRETS_FILE (JSON, optional), VCPUS,
+//          AUTO_STOP_MINUTES (optional, 15–60)
 //   node attest-live.mjs attest <instance hash> <node hash> <relay wss url>
 //     env: ALEPH_PRIVATE_KEY (only its address is used), IMAGE, VCPUS
+//
+// With AUTO_STOP_MINUTES (#1059, phase 3) the unlock also hands over the
+// secret `auto_stop`, in the same injection as the others: that idle time and
+// a FORGET of exactly this INSTANCE, signed here with ALEPH_PRIVATE_KEY for the
+// INSTANCE's payer, as the app builds it (auto-stop-secret.mjs).
 //
 // IMAGE is the published rootfs STORE: an INSTANCE that boots another one, or
 // pins another measurement, gets nothing (release.mjs, tested in
 // bridge/test/unlock.test.js with a stand-in for the guest's agent).
 //
-// Needs release.mjs, @le-space/attest-wasm and ethers next to it (the
-// workflow copies and installs them into one directory). Prints JSON on stdout:
+// Needs release.mjs, auto-stop-secret.mjs with the app modules it imports
+// (at their paths in the repository), @le-space/attest-wasm, ethers and
+// @le-space/ledger (the workflow copies and installs them into one directory). Prints JSON on stdout:
 // whether the measurement the INSTANCE pins is the one computed here, the
 // measurement the guest reported, and the phase timings in ms. Secrets are
 // never printed.
@@ -27,6 +34,7 @@ import * as wasm from '@le-space/attest-wasm/pkg/relay_button_attest.js';
 import { confidentialTrustedExecution, pinsOf } from '@le-space/attest-wasm/instance';
 import { attestGuest, websocketTransport } from '@le-space/attest-wasm/ratls';
 
+import { tryAutoStopSecret } from './auto-stop-secret.mjs';
 import { releaseCheck, unlockHosted } from './release.mjs';
 
 const API = process.env.ALEPH_API_HOST ?? 'https://api2.aleph.im';
@@ -96,6 +104,21 @@ if (mode === 'unlock') {
 	const secrets = process.env.SECRETS_FILE
 		? JSON.parse(await readFile(process.env.SECRETS_FILE, 'utf8'))
 		: {};
+	/** @type {{ idleMinutes: number, forgetHash: string } | undefined} */
+	let autoStop;
+	if (process.env.AUTO_STOP_MINUTES) {
+		const idleMinutes = Number(process.env.AUTO_STOP_MINUTES);
+		const built = await tryAutoStopSecret({
+			instance: vm,
+			payer: content.address,
+			sender: owner.address,
+			idleMinutes,
+			sign: (payload) => owner.signMessage(payload),
+			apiHost: API
+		});
+		secrets.auto_stop = built.secret;
+		autoStop = { idleMinutes, forgetHash: built.forgetHash };
+	}
 	const result = await unlockHosted({
 		instance: content,
 		published,
@@ -122,6 +145,7 @@ if (mode === 'unlock') {
 			measurement: result.measurement,
 			policy: result.policy,
 			launchTcb: result.launchTcb,
+			...(autoStop ? { autoStop } : {}),
 			timings
 		})
 	);
