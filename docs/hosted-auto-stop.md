@@ -4,7 +4,7 @@ A hosted bridge is an Aleph confidential VM ([bridge/rootfs/README.md](../bridge
 
 With auto-stop the VM ends itself. It follows Paperless anywhere's auto-stop (Le-Space/paperless-anywhere, `docs/auto-stop.md`, #431, #433, #434).
 
-**Status:** phases 1 (image sources) and 2 (app) are built. The image with it is not published yet, and no paid round trip has run. Until that round trip has passed, auto-stop is off by default.
+**Status:** all three phases have passed. The image of v0.67.0 carries it and is the one the app starts. The paid round trip ran on 2026-12-01 (`bridge-try.yml` with 15 idle minutes): the VM sent its own FORGET one second after the stop was due, and Aleph processed it. Auto-stop is still off by default; switching the default on is a separate change.
 
 ## What makes it simple here
 
@@ -106,4 +106,4 @@ The fake Aleph (`@belege/bridge/testing/aleph`) does the same: it checks the sig
 2. **App: built.** The setting, the hand-over at the unlock and at each change, the warning, and recognising the FORGET.
 3. **One paid round trip** on a confidential node, on the maintainer's word: start, idle, the VM's own FORGET, and the next opening sees it. **How it runs:** "Bridge on a confidential node" (`bridge-try.yml`) with a STORE of an image that has auto-stop and `auto_stop_minutes` (15 to 60). The unlock hands over `auto_stop` with those idle minutes and a FORGET of this INSTANCE, pre-signed with the workflow's key (payer and owner there) by `bridge/rootfs/test/auto-stop-secret.mjs` with the app's own `forgetContent`, `signedMessage` and `autoStopSecret`: the same shape and reason as from the browser. After the checks the run sends nothing. `bridge/rootfs/test/wait-self-stop.mjs` reads `/bridge/status.json` and asks Aleph (`instanceStatus`, `selfForgetOf`, as the app at the next opening) until the VM's own FORGET is processed, for at most the idle minutes + 15; it fails at once on an image without `capabilities.autoStop`, after five minutes when the status page never shows the setting, and when another FORGET forgot the VM. The summary gives the FORGET's `reception_time` and the time from the unlock (the try's dial calls no command, so the quiet time counts from the hand-over). The run passes only if the VM forgot itself; the workflow's own FORGET still runs on any failure. Not covered by the run: "the next opening sees it" in the app, which `app/e2e/hosted-auto-stop.spec.js` covers against the fake Aleph.
 
-Auto-stop stays off by default until phase 3 has passed; after that, idle 60 minutes may become the default.
+Phase 3 passed on 2026-12-01. Auto-stop stays off by default until the default is changed in a change of its own; idle 60 minutes may then become the default.

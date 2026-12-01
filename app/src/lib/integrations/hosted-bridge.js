@@ -31,7 +31,7 @@ import { toBase64, toHex } from '@le-space/ledger/bytes';
  * workflow's release (bridge-image.json), encrypted, published on Aleph. A new
  * image is a new release of the app, with this hash changed.
  */
-export const HOSTED_IMAGE = '4e059d791b97d78c769301c7142fbc34e5dcfa9b7765d56f7b02daa1a6cead70';
+export const HOSTED_IMAGE = 'c6bd5ec993b5755056084fc9620183491263b596505174afb8638faaa89accb8';
 
 /** The sealed settings record: which VM, its name, the bridge's own peer key, when it was attested. */
 export { HOSTED_SETTING } from '$lib/bridge-connection/record.js';
