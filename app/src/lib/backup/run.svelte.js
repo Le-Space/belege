@@ -20,7 +20,8 @@ import { backupName, loadBackups, rememberBackup, updateBackup } from './history
 import { chainAfter, chainFromBase, loadChain, saveChain } from './chain.js';
 import { keepAwake } from '$lib/wake-lock.js';
 import { holdAlive } from '$lib/keep-alive.js';
-import { BackupRefusedError, storeAnswer } from './keeper.js';
+import { storeAnswer } from './keeper.js';
+import { refusalOfError } from './core/refusal.js';
 
 /**
  * @typedef {'' | 'packing' | 'asking' | 'uploading' | 'keeping'} BackupStep
@@ -128,8 +129,15 @@ const holdTheTab = (e) => {
 };
 
 /** Aleph refused to keep it – by this browser's key, or by the bridge. @param {unknown} e */
-const alephRefused = (e) =>
-	e instanceof BackupRefusedError || /** @type {any} */ (e)?.code === 'ALEPH_BACKUP_REJECTED';
+const alephRefused = (e) => refusalOfError(e) !== null;
+
+/**
+ * Aleph's refusal by this browser's key (keeper.js `BackupRefusedError`): the
+ * bridge's comes in words already.
+ * @param {unknown} e
+ */
+const refusedByKey = (e) =>
+	/** @type {any} */ (e)?.name === 'BackupRefusedError' ? refusalOfError(e) : null;
 
 /** Aleph's refusal in words. @param {unknown} e */
 export const refused = (e) =>
@@ -148,16 +156,23 @@ export const refused = (e) =>
 						size: sizeText(/** @type {any} */ (e).size),
 						limit: sizeText(/** @type {any} */ (e).limit)
 					})
-				: e instanceof BackupRefusedError
-					? e.kind === 'credits'
-						? t('messages.bridge.alephNotKept', {
-								credits: Number(e.reason.credits).toLocaleString(intlLocale()),
-								required: Number(e.reason.required).toLocaleString(intlLocale())
-							})
-						: t('messages.bridge.alephRejected', { error: String(e.reason.errorCode ?? '') })
+				: refusedByKey(e)
+					? refusedText(/** @type {import('./core/refusal.js').Refusal} */ (refusedByKey(e)))
 					: e instanceof Error
 						? e.message
 						: String(e);
+
+/**
+ * A refusal in words: with the amounts when Aleph named them, else with its code.
+ * @param {import('./core/refusal.js').Refusal} why
+ */
+const refusedText = (why) =>
+	why.credits !== undefined && why.required !== undefined
+		? t('messages.bridge.alephNotKept', {
+				credits: why.credits.toLocaleString(intlLocale()),
+				required: why.required.toLocaleString(intlLocale())
+			})
+		: t('messages.bridge.alephRejected', { error: String(why.alephCode ?? '') });
 
 /**
  * Per database, as the app names them.
@@ -304,8 +319,8 @@ export async function runBackup({ continuing, uploader, askFor, unattended = fal
 				store.settings,
 				recordOf({
 					status: alephRefused(e) ? 'rejected' : 'unknown',
-					...(Number.isInteger(/** @type {any} */ (e)?.reason?.errorCode)
-						? { errorCode: Number(/** @type {any} */ (e).reason.errorCode) }
+					...(refusalOfError(e)?.alephCode !== undefined
+						? { errorCode: refusalOfError(e)?.alephCode }
 						: {}),
 					...(handle?.itemHash ? { itemHash: String(handle.itemHash) } : {})
 				})
