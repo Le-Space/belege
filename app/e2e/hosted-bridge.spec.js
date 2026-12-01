@@ -41,7 +41,7 @@ import { stopBridge } from './bridge.js';
 import { startBridge } from './bridge-process.js';
 
 const CLI = fileURLToPath(new URL('../../bridge/src/cli.js', import.meta.url));
-const IMAGE = '4e059d791b97d78c769301c7142fbc34e5dcfa9b7765d56f7b02daa1a6cead70';
+const IMAGE = 'c6bd5ec993b5755056084fc9620183491263b596505174afb8638faaa89accb8';
 const VM = 'a'.repeat(64);
 const CRN = 'e'.repeat(64);
 const PUBLISHED = '11'.repeat(48);
