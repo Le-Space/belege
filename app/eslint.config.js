@@ -35,5 +35,34 @@ export default [
 		ignores: ['src/lib/i18n/**', '**/*.spec.js'],
 		plugins: { belege },
 		rules: { 'belege/no-german': 'error' }
+	},
+	{
+		// Headless logic (#1074): what a page, an agent or a test can call alike.
+		// Its dependencies – fetch, a signer, a clock, storage – are handed in.
+		files: ['src/lib/**/core/**/*.js'],
+		ignores: ['**/*.spec.js'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: ['svelte', 'svelte/*', '$app/*', '*.svelte', '*.svelte.js'],
+							message: 'core/ is headless: no Svelte, no runes, no SvelteKit.'
+						},
+						{
+							group: ['$lib/session*', '**/session.svelte.js', '$lib/i18n*', '**/i18n/**'],
+							message: 'core/ takes what it needs as arguments and answers with codes, not words.'
+						}
+					]
+				}
+			],
+			'no-restricted-globals': [
+				'error',
+				...['window', 'document', 'localStorage', 'sessionStorage', 'indexedDB', 'navigator'].map(
+					(name) => ({ name, message: 'core/ runs without a browser.' })
+				)
+			]
+		}
 	}
 ];

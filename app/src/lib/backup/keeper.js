@@ -572,11 +572,8 @@ export async function storeStatus({ itemHash, endpoints = alephEndpoints(), fetc
 	return (await storeAnswer({ itemHash, endpoints, ...(f ? { fetch: f } : {}) })).status;
 }
 
-/** Aleph's error code for a STORE whose file it could not fetch ("File not found"). */
-export const FILE_NOT_FOUND = 4;
-
 /**
- * The same, with why Aleph refused it (its error code), when it did.
+ * The same, with why Aleph refused it (its error code, core/refusal.js), when it did.
  *
  * @param {{ itemHash: string, endpoints?: AlephEndpoints, fetch?: typeof fetch }} params
  * @returns {Promise<{ status: string, errorCode?: number }>}

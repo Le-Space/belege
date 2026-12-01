@@ -42,7 +42,6 @@
 		creditsPerDay,
 		createBackupUploader,
 		ensureBackupKey,
-		FILE_NOT_FOUND,
 		findBackups,
 		forgetChain,
 		isAddress,
@@ -52,6 +51,7 @@
 		saveOwner,
 		storeAnswer
 	} from './keeper.js';
+	import { refusalOfRecord } from './core/refusal.js';
 	// The run itself is the app's (run.svelte.js): it goes on when this card is
 	// left, and the header shows it.
 
@@ -818,7 +818,7 @@
 					: ''}"
 			>
 				{#if b.status === 'unknown'}{t('backup.unknownHint')}{/if}
-				{#if b.status === 'rejected' && b.errorCode === FILE_NOT_FOUND}
+				{#if refusalOfRecord(b)?.code === 'file-unavailable'}
 					<!-- Aleph never got the file: a new order for it would be refused again. -->
 					<span class="w-full" data-testid="backup-file-gone">{t('backup.fileGone')}</span>
 				{:else}
