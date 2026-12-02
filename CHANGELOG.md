@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.68.1] – 2026-12-02
+
 ### Changed
 
 - **OrbitDB 4.0.2.** `@orbitdb/core` goes from 4.0.0 to 4.0.2, also for the backups' storage bridge, which brought its own 4.0.0 until now (an override in `pnpm-workspace.yaml` keeps one copy). The passkey session workaround for orbitdb/orbitdb#1258 stays; OrbitDB's own cache no longer needs it from 4.0.2.
