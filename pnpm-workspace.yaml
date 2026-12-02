@@ -17,8 +17,11 @@ onlyBuiltDependencies:
 # entry, which neither Node nor a browser loads, and its peer react-native
 # brought ~290 MiB (react-native, Babel, Metro, Hermes) into the bridge's
 # image, which must stay below Aleph's 1 GiB upload once encrypted.
+# @orbitdb/core: one copy, 4.0.2. @le-space/orbitdb-storage-bridge (backups)
+# asks for ^4.0.0 and would otherwise keep its own 4.0.0 next to the app's.
 overrides:
   '@libp2p/gossipsub': 16.1.0
+  '@orbitdb/core': 4.0.2
   react-native-webrtc: '-'
 # Playwright records its videos as VP8 capped at 1 Mbit/s, too soft for text
 # on a 1080p page (the demo films, app/e2e-video). The patch raises the cap.

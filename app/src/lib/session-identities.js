@@ -90,14 +90,15 @@ export async function createBooksIdentities(ipfs, signer) {
 }
 
 /**
- * OrbitDB 4.0.0 remembers a verified identity under its `signatures.id` and
- * refuses another session of the same passkey (orbitdb/orbitdb#1258): this
+ * OrbitDB up to 4.0.1 remembers a verified identity under its `signatures.id`
+ * and refuses another session of the same passkey (orbitdb/orbitdb#1258): this
  * session's identity cached, every entry an earlier session signed – from a
  * backup, or synced from an own device – is refused as "Key … is not allowed
  * to write to the log". The workaround that lived here (PR #259) is the
  * provider's since 0.11.0 (orbitdb-identity-provider-webauthn-did#90), so
  * that simple-todo and Belege stop carrying copies of it; re-exported so the
- * tests and any caller keep their import.
+ * tests and any caller keep their import. From 4.0.2 OrbitDB keys that cache by
+ * the identity's hash, so the wrapper is redundant there but harmless.
  */
 export { withoutStaleIdentityCache };
 

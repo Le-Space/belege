@@ -85,7 +85,7 @@
 		"@multiformats/multiaddr": "13.0.3",
 		"@noble/curves": "2.4.0",
 		"@noble/hashes": "2.4.0",
-		"@orbitdb/core": "4.0.0",
+		"@orbitdb/core": "4.0.2",
 		"@scure/base": "2.4.0",
 		"@scure/bip39": "1.6.0",
 		"blockstore-core": "^6.0.0",
