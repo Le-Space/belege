@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The last known relays are now sister-tuition-fat-mystery and goat-enjoy-crop-accuse (orbitdb-relay 0.11.2, on two different nodes), for when Aleph does not answer. The relays they replace ran 0.11.1, whose HTTP API was hardened in 0.11.2 (GHSA-jm66-q5wm-qf72); one of them had become unreachable with its node. The bridge test workflow defaults to sister-tuition-fat-mystery.
+
 ## [0.68.1] – 2026-12-02
 
 ### Changed
