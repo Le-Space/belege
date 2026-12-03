@@ -34,7 +34,7 @@ on:
       relay:
         description: An orbitdb-relay with /attest and libp2p WebSockets (host name)
         required: true
-        default: athlete-equal-ritual-rhythm.2n6.me
+        default: sister-tuition-fat-mystery.2n6.me
         type: string
       keep_minutes:
         description: Minutes to keep it running after the checks
