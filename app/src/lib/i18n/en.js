@@ -1550,7 +1550,12 @@ export default {
 					'The credits last less than 30 days: no automatic backup. "Back up now" still works.',
 				refused:
 					'Aleph refused the last increment: no automatic backup until one is kept again. The reason, and "Back up now", under Backup.',
-				error: 'The last automatic backup failed – details under Backup.'
+				unknown:
+					'Aleph does not know the last increment: no automatic backup until one is kept again. "Ask Aleph again" or "Back up now", under Backup.',
+				retrying:
+					'The last automatic backup failed. Belege tries again later, not every five minutes – details and "Back up now" under Backup.',
+				error:
+					'The automatic backup failed and now waits for you: nothing more goes up by itself until a "Back up now" works. Details under Backup.'
 			},
 			title: 'To the backup',
 			packing: 'Backup being packed',

@@ -1584,7 +1584,12 @@ export default {
 					'Die Credits reichen keine 30 Tage mehr: kein automatisches Backup. „Jetzt sichern“ geht weiter.',
 				refused:
 					'Aleph hat den letzten Zuwachs abgelehnt: kein automatisches Backup, bis wieder eines aufbewahrt ist. Gründe und „Jetzt sichern“ im Backup.',
-				error: 'Das letzte automatische Backup ist fehlgeschlagen – Details im Backup.'
+				unknown:
+					'Aleph kennt den letzten Zuwachs nicht: kein automatisches Backup, bis wieder eines aufbewahrt ist. „Aleph erneut beauftragen“ oder „Jetzt sichern“ im Backup.',
+				retrying:
+					'Das letzte automatische Backup ist fehlgeschlagen. Belege versucht es später noch einmal, nicht alle fünf Minuten – Details und „Jetzt sichern“ im Backup.',
+				error:
+					'Das automatische Backup ist fehlgeschlagen und wartet jetzt auf dich: Von selbst geht nichts mehr hoch, bis ein „Jetzt sichern“ gelingt. Details im Backup.'
 			},
 			title: 'Zum Backup',
 			packing: 'Backup wird gepackt',
