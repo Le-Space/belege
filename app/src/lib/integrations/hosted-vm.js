@@ -53,6 +53,20 @@ const REFUSED = ['rejected', 'forgotten'];
 const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
+ * An error of `sendMessage` with what it means for the caller (#1071):
+ * `ALEPH_NOT_TAKEN` and `ALEPH_REFUSED` – Aleph said no, the message will not
+ * be processed; `ALEPH_FAILED` and `ALEPH_TIMEOUT` – it is not known whether
+ * Aleph has it.
+ *
+ * @param {string} message @param {'ALEPH_NOT_TAKEN' | 'ALEPH_REFUSED' | 'ALEPH_FAILED' | 'ALEPH_TIMEOUT'} code
+ */
+function sendError(message, code) {
+	const error = new Error(message);
+	/** @type {any} */ (error).code = code;
+	return error;
+}
+
+/**
  * A node's base URL, if it is one to talk to: https, a name, no path. An
  * E2E build also takes the fake node on 127.0.0.1.
  *
@@ -237,10 +251,15 @@ export async function sendMessage(
 		const response = await send(true);
 		const answer = /** @type {any} */ (await response.json().catch(() => null));
 		if (response.status === 422 || (!response.ok && response.status !== 202)) {
-			throw new Error(`Aleph did not take the ${what}: ${response.status}`);
+			// A 4xx is Aleph's no to this message; a 5xx says nothing about what became of it.
+			const no = response.status >= 400 && response.status < 500;
+			throw sendError(
+				`Aleph did not take the ${what}: ${response.status}`,
+				no ? 'ALEPH_NOT_TAKEN' : 'ALEPH_FAILED'
+			);
 		}
 		if (REFUSED.includes(answer?.message_status)) {
-			throw new Error(`Aleph refused the ${what}: ${answer.message_status}`);
+			throw sendError(`Aleph refused the ${what}: ${answer.message_status}`, 'ALEPH_REFUSED');
 		}
 		if (response.status === 200 && answer?.message_status === 'processed') {
 			return message.item_hash;
@@ -259,11 +278,11 @@ export async function sendMessage(
 		if (body?.status === 'processed') return message.item_hash;
 		if (REFUSED.includes(body?.status)) {
 			const why = body?.error_code === 6 ? ': too few credits' : '';
-			throw new Error(`Aleph refused the ${what}${why}`);
+			throw sendError(`Aleph refused the ${what}${why}`, 'ALEPH_REFUSED');
 		}
 		if (res?.status === 404) await send(false).catch(() => null);
 	}
-	throw new Error(`Aleph did not process the ${what} in time`);
+	throw sendError(`Aleph did not process the ${what} in time`, 'ALEPH_TIMEOUT');
 }
 
 /** A message's `time` as Aleph gives it (seconds, or an ISO date) as an ISO date; null otherwise. @param {unknown} time */

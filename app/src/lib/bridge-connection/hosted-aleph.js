@@ -11,8 +11,10 @@ import {
 	keyGenerationOf,
 	readBridgeRecord,
 	readHostedRecord,
+	readHostedVmRecord,
 	writeBridgeRecord,
-	writeHostedRecord
+	writeHostedRecord,
+	writeHostedVmRecord
 } from './record.js';
 
 /**
@@ -484,9 +486,7 @@ export async function unlockHostedBridge({
  */
 export async function hostedVmRecord() {
 	if (!ctx.session?.store) return null;
-	const { VM_SETTING } = await import('../integrations/hosted-vm.js');
-	const kept = /** @type {any} */ (await getSetting(ctx.session.store.settings, VM_SETTING));
-	return typeof kept?.instance === 'string' ? kept : null;
+	return /** @type {any} */ (await readHostedVmRecord(ctx.session.store.settings));
 }
 
 /**
@@ -859,8 +859,10 @@ async function authorizeLeSpacePayer(key, owner) {
  * confidential VM of the published bridge image, owned by the books' Aleph
  * key and paid by `paidBy` – Le Space from the books' plan (its sub-account,
  * the books' key as delegate) or the books' key itself – then bring it up and
- * unlock and pair it (`continueHostedStart`). The VM is recorded, sealed, as
- * soon as Aleph has it, so a start that is interrupted carries on from there.
+ * unlock and pair it (`continueHostedStart`). The VM is recorded, sealed,
+ * before its INSTANCE is sent (#1071, core/hosted/start.js): a start that is
+ * interrupted – also between the sending and Aleph's answer – leaves a record
+ * the next visit settles and carries on from.
  *
  * @param {{ crn: string, passphrase?: string, paidBy?: 'lespace' | 'books', signal?: AbortSignal, onProgress?: (p: { phase: string, detail: string, attempt?: number, tries?: number }) => void }} p
  */
@@ -951,17 +953,36 @@ export async function startHostedBridge({
 	}
 
 	onProgress({ phase: 'requested', detail: message.item_hash });
-	const instance = await vm.sendMessage(message, { apiHost });
-	await setSetting(ctx.session.store.settings, vm.VM_SETTING, {
-		instance,
-		crn,
-		nodeUrl: node.url,
-		payer,
-		paidBy,
-		startedAt: isoNow(),
-		creditsPerHour: perHour,
-		...(own ? { image: own.store, plainSha256: own.plainSha256 } : {})
-	});
+	const starting = await import('./core/hosted/start.js');
+	const settings = ctx.session.store.settings;
+	await starting
+		.requestVm(
+			{
+				record: starting.requestedRecord({
+					instance: message.item_hash,
+					crn,
+					nodeUrl: node.url,
+					payer,
+					paidBy,
+					creditsPerHour: perHour,
+					image: own?.store,
+					plainSha256: own?.plainSha256,
+					now: Date.now()
+				}),
+				previous: running
+			},
+			{
+				send: () => vm.sendMessage(message, { apiHost }),
+				write: (record) => writeHostedVmRecord(settings, record),
+				now: Date.now
+			}
+		)
+		.catch((e) => {
+			if (!starting.isRefusal(e)) throw e;
+			const error = new Error(t('messages.hostedBridge.startRefused'));
+			/** @type {any} */ (error).detail = e instanceof Error ? e.message : String(e);
+			throw error;
+		});
 	return continueHostedStart({ passphrase, signal, onProgress });
 }
 
@@ -987,7 +1008,7 @@ export async function continueHostedStart({
 	const { pause, reasonOf, unlockVerdict } = await import('../integrations/hosted-unlock.js');
 	const { alephEndpoints } = await import('../backup/keeper.js');
 	const { alephSign } = await import('../backup/aleph-signer.js');
-	const record = await hostedVmRecord();
+	let record = await hostedVmRecord();
 	if (!record || record.stoppedAt || !ctx.session?.store)
 		throw new Error(t('messages.hostedBridge.noVm'));
 	// A VM of the books' own image opens with the derived passphrase; the shared one with the typed one.
@@ -1013,6 +1034,21 @@ export async function continueHostedStart({
 	const { tries = 60, delayMs = 10_000 } = { ...e2ePatience, ...patience };
 	/** A node retries a failed start a few times; after three it is not going to work there. */
 	const gaveUp = (/** @type {any} */ p) => Boolean(p?.failed && p.failed.attempts >= 3);
+
+	// A start whose INSTANCE went out but was never confirmed here (#1071): Aleph says what became of it.
+	const { isRequested } = await import('./core/hosted/start.js');
+	for (let i = 0; isRequested(record); i++) {
+		onProgress({ phase: 'requested', detail: record.instance });
+		const settled = await settleRequestedVm(record).catch(() => null);
+		if (settled?.state === 'not-started' || settled?.state === 'forgotten')
+			throw new Error(t('messages.hostedBridge.startRefused'));
+		if (settled?.state === 'running') record = settled.record;
+		else if (i + 1 >= tries) throw new Error(t('messages.hostedBridge.notConfirmed'));
+		else {
+			await pause(delayMs, signal);
+			refuseWhilePaused();
+		}
+	}
 
 	onProgress({ phase: 'network', detail: record.instance });
 	let placed = await vm.onNode(nodeUrl, record.instance);
@@ -1067,7 +1103,7 @@ export async function continueHostedStart({
 				signal,
 				onProgress
 			});
-			await setSetting(settings, vm.VM_SETTING, {
+			await writeHostedVmRecord(settings, {
 				...record,
 				unlockedAt: isoNow()
 			});
@@ -1080,6 +1116,29 @@ export async function continueHostedStart({
 		}
 	}
 	throw last;
+}
+
+/**
+ * A requested record held against Aleph (#1071, core/hosted/start.js) and
+ * kept as what it became. A device that may not write the settings still
+ * gets the answer; the next one records it. Throws when Aleph does not answer.
+ *
+ * @param {any} record a requested one
+ * @param {import('../integrations/hosted-vm.js').InstanceStatus} [said] Aleph's answer, when the caller has it
+ */
+async function settleRequestedVm(record, said) {
+	const vm = await import('../integrations/hosted-vm.js');
+	const { alephEndpoints } = await import('../backup/keeper.js');
+	const { settleRequestedWith } = await import('./core/hosted/start.js');
+	const settings = ctx.session?.store?.settings;
+	return settleRequestedWith(record, {
+		status: async () =>
+			said ?? vm.instanceStatus(record.instance, { apiHost: alephEndpoints().apiHost }),
+		write: async (next) => {
+			if (settings) await writeHostedVmRecord(settings, next).catch(() => {});
+		},
+		now: Date.now
+	});
 }
 
 /**
@@ -1138,7 +1197,7 @@ async function unpairHosted(instance) {
  * question whether it is forgotten already, and the FORGET. `already` says
  * that Aleph had forgotten it before (#1036); `stoppedAt` is then that time.
  *
- * @returns {Promise<{ stoppedAt: string, already: boolean }>}
+ * @returns {Promise<{ stoppedAt: string, already: boolean, notStarted?: boolean }>}
  */
 export async function stopHostedBridge() {
 	const vm = await import('../integrations/hosted-vm.js');
@@ -1146,12 +1205,32 @@ export async function stopHostedBridge() {
 	if (!record || record.stoppedAt || !ctx.session?.store)
 		throw new Error(t('messages.hostedBridge.noVm'));
 	const settings = ctx.session.store.settings;
+	// A start Aleph never confirmed (#1071): when Aleph does not know it or refused it, there is
+	// nothing to forget – the request is discarded. Aleph not answering is said, not guessed.
+	const starting = await import('./core/hosted/start.js');
+	if (starting.isRequested(record)) {
+		const { alephEndpoints } = await import('../backup/keeper.js');
+		const said = await vm.instanceStatus(record.instance, { apiHost: alephEndpoints().apiHost });
+		if (['unknown', 'rejected', 'removing', 'removed'].includes(said.status)) {
+			const discarded = starting.notStartedRecord(
+				record,
+				said.status === 'unknown' ? 'discarded' : 'refused',
+				Date.now()
+			);
+			await writeHostedVmRecord(settings, discarded);
+			return {
+				stoppedAt: /** @type {string} */ (discarded.stoppedAt),
+				already: false,
+				notStarted: true
+			};
+		}
+	}
 	const done = await forgetOnce({
 		hash: record.instance,
 		payerOf: async () =>
 			typeof record.payer === 'string' ? record.payer : (await hostedOwner()).owner
 	});
-	await setSetting(settings, vm.VM_SETTING, { ...record, stoppedAt: done.stoppedAt });
+	await writeHostedVmRecord(settings, { ...record, stoppedAt: done.stoppedAt });
 	await unpairHosted(record.instance);
 	return done;
 }
@@ -1166,7 +1245,12 @@ export async function stopHostedBridge() {
  * paused), `running` (Aleph holds it), `forgotten` (just recorded as stopped),
  * `unreachable` (Aleph did not answer); `record` is the record as it is now.
  *
- * @returns {Promise<{ state: 'none' | 'stopped' | 'unasked' | 'running' | 'forgotten' | 'unreachable', record: any }>}
+ * A start whose INSTANCE went out without Aleph's answer reaching the books
+ * (#1071) is settled here too: `running` once Aleph processed it (recorded as
+ * started), `not-started` when Aleph refused it or never got it (recorded
+ * so), `requested` while that is open.
+ *
+ * @returns {Promise<{ state: 'none' | 'stopped' | 'unasked' | 'running' | 'forgotten' | 'unreachable' | 'requested' | 'not-started', record: any }>}
  */
 export async function reconcileHostedVm() {
 	const record = await hostedVmRecord();
@@ -1183,6 +1267,11 @@ export async function reconcileHostedVm() {
 	} catch {
 		return { state: 'unreachable', record };
 	}
+	const starting = await import('./core/hosted/start.js');
+	if (starting.isRequested(record)) {
+		const settled = await settleRequestedVm(record, said);
+		if (settled.state !== 'forgotten') return { state: settled.state, record: settled.record };
+	}
 	if (said.status !== 'forgotten') return { state: 'running', record };
 	// The VM's own FORGET (#1059): stopped when Aleph received it, by itself.
 	const { selfForgetOf } = await import('../integrations/hosted-auto-stop.js');
@@ -1194,7 +1283,7 @@ export async function reconcileHostedVm() {
 	};
 	// A device that may not write the settings still shows it stopped; the next one records it.
 	if (ctx.session?.store)
-		await setSetting(ctx.session.store.settings, vm.VM_SETTING, stopped).catch(() => {});
+		await writeHostedVmRecord(ctx.session.store.settings, stopped).catch(() => {});
 	await unpairHosted(record.instance);
 	return { state: 'forgotten', record: stopped };
 }

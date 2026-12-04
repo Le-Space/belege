@@ -1190,3 +1190,83 @@ test('a VM the books record as running but Aleph has forgotten: the card shows i
 	expect(kept?.stoppedAt).toBe(new Date((started + 86_400) * 1000).toISOString());
 	await mac.context.close();
 });
+
+test('a start whose answer never reached the books: the card shows the request, settles it against Aleph, and discards one Aleph does not know (#1071)', async ({
+	browser
+}) => {
+	test.setTimeout(120_000);
+	const mac = await device(browser);
+	await mac.page.addInitScript(
+		(url) => localStorage.setItem('belege.e2e.alephUrl', url),
+		aleph.url
+	);
+	await mac.page.goto('/');
+	await acceptConsent(mac.page);
+	await mac.page.getByTestId('passkey-label').fill('E2E Start unterbrochen');
+	await mac.page.getByRole('button', { name: 'Passkey anlegen' }).click();
+	await expect(mac.page.getByTestId('own-did')).toBeVisible();
+	await openIntegration(mac.page, 'geraete');
+	await expect(mac.page.getByTestId('devices-reachable')).toContainText(
+		'über den Relay erreichbar',
+		{ timeout: 30_000 }
+	);
+	const owner = await mac.page.evaluate(() =>
+		/** @type {any} */ (window).__belegeE2E.alephAddress()
+	);
+	/** The record as the start leaves it before the INSTANCE goes out: requested, not started. */
+	const requestedRecord = (/** @type {string} */ instance) => ({
+		instance,
+		crn: FAKE_CRN,
+		nodeUrl: aleph.url,
+		payer: owner,
+		paidBy: 'books',
+		requestedAt: new Date(Date.now() - 60_000).toISOString(),
+		creditsPerHour: 100
+	});
+	const record = () =>
+		mac.page.evaluate(() => /** @type {any} */ (window).__belegeE2E.hostedVmRecord());
+
+	// The tab closed after the INSTANCE went out; Aleph processed it a moment later.
+	const processed = 'd'.repeat(64);
+	aleph.holdInstance(processed, { address: owner });
+	await mac.page.evaluate((r) => /** @type {any} */ (window).__belegeE2E.setHostedRecords(r), {
+		vm: requestedRecord(processed)
+	});
+	await openIntegration(mac.page, 'bridge');
+	const card = mac.page.getByTestId('hosted-bridge');
+	// The books know the VM: it runs, is counted, and can be stopped.
+	await expect(card.getByTestId('hosted-bridge-vm')).toContainText('VM läuft seit', {
+		timeout: 30_000
+	});
+	await expect(card.getByTestId('hosted-bridge-vm-hash')).toHaveText(processed);
+	await expect(card.getByTestId('hosted-bridge-usage')).toBeVisible();
+	await expect(card.getByTestId('hosted-bridge-stop')).toBeVisible();
+	expect((await record())?.startedAt).toBeTruthy();
+	await card.getByTestId('hosted-bridge-stop').click();
+	await expect(card.getByTestId('hosted-bridge-vm')).toContainText('Gestoppt', {
+		timeout: 30_000
+	});
+	expect(aleph.instances.get(processed)?.status).toBe('forgotten');
+
+	// Another start never reached Aleph: the request shows as that, not as a running VM.
+	const lost = '9'.repeat(64);
+	await mac.page.evaluate((r) => /** @type {any} */ (window).__belegeE2E.setHostedRecords(r), {
+		vm: requestedRecord(lost)
+	});
+	await openIntegration(mac.page, 'geraete');
+	await openIntegration(mac.page, 'bridge');
+	await expect(card.getByTestId('hosted-bridge-badge')).toHaveAttribute('data-state', 'requested');
+	await expect(card.getByTestId('hosted-bridge-vm')).toContainText('noch nicht bestätigt');
+	await expect(card.getByTestId('hosted-bridge-usage')).toHaveCount(0);
+	// "Stoppen" discards it: Aleph does not know it, so no FORGET goes out.
+	await card.getByTestId('hosted-bridge-stop').click();
+	await expect(card.getByTestId('hosted-bridge-notice')).toContainText('verworfen', {
+		timeout: 30_000
+	});
+	await expect(card.getByTestId('hosted-bridge-not-started')).toBeVisible();
+	expect(aleph.instances.has(lost)).toBe(false);
+	expect((await record())?.notStarted).toBe('discarded');
+	// A new start is offered again.
+	await expect(card.getByTestId('hosted-bridge-start')).toBeVisible();
+	await mac.context.close();
+});
