@@ -28,6 +28,8 @@ export const KEEP = 50;
  *   `rejected`, or `unknown` when Aleph does not know the STORE (keeper.js `storeStatus`)
  * @property {string} [itemHash] the STORE message
  * @property {number} [errorCode] Aleph's, for a refused STORE (4: it could not fetch the file)
+ * @property {import('./core/refusal.js').KeptRefusal} [refusal] why Aleph refused it, as data
+ *   (#1067): a code, Aleph's own code, the amounts for too few credits, its words
  * @property {string} [address] the Aleph account that pays
  * @property {string} [sender] who signed the STORE: this browser's key, or the bridge's
  * @property {string} [by] made by a member (#613): their write identity; absent: by the owner
@@ -95,8 +97,16 @@ export function ingestUrlOf(url) {
 	return null;
 }
 
+/** @param {BackupRecord} b @param {Partial<BackupRecord>} patch @returns {BackupRecord} */
+const patched = (b, patch) =>
+	/** @type {BackupRecord} */ (
+		Object.fromEntries(Object.entries({ ...b, ...patch }).filter(([, v]) => v !== undefined))
+	);
+
 /**
- * Change one backup in the list, found by when it was made and its CID.
+ * Change one backup in the list, found by when it was made and its CID. A
+ * field the patch names as `undefined` leaves the row: a reason Aleph no
+ * longer gives must not stay.
  *
  * @param {import('../store/repository.js').Collection} settings
  * @param {Pick<BackupRecord, 'at' | 'cid'>} which
@@ -104,7 +114,7 @@ export function ingestUrlOf(url) {
  */
 export async function updateBackup(settings, which, patch) {
 	const list = (await loadBackups(settings)).map((b) =>
-		b.at === which.at && b.cid === which.cid ? { ...b, ...patch } : b
+		b.at === which.at && b.cid === which.cid ? patched(b, patch) : b
 	);
 	await setSetting(settings, BACKUPS_KEY, list);
 	return list;

@@ -240,7 +240,9 @@ describe('keeping it on Aleph with this browser’s key', () => {
 		}).catch((error) => error);
 		expect(refused).toBeInstanceOf(BackupRefusedError);
 		expect(refused.kind).toBe('credits');
-		expect(refused.reason).toEqual({ credits: 0, required: 54 });
+		expect(refused.reason).toEqual({ errorCode: 6, credits: 0, required: 54 });
+		// The refused STORE is named: the history's row can ask Aleph about it again.
+		expect(refused.itemHash).toMatch(/^[0-9a-f]{64}$/);
 	});
 
 	it('reads the grant on BELEGE-BACKUP, not one on another channel, and the credits', async () => {

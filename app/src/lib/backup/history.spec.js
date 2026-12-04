@@ -2,7 +2,7 @@
 // continues whole, the other chains' rows capped. Made-up CIDs.
 import { describe, expect, it } from 'vitest';
 
-import { KEEP, withBackup } from './history.js';
+import { BACKUPS_KEY, KEEP, loadBackups, updateBackup, withBackup } from './history.js';
 
 /** @param {Partial<import('./history.js').BackupRecord>} b */
 const row = (b) =>
@@ -61,5 +61,37 @@ describe('the history keeps the current chain whole', () => {
 		list = withBackup(list, row({ cid: 'QmB' }));
 		expect(list).toHaveLength(KEEP + 1);
 		expect(list[0].cid).toBe('QmB');
+	});
+});
+
+describe('changing a row', () => {
+	it('a field the patch names as undefined leaves the row (#1069)', async () => {
+		/** @type {any[]} */
+		const rows = [
+			{
+				key: BACKUPS_KEY,
+				value: [
+					row({ status: 'rejected', errorCode: 5, refusal: { code: 'credits', alephCode: 5 } }),
+					row({ cid: 'QmOther', status: 'rejected', errorCode: 4 })
+				]
+			}
+		];
+		const settings = /** @type {any} */ ({
+			list: async (/** @type {any} */ { where = () => true } = {}) => rows.filter(where),
+			put: async (/** @type {any} */ r) => {
+				rows[0] = r;
+				return r;
+			}
+		});
+		const list = await updateBackup(settings, row({}), {
+			status: 'processed',
+			errorCode: undefined,
+			refusal: undefined
+		});
+		expect(list[0]).toEqual(row({ status: 'processed' }));
+		expect('errorCode' in list[0]).toBe(false);
+		// The other row is as it was.
+		expect(list[1]).toMatchObject({ cid: 'QmOther', errorCode: 4 });
+		expect(await loadBackups(settings)).toEqual(list);
 	});
 });

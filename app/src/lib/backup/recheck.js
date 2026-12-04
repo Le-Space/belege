@@ -7,6 +7,7 @@
 
 import { storeAnswer } from './keeper.js';
 import { loadBackups, updateBackup } from './history.js';
+import { settlePatch } from './core/settle.js';
 
 /** When to ask, in ms after the run ended: 15 s, 45 s, 2 min, 5 min – then stop. */
 export const RECHECK_AFTER_MS = [15_000, 45_000, 120_000, 300_000];
@@ -79,12 +80,9 @@ export async function settlePending(settings, endpoints, answer = storeAnswer) {
 	let backups = await loadBackups(settings);
 	for (const b of backups.filter((r) => r.status === 'pending' && r.itemHash)) {
 		const now = await answer({ itemHash: String(b.itemHash), endpoints }).catch(() => null);
-		if (now && now.status !== b.status) {
-			backups = await updateBackup(settings, b, {
-				status: now.status,
-				...(now.errorCode !== undefined ? { errorCode: now.errorCode } : {})
-			});
-		}
+		// With why, when Aleph refused it (core/settle.js).
+		const patch = settlePatch(b, now);
+		if (patch) backups = await updateBackup(settings, b, patch);
 	}
 	return backups;
 }

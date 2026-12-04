@@ -7,11 +7,16 @@ import {
 	CHAIN_SETTING,
 	chainAfter,
 	chainFilesKey,
+	dropResume,
 	loadChain,
+	loadResumes,
 	reconcileChain,
 	refusedIncrement,
-	saveChain
+	resumeChain,
+	saveChain,
+	saveResume
 } from './chain.js';
+import { resumeOf } from './core/rekeep.js';
 import { BACKUPS_KEY } from './history.js';
 import { getSetting, setSetting } from '../store/settings.js';
 
@@ -396,5 +401,139 @@ describe('the chain keeps its receipt files out of its own record (#558)', () =>
 		});
 		expect(await getSetting(settings, chainFilesKey(BASE, 0))).toBeNull();
 		expect((await loadChain(settings))?.files).toEqual(['QmOnly']);
+	});
+});
+
+describe('a backup kept again moves the chain as its run would have (#1069)', () => {
+	const BASE = 'QmBase';
+	const base = () => ({
+		base: BASE,
+		sequence: 0,
+		previous: null,
+		heads: { db: ['h0'] },
+		files: ['f1'],
+		kept: { sequence: 0, previous: null, heads: { db: ['h0'] }, files: 1 },
+		pending: []
+	});
+	const full = row({ at: '2026-11-01T10:00:00Z', cid: BASE });
+	/** @param {string} cid @param {string} status @param {string} at */
+	const one = (cid, status, at = '2026-11-02T10:00:00Z') =>
+		row({ at, cid, kind: 'increment', base: BASE, sequence: 1, status });
+	/** Increment 1, refused during its run: the chain did not move, the note says where it would stand. */
+	const refusedRun = async () => {
+		const { collection: settings, writes } = settingsCollection();
+		await saveChain(settings, base());
+		await setSetting(settings, BACKUPS_KEY, [one('QmInc1', 'rejected'), full]);
+		await saveResume(
+			settings,
+			resumeOf({
+				cid: 'QmInc1',
+				continuing: base(),
+				heads: { db: ['h1'] },
+				files: ['f2']
+			})
+		);
+		return { settings, writes };
+	};
+
+	it('an increment Aleph takes after all: the chain stands at it, with its heads and files', async () => {
+		const { settings } = await refusedRun();
+		// As the card does it: the row first, then the chain.
+		await setSetting(settings, BACKUPS_KEY, [one('QmInc1', 'processed'), full]);
+		const moved = await resumeChain(settings, 'QmInc1', 'processed');
+		expect(moved).toMatchObject({
+			base: BASE,
+			sequence: 1,
+			previous: 'QmInc1',
+			heads: { db: ['h1'] },
+			files: ['f1', 'f2'],
+			pending: []
+		});
+		expect(moved?.kept).toMatchObject({ sequence: 1, previous: 'QmInc1' });
+		// Kept: read again, it is the same chain – the next increment is number 2.
+		expect(await loadChain(settings)).toMatchObject({ sequence: 1, previous: 'QmInc1' });
+		expect(await getSetting(settings, chainFilesKey(BASE, 1))).toEqual(['f2']);
+		// The note is used up.
+		expect(await loadResumes(settings)).toEqual({});
+		expect(await resumeChain(settings, 'QmInc1', 'processed')).toBeNull();
+	});
+
+	it('still pending at Aleph: the chain moves, and waits for its word as after a run', async () => {
+		const { settings } = await refusedRun();
+		await setSetting(settings, BACKUPS_KEY, [one('QmInc1', 'pending'), full]);
+		const moved = await resumeChain(settings, 'QmInc1', 'pending');
+		expect(moved?.sequence).toBe(1);
+		expect(moved?.kept?.sequence).toBe(0);
+		expect(moved?.pending).toHaveLength(1);
+	});
+
+	it('refused again: nothing moves, and the note stays for the next try', async () => {
+		const { settings } = await refusedRun();
+		expect(await resumeChain(settings, 'QmInc1', 'rejected')).toBeNull();
+		expect(await resumeChain(settings, 'QmInc1', 'unknown')).toBeNull();
+		expect((await loadChain(settings))?.sequence).toBe(0);
+		expect(Object.keys(await loadResumes(settings))).toEqual(['QmInc1']);
+	});
+
+	it('the chain has gone on meanwhile: the old attempt does not move it', async () => {
+		const { settings } = await refusedRun();
+		// "Jetzt sichern" shipped everything since again, as increment 1, and Aleph kept it.
+		await saveChain(
+			settings,
+			await chainAfter(base(), { heads: { db: ['h1b'] }, files: ['f2', 'f3'] }, 'QmInc1b')
+		);
+		await setSetting(settings, BACKUPS_KEY, [
+			one('QmInc1b', 'processed', '2026-11-03T10:00:00Z'),
+			one('QmInc1', 'processed'),
+			full
+		]);
+		expect(await resumeChain(settings, 'QmInc1', 'processed')).toBeNull();
+		expect(await loadChain(settings)).toMatchObject({ sequence: 1, previous: 'QmInc1b' });
+	});
+
+	it('a backup without a note moves nothing', async () => {
+		const { collection: settings } = settingsCollection();
+		await saveChain(settings, base());
+		await setSetting(settings, BACKUPS_KEY, [one('QmInc1', 'processed'), full]);
+		expect(await resumeChain(settings, 'QmInc1', 'processed')).toBeNull();
+		expect((await loadChain(settings))?.sequence).toBe(0);
+	});
+
+	it('a full backup Aleph takes after all starts the chain it was to start', async () => {
+		const { collection: settings } = settingsCollection();
+		await saveChain(settings, base());
+		await setSetting(settings, BACKUPS_KEY, [
+			row({ at: '2026-11-05T10:00:00Z', cid: 'QmFull2', status: 'processed' }),
+			full
+		]);
+		await saveResume(
+			settings,
+			resumeOf({
+				cid: 'QmFull2',
+				continuing: null,
+				replaces: BASE,
+				heads: { db: ['h5'] },
+				files: ['f1', 'f2']
+			})
+		);
+		const started = await resumeChain(settings, 'QmFull2', 'processed');
+		expect(started).toMatchObject({ base: 'QmFull2', sequence: 0, heads: { db: ['h5'] } });
+		expect(await loadChain(settings)).toMatchObject({ base: 'QmFull2', files: ['f1', 'f2'] });
+		expect(await loadResumes(settings)).toEqual({});
+	});
+
+	it('a new chain takes the notes of the one before it away', async () => {
+		const { settings } = await refusedRun();
+		await saveChain(settings, { ...base(), base: 'QmFull3' });
+		expect(await loadResumes(settings)).toEqual({});
+	});
+
+	it('dropping a note writes only when there is one', async () => {
+		const { settings, writes } = await refusedRun();
+		await dropResume(settings, 'QmInc1');
+		const after = writes.length;
+		await dropResume(settings, 'QmInc1');
+		await dropResume(settings, 'QmNever');
+		expect(writes.length).toBe(after);
 	});
 });

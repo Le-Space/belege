@@ -134,6 +134,24 @@ describe('settlePending', () => {
 		]);
 		expect(await loadBackups(settings)).toEqual(now);
 		expect(anyPending(now)).toBe(false);
+		// Why Aleph refused it is kept with it (#1067).
+		expect(now[0].refusal).toEqual({ code: 'credits', alephCode: 6 });
+		expect('refusal' in now[1]).toBe(false);
+	});
+
+	it('keeps the amounts Aleph names for too few credits', async () => {
+		const settings = memorySettings();
+		await settings.put({ key: BACKUPS_KEY, value: [row({})] });
+		const now = await settlePending(settings, /** @type {any} */ ({}), async () => ({
+			status: 'rejected',
+			errorCode: 6,
+			details: { errors: [{ account_credits: '3', required_credits: '53.9' }] }
+		}));
+		expect(now[0]).toMatchObject({
+			status: 'rejected',
+			errorCode: 6,
+			refusal: { code: 'credits', alephCode: 6, credits: 3, required: 54 }
+		});
 	});
 
 	it('an unanswered question leaves it pending', async () => {

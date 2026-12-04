@@ -17,11 +17,13 @@ import {
 	publishMemberVault
 } from '$lib/session.svelte.js';
 import { backupName, loadBackups, rememberBackup, updateBackup } from './history.js';
-import { chainAfter, chainFromBase, loadChain, saveChain } from './chain.js';
+import { chainAfter, chainFromBase, loadChain, saveChain, saveResume } from './chain.js';
 import { keepAwake } from '$lib/wake-lock.js';
 import { holdAlive } from '$lib/keep-alive.js';
 import { storeAnswer } from './keeper.js';
-import { refusalOfError } from './core/refusal.js';
+import { keptRefusal, refusalOfError, storeOfError } from './core/refusal.js';
+import { settlePatch } from './core/settle.js';
+import { resumeOf } from './core/rekeep.js';
 
 /**
  * @typedef {'' | 'packing' | 'asking' | 'uploading' | 'keeping'} BackupStep
@@ -257,32 +259,21 @@ export async function runBackup({ continuing, uploader, askFor, unattended = fal
 		backupRun.step = 'uploading';
 		backupRun.total = built.sealed.length;
 		backupRun.uploadStarted = Date.now();
-		// The storage bridge's Aleph backend: the IPFS host, else an API node;
-		// with this browser's key granted, kept in the same call (keeper.js).
-		const handle = await uploader.backend.putBlob(built.sealed, {
-			name: backupName(at, continuing ? continuing.sequence + 1 : 0),
-			contentType: 'application/octet-stream',
-			...(continuing ? { ref: continuing.base } : {}),
-			onProgress: (/** @type {number} */ sent, /** @type {number} */ total) => {
-				backupRun.measured = true;
-				backupRun.sent = sent;
-				if (total) backupRun.total = total;
-			}
-		});
-		backupRun.step = 'keeping';
 		/**
 		 * The history's row: what was built and uploaded, and what keeps it.
-		 * @param {{ status: string, itemHash?: string, errorCode?: number, address?: string, sender?: string }} kept
+		 * @param {string} cid the file's, as Aleph answered it
+		 * @param {{ status: string, itemHash?: string, errorCode?: number, refusal?: import('./core/refusal.js').KeptRefusal, address?: string, sender?: string }} kept
 		 * @returns {import('./history.js').BackupRecord}
 		 */
-		const recordOf = (kept) => ({
+		const recordOf = (cid, kept) => ({
 			at: at.toISOString(),
 			provider: 'aleph',
-			cid: handle.id,
+			cid,
 			size: built.sealed.length,
 			status: kept.status,
 			...(kept.itemHash ? { itemHash: kept.itemHash } : {}),
 			...(kept.errorCode !== undefined ? { errorCode: kept.errorCode } : {}),
+			...(kept.refusal ? { refusal: kept.refusal } : {}),
 			...(kept.address ? { address: kept.address } : {}),
 			...(kept.sender ? { sender: kept.sender } : {}),
 			// Made by a member (#613): their write identity names them in the history.
@@ -307,6 +298,66 @@ export async function runBackup({ continuing, uploader, askFor, unattended = fal
 						missing: built.manifest.missing
 					})
 		});
+		/**
+		 * Where the chain stands with this backup, for "Aleph erneut
+		 * beauftragen" (#1069): kept when Aleph does not keep the backup now.
+		 * @param {string} cid
+		 */
+		const noteResume = async (cid) => {
+			const started = 'heads' in built ? null : chainFromBase(built.manifest, cid);
+			await saveResume(
+				store.settings,
+				resumeOf({
+					cid,
+					continuing,
+					replaces: started ? ((await loadChain(store.settings))?.base ?? null) : null,
+					heads: started ? started.heads : /** @type {any} */ (built).heads,
+					files: started ? started.files : /** @type {any} */ (built).files
+				})
+			).catch((e) => console.warn('backup resume:', e));
+		};
+		/**
+		 * The row for a backup that went up and is not kept: refused, with why
+		 * (#1067), or – the order lost on the way – unknown to Aleph.
+		 * @param {string} cid @param {unknown} e @param {unknown} [itemHash] the STORE's, when the upload answered one
+		 */
+		const rememberNotKept = async (cid, e, itemHash) => {
+			const why = refusalOfError(e);
+			const hash = itemHash ? String(itemHash) : storeOfError(e).itemHash;
+			await rememberBackup(
+				store.settings,
+				recordOf(cid, {
+					status: why ? 'rejected' : 'unknown',
+					...(why?.alephCode !== undefined ? { errorCode: why.alephCode } : {}),
+					...(why ? { refusal: keptRefusal(why) } : {}),
+					...(hash ? { itemHash: hash } : {})
+				})
+			);
+			await noteResume(cid);
+		};
+		// The storage bridge's Aleph backend: the IPFS host, else an API node;
+		// with this browser's key granted, kept in the same call (keeper.js).
+		let handle;
+		try {
+			handle = await uploader.backend.putBlob(built.sealed, {
+				name: backupName(at, continuing ? continuing.sequence + 1 : 0),
+				contentType: 'application/octet-stream',
+				...(continuing ? { ref: continuing.base } : {}),
+				onProgress: (/** @type {number} */ sent, /** @type {number} */ total) => {
+					backupRun.measured = true;
+					backupRun.sent = sent;
+					if (total) backupRun.total = total;
+				}
+			});
+		} catch (e) {
+			// The bridge uploads and orders in one call (keeper.js): refused there,
+			// no handle comes back. Its answer names the file and the order, and
+			// the row says why – also after a reload, also for a run nobody watched.
+			const sent = storeOfError(e);
+			if (alephRefused(e) && sent.cid) await rememberNotKept(sent.cid, e);
+			throw e;
+		}
+		backupRun.step = 'keeping';
 		let kept;
 		try {
 			kept = await uploader.keep(handle, continuing?.base);
@@ -315,19 +366,10 @@ export async function runBackup({ continuing, uploader, askFor, unattended = fal
 			// "Aleph erneut beauftragen" send a new STORE for it – refused for
 			// credits, or lost on the way – instead of packing and uploading the
 			// whole backup again.
-			await rememberBackup(
-				store.settings,
-				recordOf({
-					status: alephRefused(e) ? 'rejected' : 'unknown',
-					...(refusalOfError(e)?.alephCode !== undefined
-						? { errorCode: refusalOfError(e)?.alephCode }
-						: {}),
-					...(handle?.itemHash ? { itemHash: String(handle.itemHash) } : {})
-				})
-			);
+			await rememberNotKept(handle.id, e, handle?.itemHash);
 			throw e;
 		}
-		const record = recordOf(kept);
+		const record = recordOf(handle.id, kept);
 		await rememberBackup(store.settings, record);
 		backupRun.made = record;
 		// The books' index on Aleph names the account the backups are kept
@@ -343,7 +385,9 @@ export async function runBackup({ continuing, uploader, askFor, unattended = fal
 		// The chain moves once Aleph has taken it. An increment the bridge
 		// kept without its `ref` (an older bridge) is not found by its chain:
 		// the next one ships everything since again.
-		if (kept.status !== 'rejected') {
+		if (kept.status === 'rejected') {
+			await noteResume(handle.id);
+		} else {
 			if (!('heads' in built)) {
 				await saveChain(store.settings, chainFromBase(built.manifest, handle.id));
 			} else if (continuing && kept.ref === continuing.base) {
@@ -382,12 +426,8 @@ async function settleChain(settings, chain, endpoints) {
 		const record = backups.find((b) => b.cid === p.cid);
 		if (!record?.itemHash || record.status !== 'pending') continue;
 		const now = await storeAnswer({ itemHash: record.itemHash, endpoints }).catch(() => null);
-		if (now && now.status !== record.status) {
-			await updateBackup(settings, record, {
-				status: now.status,
-				...(now.errorCode !== undefined ? { errorCode: now.errorCode } : {})
-			});
-		}
+		const patch = settlePatch(record, now);
+		if (patch) await updateBackup(settings, record, patch);
 	}
 	return loadChain(settings);
 }

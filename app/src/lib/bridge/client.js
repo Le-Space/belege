@@ -456,15 +456,19 @@ export function createBridgeClient({
 			if (res.status === 402 && body?.code === 'ALEPH_BACKUP_REJECTED') {
 				// Aleph refused to keep a backup; with too little credit it says how much is needed.
 				const reason = body.reason;
-				throw failed(
-					reason && Number.isFinite(reason.credits) && Number.isFinite(reason.required)
-						? t('messages.bridge.alephNotKept', {
-								credits: reason.credits.toLocaleString(intlLocale()),
-								required: reason.required.toLocaleString(intlLocale())
-							})
-						: t('messages.bridge.alephRejected', { error: body?.error ?? '' }),
-					402,
-					body
+				// Why goes along as data (#1067): the backup's row keeps it (backup/core/refusal.js).
+				throw Object.assign(
+					failed(
+						reason && Number.isFinite(reason.credits) && Number.isFinite(reason.required)
+							? t('messages.bridge.alephNotKept', {
+									credits: reason.credits.toLocaleString(intlLocale()),
+									required: reason.required.toLocaleString(intlLocale())
+								})
+							: t('messages.bridge.alephRejected', { error: body?.error ?? '' }),
+						402,
+						body
+					),
+					reason && typeof reason === 'object' ? { reason } : {}
 				);
 			}
 			// Paperless behind the bridge (bridge/src/paperless.js): said in the app's language.
