@@ -46,12 +46,14 @@
 	let problem = $state(null);
 
 	async function later() {
+		// What the books want, an hour later; when they want none by now and the VM still
+		// holds one (#1073), "off" is handed over again.
 		const setting = autoStopWatch.setting;
-		if (!setting) return;
+		if (!setting && !autoStopWatch.view?.effective) return;
 		busy = true;
 		problem = null;
 		try {
-			const r = await keepHostedAutoStop(postponed(setting, autoStopWatch.state));
+			const r = await keepHostedAutoStop(setting ? postponed(setting, autoStopWatch.state) : null);
 			if (!r.handedOver)
 				problem = t('integrationen.hostedBridge.autoStop.laterFailed', { reason: r.error ?? '' });
 			await askAutoStop(instance);

@@ -5588,6 +5588,21 @@ export default {
 					idle: 'Die gehostete Bridge beendet sich gegen {time}: seit einer Weile kam kein Auftrag.',
 					schedule: 'Die gehostete Bridge beendet sich gegen {time} (tägliche Uhrzeit).'
 				},
+				differs: {
+					notHanded: {
+						member:
+							'Diese VM hat die Einstellung nicht bekommen: Sie wurde auf dem Gerät eines Mitglieds entsperrt, das ihr FORGET nicht unterschreiben kann. Sie läuft, bis jemand sie stoppt.',
+						limit:
+							'Diese VM hat die Einstellung nicht bekommen: Beim Entsperren gingen schon so viele Zugangsdaten mit, wie sie auf einmal annimmt. Sie läuft, bis jemand sie stoppt.',
+						other: 'Diese VM hat die Einstellung nicht bekommen. Sie läuft, bis jemand sie stoppt.'
+					},
+					outdated:
+						'Diese VM hat noch die vorige Einstellung und beendet sich danach, nicht nach der hier gespeicherten.',
+					'still-on':
+						'In den Büchern ist „Selbst beenden“ aus, diese VM hat aber noch eine Einstellung und beendet sich danach.',
+					fixOwner: '„Speichern“ übergibt ihr die Einstellung jetzt.',
+					fixMember: 'Es gilt erst nach erneutem Entsperren auf einem Gerät des Besitzers.'
+				},
 				later: '1 Stunde später',
 				laterFailed: 'Verschieben ging nicht: {reason}'
 			},

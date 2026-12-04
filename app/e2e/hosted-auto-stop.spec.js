@@ -158,6 +158,33 @@ test('the hosted bridge stops itself: the setting, the signed FORGET at the star
 		// Nothing was sent to Aleph: the VM holds the FORGET until a stop is due.
 		expect(aleph.instances.get(instance)?.status).toBe('processed');
 
+		// The books record that this VM holds the setting: nothing differs (#1073).
+		await expect(form.getByTestId('hosted-auto-stop-due')).toHaveCount(0);
+		await expect(form.getByTestId('hosted-auto-stop-differs')).toHaveCount(0);
+
+		// As if it had been unlocked on a member's device, which cannot sign the VM's FORGET:
+		// the books say "on", the VM holds none – and the card says so instead of showing it as on.
+		await mac.page.evaluate(
+			(handed) => /** @type {any} */ (window).__belegeE2E.setHostedAutoStopHanded(handed),
+			{ at: new Date().toISOString(), setting: null, why: 'member' }
+		);
+		await openIntegration(mac.page, 'geraete');
+		await openIntegration(mac.page, 'bridge');
+		const differs = mac.page
+			.getByTestId('hosted-auto-stop')
+			.getByTestId('hosted-auto-stop-differs');
+		await expect(differs).toHaveAttribute('data-code', 'notHanded.member', { timeout: 30_000 });
+		await expect(differs).toContainText('nicht bekommen');
+		// "Speichern" on the owner's device hands it over, attested again: the difference is gone.
+		const before = vmAgent.received.auto_stop;
+		await mac.page.getByTestId('hosted-auto-stop').getByTestId('hosted-auto-stop-save').click();
+		await expect(
+			mac.page.getByTestId('hosted-auto-stop').getByTestId('hosted-auto-stop-done')
+		).toContainText('übergeben', { timeout: 60_000 });
+		await expect(differs).toHaveCount(0);
+		expect(vmAgent.received.auto_stop).not.toBe(before);
+		expect(JSON.parse(vmAgent.received.auto_stop).idleMinutes).toBe(30);
+
 		// The VM says a quiet stop is five minutes away: the app warns on every page.
 		status.set({ reason: 'idle', inSeconds: 300 });
 		await mac.page.reload();

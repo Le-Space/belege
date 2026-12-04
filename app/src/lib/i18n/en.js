@@ -5518,6 +5518,21 @@ export default {
 					idle: 'The hosted bridge stops itself around {time}: no request came for a while.',
 					schedule: 'The hosted bridge stops itself around {time} (daily time).'
 				},
+				differs: {
+					notHanded: {
+						member:
+							'This VM did not get the setting: it was unlocked on a member’s device, which cannot sign its FORGET. It runs until someone stops it.',
+						limit:
+							'This VM did not get the setting: the unlock already carried as many credentials as it takes at once. It runs until someone stops it.',
+						other: 'This VM did not get the setting. It runs until someone stops it.'
+					},
+					outdated:
+						'This VM still holds the previous setting and stops by that one, not by the one saved here.',
+					'still-on':
+						'In the books “Stop by itself” is off, but this VM still holds a setting and stops by it.',
+					fixOwner: '“Save” hands it the setting now.',
+					fixMember: 'It applies only after unlocking again on an owner’s device.'
+				},
 				later: '1 hour later',
 				laterFailed: 'Could not postpone: {reason}'
 			},
