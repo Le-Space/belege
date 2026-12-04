@@ -45,6 +45,10 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 	page
 }) => {
 	await addVirtualAuthenticator(page);
+	// Aleph is the fake, also in the moment after a reload in which the bridge
+	// has not named its hosts yet: the card would ask Aleph's real ones about
+	// the backups, and they know none of them.
+	await page.addInitScript((url) => localStorage.setItem('belege.e2e.alephUrl', url), aleph.url);
 	await page.goto('/');
 	await acceptConsent(page);
 	await page.getByTestId('passkey-label').fill('E2E');
