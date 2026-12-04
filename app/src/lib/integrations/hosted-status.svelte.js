@@ -11,8 +11,11 @@ import { bridge } from './bridge-state.svelte.js';
 import { hostedBridgeOf } from './bridge-status.js';
 
 export const hosted = $state({
-	/** @type {{ vm: any, kept: any }} */
-	aleph: { vm: null, kept: null },
+	/**
+	 * `said`: what Aleph last answered about it, and for which VM (the card asks, #1070).
+	 * @type {{ vm: any, kept: any, said: { instance: string, state: string } | null }}
+	 */
+	aleph: { vm: null, kept: null, said: null },
 	/** @type {{ running: boolean, pending: string | null, peerId: string | null, attestedAt: string | null } | null} */
 	near: null,
 	/** @type {{ aleph: string | null, near: string | null }} the hosted bridges' nodes, as the books keep them */
@@ -47,9 +50,10 @@ export function alephStart() {
 /**
  * @param {any} kept the VM unlocked last (hostedBridgeRecord)
  * @param {any} vm the VM the books started (hostedVmRecord)
+ * @param {{ instance: string, state: string } | null} [said] what Aleph answered; left as it is when not given
  */
-export function noteAleph(kept, vm) {
-	hosted.aleph = { kept, vm };
+export function noteAleph(kept, vm, said) {
+	hosted.aleph = { kept, vm, said: said === undefined ? hosted.aleph.said : said };
 	hosted.peers.aleph = kept?.peerId ?? null;
 }
 

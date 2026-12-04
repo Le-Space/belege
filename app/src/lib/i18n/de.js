@@ -5337,6 +5337,7 @@ export default {
 					starting: 'entsperrt · startet noch',
 					notUp: 'entsperrt, kam nicht hoch',
 					locked: 'läuft · noch gesperrt',
+					gone: 'Aleph führt sie nicht',
 					stopped: 'gestoppt',
 					none: 'keine VM'
 				},
@@ -5564,6 +5565,11 @@ export default {
 			notStartedRefused: 'Aleph hat den Start vom {date} abgelehnt: Es lief keine VM.',
 			startDiscarded:
 				'Aleph kennt diese VM nicht: Die Anfrage ist verworfen, es ging nichts an Aleph.',
+			startedAt: 'gestartet {date}',
+			goneAtAleph:
+				'Aleph führt diese VM nicht: Sie ist dort unbekannt, abgelehnt oder entfernt, und kein FORGET sagt, seit wann. Hier steht sie deshalb weder als laufend noch als entsperrt, und ihre Laufzeit wird nicht weitergezählt. „Stoppen“ vermerkt sie als beendet.',
+			endGone: 'Als beendet vermerken',
+			endedGone: 'Als beendet vermerkt: Aleph führt diese VM nicht, es ging kein FORGET hinaus.',
 			stoppedItself: 'Hat sich {date} selbst beendet',
 			autoStop: {
 				title: 'Selbst beenden',
