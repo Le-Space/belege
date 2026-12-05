@@ -86,3 +86,36 @@ test('package.json ships every testing/* module', async () => {
 			`${path} is not in files`
 		);
 });
+
+test('testing/hedera serves a made-up account to the Hedera reader', async () => {
+	const { fakeMirror, hederaTx } = await import('@le-space/chains/testing/hedera');
+	const { readHedera } = await import('@le-space/chains/hedera');
+	const own = '0.0.700001';
+	const api = fakeMirror({
+		txs: [
+			hederaTx({
+				day: '2026-10-05',
+				payer: own,
+				transfers: [
+					[own, -500],
+					['0.0.700003', 500]
+				]
+			})
+		],
+		accounts: { [own]: { hbar: 0 } }
+	});
+	const entries = await readHedera({
+		account: own,
+		from: '2026-10-01',
+		to: '2026-10-31',
+		fetch: api.fetch,
+		endpoints: { api: api.url }
+	});
+	assert.deepEqual(
+		entries.map((e) => [e.type, e.amount]),
+		[
+			['sent', '-0.000005'],
+			['fee', '-0.001']
+		]
+	);
+});
