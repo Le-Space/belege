@@ -6,6 +6,7 @@
 
 import { expectedBridge, hostedNotUp } from '$lib/integrations/bridge-status.js';
 import { hostedStartHint } from '$lib/integrations/hosted-start.js';
+import { recordedRunning, unlockedInstance } from './core/hosted-model.js';
 
 /** How long a paired node may take to be dialled and proved before it counts as not reachable. */
 export const NODE_DIAL_MS = 45_000;
@@ -101,9 +102,8 @@ function aleph(f) {
 	if (f.streamUp) return reachable('stream-sync');
 	// An own desktop shares its bridge and answered for this device (#142).
 	if (f.deviceUp) return reachable('device');
-	if (vm?.stoppedAt) return silent('vm-stopped');
-	if (!kept || (vm && kept.instance !== vm.instance))
-		return silent(vm ? 'vm-locked' : 'vm-stopped');
+	// Runs and unlocked as core/hosted-model.js decides it (#1070).
+	if (!unlockedInstance(vm, kept)) return silent(recordedRunning(vm) ? 'vm-locked' : 'vm-stopped');
 	// What the VM says about its own start outranks this device's clock.
 	const hint = hostedStartHint(f.aleph?.start ?? null);
 	if (hint === 'starting') return starting('vm-boot');

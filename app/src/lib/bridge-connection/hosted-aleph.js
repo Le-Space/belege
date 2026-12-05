@@ -63,7 +63,7 @@ function refuseWhilePaused() {
  * `autoStop` is what that VM was handed of the auto-stop (#1073,
  * core/hosted/auto-stop.js); absent for a VM unlocked before the books kept it.
  *
- * @returns {Promise<{ instance: string, host: string, peerId: string, measurement: string, attestedAt: string, autoStop?: import('./core/hosted/auto-stop.js').Handed } | null>}
+ * @returns {Promise<{ instance: string, host: string, peerId: string, measurement: string, attestedAt: string, autoStop?: import('./core/hosted/auto-stop.js').Handed, stoppedAt?: string } | null>}
  */
 export async function hostedBridgeRecord() {
 	if (!ctx.session?.store) return null;
@@ -71,13 +71,16 @@ export async function hostedBridgeRecord() {
 	if (typeof kept?.instance !== 'string') return null;
 	const { instance, host, peerId, measurement, attestedAt } = kept;
 	const autoStop = /** @type {any} */ (kept).autoStop;
+	const stoppedAt = /** @type {any} */ (kept).stoppedAt;
+	// `stoppedAt`: this VM ended, so its unlock no longer stands (#1070).
 	return {
 		instance,
 		host,
 		peerId,
 		measurement,
 		attestedAt,
-		...(autoStop && typeof autoStop === 'object' ? { autoStop } : {})
+		...(autoStop && typeof autoStop === 'object' ? { autoStop } : {}),
+		...(typeof stoppedAt === 'string' ? { stoppedAt } : {})
 	};
 }
 
@@ -1188,10 +1191,12 @@ async function settleRequestedVm(record, said) {
  * so a second "Stoppen" – here, or after another device stopped it, or after
  * the write that followed the FORGET failed – sends nothing. A FORGET Aleph
  * refuses because the INSTANCE is forgotten meanwhile ends the same way. The
- * VM's end is the FORGET's time as Aleph has it, not now.
+ * VM's end is the FORGET's time as Aleph has it, not now. A VM Aleph does not
+ * hold and names no FORGET for (#1070: unknown to it, rejected, removed) has
+ * nothing to forget either: `gone`, ended as far as the books can say, now.
  *
  * @param {{ hash: string, payerOf: () => Promise<string> }} p
- * @returns {Promise<{ stoppedAt: string, already: boolean }>}
+ * @returns {Promise<{ stoppedAt: string, already: boolean, gone?: boolean }>}
  */
 async function forgetOnce({ hash, payerOf }) {
 	const vm = await import('../integrations/hosted-vm.js');
@@ -1203,6 +1208,10 @@ async function forgetOnce({ hash, payerOf }) {
 	const before = await statusNow();
 	if (before?.status === 'forgotten') {
 		return { stoppedAt: before.forgottenAt ?? isoNow(), already: true };
+	}
+	const { alephVerdict } = await import('./core/hosted-model.js');
+	if (before && alephVerdict(before.status) === 'gone') {
+		return { stoppedAt: isoNow(), already: true, gone: true };
 	}
 	const sign = async (/** @type {string} */ payload) => alephSign(key, payload);
 	const message = await vm.signedMessage({
@@ -1223,11 +1232,26 @@ async function forgetOnce({ hash, payerOf }) {
 	return { stoppedAt: isoNow(), already: false };
 }
 
-/** The hosted bridge of `instance` leaves the devices, if it is the one paired. @param {string} instance */
-async function unpairHosted(instance) {
+/**
+ * The hosted bridge of `instance` leaves the devices, if it is the one paired.
+ * With `endedAt` its unlock is recorded as ended too (#1070): a VM that was
+ * unlocked by its hash has no other record that says so, and the page would
+ * go on showing it as unlocked. Its peer key goes with it: that VM is gone.
+ *
+ * @param {string} instance @param {string} [endedAt]
+ */
+async function unpairHosted(instance, endedAt) {
 	const paired = await hostedBridgeRecord();
-	if (paired && paired.instance === instance && paired.peerId && ctx.deviceSync) {
+	if (!paired || paired.instance !== instance) return;
+	if (paired.peerId && ctx.deviceSync) {
 		await ctx.deviceSync.removeDevice(paired.peerId).catch(() => {});
+	}
+	if (endedAt && !paired.stoppedAt && ctx.session?.store) {
+		// A device that may not write the settings leaves it to the next one.
+		await writeHostedRecord(
+			ctx.session.store.settings,
+			/** @type {any} */ ({ ...paired, stoppedAt: endedAt })
+		).catch(() => {});
 	}
 }
 
@@ -1239,7 +1263,7 @@ async function unpairHosted(instance) {
  * question whether it is forgotten already, and the FORGET. `already` says
  * that Aleph had forgotten it before (#1036); `stoppedAt` is then that time.
  *
- * @returns {Promise<{ stoppedAt: string, already: boolean, notStarted?: boolean }>}
+ * @returns {Promise<{ stoppedAt: string, already: boolean, notStarted?: boolean, gone?: boolean }>}
  */
 export async function stopHostedBridge() {
 	const vm = await import('../integrations/hosted-vm.js');
@@ -1285,16 +1309,57 @@ export async function stopHostedBridge() {
  *
  * `state`: `none` (no record), `stopped` (recorded so), `unasked` (offline or
  * paused), `running` (Aleph holds it), `forgotten` (just recorded as stopped),
- * `unreachable` (Aleph did not answer); `record` is the record as it is now.
+ * `gone` (Aleph does not hold it and names no FORGET: unknown to it, rejected
+ * or removed – nothing is recorded, the page says so, #1070), `unreachable`
+ * (Aleph did not answer); `record` is the record as it is now.
  *
  * A start whose INSTANCE went out without Aleph's answer reaching the books
  * (#1071) is settled here too: `running` once Aleph processed it (recorded as
  * started), `not-started` when Aleph refused it or never got it (recorded
  * so), `requested` while that is open.
  *
- * @returns {Promise<{ state: 'none' | 'stopped' | 'unasked' | 'running' | 'forgotten' | 'unreachable' | 'requested' | 'not-started', record: any }>}
+ * `unlocked` says the same of a VM that was unlocked by its hash and is not
+ * the one recorded as running: its `instance` and `state` (`running`,
+ * `forgotten` – recorded as the end of that unlock –, `gone`, `unreachable`),
+ * or null when there is none to ask about.
+ *
+ * @returns {Promise<{ state: 'none' | 'stopped' | 'unasked' | 'running' | 'forgotten' | 'gone' | 'unreachable' | 'requested' | 'not-started', record: any, unlocked: { instance: string, state: 'running' | 'forgotten' | 'gone' | 'unreachable' } | null }>}
  */
 export async function reconcileHostedVm() {
+	const recorded = await reconcileRecordedVm();
+	return { ...recorded, unlocked: await reconcileUnlockedVm(recorded) };
+}
+
+/**
+ * The VM unlocked last, when it is another one than the VM recorded as
+ * running, held against Aleph (#1070): nothing else looks at it.
+ *
+ * @param {{ state: string, record: any }} recorded
+ * @returns {Promise<{ instance: string, state: 'running' | 'forgotten' | 'gone' | 'unreachable' } | null>}
+ */
+async function reconcileUnlockedVm(recorded) {
+	if (recorded.state === 'unasked' || networkPause() || !ctx.session?.online) return null;
+	const kept = await hostedBridgeRecord();
+	if (!kept || kept.stoppedAt || recorded.record?.instance === kept.instance) return null;
+	const vm = await import('../integrations/hosted-vm.js');
+	const { alephEndpoints } = await import('../backup/keeper.js');
+	const { alephVerdict } = await import('./core/hosted-model.js');
+	const instance = kept.instance;
+	let said;
+	try {
+		said = await vm.instanceStatus(instance, { apiHost: alephEndpoints().apiHost });
+	} catch {
+		return { instance, state: 'unreachable' };
+	}
+	const verdict = alephVerdict(said.status);
+	if (verdict === 'held') return { instance, state: 'running' };
+	// Only a FORGET ends it in the books; "gone" is said, and the person ends it with "Stoppen".
+	if (verdict === 'forgotten') await unpairHosted(instance, said.forgottenAt ?? isoNow());
+	return { instance, state: verdict };
+}
+
+/** @returns {Promise<{ state: 'none' | 'stopped' | 'unasked' | 'running' | 'forgotten' | 'gone' | 'unreachable' | 'requested' | 'not-started', record: any }>} */
+async function reconcileRecordedVm() {
 	const record = await hostedVmRecord();
 	if (!record) return { state: 'none', record: null };
 	if (record.stoppedAt) return { state: 'stopped', record };
@@ -1309,12 +1374,16 @@ export async function reconcileHostedVm() {
 	} catch {
 		return { state: 'unreachable', record };
 	}
+	// A start Aleph never confirmed to the books is settled by its own rule (#1071): unknown
+	// to Aleph is "not arrived yet" there, not "gone".
 	const starting = await import('./core/hosted/start.js');
 	if (starting.isRequested(record)) {
 		const settled = await settleRequestedVm(record, said);
 		if (settled.state !== 'forgotten') return { state: settled.state, record: settled.record };
 	}
-	if (said.status !== 'forgotten') return { state: 'running', record };
+	const { alephVerdict } = await import('./core/hosted-model.js');
+	const verdict = alephVerdict(said.status);
+	if (verdict !== 'forgotten') return { state: verdict === 'held' ? 'running' : 'gone', record };
 	// The VM's own FORGET (#1059): stopped when Aleph received it, by itself.
 	const { selfForgetOf } = await import('../integrations/hosted-auto-stop.js');
 	const own = selfForgetOf(said.forgets ?? [], record.instance);
@@ -1385,6 +1454,6 @@ export async function stopHostedInstance(instance) {
 			return /^0x[0-9a-fA-F]{40}$/.test(String(content?.address ?? '')) ? content.address : owner;
 		}
 	});
-	await unpairHosted(hash);
+	await unpairHosted(hash, done.stoppedAt);
 	return done;
 }

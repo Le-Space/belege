@@ -5269,6 +5269,7 @@ export default {
 					starting: 'unlocked · still starting',
 					notUp: 'unlocked, did not come up',
 					locked: 'running · still locked',
+					gone: 'not held by Aleph',
 					stopped: 'stopped',
 					none: 'no VM'
 				},
@@ -5494,6 +5495,11 @@ export default {
 			notStartedRefused: 'Aleph refused the start of {date}: no VM ran.',
 			startDiscarded:
 				'Aleph does not know this VM: the request is discarded, nothing went to Aleph.',
+			startedAt: 'started {date}',
+			goneAtAleph:
+				'Aleph does not hold this VM: it is unknown there, rejected or removed, and no FORGET says since when. So it shows here neither as running nor as unlocked, and its runtime is no longer counted. “Stop” records it as ended.',
+			endGone: 'Record as ended',
+			endedGone: 'Recorded as ended: Aleph does not hold this VM, no FORGET went out.',
 			stoppedItself: 'Stopped itself {date}',
 			autoStop: {
 				title: 'Stop by itself',

@@ -1270,3 +1270,100 @@ test('a start whose answer never reached the books: the card shows the request, 
 	await expect(card.getByTestId('hosted-bridge-start')).toBeVisible();
 	await mac.context.close();
 });
+
+test('a VM Aleph does not hold is not shown as running or unlocked, and one unlocked by its hash and stopped from the list is not shown as unlocked (#1070)', async ({
+	browser
+}) => {
+	test.setTimeout(120_000);
+	const mac = await device(browser);
+	await mac.page.addInitScript(
+		(url) => localStorage.setItem('belege.e2e.alephUrl', url),
+		aleph.url
+	);
+	await mac.page.goto('/');
+	await acceptConsent(mac.page);
+	await mac.page.getByTestId('passkey-label').fill('E2E VM unbekannt');
+	await mac.page.getByRole('button', { name: 'Passkey anlegen' }).click();
+	await expect(mac.page.getByTestId('own-did')).toBeVisible();
+	await openIntegration(mac.page, 'geraete');
+	await expect(mac.page.getByTestId('devices-reachable')).toContainText(
+		'über den Relay erreichbar',
+		{ timeout: 30_000 }
+	);
+	const owner = await mac.page.evaluate(() =>
+		/** @type {any} */ (window).__belegeE2E.alephAddress()
+	);
+	const startedAt = new Date(Date.now() - 2 * 3_600_000).toISOString();
+	const unlockOf = (/** @type {string} */ instance) => ({
+		instance,
+		host: 'vm.example.com',
+		peerId: '12D3KooWMadeUpPeerIdOfAHostedBridgeAlephDoesNotHold',
+		measurement: PUBLISHED,
+		attestedAt: startedAt
+	});
+
+	// The books record a VM as running and unlocked; Aleph does not know its INSTANCE.
+	const unknown = '7'.repeat(64);
+	await mac.page.evaluate((r) => /** @type {any} */ (window).__belegeE2E.setHostedRecords(r), {
+		vm: {
+			instance: unknown,
+			crn: FAKE_CRN,
+			nodeUrl: aleph.url,
+			payer: owner,
+			paidBy: 'books',
+			startedAt,
+			creditsPerHour: 100
+		},
+		hosted: unlockOf(unknown)
+	});
+	await openIntegration(mac.page, 'bridge');
+	const card = mac.page.getByTestId('hosted-bridge');
+	// Not "running", not "unlocked", no hours counted – its own state, with its own text.
+	await expect(card.getByTestId('hosted-bridge-gone')).toContainText('Aleph führt diese VM nicht', {
+		timeout: 30_000
+	});
+	await expect(card.getByTestId('hosted-bridge-badge')).toHaveAttribute('data-state', 'gone');
+	await expect(card.getByTestId('hosted-bridge-vm')).not.toContainText('VM läuft seit');
+	await expect(card.getByTestId('hosted-bridge-usage')).toHaveCount(0);
+	await expect(card.getByTestId('hosted-bridge-state')).toHaveCount(0);
+	await expect(card.getByTestId('hosted-bridge-not-up')).toHaveCount(0);
+	// The status block above says the same.
+	await expect(mac.page.getByTestId('bridge-overall-aleph')).toContainText('Aleph führt sie nicht');
+	// "Stoppen" records it as ended; nothing goes to Aleph.
+	await card.getByTestId('hosted-bridge-stop').click();
+	await expect(card.getByTestId('hosted-bridge-notice')).toContainText('Als beendet vermerkt', {
+		timeout: 30_000
+	});
+	await expect(card.getByTestId('hosted-bridge-vm')).toContainText('Gestoppt');
+	expect(aleph.instances.has(unknown)).toBe(false);
+
+	// Another VM, unlocked by its hash, which Aleph holds: unlocked, although the VM the books
+	// started is stopped.
+	const byHash = '8'.repeat(64);
+	aleph.holdInstance(byHash, { address: owner });
+	await mac.page.evaluate((r) => /** @type {any} */ (window).__belegeE2E.setHostedRecords(r), {
+		hosted: unlockOf(byHash)
+	});
+	await openIntegration(mac.page, 'geraete');
+	await openIntegration(mac.page, 'bridge');
+	await expect(card.getByTestId('hosted-bridge-state')).toContainText('vm.example.com', {
+		timeout: 30_000
+	});
+	// Stopped from the list: the FORGET goes out, and the card no longer shows it as unlocked.
+	mac.page.once('dialog', (dialog) => dialog.accept());
+	await card
+		.locator(`[data-testid="hosted-bridge-instance-item"][data-hash="${byHash}"]`)
+		.getByTestId('hosted-bridge-instance-stop')
+		.click();
+	await expect
+		.poll(() => aleph.instances.get(byHash)?.status, { timeout: 30_000 })
+		.toBe('forgotten');
+	await expect(card.getByTestId('hosted-bridge-state')).toHaveCount(0);
+	await expect(mac.page.getByTestId('bridge-overall-aleph')).not.toContainText('entsperrt');
+	// …also after the page is opened again.
+	await openIntegration(mac.page, 'geraete');
+	await openIntegration(mac.page, 'bridge');
+	await expect(card.getByTestId('hosted-bridge-vm')).toContainText('Gestoppt');
+	await expect(card.getByTestId('hosted-bridge-state')).toHaveCount(0);
+	await mac.context.close();
+});

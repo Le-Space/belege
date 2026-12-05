@@ -3,6 +3,15 @@
 // NEAR – whether it runs, whether it is unlocked (attested from this browser
 // or by the contract), and which of them answers this device right now.
 // Decided here from what the cards already know; nothing is asked anew.
+// Whether the VM on Aleph runs and is unlocked is decided once, in
+// bridge-connection/core/hosted-model.js (#1070).
+
+import {
+	NOT_UP_AFTER_MS,
+	hostedState,
+	recordedRunning,
+	unlockedInstance
+} from '$lib/bridge-connection/core/hosted-model.js';
 
 /**
  * @typedef {'ok' | 'warn' | 'idle' | 'err'} Kind
@@ -10,9 +19,10 @@
  * @typedef {object} StatusFacts
  * @property {{ state: string, route?: string, paired: boolean, peerId?: string | null }} local
  *   the bridge as this device reaches it (bridge-state)
- * @property {{ vm?: any, kept?: any, startHint?: 'starting' | 'nodeStuck' | 'noRelay' | null, notUp?: boolean }} [aleph]
- *   the VM the books started and the one unlocked last; what the unlocked VM says about its own
- *   start (hosted-start.js `hostedStartHint`), and whether it never came up (`hostedNotUp`)
+ * @property {{ vm?: any, kept?: any, said?: { instance: string, state: string } | null, startHint?: 'starting' | 'nodeStuck' | 'noRelay' | null, notUp?: boolean }} [aleph]
+ *   the VM the books started and the one unlocked last; what Aleph last said of it; what the
+ *   unlocked VM says about its own start (hosted-start.js `hostedStartHint`), and whether it
+ *   never came up (`hostedNotUp`)
  * @property {{ running: boolean, pending?: string | null, peerId?: string | null } | null} [near]
  */
 
@@ -26,8 +36,11 @@ export function bridgeStatusRows(f) {
 	const kept = f.aleph?.kept ?? null;
 	const near = f.near ?? null;
 
-	const alephRunning = Boolean(vm && !vm.stoppedAt);
-	const alephUnlocked = Boolean(kept && (!vm || (alephRunning && kept.instance === vm.instance)));
+	const model = hostedState({ vm, kept, aleph: f.aleph?.said ?? null, now: 0 });
+	// Aleph does not hold the VM the books record: neither running nor unlocked (#1070).
+	const alephGone = model.state === 'unknown-to-aleph';
+	const alephRunning = model.runs;
+	const alephUnlocked = model.unlocked;
 	const nearRunning = Boolean(near?.running);
 
 	// Whose node the books' bridge is: a hosted one's peer id, else the computer's.
@@ -73,7 +86,9 @@ export function bridgeStatusRows(f) {
 						: { id: 'aleph', kind: 'ok', state: 'unlocked', answers: false }
 		: alephRunning
 			? { id: 'aleph', kind: 'warn', state: 'locked', answers: false }
-			: { id: 'aleph', kind: 'idle', state: vm ? 'stopped' : 'none', answers: false };
+			: alephGone
+				? { id: 'aleph', kind: 'err', state: 'gone', answers: false }
+				: { id: 'aleph', kind: 'idle', state: vm ? 'stopped' : 'none', answers: false };
 
 	/** @type {Row} */
 	const nearRow = nearRunning
@@ -123,11 +138,12 @@ export function offersLocalBesideHosted(f) {
  * A hosted VM runs right now: what is kept for it reaches it only at its
  * next start.
  *
- * @param {{ aleph?: { vm?: any } | null, near?: { running: boolean } | null }} f
+ * @param {{ aleph?: { vm?: any, kept?: any } | null, near?: { running: boolean } | null }} f
  */
 export function hostedVmRunning(f) {
 	const vm = f.aleph?.vm ?? null;
-	return Boolean(vm && !vm.stoppedAt) || Boolean(f.near?.running);
+	const kept = f.aleph?.kept ?? null;
+	return recordedRunning(vm) || Boolean(unlockedInstance(vm, kept)) || Boolean(f.near?.running);
 }
 
 /**
@@ -162,7 +178,7 @@ export function llmAttested(status) {
 }
 
 /** How long a VM may take after the unlock before the card says it did not come up. */
-export const NOT_UP_AFTER_MS = 3 * 60_000;
+export { NOT_UP_AFTER_MS };
 
 /**
  * The VM was unlocked from here, but its bridge's node has not reached this
@@ -179,7 +195,8 @@ export const NOT_UP_AFTER_MS = 3 * 60_000;
  */
 export function hostedNotUp({ kept, vm, reached, now, afterMs = NOT_UP_AFTER_MS }) {
 	if (!kept?.instance || reached) return false;
-	if (vm && (vm.stoppedAt || vm.instance !== kept.instance)) return false;
+	// Only a VM whose unlock still stands (#1070): not one that ended.
+	if (unlockedInstance(vm, kept) !== kept.instance) return false;
 	const at = Date.parse(kept.attestedAt ?? '');
 	return Number.isFinite(at) && now - at >= afterMs;
 }

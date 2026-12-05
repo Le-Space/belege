@@ -285,3 +285,35 @@ describe('offersLocalBesideHosted', () => {
 		expect(offersLocalBesideHosted({ ...stopped, here: false })).toBe(false);
 	});
 });
+
+describe('the Aleph row reads the hosted model (#1070)', () => {
+	const OTHER = 'b'.repeat(64);
+	const local = { state: 'offline', paired: false };
+	const started = '2026-01-01T10:00:00.000Z';
+	const vm = { instance: HASH, startedAt: started };
+	const kept = { instance: HASH, peerId: 'bridge-peer', attestedAt: started };
+	/** @param {any} aleph */
+	const row = (aleph) => states(bridgeStatusRows({ local, aleph }))[1];
+
+	it('a VM Aleph does not hold is neither running nor unlocked', () => {
+		expect(row({ vm, kept, said: { instance: HASH, state: 'gone' } })).toBe('aleph:err:gone');
+		// What Aleph said of another VM says nothing of this one.
+		expect(row({ vm, kept, said: { instance: OTHER, state: 'gone' } })).toBe('aleph:ok:unlocked');
+	});
+
+	it('an unlock that ended is not "unlocked", with or without a VM started here', () => {
+		const ended = { ...kept, instance: OTHER, stoppedAt: started };
+		expect(row({ vm: null, kept: ended })).toBe('aleph:idle:none');
+		expect(row({ vm: { ...vm, stoppedAt: started }, kept: ended })).toBe('aleph:idle:stopped');
+		expect(
+			hostedNotUp({ kept: ended, vm: null, reached: false, now: Date.parse(started) + 1e7 })
+		).toBe(false);
+		expect(hostedVmRunning({ aleph: { vm: null, kept: ended } })).toBe(false);
+	});
+
+	it('a VM unlocked by its hash counts while the one started here is stopped', () => {
+		const byHash = { ...kept, instance: OTHER };
+		expect(row({ vm: { ...vm, stoppedAt: started }, kept: byHash })).toBe('aleph:ok:unlocked');
+		expect(hostedVmRunning({ aleph: { vm: null, kept: byHash } })).toBe(true);
+	});
+});
