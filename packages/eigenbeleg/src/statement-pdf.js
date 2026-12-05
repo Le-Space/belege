@@ -185,8 +185,14 @@ export async function statementPdf(
 	// 0.0.x@seconds.nanos), else its start and end – the whole hash is in the CSV.
 	const shortId = (/** @type {string} */ id) =>
 		id.length <= 40 ? id : `${id.slice(0, 10)}…${id.slice(-6)}`;
-	/** A booking's two lines of text, and the height of its row. @param {import('./statement.js').StatementRow} r */
-	const rowText = (r) => {
+	/**
+	 * A booking's two lines of text, and the height of its row. The second line names the rate its
+	 * value was taken at (each booking has its day's): not for usage, whose price per unit the
+	 * section names, nor for a collective line, whose fees have theirs in the annex.
+	 *
+	 * @param {import('./statement.js').StatementRow} r @param {string} [asset]
+	 */
+	const rowText = (r, asset = '') => {
 		const detail = r.collective
 			? [
 					`${t('Sammelposten', 'Collective line')} ${r.collective.label}`,
@@ -195,6 +201,10 @@ export async function statementPdf(
 			: [
 					r.counterparty && `${r.debit ? t('an', 'to') : t('von', 'from')} ${r.counterparty}`,
 					r.hash && `${r.hashLabel} ${shortId(r.hash)}`,
+					r.eur &&
+						r.rate &&
+						!r.usage &&
+						`${t('Kurs', 'Rate')} ${deRate(r.rate)} ${cur}${asset ? `/${asset}` : ''}`,
 					r.beleg && `${t('Eigenbeleg', 'Receipt')} ${r.beleg}`
 				];
 		const detailText = detail.filter(Boolean).join(' · ');
@@ -225,7 +235,7 @@ export async function statementPdf(
 			(monthLines ? 14 + monthLines * 12 + 15 : 0) +
 			(drawn ? drawn.scene.height + 14 : 0) +
 			30 +
-			(shown.length ? shown.reduce((h, r) => h + rowText(r).h, 0) : 13) +
+			(shown.length ? shown.reduce((h, r) => h + rowText(r, s.asset).h, 0) : 13) +
 			110;
 		if (i > 0 && l.y - (M + 16) < Math.min(tall, pageRoom)) l.newPage();
 		else l.ensure(90);
@@ -316,7 +326,7 @@ export async function statementPdf(
 		l.rule();
 		l.y -= 2;
 		for (const r of shown) {
-			const { lines, sub, h } = rowText(r);
+			const { lines, sub, h } = rowText(r, s.asset);
 			if (l.ensure(h)) head();
 			const y = l.y;
 			regular.draw(l.page, deDate(r.date), { x: M, y: y - 8, size: 8, color: INK });

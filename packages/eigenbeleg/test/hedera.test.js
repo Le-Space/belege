@@ -114,4 +114,7 @@ test('its PDF: the network fees of the month as one collective line, the source 
 	// a booking names its transaction by Hedera's transaction id, in full
 	assert.match(text, /Tx 0\.0\.700004@\d{10}\.\d{9}/);
 	assert.doesNotMatch(text, /Tx 0\.0\.7000…/);
+	// and the rate its value was taken at: 0.20 EUR per HBAR, 0.90 EUR per USDC
+	assert.match(text, /Kurs 0,2\d* EUR\/HBAR/);
+	assert.match(text, /Kurs 0,9\d* EUR\/USDC/);
 });
