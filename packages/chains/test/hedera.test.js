@@ -280,15 +280,10 @@ test('the statement: opening plus bookings is closing, per asset', async () => {
 	});
 	assert.equal(st.method, 'derived');
 	assert.equal(st.entries.length, 11);
-	assert.deepEqual(st.opening, { HBAR: '100', USDC: '0', [OTHER_TOKEN]: '0', [GONE_TOKEN]: '0' });
-	// November's bookings lie after the period
-	assert.deepEqual(st.closing, {
-		HBAR: '87.7865',
-		USDC: '1.5',
-		[OTHER_TOKEN]: '3',
-		[GONE_TOKEN]: '70'
-	});
-	assert.deepEqual(st.contracts, { [OTHER_TOKEN]: OTHER_TOKEN, [GONE_TOKEN]: GONE_TOKEN });
+	assert.deepEqual(st.opening, { HBAR: '100', USDC: '0' });
+	// November's bookings lie after the period; a token outside the list has entries, no balance
+	assert.deepEqual(st.closing, { HBAR: '87.7865', USDC: '1.5' });
+	assert.equal('contracts' in st, false);
 });
 
 test('mapRaw: mainnet links, and a token without decimals is left out', () => {

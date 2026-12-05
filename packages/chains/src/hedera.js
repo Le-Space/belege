@@ -459,33 +459,23 @@ export async function readHedera(p) {
 /**
  * For a Kontoauszug: the period's entries and the balances before and after,
  * derived from today's balances less the movements since – so everything from
- * the period's start to today is read, nothing older. One balance per asset:
- * HBAR, the listed tokens, then each other token booked. `contracts`: the
- * token id of each asset that is a token outside the list.
+ * the period's start to today is read, nothing older. One balance per asset
+ * with a value: HBAR, and each listed token the account holds or moved. A
+ * token outside the list has its entries, never a balance: as on NEAR, it is
+ * listed and not valued.
  *
  * @param {ReadOptions} p
  */
 export async function statementHedera(p) {
 	const raw = await fetchRaw(p);
 	const all = mapRaw({ ...raw, explorer: p.endpoints?.explorer });
-	const listed = TOKENS[raw.network] ?? {};
 	const balances = [{ asset: 'HBAR', amount: fromUnits(raw.hbar, HBAR_DECIMALS) }];
-	for (const [token, t] of Object.entries(listed)) {
+	for (const [token, t] of Object.entries(TOKENS[raw.network] ?? {})) {
 		const held = raw.held.get(token);
 		if (held || all.some((e) => e.contract === token))
 			balances.push({ asset: t.symbol, amount: fromUnits(held?.balance ?? '0', t.decimals) });
 	}
-	/** @type {Record<string, string>} */
-	const contracts = {};
-	for (const e of all) {
-		if (e.listed !== false || Object.hasOwn(contracts, e.asset)) continue;
-		contracts[e.asset] = e.contract;
-		balances.push({
-			asset: e.asset,
-			amount: fromUnits(raw.held.get(e.contract)?.balance ?? '0', e.decimals)
-		});
-	}
-	return { ...derivedStatement(all, balances, p.from, p.to), contracts };
+	return derivedStatement(all, balances, p.from, p.to);
 }
 
 /**
