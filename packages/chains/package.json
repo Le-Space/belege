@@ -30,6 +30,7 @@
 		"./alchemy": "./src/alchemy.js",
 		"./bitcoin": "./src/bitcoin.js",
 		"./bitcoin-address": "./src/bitcoin-address.js",
+		"./hedera": "./src/hedera.js",
 		"./bitcoin-chain": "./src/bitcoin-chain.js",
 		"./filecoin": "./src/filecoin.js",
 		"./filecoin-chain": "./src/filecoin-chain.js",
@@ -49,7 +50,8 @@
 		"./testing/aleph": "./test/support/aleph.js",
 		"./testing/filecoin-pay": "./test/support/filecoin-pay-fetch.js",
 		"./testing/doichain": "./test/support/fake-electrum.js",
-		"./testing/bitcoin": "./test/support/fake-esplora.js"
+		"./testing/bitcoin": "./test/support/fake-esplora.js",
+		"./testing/hedera": "./test/support/fake-hedera.js"
 	},
 	"files": [
 		"src",

@@ -62,3 +62,12 @@ test('@le-space/chains/bitcoin-address bundles for a browser without the registr
 		/doi\.works|alchemy\.com|blockscout|filfox|xmrchain|coingecko|coinpaprika/i
 	);
 });
+
+test('@le-space/chains/hedera bundles for a browser without the registry or a price feed', async () => {
+	const code = await bundleForBrowser([import.meta.resolve('@le-space/chains/hedera')], {
+		treeshake: false
+	});
+	assert.match(code, /mirrornode\.hedera\.com/);
+	assert.match(code, /hashscan\.io/);
+	assert.doesNotMatch(code, /alchemy\.com|blockscout|filfox|xmrchain|coingecko|mempool\.space/i);
+});
