@@ -46,6 +46,12 @@
 	import { isRequested } from '$lib/bridge-connection/core/hosted/start.js';
 	import { nodeHistoryOf, preferredNode } from './hosted-nodes.js';
 	import { hostedNotUp } from './bridge-status.js';
+	import {
+		hostedState,
+		recordedRunning,
+		unlockedInstance
+	} from '$lib/bridge-connection/core/hosted-model.js';
+	import { mayStart, packageView, paidByAfter } from '$lib/bridge-connection/core/hosted/payer.js';
 	import { fetchStartStatus, hostedStartHint } from './hosted-start.js';
 	import TechnicalNote from '$lib/TechnicalNote.svelte';
 	import { isCancelled, reasonOf } from './hosted-unlock.js';
@@ -108,20 +114,34 @@
 	 * @type {{ instance: string, state: string, stoppedAt?: string }}
 	 */
 	let alephSaid = $state({ instance: '', state: '' });
+	/** While a VM is held as running, Aleph is asked again this often (#1070). */
+	const ALEPH_ASK_MS = 60_000;
+	/** …and this often while a start is not confirmed yet (#1071). */
 	const REQUESTED_ASK_MS = 15_000;
-	const running = $derived(Boolean(vm && !vm.stoppedAt));
+	/** The VM the books started is recorded as running. */
+	const running = $derived(recordedRunning(vm));
 	/** The INSTANCE went out, Aleph's answer never reached the books (#1071): not known to run yet. */
 	const requested = $derived(isRequested(vm));
-	/** Aleph confirmed the recorded VM is still held: until then nothing says it did not come up. */
-	const alephHolds = $derived(
-		!vm || (alephSaid.instance === vm.instance && alephSaid.state === 'running')
+	/** The VM the books hold as unlocked: the one started here, or one unlocked by its hash. */
+	const unlocked = $derived(unlockedInstance(vm, kept));
+	/** Runs and unlocked, decided once (bridge-connection/core/hosted-model.js, #1070). */
+	const model = $derived(
+		hostedState({ vm, kept, aleph: alephSaid.instance ? alephSaid : null, now })
 	);
+	/** Aleph does not hold the VM and names no FORGET: neither running nor stopped at a known time. */
+	const gone = $derived(model.state === 'unknown-to-aleph');
+	/** Aleph confirmed the VM is still held: until then nothing says it did not come up. */
+	const alephHolds = $derived(!model.instance || model.confirmed);
 	const alephUnknown = $derived(
-		running && alephSaid.instance === vm?.instance && alephSaid.state === 'unreachable'
+		Boolean(model.instance) &&
+			alephSaid.instance === model.instance &&
+			alephSaid.state === 'unreachable'
 	);
 	/** A start Aleph has, not yet unlocked from here. */
-	const halfway = $derived(running && /** @type {any} */ (kept)?.instance !== vm?.instance);
-	const used = $derived(usage(vm, vm?.stoppedAt ? Date.parse(vm.stoppedAt) : now));
+	const halfway = $derived(running && unlocked !== vm?.instance);
+	const used = $derived(
+		gone && running ? null : usage(vm, vm?.stoppedAt ? Date.parse(vm.stoppedAt) : now)
+	);
 	/** The next start uses the books' own image: they pay themselves and have one. */
 	const startsOwn = $derived(!halfway && paidBy === 'books' && Boolean(ownImage) && !app.member);
 	/** The image needs no typed passphrase: the own image's is derived (#777). */
@@ -148,10 +168,10 @@
 	 */
 	let startStatus = $state(null);
 	$effect(() => {
-		const id = /** @type {any} */ (kept)?.instance;
-		const mine = id && (!vm || (!vm.stoppedAt && vm.instance === id));
+		const id = unlocked;
+		const mine = Boolean(id) && model.state !== 'unknown-to-aleph';
 		const silent = bridge.state !== 'online' || reachedFor !== id;
-		if (!mine || !silent || !online || busy) {
+		if (!id || !mine || !silent || !online || busy) {
 			startStatus = null;
 			return;
 		}
@@ -195,40 +215,69 @@
 			alephSaid.instance === record.instance
 		)
 			record = { ...record, stoppedAt: alephSaid.stoppedAt };
+		// The same for a VM unlocked by its hash whose end this device could not record.
+		if (
+			kept &&
+			!kept.stoppedAt &&
+			alephSaid.state === 'forgotten' &&
+			alephSaid.instance === kept.instance
+		)
+			kept = { ...kept, stoppedAt: alephSaid.stoppedAt ?? new Date().toISOString() };
 		vm = record;
 		noteAleph(kept, vm);
 	}
 
-	// A VM the books record as running is held against Aleph once (#1036): one
-	// question, only while the network is on. Forgotten there, it is stopped here.
+	// A VM the books hold as running – started here, or unlocked by its hash – is held against
+	// Aleph (#1036), and again every minute while the card is open (#1070): a VM that stops
+	// itself meanwhile is seen, and one answer that failed does not stand for the whole visit.
+	// Only while the network is on. Forgotten there, it is stopped here.
+	const askedOf = $derived(running ? vm.instance : (unlocked ?? ''));
 	$effect(() => {
-		const id = vm && !vm.stoppedAt ? vm.instance : '';
-		if (!online || busy || !id || untrack(() => alephSaid.instance) === id) return;
-		alephSaid = { instance: id, state: 'asking' };
-		reconcileHostedVm()
-			.then((r) => {
-				if (r.record?.instance !== id) return;
-				alephSaid = { instance: id, state: r.state, stoppedAt: r.record?.stoppedAt };
-				// What the check recorded: stopped at Aleph, or a requested start settled (#1071).
-				if (
-					r.state === 'forgotten' ||
-					r.state === 'not-started' ||
-					r.record.startedAt !== vm?.startedAt
-				) {
-					vm = r.record;
-					noteAleph(kept, vm);
-					loadInstances();
-				}
-			})
-			.catch(() => (alephSaid = { instance: id, state: 'unreachable' }));
+		const id = askedOf;
+		if (!online || busy || !id) return;
+		// A start Aleph has not confirmed is asked about more often (#1071).
+		const every = requested ? REQUESTED_ASK_MS : ALEPH_ASK_MS;
+		let left = false;
+		const ask = () => {
+			if (untrack(() => alephSaid.instance) !== id) alephSaid = { instance: id, state: 'asking' };
+			reconcileHostedVm()
+				.then((r) => {
+					if (left) return;
+					if (r.record?.instance === id && r.state !== 'stopped') {
+						alephSaid = { instance: id, state: r.state, stoppedAt: r.record?.stoppedAt };
+						// What the check recorded: stopped at Aleph, or a requested start settled (#1071).
+						if (
+							r.state === 'forgotten' ||
+							r.state === 'not-started' ||
+							r.record.startedAt !== untrack(() => vm?.startedAt)
+						) {
+							vm = r.record;
+							noteAleph(kept, vm);
+							loadInstances();
+						}
+					} else if (r.unlocked && r.unlocked.instance === id) {
+						const { state } = r.unlocked;
+						alephSaid = { instance: id, state };
+						if (state === 'forgotten') reload().then(loadInstances);
+					}
+				})
+				.catch(() => {
+					if (!left) alephSaid = { instance: id, state: 'unreachable' };
+				});
+		};
+		ask();
+		const timer = setInterval(ask, every);
+		return () => {
+			left = true;
+			clearInterval(timer);
+		};
 	});
-	// A start Aleph has not confirmed is asked about again while the card is open (#1071).
+	// The status block says of Aleph's answer what the card says.
 	$effect(() => {
-		if (!requested || !online || busy) return;
-		const timer = setInterval(() => {
-			if (alephSaid.state !== 'asking') alephSaid = { instance: '', state: '' };
-		}, REQUESTED_ASK_MS);
-		return () => clearInterval(timer);
+		const said = alephSaid.instance
+			? { instance: alephSaid.instance, state: alephSaid.state }
+			: null;
+		untrack(() => noteAleph(kept, vm, said));
 	});
 
 	async function loadInstances() {
@@ -271,14 +320,21 @@
 			})
 			.catch((e) => (error = e instanceof Error ? e.message : String(e)));
 	});
-	$effect(() => {
-		if (!online || running || credits) return;
-		hostedCredits()
-			.then((c) => {
-				credits = c;
-				if (!c.on) paidBy = 'books';
-			})
-			.catch(() => {
+	/** Le Space Credits are on and did not answer the last question (#1072): not "off". */
+	let creditsUnanswered = $state(false);
+	/** What the card knows of the package, and whether a start can go out (core/hosted/payer.js). */
+	const pkg = $derived(packageView({ answer: credits, failed: creditsUnanswered }));
+	const startable = $derived(mayStart({ paidBy, view: pkg }));
+	/** While the card is open, the package's hours are asked again this often. */
+	const CREDITS_ASK_MS = 5 * 60_000;
+	async function askCredits() {
+		try {
+			credits = await hostedCredits();
+			creditsUnanswered = false;
+		} catch (e) {
+			if (/** @type {any} */ (e)?.code === 'CREDITS_UNANSWERED') creditsUnanswered = true;
+			else {
+				// Cannot be asked at all on this device (no key of the books here): as switched off.
 				credits = {
 					on: false,
 					credits: null,
@@ -288,8 +344,21 @@
 					termsDue: false,
 					withdrawal: null
 				};
-				paidBy = 'books';
-			});
+				creditsUnanswered = false;
+			}
+		}
+		// Only a clear "off" moves the choice to the books' own key; no answer leaves it.
+		paidBy = paidByAfter(paidBy, packageView({ answer: credits, failed: creditsUnanswered }).state);
+	}
+	// Asked when the card opens, again after every step (a start, a stop, a plan) and when a VM
+	// starts or ends, and every few minutes while the card is open: the hours of a package are
+	// not those of the first answer of the visit (#1072).
+	$effect(() => {
+		void running;
+		if (!online || busy) return;
+		untrack(() => askCredits());
+		const timer = setInterval(askCredits, CREDITS_ASK_MS);
+		return () => clearInterval(timer);
 	});
 	$effect(() => {
 		if (!running) return;
@@ -449,6 +518,7 @@
 	function saidStopped(done) {
 		if (/** @type {any} */ (done)?.notStarted)
 			notice = t('integrationen.hostedBridge.startDiscarded');
+		else if (/** @type {any} */ (done)?.gone) notice = t('integrationen.hostedBridge.endedGone');
 		else if (done?.already)
 			notice = t('integrationen.hostedBridge.alreadyStopped', { date: when(done.stoppedAt) });
 	}
@@ -581,7 +651,11 @@
 	}
 
 	function stop() {
-		step(async () => saidStopped(await stopHostedBridge()));
+		// The VM started here, or – ended from the notice – one unlocked by its hash.
+		const byHash = running ? '' : (model.instance ?? '');
+		step(async () =>
+			saidStopped(byHash ? await stopHostedInstance(byHash) : await stopHostedBridge())
+		);
 	}
 
 	/** @param {SubmitEvent} event */
@@ -617,6 +691,13 @@
 					data-state="requested">{t('integrationen.hostedBridge.requestedBadge')}</span
 				>
 				{t('integrationen.hostedBridge.requested', { date: when(vm.requestedAt) })}
+			{:else if running && gone}
+				<span
+					class="mr-1 rounded-full bg-danger/15 px-2.5 py-0.5 text-xs font-medium text-danger"
+					data-testid="hosted-bridge-badge"
+					data-state="gone">{t('integrationen.bridgeStatus.state.aleph.gone')}</span
+				>
+				{t('integrationen.hostedBridge.startedAt', { date: when(vm.startedAt) })}
 			{:else if running}
 				<span
 					class="mr-1 rounded-full px-2.5 py-0.5 text-xs font-medium {halfway
@@ -671,6 +752,15 @@
 					: t('integrationen.hostedBridge.copy')}</button
 			>
 		</p>
+		{#if gone && running && online}
+			<p
+				class="mt-2 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-text"
+				role="status"
+				data-testid="hosted-bridge-gone"
+			>
+				{t('integrationen.hostedBridge.goneAtAleph')}
+			</p>
+		{/if}
 		{#if alephUnknown && online && !busy}
 			<p
 				class="mt-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-text"
@@ -687,7 +777,27 @@
 		{/if}
 	{/if}
 
-	{#if kept && (!vm || (running && kept.instance === vm.instance))}
+	{#if gone && !running && kept && online}
+		<!-- Unlocked by its hash, and Aleph does not hold it: no list names it, so it is ended here. -->
+		<div
+			class="mt-3 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-text"
+			role="status"
+			data-testid="hosted-bridge-gone"
+		>
+			<p>
+				<span class="font-mono">{kept.host}</span> ·
+				{t('integrationen.hostedBridge.goneAtAleph')}
+			</p>
+			<button
+				type="button"
+				class="hover:bg-surface-muted mt-2 min-h-11 rounded-md border border-border px-4 text-sm font-medium text-text disabled:opacity-50"
+				disabled={busy}
+				onclick={stop}
+				data-testid="hosted-bridge-end">{t('integrationen.hostedBridge.endGone')}</button
+			>
+		</div>
+	{/if}
+	{#if kept && unlocked && !gone}
 		<p class="mt-3 text-sm text-text" data-testid="hosted-bridge-state">
 			<span class="font-medium text-success">{t('integrationen.hostedBridge.attested')}</span>
 			· <span class="font-mono">{kept.host}</span>
@@ -724,11 +834,7 @@
 		{/if}
 	{/if}
 
-	<HostedAutoStop
-		instance={running && !halfway && /** @type {any} */ (kept)?.instance === vm?.instance
-			? vm.instance
-			: null}
-	/>
+	<HostedAutoStop instance={running && !gone && unlocked === vm?.instance ? vm.instance : null} />
 
 	{#if online}
 		{#if running && !halfway}
@@ -764,7 +870,23 @@
 						/>
 						<span>{t('integrationen.hostedBridge.payer.books')}</span>
 					</label>
-					{#if credits && !credits.on}
+					{#if pkg.state === 'unanswered'}
+						<div
+							class="mt-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-text"
+							role="status"
+							data-testid="hosted-bridge-credits-unanswered"
+						>
+							<p>{t('integrationen.hostedBridge.payer.unanswered')}</p>
+							<button
+								type="button"
+								class="hover:bg-surface-muted mt-2 min-h-11 rounded-md border border-border px-4 text-sm font-medium text-text disabled:opacity-50"
+								disabled={busy}
+								onclick={askCredits}
+								data-testid="hosted-bridge-credits-retry"
+								>{t('integrationen.hostedBridge.payer.askAgain')}</button
+							>
+						</div>
+					{:else if credits && !credits.on}
 						<p class="mt-1 text-xs text-faint">
 							{t('integrationen.hostedBridge.payer.creditsOff')}
 						</p>
@@ -1021,7 +1143,7 @@
 					disabled={busy ||
 						(!derivedPassphrase && !startPassphrase) ||
 						(!halfway && !crn) ||
-						(!halfway && paidBy === 'lespace' && !credits?.plan)}
+						(!halfway && !startable.ok)}
 					data-testid="hosted-bridge-start"
 					>{halfway
 						? t('integrationen.hostedBridge.resume')

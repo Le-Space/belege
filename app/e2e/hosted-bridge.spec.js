@@ -551,6 +551,8 @@ async function startFakeCredits({ sub, cents, withdrawnRecently = false }) {
 	let balance = cents;
 	/** @type {any[]} the bodies of PUT /v1/package */
 	const chosen = [];
+	/** The service does not answer: every request gets a 503. */
+	let down = false;
 	/** @type {string[]} */
 	const delegates = [];
 	const plans = { 'bridge-s': { hours: 60, price: 700 } };
@@ -572,6 +574,7 @@ async function startFakeCredits({ sub, cents, withdrawnRecently = false }) {
 		}
 		let raw = '';
 		for await (const chunk of req) raw += chunk;
+		if (down) return send(503, { error: 'unavailable' });
 		const body = raw ? JSON.parse(raw) : {};
 		const address = String(req.headers['x-ls-address'] ?? '');
 		const pkg = () =>
@@ -635,6 +638,10 @@ async function startFakeCredits({ sub, cents, withdrawnRecently = false }) {
 		url: `http://127.0.0.1:${port}`,
 		delegates,
 		chosen,
+		/** @param {boolean} is */
+		setDown(is) {
+			down = is;
+		},
 		close: () => new Promise((resolve) => server.close(() => resolve(undefined)))
 	};
 }
@@ -747,12 +754,48 @@ test('Le Space pays the hosted bridge from a plan: its sub-account is the payer,
 		// Only after the attestation, and only for the books' key: the passphrase.
 		expect(vmAgent.received.luks_passphrase).toBe('not-the-real-passphrase');
 
-		// Stopped by the books' key for the sub-account.
+		// Le Space Credits stop answering (#1072). The books recorded who pays this VM, so
+		// unlocking it again does not depend on the service: it is not refused as "not paid by
+		// the owner", and the secrets go out after the attestation as before.
+		credits.setDown(true);
+		await mac.page.getByTestId('hosted-bridge-existing').locator('summary').click();
+		await mac.page.getByTestId('hosted-bridge-instance').fill(/** @type {string} */ (instance));
+		await mac.page.getByTestId('hosted-bridge-passphrase').fill('typed-for-the-second-unlock');
+		await mac.page.getByTestId('hosted-bridge-unlock').click();
+		await expect
+			.poll(
+				async () => {
+					const error = mac.page.getByTestId('hosted-bridge-error');
+					if (await error.isVisible())
+						throw new Error(`unlock failed: ${await error.textContent()}`);
+					return vmAgent.received.luks_passphrase;
+				},
+				{ timeout: 60_000, intervals: [500] }
+			)
+			.toBe('typed-for-the-second-unlock');
+
+		// Stopped by the books' key for the sub-account – the payer from the record, no service needed.
 		await mac.page.getByTestId('hosted-bridge-stop').click();
 		await expect(mac.page.getByTestId('hosted-bridge-vm')).toContainText('Gestoppt', {
 			timeout: 60_000
 		});
 		expect(aleph.instances.get(instance)?.status).toBe('forgotten');
+
+		// The card says that Le Space Credits did not answer – not that they are off – and does
+		// not move the next start to the books' own key.
+		const unanswered = mac.page.getByTestId('hosted-bridge-credits-unanswered');
+		await expect(unanswered).toContainText('antworten gerade nicht', { timeout: 30_000 });
+		await expect(mac.page.getByTestId('hosted-bridge-pays-lespace')).toBeChecked();
+		await expect(mac.page.getByTestId('hosted-bridge-pays-books')).not.toBeChecked();
+		await mac.page.getByTestId('hosted-bridge-start-passphrase').fill('not-the-real-passphrase');
+		await expect(mac.page.getByTestId('hosted-bridge-start')).toBeDisabled();
+		// The service is back: asked again, the plan and its hours show, and a start is possible.
+		credits.setDown(false);
+		await unanswered.getByTestId('hosted-bridge-credits-retry').click();
+		await expect(unanswered).toHaveCount(0);
+		await expect(plan).toContainText('Paket Ab und zu');
+		await expect(mac.page.getByTestId('hosted-bridge-pays-lespace')).toBeChecked();
+		await expect(mac.page.getByTestId('hosted-bridge-start')).toBeEnabled();
 	} finally {
 		await vmRelay.close();
 		await vmAgent.close();
@@ -1303,5 +1346,102 @@ test('a start whose answer never reached the books: the card shows the request, 
 	expect((await record())?.notStarted).toBe('discarded');
 	// A new start is offered again.
 	await expect(card.getByTestId('hosted-bridge-start')).toBeVisible();
+	await mac.context.close();
+});
+
+test('a VM Aleph does not hold is not shown as running or unlocked, and one unlocked by its hash and stopped from the list is not shown as unlocked (#1070)', async ({
+	browser
+}) => {
+	test.setTimeout(120_000);
+	const mac = await device(browser);
+	await mac.page.addInitScript(
+		(url) => localStorage.setItem('belege.e2e.alephUrl', url),
+		aleph.url
+	);
+	await mac.page.goto('/');
+	await acceptConsent(mac.page);
+	await mac.page.getByTestId('passkey-label').fill('E2E VM unbekannt');
+	await mac.page.getByRole('button', { name: 'Passkey anlegen' }).click();
+	await expect(mac.page.getByTestId('own-did')).toBeVisible();
+	await openIntegration(mac.page, 'geraete');
+	await expect(mac.page.getByTestId('devices-reachable')).toContainText(
+		'über den Relay erreichbar',
+		{ timeout: 30_000 }
+	);
+	const owner = await mac.page.evaluate(() =>
+		/** @type {any} */ (window).__belegeE2E.alephAddress()
+	);
+	const startedAt = new Date(Date.now() - 2 * 3_600_000).toISOString();
+	const unlockOf = (/** @type {string} */ instance) => ({
+		instance,
+		host: 'vm.example.com',
+		peerId: '12D3KooWMadeUpPeerIdOfAHostedBridgeAlephDoesNotHold',
+		measurement: PUBLISHED,
+		attestedAt: startedAt
+	});
+
+	// The books record a VM as running and unlocked; Aleph does not know its INSTANCE.
+	const unknown = '7'.repeat(64);
+	await mac.page.evaluate((r) => /** @type {any} */ (window).__belegeE2E.setHostedRecords(r), {
+		vm: {
+			instance: unknown,
+			crn: FAKE_CRN,
+			nodeUrl: aleph.url,
+			payer: owner,
+			paidBy: 'books',
+			startedAt,
+			creditsPerHour: 100
+		},
+		hosted: unlockOf(unknown)
+	});
+	await openIntegration(mac.page, 'bridge');
+	const card = mac.page.getByTestId('hosted-bridge');
+	// Not "running", not "unlocked", no hours counted – its own state, with its own text.
+	await expect(card.getByTestId('hosted-bridge-gone')).toContainText('Aleph führt diese VM nicht', {
+		timeout: 30_000
+	});
+	await expect(card.getByTestId('hosted-bridge-badge')).toHaveAttribute('data-state', 'gone');
+	await expect(card.getByTestId('hosted-bridge-vm')).not.toContainText('VM läuft seit');
+	await expect(card.getByTestId('hosted-bridge-usage')).toHaveCount(0);
+	await expect(card.getByTestId('hosted-bridge-state')).toHaveCount(0);
+	await expect(card.getByTestId('hosted-bridge-not-up')).toHaveCount(0);
+	// The status block above says the same.
+	await expect(mac.page.getByTestId('bridge-overall-aleph')).toContainText('Aleph führt sie nicht');
+	// "Stoppen" records it as ended; nothing goes to Aleph.
+	await card.getByTestId('hosted-bridge-stop').click();
+	await expect(card.getByTestId('hosted-bridge-notice')).toContainText('Als beendet vermerkt', {
+		timeout: 30_000
+	});
+	await expect(card.getByTestId('hosted-bridge-vm')).toContainText('Gestoppt');
+	expect(aleph.instances.has(unknown)).toBe(false);
+
+	// Another VM, unlocked by its hash, which Aleph holds: unlocked, although the VM the books
+	// started is stopped.
+	const byHash = '8'.repeat(64);
+	aleph.holdInstance(byHash, { address: owner });
+	await mac.page.evaluate((r) => /** @type {any} */ (window).__belegeE2E.setHostedRecords(r), {
+		hosted: unlockOf(byHash)
+	});
+	await openIntegration(mac.page, 'geraete');
+	await openIntegration(mac.page, 'bridge');
+	await expect(card.getByTestId('hosted-bridge-state')).toContainText('vm.example.com', {
+		timeout: 30_000
+	});
+	// Stopped from the list: the FORGET goes out, and the card no longer shows it as unlocked.
+	mac.page.once('dialog', (dialog) => dialog.accept());
+	await card
+		.locator(`[data-testid="hosted-bridge-instance-item"][data-hash="${byHash}"]`)
+		.getByTestId('hosted-bridge-instance-stop')
+		.click();
+	await expect
+		.poll(() => aleph.instances.get(byHash)?.status, { timeout: 30_000 })
+		.toBe('forgotten');
+	await expect(card.getByTestId('hosted-bridge-state')).toHaveCount(0);
+	await expect(mac.page.getByTestId('bridge-overall-aleph')).not.toContainText('entsperrt');
+	// …also after the page is opened again.
+	await openIntegration(mac.page, 'geraete');
+	await openIntegration(mac.page, 'bridge');
+	await expect(card.getByTestId('hosted-bridge-vm')).toContainText('Gestoppt');
+	await expect(card.getByTestId('hosted-bridge-state')).toHaveCount(0);
 	await mac.context.close();
 });

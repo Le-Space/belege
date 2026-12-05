@@ -418,6 +418,8 @@ export default {
 				'Das Paket reicht nicht für den Start: Aleph nimmt die VM erst mit {needed} Credits Reserve an (ein Tag zu {perHour} Credits/h), Le Spaces Konto für diese Bücher hält {credits}. Ein größeres Paket oder Zusatzstunden wählen.',
 			noPlan: 'Für diese Bücher läuft kein Paket der gehosteten Bridge. Erst ein Paket wählen.',
 			noPayer: 'Le Space Credits haben kein Konto für die VM genannt.',
+			creditsUnanswered:
+				'Le Space Credits antworten gerade nicht. Ob ein Paket läuft und welches Konto die VM bezahlt, lässt sich so nicht prüfen; es ging nichts an die VM. Später noch einmal versuchen.',
 			creditsOff: 'Le Space Credits sind aus. Unter Integrationen → Aleph einschalten.',
 			paused:
 				'Das Netz ist pausiert: Für die gehostete Bridge wird nichts abgefragt, gestartet, entsperrt oder gebaut. Im Menü „Netzwerk“ oben fortsetzen.',
@@ -5339,6 +5341,7 @@ export default {
 					starting: 'entsperrt · startet noch',
 					notUp: 'entsperrt, kam nicht hoch',
 					locked: 'läuft · noch gesperrt',
+					gone: 'Aleph führt sie nicht',
 					stopped: 'gestoppt',
 					none: 'keine VM'
 				},
@@ -5533,6 +5536,9 @@ export default {
 					'Le Space, aus dem Paket der Bücher: keine Wallet, keine Kryptowerte. Ein Konto von Le Space nur für diese Bücher zahlt die VM; der Schlüssel der Bücher startet und stoppt sie in dessen Auftrag. Le Space könnte sie auch stoppen, aber nicht entsperren.',
 				books:
 					'Der Aleph-Schlüssel der Bücher selbst: Aleph-Credits liegen auf seiner Adresse. Dann rechnet Le Space nichts ab.',
+				unanswered:
+					'Le Space Credits antworten gerade nicht: Ob ein Paket läuft und wie viele Stunden es noch hat, ist nicht bekannt. Aus dem Paket lässt sich so nicht starten. Aus dem eigenen Aleph-Schlüssel der Bücher wird nur gezahlt, wenn du das hier wählst.',
+				askAgain: 'Erneut fragen',
 				creditsOff: 'Für ein Paket Le Space Credits einschalten (Integrationen → Aleph).',
 				plan: 'Paket {plan}: noch {hours} h.',
 				noPlan: 'Noch kein Paket. Guthaben: {balance}. Ein Paket wird vom Guthaben bezahlt:',
@@ -5566,6 +5572,11 @@ export default {
 			notStartedRefused: 'Aleph hat den Start vom {date} abgelehnt: Es lief keine VM.',
 			startDiscarded:
 				'Aleph kennt diese VM nicht: Die Anfrage ist verworfen, es ging nichts an Aleph.',
+			startedAt: 'gestartet {date}',
+			goneAtAleph:
+				'Aleph führt diese VM nicht: Sie ist dort unbekannt, abgelehnt oder entfernt, und kein FORGET sagt, seit wann. Hier steht sie deshalb weder als laufend noch als entsperrt, und ihre Laufzeit wird nicht weitergezählt. „Stoppen“ vermerkt sie als beendet.',
+			endGone: 'Als beendet vermerken',
+			endedGone: 'Als beendet vermerkt: Aleph führt diese VM nicht, es ging kein FORGET hinaus.',
 			stoppedItself: 'Hat sich {date} selbst beendet',
 			autoStop: {
 				title: 'Selbst beenden',

@@ -330,3 +330,106 @@ describe('a start Aleph never confirmed to the books (#1071)', () => {
 		expect(settings.get(VM_SETTING).stoppedAt).toBeUndefined();
 	});
 });
+
+describe('a VM Aleph does not hold, without a FORGET (#1070)', () => {
+	it('unknown to Aleph, rejected or removed is not "running": said as gone, nothing recorded', async () => {
+		for (const status of [null, 'rejected', 'removing', 'removed']) {
+			said[VM] = status ? { status, item_hash: VM } : undefined;
+			const r = await aleph.reconcileHostedVm();
+			expect(r.state).toBe('gone');
+			expect(settings.get(VM_SETTING).stoppedAt).toBeUndefined();
+			expect(removeDevice).not.toHaveBeenCalled();
+		}
+	});
+
+	it('"Stoppen" records it as ended without a FORGET, and says so', async () => {
+		const done = await aleph.stopHostedBridge();
+		expect(done).toMatchObject({ already: true, gone: true });
+		expect(posts()).toEqual([]);
+		expect(settings.get(VM_SETTING).stoppedAt).toBe(done.stoppedAt);
+		expect(removeDevice).toHaveBeenCalledWith('bridge-peer');
+	});
+});
+
+/** An INSTANCE as Aleph holds it, paid by the books' key. @param {string} hash */
+const heldInstance = (hash) => ({
+	status: 'processed',
+	item_hash: hash,
+	message: {
+		type: 'INSTANCE',
+		content: { address: OWNER, requirements: { node: { node_hash: CRN } }, resources: { vcpus: 2 } }
+	}
+});
+
+describe('a VM unlocked by its hash, not the one the books started (#1070)', () => {
+	beforeEach(() => {
+		// A was started here and stopped; B was unlocked by its hash.
+		settings.set(VM_SETTING, { ...settings.get(VM_SETTING), stoppedAt: STARTED });
+		settings.set('bridge/hosted', {
+			...settings.get('bridge/hosted'),
+			instance: OTHER_VM,
+			peerKey: 'made-up-key'
+		});
+	});
+
+	it('stopped from the list: its unlock is recorded as ended, and its bridge leaves the devices', async () => {
+		said[OTHER_VM] = heldInstance(OTHER_VM);
+		const done = await aleph.stopHostedInstance(OTHER_VM);
+		expect(posts()).toHaveLength(1);
+		expect(removeDevice).toHaveBeenCalledWith('bridge-peer');
+		expect(settings.get('bridge/hosted')).toMatchObject({
+			instance: OTHER_VM,
+			stoppedAt: done.stoppedAt
+		});
+		// The peer key of a VM that is gone is not kept.
+		expect(settings.get('bridge/hosted').peerKey).toBeUndefined();
+		expect((await aleph.hostedBridgeRecord())?.stoppedAt).toBe(done.stoppedAt);
+		// Nothing left to ask Aleph about.
+		asked.length = 0;
+		expect((await aleph.reconcileHostedVm()).unlocked).toBeNull();
+		expect(asked).toEqual([]);
+	});
+
+	it('another VM stopped from the list leaves the unlock as it is', async () => {
+		said[VM] = heldInstance(VM);
+		settings.set(VM_SETTING, null);
+		await aleph.stopHostedInstance(VM);
+		expect(settings.get('bridge/hosted').stoppedAt).toBeUndefined();
+		expect(removeDevice).not.toHaveBeenCalled();
+	});
+
+	it('the check looks at it too: forgotten at Aleph, its unlock ends at the FORGET', async () => {
+		said[OTHER_VM] = { ...forgottenVm(), item_hash: OTHER_VM };
+		said[FORGET] = forgetMessage;
+		const r = await aleph.reconcileHostedVm();
+		expect(r.state).toBe('stopped');
+		expect(r.unlocked).toEqual({ instance: OTHER_VM, state: 'forgotten' });
+		expect(settings.get('bridge/hosted').stoppedAt).toBe(
+			new Date(FORGOTTEN_AT * 1000).toISOString()
+		);
+		expect(removeDevice).toHaveBeenCalledWith('bridge-peer');
+		expect(posts()).toEqual([]);
+	});
+
+	it('held by Aleph: running; unknown to Aleph: said, not recorded; no answer: said', async () => {
+		said[OTHER_VM] = { status: 'processed', item_hash: OTHER_VM, message: {} };
+		expect((await aleph.reconcileHostedVm()).unlocked).toEqual({
+			instance: OTHER_VM,
+			state: 'running'
+		});
+		delete said[OTHER_VM];
+		expect((await aleph.reconcileHostedVm()).unlocked?.state).toBe('gone');
+		expect(settings.get('bridge/hosted').stoppedAt).toBeUndefined();
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => json(500, {}))
+		);
+		expect((await aleph.reconcileHostedVm()).unlocked?.state).toBe('unreachable');
+	});
+
+	it('asks nobody about it while the network is paused', async () => {
+		setNetworkPause({ ucep: false });
+		expect((await aleph.reconcileHostedVm()).unlocked).toBeNull();
+		expect(asked).toEqual([]);
+	});
+});
