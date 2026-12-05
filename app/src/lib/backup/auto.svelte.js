@@ -12,18 +12,22 @@
 // without a question: a chain this device can go on with, the network not
 // paused, a key that may keep it – this browser's own once granted, else a
 // paired bridge that answers – and credits for more than ASK_BELOW_DAYS.
-// Not after Aleph refused the chain's newest increment (chain.js
-// refusedIncrement): the chain went back, the next one would ship all of it
-// again, and be refused again – every five minutes, megabytes each time. A
-// backup by hand that Aleph keeps ends that. Otherwise the header says the
-// backup needs the person. On for this device only (localStorage): two
+// Not after Aleph refused the chain's newest increment, or does not know it
+// (core/auto.js stalledIncrement): the chain went back, the next one would
+// ship all of it again, and be refused again – every five minutes, megabytes
+// each time. A backup by hand that Aleph keeps ends that. And a run that
+// failed for another reason is not tried again five minutes later either
+// (#1068): later each time, and after three in a row only when a person has
+// backed up by hand. Whether and when it runs is decided in core/auto.js;
+// this file gathers the facts and keeps the timers. Otherwise the header says
+// the backup needs the person. On for this device only (localStorage): two
 // devices backing up the same chain at once would both write its next
 // increment.
 
 import { app, chainFitsBooks, currentStore, unsavedCollections } from '$lib/session.svelte.js';
 import { bridgeClient, bridgePaired } from '$lib/integrations/bridge-state.svelte.js';
 import { loadBackups } from './history.js';
-import { loadChain, refusedIncrement } from './chain.js';
+import { loadChain } from './chain.js';
 import { settlePending } from './recheck.js';
 import {
 	alephEndpoints,
@@ -36,6 +40,13 @@ import {
 	loadOwner
 } from './keeper.js';
 import { backupRun, runBackup } from './run.svelte.js';
+import {
+	autoDecision,
+	autoPlan,
+	failuresAfter,
+	failuresFrom,
+	stalledIncrement
+} from './core/auto.js';
 
 /** Below this many days of credits, a backup asks first: never automatic then. */
 export const ASK_BELOW_DAYS = 30;
@@ -65,7 +76,7 @@ export const backupDue = $state({
 	auto: false,
 	/** When the next automatic increment starts (ms), 0: none planned. */
 	at: 0,
-	/** @type {'' | 'paused' | 'chain' | 'key' | 'credits' | 'refused' | 'error'} why it does not run by itself */
+	/** @type {'' | import('./core/auto.js').AutoBlocked} why it does not run by itself */
 	blocked: ''
 });
 
@@ -81,6 +92,42 @@ function readAuto() {
 	}
 }
 
+/** @param {string} did */
+const failedKey = (did) => `belege.backup-auto-failed:${did}`;
+
+/**
+ * The automatic runs that failed in a row (core/auto.js): kept on this device,
+ * so a reload does not start the count – and the uploads – over. Nothing of
+ * the books is in it: a count, a time, a word.
+ *
+ * @type {import('./core/auto.js').AutoFailures | null}
+ */
+let failures = null;
+/** What the chain's newest increment keeps automatic backup from, as last read. */
+let stalled = /** @type {'refused' | 'unknown' | null} */ (null);
+
+function readFailures() {
+	try {
+		const kept = app.did ? globalThis.localStorage?.getItem(failedKey(app.did)) : null;
+		return failuresFrom(kept ? JSON.parse(kept) : null);
+	} catch {
+		return null;
+	}
+}
+
+/** @param {import('./core/auto.js').AutoFailures | null} now */
+function keepFailures(now) {
+	failures = now;
+	try {
+		if (app.did) {
+			if (now) globalThis.localStorage?.setItem(failedKey(app.did), JSON.stringify(now));
+			else globalThis.localStorage?.removeItem(failedKey(app.did));
+		}
+	} catch {
+		// Private mode: for this tab only.
+	}
+}
+
 /** Switch automatic increments on or off, on this device. @param {boolean} on */
 export function setAutoBackup(on) {
 	try {
@@ -92,6 +139,8 @@ export function setAutoBackup(on) {
 		// Private mode: on for this tab only.
 	}
 	backupDue.auto = on;
+	// Switched by a person: what failed before does not hold it back.
+	keepFailures(null);
 	backupDue.blocked = '';
 	plan();
 	// Aleph may have refused the last increment: then it waits for a person.
@@ -128,30 +177,52 @@ export async function check() {
 	const chain = await loadChain(store.settings);
 	backupDue.known = Boolean(chain);
 	backupDue.collections = chain && chainFitsBooks(chain) ? await unsavedCollections(chain) : [];
-	// A refusal shows at once, not when the quiet time is over; a backup
-	// Aleph keeps after it – by hand – lifts it.
-	const refusedNow =
-		backupDue.auto && refusedIncrement(await loadBackups(store.settings), chain?.base);
-	if (refusedNow) backupDue.blocked = 'refused';
-	else if (backupDue.blocked === 'refused') backupDue.blocked = '';
+	// A refusal, or an increment Aleph does not know, shows at once, not when
+	// the quiet time is over; a backup Aleph keeps after it – by hand, or that
+	// one kept again – lifts it.
+	stalled = backupDue.auto
+		? stalledIncrement(await loadBackups(store.settings), chain?.base)
+		: null;
+	if (!stalled && (backupDue.blocked === 'refused' || backupDue.blocked === 'unknown')) {
+		backupDue.blocked = '';
+	}
 	plan();
 }
 
-/** Writes restart the quiet time; with nothing unsaved, nothing is planned. */
+/**
+ * Writes restart the quiet time; with nothing unsaved, nothing is planned –
+ * nor while the chain's newest increment waits for a person, nor after runs
+ * that failed, before their time (core/auto.js autoPlan).
+ */
 function plan() {
 	if (autoTimer) clearTimeout(autoTimer);
 	autoTimer = null;
 	backupDue.at = 0;
-	if (!backupDue.auto || !backupDue.collections.length || backupRun.step) return;
-	if (backupDue.blocked === 'refused') return;
-	// Who only reads backs nothing up (#641).
-	if (app.member?.role === 'reader') return;
-	backupDue.at = Date.now() + delay();
-	autoTimer = setTimeout(() => {
-		autoTimer = null;
-		backupDue.at = 0;
-		backUpByItself().catch((e) => console.warn('automatic backup:', e));
-	}, delay());
+	const now = Date.now();
+	const planned = autoPlan({
+		auto: backupDue.auto,
+		unsaved: backupDue.collections.length,
+		running: Boolean(backupRun.step),
+		// Who only reads backs nothing up (#641).
+		reader: app.member?.role === 'reader',
+		stalled,
+		failures,
+		delay: delay(),
+		now
+	});
+	// What this question knows; what only shows when a run is due (paused, the
+	// key, the chain) stays as the last try left it.
+	if (planned.blocked) backupDue.blocked = planned.blocked;
+	if (planned.at === null) return;
+	backupDue.at = planned.at;
+	autoTimer = setTimeout(
+		() => {
+			autoTimer = null;
+			backupDue.at = 0;
+			backUpByItself().catch((e) => console.warn('automatic backup:', e));
+		},
+		Math.max(0, planned.at - now)
+	);
 }
 
 /**
@@ -218,18 +289,28 @@ async function backUpByItself() {
 	const chain = await loadChain(ctx.store.settings);
 	const backups = await loadBackups(ctx.store.settings);
 	const base = chain ? backups.find((b) => b.cid === chain.base) : undefined;
-	if (
-		!chain ||
-		!chainFitsBooks(chain) ||
-		['unknown', 'rejected', 'forgotten'].includes(base?.status ?? '')
-	) {
-		return void (backupDue.blocked = 'chain');
+	stalled = stalledIncrement(backups, chain?.base);
+	const decision = autoDecision({
+		auto: backupDue.auto,
+		unsaved: backupDue.collections.length,
+		running: Boolean(backupRun.step),
+		reader: app.member?.role === 'reader',
+		paused: app.network.paused,
+		chainUsable:
+			Boolean(chain) &&
+			chainFitsBooks(chain) &&
+			!['unknown', 'rejected', 'forgotten'].includes(base?.status ?? ''),
+		stalled,
+		canKeep: Boolean(ctx.uploader)
+	});
+	if (!decision.run || !chain || !ctx.uploader) {
+		// Nothing to do, or a reader: no word in the header for that.
+		const why = decision.run ? '' : decision.blocked;
+		return void (backupDue.blocked = why === 'nothing' || why === 'reader' ? '' : why);
 	}
-	if (refusedIncrement(backups, chain.base)) return void (backupDue.blocked = 'refused');
-	if (!ctx.uploader) return void (backupDue.blocked = 'key');
 	const credits = await creditsOf({ owner: ctx.owner, endpoints: ctx.endpoints }).catch(() => null);
 	const kept = backups.filter((b) => b.status === 'processed').reduce((n, b) => n + b.size, 0);
-	backupDue.blocked = '';
+	let held = false;
 	await runBackup({
 		continuing: chain,
 		uploader: ctx.uploader,
@@ -238,12 +319,25 @@ async function backUpByItself() {
 			const perDay = creditsPerDay(kept) + creditsPerDay(bytes);
 			const days = credits === null || perDay <= 0 ? Infinity : credits / perDay;
 			if (days >= ASK_BELOW_DAYS) return null;
-			backupDue.blocked = 'credits';
+			held = true;
 			return { perDay: creditsPerDay(bytes), days };
 		},
 		unattended: true
 	});
-	if (backupRun.error) backupDue.blocked = 'error';
+	// It made no backup: the next try comes later, not after the usual five
+	// minutes, and after three in a row none (core/auto.js). An increment the
+	// bridge kept without its chain (`made` and an error: an older bridge) is
+	// kept and paid for, and the next would be the same: no further try.
+	if (backupRun.error || held) {
+		keepFailures(
+			failuresAfter(failures, {
+				now: Date.now(),
+				final: Boolean(backupRun.error && backupRun.made),
+				...(held && !backupRun.error ? { held: /** @type {const} */ ('credits') } : {})
+			})
+		);
+		backupDue.blocked = /** @type {import('./core/auto.js').AutoFailures} */ (failures).blocked;
+	}
 }
 
 /**
@@ -254,6 +348,9 @@ export function watchBackupDue() {
 	const store = currentStore();
 	if (!store) return () => {};
 	backupDue.auto = readAuto();
+	failures = backupDue.auto ? readFailures() : null;
+	stalled = null;
+	backupDue.blocked = failures?.blocked ?? '';
 	stops = COLLECTIONS.map((name) => store[name].onChange(soon));
 	soon();
 	return () => {
@@ -270,5 +367,11 @@ export function watchBackupDue() {
 export function afterRun() {
 	if (backupRun.finished === lastFinished) return;
 	lastFinished = backupRun.finished;
+	// A backup was made, or there was nothing to back up – by hand or by
+	// itself: what failed before is over.
+	if (failures && !backupRun.error && (backupRun.made || backupRun.nothingNew)) {
+		keepFailures(null);
+		if (['retrying', 'error', 'credits'].includes(backupDue.blocked)) backupDue.blocked = '';
+	}
 	soon();
 }

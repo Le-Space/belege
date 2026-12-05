@@ -550,6 +550,53 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 	await expect(due).toHaveCount(0, { timeout: 30_000 });
 	await expect(card.getByTestId('backup-auto-blocked')).toHaveCount(0);
 
+	// An automatic backup that fails for another reason than a refusal – here
+	// Aleph cannot be reached for the upload – is not tried again after every
+	// quiet time (#1068): each try would pack and upload everything since the
+	// last kept backup. The header says it failed and comes later; the next
+	// try is six quiet times away (half an hour, 9 s here).
+	let posts = 0;
+	/** @param {import('@playwright/test').Route} route */
+	const unreachable = (route) => {
+		if (route.request().method() !== 'POST') return route.continue();
+		posts += 1;
+		return route.abort();
+	};
+	await page.route(`${aleph.url}/**`, unreachable);
+	await page.evaluate(async () => {
+		await /** @type {any} */ (window).__belegeE2E.addTransaction({
+			bookedOn: new Date().toISOString().slice(0, 10),
+			counterparty: 'Probe ohne Netz',
+			purpose: 'Backup-Probe',
+			amountCents: -22
+		});
+	});
+	await expect(due).toHaveAttribute('data-blocked', 'retrying', { timeout: 30_000 });
+	await expect(due).toHaveAttribute('title', /versucht es später noch einmal/);
+	await expect(card.getByTestId('backup-auto-blocked')).toContainText(
+		'Das letzte automatische Backup ist fehlgeschlagen'
+	);
+	const tried = posts;
+	expect(tried).toBeGreaterThan(0);
+	const storesAfterFailure = aleph.stores.length;
+	// The quiet time (1.5 s) passes three times: no second try.
+	await page.waitForTimeout(5_000);
+	expect(posts).toBe(tried);
+	expect(aleph.stores.length).toBe(storesAfterFailure);
+	await expect(card.getByTestId('backup-row')).toHaveCount(7 + TWO_STEPS);
+	// Aleph is back; "Jetzt sichern" by hand goes, and ends the wait.
+	await page.unroute(`${aleph.url}/**`, unreachable);
+	await card.getByTestId('backup-now').click();
+	await expect(card.getByTestId('backup-row')).toHaveCount(8 + TWO_STEPS, { timeout: 30_000 });
+	await expect(card.getByTestId('backup-made')).toContainText('von Aleph aufbewahrt');
+	await expect(card.getByTestId('backup-error')).toHaveCount(0);
+	await expect(due).toHaveCount(0, { timeout: 30_000 });
+	expect(
+		await page.evaluate(() =>
+			Object.keys(localStorage).filter((k) => k.startsWith('belege.backup-auto-failed:'))
+		)
+	).toEqual([]);
+
 	// It stays on for this device, after a reload too.
 	await page.reload();
 	await page.getByRole('button', { name: 'Mit gespeichertem Passkey entsperren' }).click();
