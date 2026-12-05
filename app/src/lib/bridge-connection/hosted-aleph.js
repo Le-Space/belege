@@ -274,9 +274,17 @@ export async function handOverHostedAutoStop(setting) {
 		onProgress: () => {}
 	});
 	const image = typeof record.image === 'string' ? record.image : hosted.HOSTED_IMAGE;
-	const payers = [owner, ...(typeof record.payer === 'string' ? [record.payer] : [])];
+	const { payerOf } = await import('./core/hosted/payer.js');
+	const recorded = payerOf({ owner, record, instance: hash }).address;
+	const payers = [owner, ...(recorded === owner ? [] : [recorded])];
 	const pins = hosted.releaseCheck({ instance: content, published, image, owner, payers });
-	const secret = await autoStopSecretFor({ hash, payer: content.address, key, owner, setting });
+	const secret = await autoStopSecretFor({
+		hash,
+		payer: payerOf({ owner, content, record, instance: hash }).address,
+		key,
+		owner,
+		setting
+	});
 	const { attestGuest, injectSecrets, websocketTransport } = await import(
 		'@le-space/attest-wasm/ratls'
 	);
@@ -380,13 +388,21 @@ export async function unlockHostedBridge({
 		.catch((e) => {
 			throw alephSaid(e);
 		});
-	// Paid by another account than the books' key: Le Space's sub-account for these books, or none.
-	const payers = [owner];
-	if (payer) payers.push(payer);
-	else if (String(content?.address ?? '').toLowerCase() !== owner.toLowerCase()) {
-		const sub = await leSpaceVmAccount(ownerKey).catch(() => null);
-		if (sub) payers.push(sub);
-	}
+	// Paid by another account than the books' key: the one the books recorded at this VM's
+	// start, or Le Space's sub-account for these books as Le Space Credits name it – asked only
+	// when the record does not say, and "no answer" said as that (#1072, core/hosted/payer.js).
+	const payerRule = await import('./core/hosted/payer.js');
+	const payers = await payerRule
+		.acceptedPayers(
+			{ owner, instance: hash, paidBy: content?.address, given: payer, record: started },
+			{ packageAccount: () => leSpaceVmAccount(ownerKey) }
+		)
+		.catch((e) => {
+			if (/** @type {any} */ (e)?.code !== 'CREDITS_UNANSWERED') throw e;
+			const error = new Error(t('messages.hostedBridge.creditsUnanswered'), { cause: e });
+			/** @type {any} */ (error).code = 'CREDITS_UNANSWERED';
+			throw error;
+		});
 	const { wasm, published, verify } = await guestPins({
 		owner,
 		vcpus,
@@ -439,12 +455,9 @@ export async function unlockHostedBridge({
 		max: MAX_GUEST_SECRETS
 	});
 	if (autoStopPlan.hand) {
-		const payer = /^0x[0-9a-fA-F]{40}$/.test(String(content?.address ?? ''))
-			? content.address
-			: owner;
 		startWith.auto_stop = await autoStopSecretFor({
 			hash,
-			payer,
+			payer: payerRule.payerOf({ owner, content }).address,
 			key: ownerKey,
 			owner,
 			setting: wantedAutoStop
@@ -819,7 +832,9 @@ async function leSpaceVmAccount(key) {
 /**
  * What the hosted bridge card shows of Le Space Credits (#587): whether they
  * are on, the balance in credits, the plan and the hours it holds. Null
- * fields when Credits are off.
+ * fields when Credits are off. When they are on and the service does not
+ * answer, it throws with the code `CREDITS_UNANSWERED` (#1072): that is not
+ * "off", and the card says so.
  */
 export async function hostedCredits() {
 	refuseWhilePaused();
@@ -835,7 +850,11 @@ export async function hostedCredits() {
 			termsDue: false
 		};
 	const { termsOf } = await import('../credits/credits.js');
-	const balance = await client.balance();
+	const balance = await client.balance().catch((e) => {
+		const error = new Error(t('messages.hostedBridge.creditsUnanswered'), { cause: e });
+		/** @type {any} */ (error).code = 'CREDITS_UNANSWERED';
+		throw error;
+	});
 	const plan = balance?.package ?? null;
 	return {
 		on: true,
@@ -1102,7 +1121,8 @@ export async function continueHostedStart({
 		placed = await vm.onNode(nodeUrl, record.instance);
 	}
 	// The account that pays the VM holds its port forwards; the books' key sends for it.
-	const payer = typeof record.payer === 'string' ? record.payer : owner;
+	const { payerOf } = await import('./core/hosted/payer.js');
+	const payer = payerOf({ owner, record }).address;
 	if (!placed?.port443) {
 		const sign = async (/** @type {string} */ payload) => alephSign(key, payload);
 		await vm.sendMessage(
@@ -1293,8 +1313,10 @@ export async function stopHostedBridge() {
 	}
 	const done = await forgetOnce({
 		hash: record.instance,
-		payerOf: async () =>
-			typeof record.payer === 'string' ? record.payer : (await hostedOwner()).owner
+		payerOf: async () => {
+			const { payerOf } = await import('./core/hosted/payer.js');
+			return payerOf({ owner: (await hostedOwner()).owner, record }).address;
+		}
 	});
 	await writeHostedVmRecord(settings, { ...record, stoppedAt: done.stoppedAt });
 	await unpairHosted(record.instance);
@@ -1451,7 +1473,8 @@ export async function stopHostedInstance(instance) {
 		payerOf: async () => {
 			const { owner } = await hostedOwner();
 			const { content } = await hosted.fetchInstance(hash, { apiHost: alephEndpoints().apiHost });
-			return /^0x[0-9a-fA-F]{40}$/.test(String(content?.address ?? '')) ? content.address : owner;
+			const { payerOf } = await import('./core/hosted/payer.js');
+			return payerOf({ owner, content }).address;
 		}
 	});
 	await unpairHosted(hash, done.stoppedAt);

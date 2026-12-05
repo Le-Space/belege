@@ -542,6 +542,8 @@ async function startFakeCredits({ sub, cents }) {
 	/** @type {{ id: string, hours: number, price: number } | null} */
 	let plan = null;
 	let balance = cents;
+	/** The service does not answer: every request gets a 503. */
+	let down = false;
 	/** @type {string[]} */
 	const delegates = [];
 	const plans = { 'bridge-s': { hours: 60, price: 700 } };
@@ -563,6 +565,7 @@ async function startFakeCredits({ sub, cents }) {
 		}
 		let raw = '';
 		for await (const chunk of req) raw += chunk;
+		if (down) return send(503, { error: 'unavailable' });
 		const body = raw ? JSON.parse(raw) : {};
 		const address = String(req.headers['x-ls-address'] ?? '');
 		const pkg = () =>
@@ -619,6 +622,10 @@ async function startFakeCredits({ sub, cents }) {
 	return {
 		url: `http://127.0.0.1:${port}`,
 		delegates,
+		/** @param {boolean} is */
+		setDown(is) {
+			down = is;
+		},
 		close: () => new Promise((resolve) => server.close(() => resolve(undefined)))
 	};
 }
@@ -712,12 +719,48 @@ test('Le Space pays the hosted bridge from a plan: its sub-account is the payer,
 		// Only after the attestation, and only for the books' key: the passphrase.
 		expect(vmAgent.received.luks_passphrase).toBe('not-the-real-passphrase');
 
-		// Stopped by the books' key for the sub-account.
+		// Le Space Credits stop answering (#1072). The books recorded who pays this VM, so
+		// unlocking it again does not depend on the service: it is not refused as "not paid by
+		// the owner", and the secrets go out after the attestation as before.
+		credits.setDown(true);
+		await mac.page.getByTestId('hosted-bridge-existing').locator('summary').click();
+		await mac.page.getByTestId('hosted-bridge-instance').fill(/** @type {string} */ (instance));
+		await mac.page.getByTestId('hosted-bridge-passphrase').fill('typed-for-the-second-unlock');
+		await mac.page.getByTestId('hosted-bridge-unlock').click();
+		await expect
+			.poll(
+				async () => {
+					const error = mac.page.getByTestId('hosted-bridge-error');
+					if (await error.isVisible())
+						throw new Error(`unlock failed: ${await error.textContent()}`);
+					return vmAgent.received.luks_passphrase;
+				},
+				{ timeout: 60_000, intervals: [500] }
+			)
+			.toBe('typed-for-the-second-unlock');
+
+		// Stopped by the books' key for the sub-account – the payer from the record, no service needed.
 		await mac.page.getByTestId('hosted-bridge-stop').click();
 		await expect(mac.page.getByTestId('hosted-bridge-vm')).toContainText('Gestoppt', {
 			timeout: 60_000
 		});
 		expect(aleph.instances.get(instance)?.status).toBe('forgotten');
+
+		// The card says that Le Space Credits did not answer – not that they are off – and does
+		// not move the next start to the books' own key.
+		const unanswered = mac.page.getByTestId('hosted-bridge-credits-unanswered');
+		await expect(unanswered).toContainText('antworten gerade nicht', { timeout: 30_000 });
+		await expect(mac.page.getByTestId('hosted-bridge-pays-lespace')).toBeChecked();
+		await expect(mac.page.getByTestId('hosted-bridge-pays-books')).not.toBeChecked();
+		await mac.page.getByTestId('hosted-bridge-start-passphrase').fill('not-the-real-passphrase');
+		await expect(mac.page.getByTestId('hosted-bridge-start')).toBeDisabled();
+		// The service is back: asked again, the plan and its hours show, and a start is possible.
+		credits.setDown(false);
+		await unanswered.getByTestId('hosted-bridge-credits-retry').click();
+		await expect(unanswered).toHaveCount(0);
+		await expect(plan).toContainText('Paket Ab und zu');
+		await expect(mac.page.getByTestId('hosted-bridge-pays-lespace')).toBeChecked();
+		await expect(mac.page.getByTestId('hosted-bridge-start')).toBeEnabled();
 	} finally {
 		await vmRelay.close();
 		await vmAgent.close();

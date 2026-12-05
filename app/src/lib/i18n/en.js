@@ -402,6 +402,8 @@ export default {
 				'The plan is short for the start: Aleph takes the VM only with {needed} credits in reserve (a day at {perHour} credits/h), Le Space’s account for these books holds {credits}. Choose a bigger plan or extra hours.',
 			noPlan: 'These books have no plan of the hosted bridge. Choose a plan first.',
 			noPayer: 'Le Space Credits named no account for the VM.',
+			creditsUnanswered:
+				'Le Space Credits do not answer right now. Whether a plan is running and which account pays the VM cannot be checked this way; nothing went to the VM. Try again later.',
 			creditsOff: 'Le Space Credits are off. Switch them on under Integrations → Aleph.',
 			paused:
 				'The network is paused: nothing is asked, started, unlocked or built for the hosted bridge. Resume in the “Network” menu at the top.',
@@ -5462,6 +5464,9 @@ export default {
 					'Le Space, from the books’ plan: no wallet, no crypto. An account of Le Space for these books only pays the VM; the books’ key starts and stops it on its behalf. Le Space could stop it too, but not unlock it.',
 				books:
 					'The books’ Aleph key itself: Aleph credits sit on its address. Then Le Space charges nothing.',
+				unanswered:
+					'Le Space Credits do not answer right now: whether a plan is running and how many hours it has left is not known. A start from the plan is not possible this way. The books’ own Aleph key pays only if you choose it here.',
+				askAgain: 'Ask again',
 				creditsOff: 'For a plan, switch on Le Space Credits (Integrations → Aleph).',
 				plan: 'Plan {plan}: {hours} h left.',
 				noPlan: 'No plan yet. Balance: {balance}. A plan is paid from the balance:',

@@ -51,6 +51,7 @@
 		recordedRunning,
 		unlockedInstance
 	} from '$lib/bridge-connection/core/hosted-model.js';
+	import { mayStart, packageView, paidByAfter } from '$lib/bridge-connection/core/hosted/payer.js';
 	import { fetchStartStatus, hostedStartHint } from './hosted-start.js';
 	import TechnicalNote from '$lib/TechnicalNote.svelte';
 	import { isCancelled, reasonOf } from './hosted-unlock.js';
@@ -318,14 +319,21 @@
 			})
 			.catch((e) => (error = e instanceof Error ? e.message : String(e)));
 	});
-	$effect(() => {
-		if (!online || running || credits) return;
-		hostedCredits()
-			.then((c) => {
-				credits = c;
-				if (!c.on) paidBy = 'books';
-			})
-			.catch(() => {
+	/** Le Space Credits are on and did not answer the last question (#1072): not "off". */
+	let creditsUnanswered = $state(false);
+	/** What the card knows of the package, and whether a start can go out (core/hosted/payer.js). */
+	const pkg = $derived(packageView({ answer: credits, failed: creditsUnanswered }));
+	const startable = $derived(mayStart({ paidBy, view: pkg }));
+	/** While the card is open, the package's hours are asked again this often. */
+	const CREDITS_ASK_MS = 5 * 60_000;
+	async function askCredits() {
+		try {
+			credits = await hostedCredits();
+			creditsUnanswered = false;
+		} catch (e) {
+			if (/** @type {any} */ (e)?.code === 'CREDITS_UNANSWERED') creditsUnanswered = true;
+			else {
+				// Cannot be asked at all on this device (no key of the books here): as switched off.
 				credits = {
 					on: false,
 					credits: null,
@@ -334,8 +342,21 @@
 					periodEnd: null,
 					termsDue: false
 				};
-				paidBy = 'books';
-			});
+				creditsUnanswered = false;
+			}
+		}
+		// Only a clear "off" moves the choice to the books' own key; no answer leaves it.
+		paidBy = paidByAfter(paidBy, packageView({ answer: credits, failed: creditsUnanswered }).state);
+	}
+	// Asked when the card opens, again after every step (a start, a stop, a plan) and when a VM
+	// starts or ends, and every few minutes while the card is open: the hours of a package are
+	// not those of the first answer of the visit (#1072).
+	$effect(() => {
+		void running;
+		if (!online || busy) return;
+		untrack(() => askCredits());
+		const timer = setInterval(askCredits, CREDITS_ASK_MS);
+		return () => clearInterval(timer);
 	});
 	$effect(() => {
 		if (!running) return;
@@ -831,7 +852,23 @@
 						/>
 						<span>{t('integrationen.hostedBridge.payer.books')}</span>
 					</label>
-					{#if credits && !credits.on}
+					{#if pkg.state === 'unanswered'}
+						<div
+							class="mt-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-text"
+							role="status"
+							data-testid="hosted-bridge-credits-unanswered"
+						>
+							<p>{t('integrationen.hostedBridge.payer.unanswered')}</p>
+							<button
+								type="button"
+								class="hover:bg-surface-muted mt-2 min-h-11 rounded-md border border-border px-4 text-sm font-medium text-text disabled:opacity-50"
+								disabled={busy}
+								onclick={askCredits}
+								data-testid="hosted-bridge-credits-retry"
+								>{t('integrationen.hostedBridge.payer.askAgain')}</button
+							>
+						</div>
+					{:else if credits && !credits.on}
 						<p class="mt-1 text-xs text-faint">
 							{t('integrationen.hostedBridge.payer.creditsOff')}
 						</p>
@@ -1079,7 +1116,7 @@
 					disabled={busy ||
 						(!derivedPassphrase && !startPassphrase) ||
 						(!halfway && !crn) ||
-						(!halfway && paidBy === 'lespace' && !credits?.plan)}
+						(!halfway && !startable.ok)}
 					data-testid="hosted-bridge-start"
 					>{halfway
 						? t('integrationen.hostedBridge.resume')
