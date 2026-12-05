@@ -36,14 +36,7 @@
 // The Mirror Node gives amounts as JSON numbers in the smallest unit: exact up
 // to 2^53 tinybars, about 90 million HBAR in one transfer or balance.
 
-import {
-	derivedStatement,
-	entry,
-	fromBase64,
-	fromUnits,
-	sortEntries,
-	toHex
-} from '@le-space/ledger';
+import { derivedStatement, entry, fromBase64, fromUnits, sortEntries } from '@le-space/ledger';
 
 import { createJsonFetcher, WalletError } from './http.js';
 
@@ -121,7 +114,6 @@ export function endpointsOf(network, own = {}) {
  * @typedef {object} MirrorTransaction what the reader uses of a Mirror Node transaction
  * @property {string} consensus_timestamp `<seconds>.<nanoseconds>`
  * @property {string} [transaction_id] `<payer>-<seconds>-<nanoseconds>`
- * @property {string} [transaction_hash] base64
  * @property {string} [name] `CRYPTOTRANSFER`, `CONSENSUSSUBMITMESSAGE`, …
  * @property {string} [result] `SUCCESS`, or why it failed
  * @property {number | string} [charged_tx_fee] tinybars
@@ -254,6 +246,19 @@ function nextOf(body, prefix) {
 const sumOf = (list, id) =>
 	(list ?? []).reduce((s, t) => (t.account === id ? s + BigInt(t.amount) : s), 0n);
 
+/**
+ * The transaction id as Hedera's explorers write it, `<payer>@<seconds>.<nanoseconds>`, from the
+ * Mirror Node's `<payer>-<seconds>-<nanoseconds>`: what a ledger entry carries as its `hash`. On
+ * Hedera a transaction is known by this id, not by its hash (48 bytes, which fit no line of a
+ * document); a scheduled transaction and the children of one share their parent's id.
+ *
+ * @param {unknown} id
+ */
+export function transactionId(id) {
+	const m = /^(\d+\.\d+\.\d+)-(\d+)-(\d+)$/.exec(String(id ?? ''));
+	return m ? `${m[1]}@${m[2]}.${m[3].padStart(9, '0')}` : '';
+}
+
 /** `<seconds>.<nanoseconds>` → ISO 8601. @param {string} stamp */
 function timeOf(stamp) {
 	const [s, n = '0'] = String(stamp).split('.');
@@ -314,12 +319,7 @@ export function mapRaw({
 	for (const tx of transactions) {
 		const stamp = String(tx.consensus_timestamp);
 		const success = tx.result === 'SUCCESS';
-		let hash = String(tx.transaction_id ?? stamp);
-		try {
-			if (tx.transaction_hash) hash = `0x${toHex(fromBase64(tx.transaction_hash))}`;
-		} catch {
-			// keeps the transaction id
-		}
+		const hash = transactionId(tx.transaction_id) || stamp;
 		const common = {
 			chain: 'hedera',
 			network,
