@@ -529,6 +529,13 @@ test('a device starts the hosted bridge on Aleph, short of credits first, fetche
 	}
 });
 
+/** The declaration on withdrawal, as the fake Credits service words it (made up). */
+const FAKE_WITHDRAWAL = {
+	version: '7@e2e-made-up',
+	de: 'Erklärung zum Widerruf, Testfassung: sofort beginnen.',
+	en: 'Declaration on withdrawal, test wording: start right away.'
+};
+
 /**
  * A fake Le Space Credits service for the hosted bridge: a balance in cents,
  * the bridge's plans, and the authorization of the books' key on the
@@ -536,12 +543,14 @@ test('a device starts the hosted bridge on Aleph, short of credits first, fetche
  * service's treasury would. Signatures are not checked here (credits.spec.js
  * covers them); the address is taken from the header.
  *
- * @param {{ sub: string, cents: number }} p
+ * @param {{ sub: string, cents: number, withdrawnRecently?: boolean }} p
  */
-async function startFakeCredits({ sub, cents }) {
+async function startFakeCredits({ sub, cents, withdrawnRecently = false }) {
 	/** @type {{ id: string, hours: number, price: number } | null} */
 	let plan = null;
 	let balance = cents;
+	/** @type {any[]} the bodies of PUT /v1/package */
+	const chosen = [];
 	/** @type {string[]} */
 	const delegates = [];
 	const plans = { 'bridge-s': { hours: 60, price: 700 } };
@@ -587,14 +596,20 @@ async function startFakeCredits({ sub, cents }) {
 				mode: 'live'
 			});
 		if (url.pathname === '/v1/purchases') return send(200, { purchases: [] });
+		if (url.pathname === '/v1/terms')
+			return send(200, { current: null, pending: null, withdrawal: FAKE_WITHDRAWAL });
 		if (url.pathname === '/v1/package' && req.method === 'PUT') {
-			const chosen = plans[/** @type {'bridge-s'} */ (body.package)];
-			if (!chosen) return send(400, { error: 'no such plan', code: 'PLAN' });
-			if (balance < chosen.price) return send(402, { error: 'balance too low', code: 'FUNDS' });
-			balance -= chosen.price;
-			plan = { id: body.package, ...chosen };
+			chosen.push(body);
+			// le-space-credits#119: within 30 days after a withdrawn plan, only with the declaration.
+			if (withdrawnRecently && body.waiver !== FAKE_WITHDRAWAL.version)
+				return send(409, { error: 'plan withdrawn within 30 days', code: 'PLAN_WITHDRAWN' });
+			const pick = plans[/** @type {'bridge-s'} */ (body.package)];
+			if (!pick) return send(400, { error: 'no such plan', code: 'PLAN' });
+			if (balance < pick.price) return send(402, { error: 'balance too low', code: 'FUNDS' });
+			balance -= pick.price;
+			plan = { id: body.package, ...pick };
 			// The period's grant: the plan's hours and a day in reserve, on the sub-account.
-			aleph.fund(sub, (chosen.hours + 24) * FAKE_INSTANCE_CREDITS_PER_HOUR);
+			aleph.fund(sub, (pick.hours + 24) * FAKE_INSTANCE_CREDITS_PER_HOUR);
 			return send(200, { package: pkg() });
 		}
 		if (url.pathname === '/v1/vm/authorize' && req.method === 'POST') {
@@ -619,6 +634,7 @@ async function startFakeCredits({ sub, cents }) {
 	return {
 		url: `http://127.0.0.1:${port}`,
 		delegates,
+		chosen,
 		close: () => new Promise((resolve) => server.close(() => resolve(undefined)))
 	};
 }
@@ -628,7 +644,7 @@ test('Le Space pays the hosted bridge from a plan: its sub-account is the payer,
 }) => {
 	test.setTimeout(180_000);
 	const SUB = '0x5555555555555555555555555555555555555555';
-	const credits = await startFakeCredits({ sub: SUB, cents: 1000 });
+	const credits = await startFakeCredits({ sub: SUB, cents: 1000, withdrawnRecently: true });
 	const mac = await device(browser);
 	await mac.page.addInitScript(
 		([alephUrl, creditsUrl]) => {
@@ -682,8 +698,27 @@ test('Le Space pays the hosted bridge from a plan: its sub-account is the payer,
 		const buy = mac.page.getByTestId('hosted-bridge-plan-buy');
 		await expect(buy).toHaveText('Jetzt kostenpflichtig buchen');
 		await expect(plan).toContainText('Noch kein Paket');
+		// The declaration on withdrawal, in the service's words, as for a top-up (le-space-credits#119).
+		const waiver = mac.page.getByTestId('hosted-bridge-plan-waiver');
+		await expect(mac.page.getByTestId('hosted-bridge-plan-withdrawal')).toHaveText(
+			FAKE_WITHDRAWAL.de
+		);
+		await expect(waiver).not.toBeChecked();
+		// A plan was withdrawn within 30 days: without the declaration the service refuses it.
+		await buy.click();
+		await expect(mac.page.getByTestId('hosted-bridge-error')).toContainText(
+			'in den letzten 30 Tagen ein Paket widerrufen'
+		);
+		await expect(waiver).toHaveAttribute('aria-invalid', 'true');
+		await expect(plan).toContainText('Noch kein Paket');
+		await waiver.check();
+		await expect(waiver).not.toHaveAttribute('aria-invalid');
 		await buy.click();
 		await expect(plan).toContainText('Paket Ab und zu: noch 60 h.');
+		expect(credits.chosen).toEqual([
+			{ product: 'belege', package: 'bridge-s' },
+			{ product: 'belege', package: 'bridge-s', waiver: FAKE_WITHDRAWAL.version }
+		]);
 
 		await mac.page.getByTestId('hosted-bridge-start-passphrase').fill('not-the-real-passphrase');
 		await mac.page.getByTestId('hosted-bridge-start').click();

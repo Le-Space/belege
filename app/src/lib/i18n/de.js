@@ -1739,6 +1739,8 @@ export default {
 			done: 'Kündigung eingegangen am {received}. Das Monatspaket „{plan}“ endet am {date}.',
 			mail: 'Hast du bei Stripe bezahlt, schickt Le Space eine Bestätigung per E-Mail an die Adresse, die du dort angegeben hast.'
 		},
+		planWithdrawn:
+			'Du hast in den letzten 30 Tagen ein Paket widerrufen. Ein neues Paket aus dem Guthaben geht nur mit der Erklärung zum Widerruf: Setze das Häkchen und buche noch einmal.',
 		payTitle: 'Aufladen mit Stripe',
 		withdrawal:
 			'Ich möchte, dass Le Space sofort mit der Leistung beginnt. Mir ist bekannt, dass ich mein Widerrufsrecht verliere, sobald die Leistung vollständig erbracht ist; bis dahin erstattet Le Space bei einem Widerruf das nicht genutzte Guthaben.',

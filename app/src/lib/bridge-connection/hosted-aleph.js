@@ -815,8 +815,9 @@ async function leSpaceVmAccount(key) {
 
 /**
  * What the hosted bridge card shows of Le Space Credits (#587): whether they
- * are on, the balance in credits, the plan and the hours it holds. Null
- * fields when Credits are off.
+ * are on, the balance in credits, the plan and the hours it holds, and the
+ * declaration on withdrawal for choosing a plan. Null fields when Credits are
+ * off.
  */
 export async function hostedCredits() {
 	refuseWhilePaused();
@@ -829,18 +830,23 @@ export async function hostedCredits() {
 			plan: null,
 			hoursLeft: null,
 			periodEnd: null,
-			termsDue: false
+			termsDue: false,
+			withdrawal: null
 		};
 	const { termsOf } = await import('../credits/credits.js');
 	const balance = await client.balance();
 	const plan = balance?.package ?? null;
+	// The declaration on withdrawal a plan from the balance may come with
+	// (le-space-credits#119); only needed while no plan runs.
+	const withdrawal = plan ? null : ((await client.terms().catch(() => null))?.withdrawal ?? null);
 	return {
 		on: true,
 		credits: Number(balance?.credits ?? 0) - Number(balance?.reserved ?? 0),
 		plan: plan?.id ?? null,
 		hoursLeft: plan?.hours_left ?? null,
 		periodEnd: plan?.period_end ?? null,
-		termsDue: termsOf(balance?.terms).due
+		termsDue: termsOf(balance?.terms).due,
+		withdrawal
 	};
 }
 
@@ -849,21 +855,24 @@ export async function hostedCredits() {
  * from the books' balance at Le Space Credits; its first period opens now.
  *
  * @param {string} planId one of credits.js BRIDGE_PLANS
+ * @param {string | null} [waiver] the version of the declaration on withdrawal the person ticked
  */
-export async function chooseHostedPlan(planId) {
+export async function chooseHostedPlan(planId, waiver) {
 	refuseWhilePaused();
-	const { BRIDGE_PLANS } = await import('../credits/credits.js');
+	const { BRIDGE_PLANS, wantsWaiver } = await import('../credits/credits.js');
 	if (!BRIDGE_PLANS.some((p) => p.id === planId))
 		throw new Error('not a plan of the hosted bridge');
 	const { key } = await hostedOwner();
 	const client = await creditsClientOf(key);
 	if (!client) throw new Error(t('messages.hostedBridge.creditsOff'));
 	try {
-		await client.choosePlan(planId);
+		await client.choosePlan(planId, waiver);
 	} catch (e) {
 		// The terms came into force since the card read the balance.
 		if (/** @type {any} */ (e)?.status === 412 && /** @type {any} */ (e)?.code === 'TERMS')
 			throw new Error(t('credits.terms.needed'), { cause: e });
+		// A plan was withdrawn within 30 days: only with the declaration (le-space-credits#119).
+		if (wantsWaiver(e)) throw new Error(t('credits.planWithdrawn'), { cause: e });
 		throw e;
 	}
 	return hostedCredits();

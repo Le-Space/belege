@@ -1783,6 +1783,8 @@ export default {
 			done: 'Cancellation received on {received}. The monthly plan “{plan}” ends on {date}.',
 			mail: 'If you paid through Stripe, Le Space sends a confirmation by e-mail to the address you gave there.'
 		},
+		planWithdrawn:
+			'You withdrew from a plan within the last 30 days. A new plan from the balance needs the declaration on withdrawal: tick it and book again.',
 		payTitle: 'Top up with Stripe',
 		withdrawal:
 			'I want Le Space to start the service right away. I know that I lose my right of withdrawal once the service has been provided in full; until then, Le Space refunds the unused balance if I withdraw.',

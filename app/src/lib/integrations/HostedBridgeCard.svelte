@@ -49,7 +49,8 @@
 	import { fetchStartStatus, hostedStartHint } from './hosted-start.js';
 	import TechnicalNote from '$lib/TechnicalNote.svelte';
 	import { isCancelled, reasonOf } from './hosted-unlock.js';
-	import { BRIDGE_PLANS, euro } from '$lib/credits/credits.js';
+	import { BRIDGE_PLANS, euro, wantsWaiver } from '$lib/credits/credits.js';
+	import WithdrawalDeclaration from '$lib/credits/WithdrawalDeclaration.svelte';
 
 	let instance = $state('');
 	let passphrase = $state('');
@@ -284,7 +285,8 @@
 					plan: null,
 					hoursLeft: null,
 					periodEnd: null,
-					termsDue: false
+					termsDue: false,
+					withdrawal: null
 				};
 				paidBy = 'books';
 			});
@@ -554,11 +556,27 @@
 	let picked = $state(null);
 	const pickedPlan = $derived(BRIDGE_PLANS.find((p) => p.id === picked) ?? null);
 
+	// The declaration on withdrawal with the plan (le-space-credits#119): ticked,
+	// its version goes along, and a withdrawal keeps the share already provided.
+	let waived = $state(false);
+	/** The service asked for the declaration: a plan was withdrawn within 30 days. */
+	let waiverNeeded = $state(false);
+
 	/** @param {string} planId */
 	function choosePlan(planId) {
-		picked = null;
+		const waiver = waived ? (credits?.withdrawal?.version ?? null) : null;
+		waiverNeeded = false;
 		step(async () => {
-			credits = await chooseHostedPlan(planId);
+			try {
+				credits = await chooseHostedPlan(planId, waiver);
+			} catch (e) {
+				// Keep the confirmation open, with the checkbox to tick.
+				if (wantsWaiver(/** @type {any} */ (e)?.cause)) waiverNeeded = true;
+				else picked = null;
+				throw e;
+			}
+			picked = null;
+			waived = false;
 		});
 	}
 
@@ -799,6 +817,15 @@
 											price: euro(pickedPlan.credits, intlLocale())
 										})}
 									</p>
+									<div class="mt-2">
+										<WithdrawalDeclaration
+											bind:checked={waived}
+											withdrawal={credits.withdrawal}
+											highlight={waiverNeeded && !waived}
+											testid="hosted-bridge-plan-waiver"
+											textTestid="hosted-bridge-plan-withdrawal"
+										/>
+									</div>
 									<div class="mt-2 flex flex-wrap gap-2">
 										<button
 											type="button"

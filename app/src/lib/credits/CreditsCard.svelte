@@ -10,6 +10,7 @@
 	import { onDestroy } from 'svelte';
 	import WayOut from '$lib/help/WayOut.svelte';
 	import TermsConsent from './TermsConsent.svelte';
+	import WithdrawalDeclaration from './WithdrawalDeclaration.svelte';
 	import { PRIVACY_URL, SECURITY_URL, TERMS_URL } from '$lib/legal.js';
 	import { app, currentStore } from '$lib/session.svelte.js';
 	import { intlLocale, t } from '$lib/i18n/index.js';
@@ -81,11 +82,8 @@
 	}
 	const terms = $derived.by(() => (balance ? termsOf(balance.terms) : null));
 	// The declaration on withdrawal in the service's own words, which it records
-	// by its version; the app's text only while the service sends none.
+	// by its version (WithdrawalDeclaration.svelte).
 	const withdrawal = $derived.by(() => published?.withdrawal ?? null);
-	const withdrawalText = $derived(
-		withdrawal ? (locale.current === 'de' ? withdrawal.de : withdrawal.en) : t('credits.withdrawal')
-	);
 
 	$effect(() => {
 		load();
@@ -385,15 +383,7 @@
 				data-testid="credits-pay"
 			>
 				{#if !frameUrl}
-					<label class="flex items-start gap-2 text-sm">
-						<input
-							type="checkbox"
-							class="mt-0.5"
-							bind:checked={agreed}
-							data-testid="credits-agree"
-						/>
-						<span class="text-text" data-testid="credits-withdrawal">{withdrawalText}</span>
-					</label>
+					<WithdrawalDeclaration bind:checked={agreed} {withdrawal} />
 					<div class="mt-2 flex gap-2">
 						<button
 							type="button"
