@@ -49,15 +49,25 @@ export const NEAR_HOSTED_SETTING = 'bridge/hosted-near';
 
 /**
  * The VM on Aleph the books started (settings `bridge/hosted-vm`, integrations/hosted-vm.js):
- * which instance, on which node, since when – and `stoppedAt` once it was stopped.
+ * which instance, on which node, requested and started when – and `stoppedAt` once it was
+ * stopped. Its shape is core/hosted/start.js `VmRecord`.
  *
  * @param {Settings} settings
- * @returns {Promise<{ instance: string, stoppedAt?: string } | null>}
+ * @returns {Promise<import('./core/hosted/start.js').VmRecord | null>}
  */
 export async function readHostedVmRecord(settings) {
 	const kept = await getSetting(settings, VM_SETTING);
 	return typeof kept?.instance === 'string' ? kept : null;
 }
+
+/**
+ * The only writer of the VM's record (#1071, #1074): the start, the unlock,
+ * the stop and the check against Aleph all keep it here.
+ *
+ * @param {Settings} settings
+ * @param {import('./core/hosted/start.js').VmRecord | null} record the whole record; null: none
+ */
+export const writeHostedVmRecord = (settings, record) => setSetting(settings, VM_SETTING, record);
 
 /**
  * @param {Settings} settings

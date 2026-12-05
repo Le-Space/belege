@@ -252,3 +252,81 @@ describe('the card’s check on load', () => {
 		expect(asked).toEqual([]);
 	});
 });
+
+describe('a start Aleph never confirmed to the books (#1071)', () => {
+	const requestedAt = '2026-01-01T09:59:00.000Z';
+	beforeEach(() => {
+		const record = { ...settings.get(VM_SETTING), requestedAt };
+		delete record.startedAt;
+		settings.set(VM_SETTING, record);
+		settings.delete('bridge/hosted');
+	});
+
+	it('Aleph processed it meanwhile: recorded as running, one question', async () => {
+		said[VM] = { status: 'processed', item_hash: VM, message: {} };
+		const r = await aleph.reconcileHostedVm();
+		expect(r.state).toBe('running');
+		expect(settings.get(VM_SETTING)).toMatchObject({ startedAt: requestedAt });
+		expect(settings.get(VM_SETTING).stoppedAt).toBeUndefined();
+		expect(asked).toHaveLength(1);
+	});
+
+	it('Aleph refused it: recorded as not started, no hours counted', async () => {
+		said[VM] = { status: 'rejected', item_hash: VM };
+		const r = await aleph.reconcileHostedVm();
+		expect(r.state).toBe('not-started');
+		expect(settings.get(VM_SETTING)).toMatchObject({ notStarted: 'refused' });
+		expect(usage(r.record, Date.parse(r.record.stoppedAt))).toBeNull();
+		expect(posts()).toEqual([]);
+	});
+
+	it('Aleph does not know it yet: still requested; long after: not started', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		try {
+			vi.setSystemTime(Date.parse(requestedAt) + 60_000);
+			expect((await aleph.reconcileHostedVm()).state).toBe('requested');
+			expect(settings.get(VM_SETTING).stoppedAt).toBeUndefined();
+			vi.setSystemTime(Date.parse(requestedAt) + 60 * 60_000);
+			const r = await aleph.reconcileHostedVm();
+			expect(r.state).toBe('not-started');
+			expect(settings.get(VM_SETTING)).toMatchObject({ notStarted: 'unknown' });
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('Aleph does not answer: nothing is decided', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => json(500, {}))
+		);
+		expect((await aleph.reconcileHostedVm()).state).toBe('unreachable');
+		expect(settings.get(VM_SETTING)).toMatchObject({ requestedAt });
+		expect(settings.get(VM_SETTING).stoppedAt).toBeUndefined();
+	});
+
+	it('"Stoppen" discards a request Aleph does not know, without a FORGET', async () => {
+		const done = await aleph.stopHostedBridge();
+		expect(done).toMatchObject({ already: false, notStarted: true });
+		expect(posts()).toEqual([]);
+		expect(settings.get(VM_SETTING)).toMatchObject({ notStarted: 'discarded' });
+	});
+
+	it('"Stoppen" forgets one Aleph processed meanwhile', async () => {
+		said[VM] = { status: 'processed', item_hash: VM, message: {} };
+		const done = await aleph.stopHostedBridge();
+		expect(done.notStarted).toBeUndefined();
+		expect(posts()).toHaveLength(1);
+		expect(posts()[0].body.message.type).toBe('FORGET');
+		expect(settings.get(VM_SETTING).stoppedAt).toBe(done.stoppedAt);
+	});
+
+	it('"Stoppen" decides nothing while Aleph does not answer', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => json(500, {}))
+		);
+		await expect(aleph.stopHostedBridge()).rejects.toThrow();
+		expect(settings.get(VM_SETTING).stoppedAt).toBeUndefined();
+	});
+});

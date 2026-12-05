@@ -43,6 +43,7 @@
 	import { bridge, checkBridge } from './bridge-state.svelte.js';
 	import { noteAleph, noteAlephStart } from './hosted-status.svelte.js';
 	import { usage } from './hosted-vm.js';
+	import { isRequested } from '$lib/bridge-connection/core/hosted/start.js';
 	import { nodeHistoryOf, preferredNode } from './hosted-nodes.js';
 	import { hostedNotUp } from './bridge-status.js';
 	import { fetchStartStatus, hostedStartHint } from './hosted-start.js';
@@ -106,7 +107,10 @@
 	 * @type {{ instance: string, state: string, stoppedAt?: string }}
 	 */
 	let alephSaid = $state({ instance: '', state: '' });
+	const REQUESTED_ASK_MS = 15_000;
 	const running = $derived(Boolean(vm && !vm.stoppedAt));
+	/** The INSTANCE went out, Aleph's answer never reached the books (#1071): not known to run yet. */
+	const requested = $derived(isRequested(vm));
 	/** Aleph confirmed the recorded VM is still held: until then nothing says it did not come up. */
 	const alephHolds = $derived(
 		!vm || (alephSaid.instance === vm.instance && alephSaid.state === 'running')
@@ -204,13 +208,26 @@
 			.then((r) => {
 				if (r.record?.instance !== id) return;
 				alephSaid = { instance: id, state: r.state, stoppedAt: r.record?.stoppedAt };
-				if (r.state === 'forgotten') {
+				// What the check recorded: stopped at Aleph, or a requested start settled (#1071).
+				if (
+					r.state === 'forgotten' ||
+					r.state === 'not-started' ||
+					r.record.startedAt !== vm?.startedAt
+				) {
 					vm = r.record;
 					noteAleph(kept, vm);
 					loadInstances();
 				}
 			})
 			.catch(() => (alephSaid = { instance: id, state: 'unreachable' }));
+	});
+	// A start Aleph has not confirmed is asked about again while the card is open (#1071).
+	$effect(() => {
+		if (!requested || !online || busy) return;
+		const timer = setInterval(() => {
+			if (alephSaid.state !== 'asking') alephSaid = { instance: '', state: '' };
+		}, REQUESTED_ASK_MS);
+		return () => clearInterval(timer);
 	});
 
 	async function loadInstances() {
@@ -428,7 +445,9 @@
 
 	/** A stop that found the VM forgotten already says so, with Aleph's time. @param {{ stoppedAt: string, already: boolean }} done */
 	function saidStopped(done) {
-		if (done?.already)
+		if (/** @type {any} */ (done)?.notStarted)
+			notice = t('integrationen.hostedBridge.startDiscarded');
+		else if (done?.already)
 			notice = t('integrationen.hostedBridge.alreadyStopped', { date: when(done.stoppedAt) });
 	}
 
@@ -573,7 +592,14 @@
 
 	{#if vm}
 		<p class="mt-3 text-sm text-text" data-testid="hosted-bridge-vm">
-			{#if running}
+			{#if requested}
+				<span
+					class="mr-1 rounded-full bg-warning/15 px-2.5 py-0.5 text-xs font-medium text-warning"
+					data-testid="hosted-bridge-badge"
+					data-state="requested">{t('integrationen.hostedBridge.requestedBadge')}</span
+				>
+				{t('integrationen.hostedBridge.requested', { date: when(vm.requestedAt) })}
+			{:else if running}
 				<span
 					class="mr-1 rounded-full px-2.5 py-0.5 text-xs font-medium {halfway
 						? 'bg-warning/15 text-warning'
@@ -584,6 +610,15 @@
 						: t('integrationen.bridgeStatus.state.aleph.unlocked')}</span
 				>
 				{t('integrationen.hostedBridge.running', { date: when(vm.startedAt) })}
+			{:else if vm.notStarted}
+				<span data-testid="hosted-bridge-not-started" data-why={vm.notStarted}
+					>{t(
+						vm.notStarted === 'refused'
+							? 'integrationen.hostedBridge.notStartedRefused'
+							: 'integrationen.hostedBridge.notStarted',
+						{ date: when(vm.requestedAt ?? vm.stoppedAt) }
+					)}</span
+				>
 			{:else}
 				{vm.stoppedItself
 					? t('integrationen.hostedBridge.stoppedItself', { date: when(vm.stoppedAt) })
@@ -908,7 +943,9 @@
 					class="mt-3 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-text"
 					data-testid="hosted-bridge-locked"
 				>
-					{t('integrationen.hostedBridge.locked')}
+					{requested
+						? t('integrationen.hostedBridge.requestedHint')
+						: t('integrationen.hostedBridge.locked')}
 				</p>
 			{/if}
 			<form class="mt-4 flex flex-wrap items-end gap-3" onsubmit={start}>

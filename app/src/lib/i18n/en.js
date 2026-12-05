@@ -405,6 +405,9 @@ export default {
 			creditsOff: 'Le Space Credits are off. Switch them on under Integrations → Aleph.',
 			paused:
 				'The network is paused: nothing is asked, started, unlocked or built for the hosted bridge. Resume in the “Network” menu at the top.',
+			startRefused: 'Aleph refused to start the VM: no VM is running, nothing is charged.',
+			notConfirmed:
+				'Aleph has not confirmed the VM’s start yet. The request stays recorded; try “Unlock” again later or discard it with “Stop”.',
 			noVm: 'These books have no hosted VM running.',
 			noPort: 'The node did not open the VM’s port 443.',
 			nodeUnverifiable:
@@ -5483,6 +5486,14 @@ export default {
 			usageHours: '{hours} h',
 			stop: 'Stop',
 			stopped: 'Stopped {date}',
+			requestedBadge: 'Start requested',
+			requested: 'Start requested at Aleph {date}, not confirmed yet',
+			requestedHint:
+				'The start went to Aleph, its answer did not arrive here. The books ask Aleph what became of it. “Unlock” waits for the confirmation and then carries on; “Stop” ends the VM, or discards the request when Aleph does not know it.',
+			notStarted: 'The start of {date} did not reach Aleph: no VM ran.',
+			notStartedRefused: 'Aleph refused the start of {date}: no VM ran.',
+			startDiscarded:
+				'Aleph does not know this VM: the request is discarded, nothing went to Aleph.',
 			stoppedItself: 'Stopped itself {date}',
 			autoStop: {
 				title: 'Stop by itself',

@@ -421,6 +421,9 @@ export default {
 			creditsOff: 'Le Space Credits sind aus. Unter Integrationen → Aleph einschalten.',
 			paused:
 				'Das Netz ist pausiert: Für die gehostete Bridge wird nichts abgefragt, gestartet, entsperrt oder gebaut. Im Menü „Netzwerk“ oben fortsetzen.',
+			startRefused: 'Aleph hat den Start der VM abgelehnt: Es läuft keine VM, es kostet nichts.',
+			notConfirmed:
+				'Aleph hat den Start der VM noch nicht bestätigt. Die Anfrage bleibt vermerkt; später „Entsperren“ noch einmal versuchen oder sie mit „Stoppen“ verwerfen.',
 			noVm: 'Diese Bücher haben keine laufende gehostete VM.',
 			noPort: 'Der Knoten hat Port 443 der VM nicht freigegeben.',
 			nodeUnverifiable:
@@ -5553,6 +5556,14 @@ export default {
 			usageHours: '{hours} h',
 			stop: 'Stoppen',
 			stopped: 'Gestoppt {date}',
+			requestedBadge: 'Start angefragt',
+			requested: 'Start bei Aleph angefragt {date}, noch nicht bestätigt',
+			requestedHint:
+				'Der Start ging an Aleph, die Antwort kam hier nicht mehr an. Die Bücher fragen Aleph, was daraus wurde. „Entsperren“ wartet auf die Bestätigung und macht dann weiter; „Stoppen“ beendet die VM oder verwirft die Anfrage, wenn Aleph sie nicht kennt.',
+			notStarted: 'Der Start vom {date} kam bei Aleph nicht an: Es lief keine VM.',
+			notStartedRefused: 'Aleph hat den Start vom {date} abgelehnt: Es lief keine VM.',
+			startDiscarded:
+				'Aleph kennt diese VM nicht: Die Anfrage ist verworfen, es ging nichts an Aleph.',
 			stoppedItself: 'Hat sich {date} selbst beendet',
 			autoStop: {
 				title: 'Selbst beenden',

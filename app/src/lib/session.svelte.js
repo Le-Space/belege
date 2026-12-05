@@ -1573,9 +1573,10 @@ function installE2EHooks() {
 		// What the books record of a hosted VM and its unlock, as another device left it (#1036).
 		setHostedRecords: async (/** @type {{ vm?: any, hosted?: any }} */ { vm, hosted }) => {
 			if (!session?.store) return;
-			const { VM_SETTING } = await import('./integrations/hosted-vm.js');
-			const { writeHostedRecord } = await import('./bridge-connection/record.js');
-			if (vm) await setSetting(session.store.settings, VM_SETTING, vm);
+			const { writeHostedRecord, writeHostedVmRecord } = await import(
+				'./bridge-connection/record.js'
+			);
+			if (vm) await writeHostedVmRecord(session.store.settings, vm);
 			if (hosted) await writeHostedRecord(session.store.settings, hosted);
 		},
 		/** The passphrase the books derive for an own image of `plainSha256`, to compare with what a VM got. */
