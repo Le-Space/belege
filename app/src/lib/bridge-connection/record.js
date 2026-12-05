@@ -35,6 +35,8 @@ export const NEAR_HOSTED_SETTING = 'bridge/hosted-near';
  * @property {string} attestedAt
  * @property {import('./core/hosted/auto-stop.js').Handed} [autoStop] what this VM was handed of
  *   the auto-stop (#1073): the setting it holds, or none and why
+ * @property {string} [stoppedAt] this VM ended, so its unlock no longer stands (#1070)
+ * @property {string} [deviceRemovedAt] its bridge left the devices (core/hosted/device.js)
  */
 
 /**
