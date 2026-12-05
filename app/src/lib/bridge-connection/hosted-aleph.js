@@ -1263,9 +1263,6 @@ async function forgetOnce({ hash, payerOf }) {
 async function unpairHosted(instance, endedAt) {
 	const paired = await hostedBridgeRecord();
 	if (!paired || paired.instance !== instance) return;
-	if (paired.peerId && ctx.deviceSync) {
-		await ctx.deviceSync.removeDevice(paired.peerId).catch(() => {});
-	}
 	if (endedAt && !paired.stoppedAt && ctx.session?.store) {
 		// A device that may not write the settings leaves it to the next one.
 		await writeHostedRecord(
@@ -1273,6 +1270,33 @@ async function unpairHosted(instance, endedAt) {
 			/** @type {any} */ ({ ...paired, stoppedAt: endedAt })
 		).catch(() => {});
 	}
+	await removeEndedHostedBridge(instance);
+}
+
+/**
+ * The bridge of a VM that ended leaves the devices (core/hosted/device.js):
+ * tried when the VM ends, and again when device sync has started and at every
+ * check against Aleph, until the books record that it left. Before, one
+ * attempt that could not be made – device sync not up yet right after the
+ * books were opened – left it among the devices for good. No network.
+ *
+ * @param {string | null} [ended] an instance that ended just now
+ * @returns {Promise<'removed' | 'pending' | 'none'>}
+ */
+export async function removeEndedHostedBridge(ended = null) {
+	if (!ctx.session?.store) return 'none';
+	const settings = ctx.session.store.settings;
+	const [kept, vm] = await Promise.all([readHostedRecord(settings), hostedVmRecord()]);
+	const { removeEndedBridge } = await import('./core/hosted/device.js');
+	const sync = ctx.deviceSync;
+	return removeEndedBridge(
+		{ kept: /** @type {any} */ (kept), vm, ended },
+		{
+			remove: sync ? (peerId) => sync.removeDevice(peerId) : null,
+			write: (record) => writeHostedRecord(settings, record),
+			now: isoNow
+		}
+	);
 }
 
 /**
@@ -1348,6 +1372,8 @@ export async function stopHostedBridge() {
  * @returns {Promise<{ state: 'none' | 'stopped' | 'unasked' | 'running' | 'forgotten' | 'gone' | 'unreachable' | 'requested' | 'not-started', record: any, unlocked: { instance: string, state: 'running' | 'forgotten' | 'gone' | 'unreachable' } | null }>}
  */
 export async function reconcileHostedVm() {
+	// A bridge whose VM ended earlier and that could not leave the devices then.
+	await removeEndedHostedBridge().catch(() => {});
 	const recorded = await reconcileRecordedVm();
 	return { ...recorded, unlocked: await reconcileUnlockedVm(recorded) };
 }

@@ -543,6 +543,9 @@ export const startHostedBridge = async (...args) =>
 /** @type {HostedAleph['continueHostedStart']} */
 export const continueHostedStart = async (...args) =>
 	(await hostedAleph()).continueHostedStart(...args);
+/** @type {HostedAleph['removeEndedHostedBridge']} */
+export const removeEndedHostedBridge = async (...args) =>
+	(await hostedAleph()).removeEndedHostedBridge(...args);
 /** @type {HostedAleph['stopHostedBridge']} */
 export const stopHostedBridge = async (...args) => (await hostedAleph()).stopHostedBridge(...args);
 /** @type {HostedAleph['reconcileHostedVm']} */
@@ -738,6 +741,8 @@ async function unlockWith(
 		// With device sync off, the bridge on this machine over a stream of its own (#580).
 		(session?.online ? startDeviceSyncIfOn() : startLoopbackBridge())
 			.finally(release)
+			// A hosted bridge whose VM ended while device sync was not up leaves the devices now.
+			.then(() => removeEndedHostedBridge().catch(() => {}))
 			.then(watchQrConnections)
 			.then(dialAfterNewKeys)
 			.catch((e) => console.warn('device sync:', e));

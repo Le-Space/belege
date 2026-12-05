@@ -234,7 +234,7 @@ test('the hosted bridge stops itself: the setting, the signed FORGET at the star
 		await openIntegration(mac.page, 'geraete');
 		await expect(
 			mac.page.getByTestId('devices-item').filter({ hasText: 'Gehostete Bridge' })
-		).toHaveCount(0);
+		).toHaveCount(0, { timeout: 30_000 });
 	} finally {
 		await vmRelay?.close();
 		await vmAgent?.close();

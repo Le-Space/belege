@@ -433,3 +433,44 @@ describe('a VM unlocked by its hash, not the one the books started (#1070)', () 
 		expect(asked).toEqual([]);
 	});
 });
+
+describe('the ended VM’s bridge leaves the devices, also later', () => {
+	afterEach(() => {
+		context.deviceSync = { removeDevice };
+	});
+
+	it('device sync not up at the check: stopped all the same, removed once it runs', async () => {
+		said[VM] = forgottenVm();
+		said[FORGET] = forgetMessage;
+		context.deviceSync = null;
+		expect((await aleph.reconcileHostedVm()).state).toBe('forgotten');
+		expect(removeDevice).not.toHaveBeenCalled();
+		expect(await aleph.removeEndedHostedBridge()).toBe('pending');
+		// Device sync has started.
+		context.deviceSync = { removeDevice };
+		asked.length = 0;
+		expect(await aleph.removeEndedHostedBridge()).toBe('removed');
+		expect(removeDevice).toHaveBeenCalledWith('bridge-peer');
+		expect(typeof settings.get('bridge/hosted').deviceRemovedAt).toBe('string');
+		expect(asked).toEqual([]);
+		// Done once.
+		expect(await aleph.removeEndedHostedBridge()).toBe('none');
+		expect(removeDevice).toHaveBeenCalledTimes(1);
+	});
+
+	it('a removal that failed at "Stoppen" is made up for at the next check', async () => {
+		said[VM] = forgottenVm();
+		said[FORGET] = forgetMessage;
+		removeDevice.mockRejectedValueOnce(new Error('made up'));
+		await aleph.stopHostedBridge();
+		expect(settings.get('bridge/hosted').deviceRemovedAt).toBeUndefined();
+		expect((await aleph.reconcileHostedVm()).state).toBe('stopped');
+		expect(removeDevice).toHaveBeenCalledTimes(2);
+		expect(typeof settings.get('bridge/hosted').deviceRemovedAt).toBe('string');
+	});
+
+	it('leaves the bridge of a running VM among the devices', async () => {
+		expect(await aleph.removeEndedHostedBridge()).toBe('none');
+		expect(removeDevice).not.toHaveBeenCalled();
+	});
+});
