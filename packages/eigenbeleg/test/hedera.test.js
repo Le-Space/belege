@@ -111,4 +111,7 @@ test('its PDF: the network fees of the month as one collective line, the source 
 	assert.match(text, /Hedera Mirror Node/);
 	assert.match(text, /TESTNET/);
 	assert.match(text, /NG-2026-10-HBAR/);
+	// a booking names its transaction by Hedera's transaction id, in full
+	assert.match(text, /Tx 0\.0\.700004@\d{10}\.\d{9}/);
+	assert.doesNotMatch(text, /Tx 0\.0\.7000…/);
 });

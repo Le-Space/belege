@@ -181,6 +181,10 @@ export async function statementPdf(
 	l.note(st.note, TYPE.table);
 	l.y -= 18;
 
+	// A transaction's id on a booking's line: in full where it is short (Hedera's transaction id,
+	// 0.0.x@seconds.nanos), else its start and end – the whole hash is in the CSV.
+	const shortId = (/** @type {string} */ id) =>
+		id.length <= 40 ? id : `${id.slice(0, 10)}…${id.slice(-6)}`;
 	/** A booking's two lines of text, and the height of its row. @param {import('./statement.js').StatementRow} r */
 	const rowText = (r) => {
 		const detail = r.collective
@@ -190,7 +194,7 @@ export async function statementPdf(
 				]
 			: [
 					r.counterparty && `${r.debit ? t('an', 'to') : t('von', 'from')} ${r.counterparty}`,
-					r.hash && `${r.hashLabel} ${r.hash.slice(0, 10)}…${r.hash.slice(-6)}`,
+					r.hash && `${r.hashLabel} ${shortId(r.hash)}`,
 					r.beleg && `${t('Eigenbeleg', 'Receipt')} ${r.beleg}`
 				];
 		const detailText = detail.filter(Boolean).join(' · ');
