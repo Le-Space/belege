@@ -437,6 +437,33 @@ describe('rate service', () => {
 		assert.ok(calls.some((c) => /pair=USDTEUR/.test(c)));
 	});
 
+	test('HBAR is listed: CoinGecko at 00:00 UTC, then Kraken HBAREUR', async () => {
+		// Made-up prices.
+		const first = fakeFetch({
+			'https://api.coingecko.com/api/v3/coins/hedera-hashgraph/history': coingecko(0.2, 0.22)
+		});
+		const hbar = await createRateService({ fetch: first.fetch, now: NOW }).rate(
+			'HBAR',
+			'2026-09-01'
+		);
+		assert.deepEqual(
+			[hbar.rate, hbar.usdRate, hbar.source, hbar.at],
+			['0.2', '0.22', 'coingecko', '2026-09-01T00:00:00Z']
+		);
+		const second = fakeFetch({
+			'https://api.coingecko.com/api/v3/coins/hedera-hashgraph/': 429,
+			'https://api.kraken.com/0/public/OHLC?pair=HBAREUR': {
+				error: [],
+				result: { HBAREUR: [[DAY_START, '0.19', '0', '0', '0', '0', '0', 0]], last: DAY_START }
+			}
+		});
+		const fallback = await createRateService({ fetch: second.fetch, now: NOW }).rate(
+			'HBAR',
+			'2026-09-01'
+		);
+		assert.deepEqual([fallback.rate, fallback.source], ['0.19', 'kraken']);
+	});
+
 	test('prefer kraken: NEAR by NEAREUR', async () => {
 		const { fetch, calls } = fakeFetch({
 			'https://api.kraken.com/0/public/OHLC': {

@@ -116,6 +116,8 @@ export const RATE_SOURCES = /** @type {Readonly<Record<string, AssetSources>>} *
 		// NEAR (Eigenbeleg's NEAR reader) and USDT: CoinGecko first, Kraken's EUR pair after.
 		NEAR: { coingecko: 'near', kraken: 'NEAREUR' },
 		USDT: { coingecko: 'tether', kraken: 'USDTEUR' },
+		// HBAR (the Hedera reader): CoinGecko's id and Kraken's EUR pair, both asked on 2026-12-05.
+		HBAR: { coingecko: 'hedera-hashgraph', kraken: 'HBAREUR' },
 		// No EUR pair on Kraken; a swap's other side prices it where CoinGecko has no rate (#163).
 		USDFC: { coingecko: 'usdfc' },
 		...Object.fromEntries(ECB_CURRENCIES.map((c) => [c, { ecb: true }])),
