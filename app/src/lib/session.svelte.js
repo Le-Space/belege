@@ -1579,6 +1579,13 @@ function installE2EHooks() {
 			if (vm) await writeHostedVmRecord(session.store.settings, vm);
 			if (hosted) await writeHostedRecord(session.store.settings, hosted);
 		},
+		// What the unlocked VM was handed of the auto-stop, as an unlock elsewhere left it (#1073).
+		setHostedAutoStopHanded: async (/** @type {any} */ handed) => {
+			if (!session?.store) return;
+			const { readHostedRecord, writeHostedRecord } = await import('./bridge-connection/record.js');
+			const record = await readHostedRecord(session.store.settings);
+			if (record) await writeHostedRecord(session.store.settings, { ...record, autoStop: handed });
+		},
 		/** The passphrase the books derive for an own image of `plainSha256`, to compare with what a VM got. */
 		ownImagePassphrase: async (/** @type {string} */ plainSha256) =>
 			(await hostedAleph()).ownImagePassphrase(plainSha256),

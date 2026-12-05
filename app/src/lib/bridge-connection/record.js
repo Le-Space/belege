@@ -33,6 +33,8 @@ export const NEAR_HOSTED_SETTING = 'bridge/hosted-near';
  * @property {string} peerKey that node's key, kept for the next unlock of the same VM
  * @property {string} measurement
  * @property {string} attestedAt
+ * @property {import('./core/hosted/auto-stop.js').Handed} [autoStop] what this VM was handed of
+ *   the auto-stop (#1073): the setting it holds, or none and why
  */
 
 /**

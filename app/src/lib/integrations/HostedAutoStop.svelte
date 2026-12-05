@@ -82,6 +82,17 @@
 			month: '2-digit'
 		});
 	const mine = $derived(Boolean(instance) && autoStopWatch.instance === instance);
+	// The card asks too, so the difference shows without waiting for the layout's minute (#1073).
+	$effect(() => {
+		if (app.sync.online && instance) askAutoStop(instance).catch(() => {});
+	});
+	/** What the running VM holds differs from what the books want: which way, and why. */
+	const differs = $derived.by(() => {
+		const view = mine ? autoStopWatch.view : null;
+		if (!view?.differs) return null;
+		if (view.code === 'not-handed' && view.why) return `notHanded.${view.why}`;
+		return view.code === 'not-handed' ? 'notHanded.other' : view.code;
+	});
 	const field = 'mt-1 min-h-11 rounded-md border border-border bg-surface px-2 text-sm text-text';
 </script>
 
@@ -155,6 +166,19 @@
 	{#if postponeUntil * 1000 > Date.now()}
 		<p class="mt-2 text-sm text-text" data-testid="hosted-auto-stop-postponed">
 			{t('integrationen.hostedBridge.autoStop.postponed', { date: time(postponeUntil * 1000) })}
+		</p>
+	{/if}
+	{#if differs}
+		<p
+			class="mt-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-text"
+			role="status"
+			data-testid="hosted-auto-stop-differs"
+			data-code={differs}
+		>
+			{t(`integrationen.hostedBridge.autoStop.differs.${differs}`)}
+			{app.member
+				? t('integrationen.hostedBridge.autoStop.differs.fixMember')
+				: t('integrationen.hostedBridge.autoStop.differs.fixOwner')}
 		</p>
 	{/if}
 	{#if mine && autoStopWatch.setting && autoStopWatch.knows === false}

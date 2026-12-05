@@ -60,15 +60,25 @@ function refuseWhilePaused() {
 /**
  * The hosted bridge the books know (settings `bridge/hosted`): which VM, its
  * name, its peer id and when it was last attested; never the peer key.
+ * `autoStop` is what that VM was handed of the auto-stop (#1073,
+ * core/hosted/auto-stop.js); absent for a VM unlocked before the books kept it.
  *
- * @returns {Promise<{ instance: string, host: string, peerId: string, measurement: string, attestedAt: string } | null>}
+ * @returns {Promise<{ instance: string, host: string, peerId: string, measurement: string, attestedAt: string, autoStop?: import('./core/hosted/auto-stop.js').Handed } | null>}
  */
 export async function hostedBridgeRecord() {
 	if (!ctx.session?.store) return null;
 	const kept = await readHostedRecord(ctx.session.store.settings);
 	if (typeof kept?.instance !== 'string') return null;
 	const { instance, host, peerId, measurement, attestedAt } = kept;
-	return { instance, host, peerId, measurement, attestedAt };
+	const autoStop = /** @type {any} */ (kept).autoStop;
+	return {
+		instance,
+		host,
+		peerId,
+		measurement,
+		attestedAt,
+		...(autoStop && typeof autoStop === 'object' ? { autoStop } : {})
+	};
 }
 
 /**
@@ -165,12 +175,13 @@ export async function hostedAutoStop() {
  * exactly this VM, signed here with the books' key for `payer` – the key
  * itself, or Le Space's sub-account whose delegate it is. Aleph checks that
  * right when the VM sends it. The "off" value when auto-stop is off.
+ * `setting` is what the VM gets; the kept one when not given.
  *
- * @param {{ hash: string, payer: string, key: Uint8Array, owner: string }} p
+ * @param {{ hash: string, payer: string, key: Uint8Array, owner: string, setting?: import('../integrations/hosted-auto-stop.js').AutoStop | null }} p
  */
-async function autoStopSecretFor({ hash, payer, key, owner }) {
+async function autoStopSecretFor({ hash, payer, key, owner, setting: given }) {
 	const as = await import('../integrations/hosted-auto-stop.js');
-	const setting = await hostedAutoStop();
+	const setting = given === undefined ? await hostedAutoStop() : given;
 	if (!setting) return as.autoStopSecret(null);
 	const vm = await import('../integrations/hosted-vm.js');
 	const { alephEndpoints } = await import('../backup/keeper.js');
@@ -188,7 +199,9 @@ async function autoStopSecretFor({ hash, payer, key, owner }) {
  * Keep the hosted bridge's auto-stop (#1059) in the sealed settings – only
  * an owner's device – and hand it to the running VM at once, with a new
  * FORGET, after attesting it again. `handedOver` says whether it reached
- * the VM; `error` why not, when it was tried.
+ * the VM; `error` why not, when it was tried. What the VM holds is recorded
+ * with it only when it took the setting (#1073): after a hand-over that
+ * failed, the books still say that it stops by the earlier one, or not at all.
  *
  * @param {unknown} raw `{ idleMinutes, dailyAt, tz, postponeUntil }`; null or nothing valid: off
  * @returns {Promise<{ setting: import('../integrations/hosted-auto-stop.js').AutoStop | null, handedOver: boolean, error?: string }>}
@@ -197,13 +210,27 @@ export async function keepHostedAutoStop(raw) {
 	if (!ctx.session?.store || ctx.app.member)
 		throw new Error(t('messages.hostedSettings.ownerOnly'));
 	const as = await import('../integrations/hosted-auto-stop.js');
-	const setting = as.autoStopSetting(raw);
-	await setSetting(ctx.session.store.settings, as.AUTO_STOP_SETTING, setting ?? { off: true });
-	try {
-		return { setting, handedOver: await handOverHostedAutoStop() };
-	} catch (e) {
-		return { setting, handedOver: false, error: e instanceof Error ? e.message : String(e) };
-	}
+	const { keepAutoStop } = await import('./core/hosted/auto-stop.js');
+	const settings = ctx.session.store.settings;
+	/** The VM the hand-over went to: what it holds is recorded with that one only. */
+	let handedTo = '';
+	const kept = await keepAutoStop(as.autoStopSetting(raw), {
+		saveWanted: (setting) => setSetting(settings, as.AUTO_STOP_SETTING, setting ?? { off: true }),
+		handOver: async (setting) => {
+			handedTo = (await hostedBridgeRecord())?.instance ?? '';
+			return handOverHostedAutoStop(setting);
+		},
+		noteHanded: async (handed) => {
+			const record = await readHostedRecord(settings);
+			if (record?.instance && record.instance === handedTo)
+				await writeHostedRecord(settings, /** @type {any} */ ({ ...record, autoStop: handed }));
+		},
+		now: Date.now
+	});
+	const { error, ...done } = kept;
+	return error === undefined
+		? done
+		: { ...done, error: error instanceof Error ? error.message : String(error) };
 }
 
 /**
@@ -211,11 +238,12 @@ export async function keepHostedAutoStop(raw) {
  * INSTANCE held against the published image and pins as at the unlock, the
  * guest attested again through the relay's /attest, and only then the
  * secret `auto_stop`, signed by the owner's key. False when no VM of these
- * books runs unlocked.
+ * books runs unlocked. `setting` is what it gets; the kept one when not given.
  *
+ * @param {import('../integrations/hosted-auto-stop.js').AutoStop | null} [setting]
  * @returns {Promise<boolean>}
  */
-export async function handOverHostedAutoStop() {
+export async function handOverHostedAutoStop(setting) {
 	refuseWhilePaused();
 	const record = await hostedVmRecord();
 	const kept = await hostedBridgeRecord();
@@ -245,7 +273,7 @@ export async function handOverHostedAutoStop() {
 	const image = typeof record.image === 'string' ? record.image : hosted.HOSTED_IMAGE;
 	const payers = [owner, ...(typeof record.payer === 'string' ? [record.payer] : [])];
 	const pins = hosted.releaseCheck({ instance: content, published, image, owner, payers });
-	const secret = await autoStopSecretFor({ hash, payer: content.address, key, owner });
+	const secret = await autoStopSecretFor({ hash, payer: content.address, key, owner, setting });
 	const { attestGuest, injectSecrets, websocketTransport } = await import(
 		'@le-space/attest-wasm/ratls'
 	);
@@ -396,15 +424,28 @@ export async function unlockHostedBridge({
 	const startWith = withHostedSettings(secrets, await ctx.keptHostedSettings());
 	// The auto-stop (#1059): the setting and this VM's FORGET, signed here for its payer. Only on
 	// an owner's device (a member's holds no key to sign with), and only while it fits the
-	// agent's limit; without it the VM runs until it is stopped.
-	if (!ctx.app.member) {
-		const as = await import('../integrations/hosted-auto-stop.js');
-		if ((await hostedAutoStop()) && Object.keys(startWith).length + 1 < as.MAX_GUEST_SECRETS) {
-			const payer = /^0x[0-9a-fA-F]{40}$/.test(String(content?.address ?? ''))
-				? content.address
-				: owner;
-			startWith.auto_stop = await autoStopSecretFor({ hash, payer, key: ownerKey, owner });
-		}
+	// agent's limit; without it the VM runs until it is stopped – and the books record that
+	// this VM holds none, and why (#1073).
+	const autoStops = await import('./core/hosted/auto-stop.js');
+	const { MAX_GUEST_SECRETS } = await import('../integrations/hosted-auto-stop.js');
+	const wantedAutoStop = await hostedAutoStop();
+	const autoStopPlan = autoStops.handOverPlan({
+		wanted: wantedAutoStop,
+		member: Boolean(ctx.app.member),
+		secrets: Object.keys(startWith).length,
+		max: MAX_GUEST_SECRETS
+	});
+	if (autoStopPlan.hand) {
+		const payer = /^0x[0-9a-fA-F]{40}$/.test(String(content?.address ?? ''))
+			? content.address
+			: owner;
+		startWith.auto_stop = await autoStopSecretFor({
+			hash,
+			payer,
+			key: ownerKey,
+			owner,
+			setting: wantedAutoStop
+		});
 	}
 
 	signal?.throwIfAborted();
@@ -458,7 +499,8 @@ export async function unlockHostedBridge({
 		peerId,
 		peerKey: btoa(String.fromCharCode(...peerKeyBytes)),
 		measurement: result.measurement,
-		attestedAt
+		attestedAt,
+		autoStop: autoStops.handedAtUnlock(autoStopPlan, wantedAutoStop, attestedAt)
 	});
 	// The books' bridge from now on, as after a handover.
 	ctx.session.bridgeAuth.peerId = peerId;

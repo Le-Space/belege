@@ -64,6 +64,8 @@ Le Space never holds a key ([AGENTS.md](../AGENTS.md)).
 
 3. At each change and each postponement, the browser checks the INSTANCE against the published image and pins again, attests the guest again through the relay's `/attest`, signs a new FORGET, and hands over `auto_stop` alone. The disk passphrase does not go again. "Aus" hands over the "off" value, without a FORGET.
 
+4. The books keep, with the record of the unlocked VM (`bridge/hosted`.`autoStop`), what that VM was handed: the setting and when, or none and why (unlocked on a member's device, or beyond the agent's limit). It is written at the unlock, and at a change only when the VM took it. The card and the warning go by this, not by the wanted setting alone ([`core/hosted/auto-stop.js`](../app/src/lib/bridge-connection/core/hosted/auto-stop.js)): a VM that holds no setting, an earlier one, or still one after "Aus", is said as that, and "Speichern" on an owner's device hands the setting over again.
+
 Whoever got hold of this FORGET could only stop this VM early. That costs nothing and opens nothing.
 
 ## In the app
