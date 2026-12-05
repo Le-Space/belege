@@ -288,7 +288,8 @@ export const CHAIN_NAMES = {
 	ethereum: 'Ethereum',
 	base: 'Base',
 	bitcoin: 'Bitcoin',
-	doichain: 'Doichain'
+	doichain: 'Doichain',
+	hedera: 'Hedera'
 };
 
 /**
@@ -305,7 +306,8 @@ export const DATA_SOURCES = /** @type {Record<string, string>} */ ({
 	ethereum: 'Alchemy APIs (Ethereum Mainnet)',
 	base: 'Alchemy APIs (Base Mainnet)',
 	bitcoin: 'Esplora-API von mempool.space',
-	doichain: 'ElectrumX-Server des Doichain-Netzes'
+	doichain: 'ElectrumX-Server des Doichain-Netzes',
+	hedera: 'Hedera Mirror Node (mirrornode.hedera.com)'
 });
 
 export const DATA_SOURCES_EN = /** @type {Record<string, string>} */ ({
@@ -317,7 +319,8 @@ export const DATA_SOURCES_EN = /** @type {Record<string, string>} */ ({
 	ethereum: 'Alchemy APIs (Ethereum Mainnet)',
 	base: 'Alchemy APIs (Base Mainnet)',
 	bitcoin: 'Esplora API of mempool.space',
-	doichain: 'ElectrumX servers of the Doichain network'
+	doichain: 'ElectrumX servers of the Doichain network',
+	hedera: 'Hedera Mirror Node (mirrornode.hedera.com)'
 });
 
 /**
