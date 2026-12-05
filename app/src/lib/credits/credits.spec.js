@@ -12,6 +12,7 @@ import {
 	payUrl,
 	publishedTerms,
 	termsOf,
+	wantsWaiver,
 	withdrawalOf
 } from './credits.js';
 
@@ -296,6 +297,45 @@ describe('Le Space Credits client', () => {
 			refund: false,
 			items: [{ subject: 'plan', what: 'bridge-s' }]
 		});
+	});
+
+	it('chooses a plan with the declaration on withdrawal only when ticked (le-space-credits#119)', async () => {
+		/** @type {any[]} */
+		const bodies = [];
+		let withdrawnRecently = true;
+		/** @type {typeof fetch} */
+		const f = async (_url, init) => {
+			const body = JSON.parse(String(init?.body));
+			bodies.push(body);
+			if (body.package && !body.waiver && withdrawnRecently)
+				return new Response(
+					JSON.stringify({ error: 'plan withdrawn within 30 days', code: 'PLAN_WITHDRAWN' }),
+					{ status: 409 }
+				);
+			return new Response(JSON.stringify({ package: { id: body.package, state: 'active' } }));
+		};
+		const client = await createCreditsClient({ key: KEY, base: BASE, fetch: f });
+
+		// Within 30 days after a withdrawn plan: refused without the declaration …
+		const refused = await client.choosePlan('bridge-s').catch((e) => e);
+		expect(refused).toMatchObject({ status: 409, code: 'PLAN_WITHDRAWN' });
+		expect(wantsWaiver(refused)).toBe(true);
+		// … and taken with it.
+		expect((await client.choosePlan('bridge-s', '2@made-up')).package?.id).toBe('bridge-s');
+		withdrawnRecently = false;
+		await client.choosePlan('bridge-s', null);
+		await client.endPlan();
+		expect(bodies).toEqual([
+			{ product: 'belege', package: 'bridge-s' },
+			{ product: 'belege', package: 'bridge-s', waiver: '2@made-up' },
+			{ product: 'belege', package: 'bridge-s' },
+			// Ending a plan never carries a declaration.
+			{ product: 'belege', package: null }
+		]);
+		// Other refusals are not this one.
+		expect(wantsWaiver({ status: 409, code: 'SUBSCRIBED' })).toBe(false);
+		expect(wantsWaiver({ status: 412, code: 'PLAN_WITHDRAWN' })).toBe(false);
+		expect(wantsWaiver(null)).toBe(false);
 	});
 
 	it('reads the purchase list out of the service’s answer', async () => {

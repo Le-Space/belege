@@ -147,9 +147,15 @@ export async function createCreditsClient({
 		refund: () => call('POST', '/v1/refund', {}),
 		/**
 		 * Choose a plan, paid from the balance; its first period opens right away.
-		 * @param {string} planId @returns {Promise<{ package: Balance['package'] }>}
+		 * With `waiver` (the version of the declaration on withdrawal the person
+		 * ticked) a withdrawal keeps the share already provided (§ 357a Abs. 2
+		 * BGB, le-space-credits#119). Within 30 days after a withdrawn plan the
+		 * service refuses a choice without it: 409 PLAN_WITHDRAWN (`wantsWaiver`).
+		 * @param {string} planId @param {string | null} [waiver]
+		 * @returns {Promise<{ package: Balance['package'] }>}
 		 */
-		choosePlan: (planId) => call('PUT', '/v1/package', { package: planId }),
+		choosePlan: (planId, waiver) =>
+			call('PUT', '/v1/package', { package: planId, ...(waiver ? { waiver } : {}) }),
 		/**
 		 * "Verträge hier kündigen" (§ 312k BGB): end the plan at its period's
 		 * end. Never waits for the terms; the service confirms it by mail when
@@ -215,6 +221,15 @@ export async function createCreditsClient({
  *   created_at: string
  * }} Purchase
  */
+
+/**
+ * Whether the service refused a plan from the balance because a plan was
+ * withdrawn within the last 30 days and the declaration on withdrawal was not
+ * given (le-space-credits#119): the person ticks it and books again.
+ * @param {unknown} e
+ */
+export const wantsWaiver = (e) =>
+	/** @type {any} */ (e)?.status === 409 && /** @type {any} */ (e)?.code === 'PLAN_WITHDRAWN';
 
 /**
  * What the service says about a withdrawal (POST /v1/withdrawal): the
