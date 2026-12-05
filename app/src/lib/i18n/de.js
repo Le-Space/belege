@@ -1499,7 +1499,7 @@ export default {
 			creditsShort:
 				'Die Credits reichen nur noch etwa {days} Tage – danach bewahrt Aleph die Backups nicht mehr auf. Unter „Erweitert“ aufladen.',
 			refused:
-				'Aleph hat das letzte Backup abgelehnt. Unter „Erweitert“ steht, warum, und wie du es erneut beauftragst.',
+				'Aleph hat das letzte Backup abgelehnt. {why} Wie es weitergeht, steht unter „Erweitert“ in der Zeile dieses Backups.',
 			none: 'Noch kein Backup. „Jetzt sichern“ macht das erste.',
 			unsaved: 'Zuletzt gesichert: {when}. Noch nicht gesichert: {list}.',
 			ok: 'Alles gesichert – zuletzt {when}.',
@@ -1520,6 +1520,32 @@ export default {
 		fileGone:
 			'Aleph konnte die Datei nicht holen, deshalb hilft ein neuer Auftrag nicht. Ihr Inhalt geht mit dem nächsten „Jetzt sichern“ erneut hoch. Diese Zeile kannst du aus der Liste nehmen.',
 		rekeep: 'Aleph erneut beauftragen',
+		refusal: {
+			why: {
+				credits: 'Grund: Auf dem zahlenden Konto sind zu wenige Credits.',
+				creditsAmounts:
+					'Grund: Auf dem zahlenden Konto waren {credits} Credits, für einen Tag braucht dieses Backup {required}.',
+				fileUnavailable: 'Grund: Aleph konnte die Datei nicht holen.',
+				notAllowed:
+					'Grund: Der Schlüssel, der den Auftrag unterschrieben hat, darf für das zahlende Konto nicht auf dem Kanal {channel} schreiben.',
+				invalid:
+					'Grund: Aleph hat den Auftrag selbst als fehlerhaft abgelehnt (Signatur, Format oder Verweis).',
+				unknown: 'Einen Grund hat Aleph nicht genannt.',
+				unknownCode: 'Als Grund nennt Aleph nur den Fehlercode {code}.'
+			},
+			first: {
+				credits:
+					'Erst Credits aufladen, dann erneut beauftragen – das geht, solange die Datei noch bei Aleph liegt.',
+				grant:
+					'Erst die Freigabe für diesen Browser einrichten (weiter unten), dann erneut beauftragen.'
+			},
+			never:
+				'Ein neuer Auftrag für dieselbe Datei würde wieder abgelehnt. Ihr Inhalt geht mit dem nächsten „Jetzt sichern“ erneut hoch. Diese Zeile kannst du aus der Liste nehmen.',
+			nextBackup:
+				'Dieser Zuwachs lässt sich nicht mehr nachträglich in die Kette aufnehmen. Sein Inhalt geht mit dem nächsten „Jetzt sichern“ erneut hoch. Diese Zeile kannst du aus der Liste nehmen.',
+			alephCode: 'Alephs Fehlercode: {code}',
+			alephMessage: 'Aleph schreibt: {message}'
+		},
 		order: 'Auftrag bei Aleph:',
 		days: { about: 'etwa {days} Tage', overYear: 'länger als ein Jahr' },
 		holders: {

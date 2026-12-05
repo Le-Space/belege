@@ -108,8 +108,8 @@ export function personalSign(key, message) {
 
 /**
  * What Aleph said about a STORE once it had decided: `processed` is kept;
- * `rejected` throws, with what Aleph gave as the reason; still `pending` when
- * the time is up is returned as that.
+ * `rejected` throws, with what Aleph gave as the reason (in words, and as
+ * data in `reason`); still `pending` when the time is up is returned as that.
  *
  * The message names no address and no CID: the server logs it.
  *
@@ -131,10 +131,21 @@ export async function settleStore(kept, { apiHost, fetch: f, timeout = 30_000, i
 	const message = lack
 		? `Aleph did not keep the backup: the backup account has ${have} credits, and keeping this backup for a day needs ${need}. Put credits on it (app.aleph.cloud → Credits).`
 		: `Aleph did not keep the backup (error ${/** @type {any} */ (final).errorCode ?? 'unknown'}).`;
+	const errorCode = /** @type {any} */ (final).errorCode;
+	const words = typeof why === 'string' ? why : why?.message;
 	throw Object.assign(new Error(message), {
 		status: 402,
 		code: 'ALEPH_BACKUP_REJECTED',
-		...(lack ? { reason: { credits: have, required: need } } : {})
+		// Why, as data (#1067): Aleph's code, the amounts, its own words
+		// (shortened), and the STORE it refused – the app keeps them on the
+		// backup's row and can ask Aleph about that STORE again. In the answer
+		// only: the log gets the message above (commands.js errorJson).
+		reason: {
+			itemHash: kept.itemHash,
+			...(Number.isInteger(errorCode) ? { errorCode } : {}),
+			...(lack ? { credits: have, required: need } : {}),
+			...(typeof words === 'string' && words.trim() ? { message: words.trim().slice(0, 200) } : {})
+		}
 	});
 }
 
@@ -307,7 +318,17 @@ export function createAlephBackup({
 			const sent = handle.itemHash
 				? { itemHash: String(handle.itemHash), status: String(handle.status ?? 'pending') }
 				: await pin(handle.id, { size: bytes.length, ...(ref ? { ref } : {}) });
-			const { itemHash, status } = await settleStore(sent, { apiHost, fetch: f, ...settle });
+			const { itemHash, status } = await settleStore(sent, {
+				apiHost,
+				fetch: f,
+				...settle
+			}).catch((/** @type {any} */ error) => {
+				// The app did not upload this file and does not know its CID: named
+				// in the refusal, so the backup's row can say what was refused.
+				if (error?.code === 'ALEPH_BACKUP_REJECTED')
+					error.reason = { ...error.reason, cid: handle.id };
+				throw error;
+			});
 			return {
 				cid: handle.id,
 				size: bytes.length,

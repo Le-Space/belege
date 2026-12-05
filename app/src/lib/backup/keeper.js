@@ -31,6 +31,7 @@ import { toHex } from '@le-space/ledger/bytes';
 import { getSetting, setSetting } from '../store/settings.js';
 import { isAlephKey, newAlephKey } from './aleph-key.js';
 import { ingestUrlOf } from './history.js';
+import { refusalOfAnswer } from './core/refusal.js';
 
 /** The Aleph channel Belege's backups are kept on, and found by. */
 export const BACKUP_CHANNEL = 'BELEGE-BACKUP';
@@ -184,10 +185,19 @@ export async function creditsOf({ owner, endpoints = alephEndpoints(), fetch: f 
 	return alephCredits(owner, { apiHost: endpoints.apiHost, ...(f ? { fetch: f } : {}) });
 }
 
-/** Aleph did not keep a backup; `reason` says why, when Aleph said. */
+/**
+ * Aleph did not keep a backup; `reason` says why, when Aleph said (its error
+ * code, the amounts for too few credits, its words – core/refusal.js reads
+ * it), and `itemHash` names the STORE it refused, so the history's row can
+ * ask Aleph about it again later.
+ */
 export class BackupRefusedError extends Error {
-	/** @param {'credits' | 'rejected'} kind @param {Record<string, unknown>} reason */
-	constructor(kind, reason) {
+	/**
+	 * @param {'credits' | 'rejected'} kind
+	 * @param {Record<string, unknown>} reason
+	 * @param {string} [itemHash] the refused STORE
+	 */
+	constructor(kind, reason, itemHash) {
 		super(
 			kind === 'credits'
 				? 'Aleph wants more credits for a day of this backup.'
@@ -196,6 +206,7 @@ export class BackupRefusedError extends Error {
 		this.name = 'BackupRefusedError';
 		this.kind = kind;
 		this.reason = reason;
+		if (itemHash) this.itemHash = itemHash;
 	}
 }
 
@@ -252,15 +263,18 @@ export async function settleKept(
 					...(f ? { fetch: f } : {})
 				})
 			: sent;
-	if (final.status === 'rejected') {
-		const why = final.details?.errors?.[0];
-		if (why && typeof why === 'object' && why.required_credits !== undefined) {
-			throw new BackupRefusedError('credits', {
-				credits: Math.floor(Number(why.account_credits)),
-				required: Math.ceil(Number(why.required_credits))
-			});
-		}
-		throw new BackupRefusedError('rejected', { errorCode: final.errorCode ?? null });
+	const why = refusalOfAnswer(final);
+	if (why) {
+		throw new BackupRefusedError(
+			why.code === 'credits' ? 'credits' : 'rejected',
+			{
+				errorCode: why.alephCode ?? null,
+				...(why.credits !== undefined ? { credits: why.credits } : {}),
+				...(why.required !== undefined ? { required: why.required } : {}),
+				...(why.message !== undefined ? { message: why.message } : {})
+			},
+			sent.itemHash
+		);
 	}
 	return { itemHash: sent.itemHash, status: final.status };
 }
@@ -573,16 +587,21 @@ export async function storeStatus({ itemHash, endpoints = alephEndpoints(), fetc
 }
 
 /**
- * The same, with why Aleph refused it (its error code, core/refusal.js), when it did.
+ * The same, with why Aleph refused it, when it did: its error code and what
+ * it said beside it (core/refusal.js `refusalOfAnswer` reads both).
  *
  * @param {{ itemHash: string, endpoints?: AlephEndpoints, fetch?: typeof fetch }} params
- * @returns {Promise<{ status: string, errorCode?: number }>}
+ * @returns {Promise<{ status: string, errorCode?: number, details?: unknown }>}
  */
 export async function storeAnswer({ itemHash, endpoints = alephEndpoints(), fetch: f }) {
 	const { messageStatus } = await import('@le-space/orbitdb-storage-bridge/backends/aleph-pin');
-	const { status, errorCode } = await messageStatus(itemHash, {
+	const { status, errorCode, details } = await messageStatus(itemHash, {
 		apiHost: endpoints.apiHost,
 		...(f ? { fetch: f } : {})
 	});
-	return { status, ...(Number.isInteger(errorCode) ? { errorCode: Number(errorCode) } : {}) };
+	return {
+		status,
+		...(Number.isInteger(errorCode) ? { errorCode: Number(errorCode) } : {}),
+		...(status === 'rejected' && details != null ? { details } : {})
+	};
 }

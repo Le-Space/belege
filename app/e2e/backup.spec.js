@@ -41,17 +41,14 @@ test.afterAll(async () => {
 	await aleph?.close();
 });
 
-/**
- * 1 when the bridge is reached over the stream (the second E2E job): it takes
- * no bytes there, so the app uploads to Aleph's host and the bridge signs the
- * STORE afterwards – the two steps. 0 over HTTP: the bridge uploads with it.
- */
-const TWO_STEPS = process.env.E2E_BRIDGE_VIA === 'stream' ? 1 : 0;
-
 test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the bridge’s key, then by the browser’s own', async ({
 	page
 }) => {
 	await addVirtualAuthenticator(page);
+	// Aleph is the fake, also in the moment after a reload in which the bridge
+	// has not named its hosts yet: the card would ask Aleph's real ones about
+	// the backups, and they know none of them.
+	await page.addInitScript((url) => localStorage.setItem('belege.e2e.alephUrl', url), aleph.url);
 	await page.goto('/');
 	await acceptConsent(page);
 	await page.getByTestId('passkey-label').fill('E2E');
@@ -130,48 +127,77 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 		/Aleph hat die Sicherung nicht behalten: Auf dem Konto der Bridge sind 0 Credits, für einen Tag braucht diese Sicherung \d+/,
 		{ timeout: 30_000 }
 	);
-	// Over HTTP the bridge sends the file to Aleph with its order in one
-	// request, and Aleph took neither: nothing is listed that could be "kept
-	// again". Over the stream the bridge takes no bytes: the app uploads to
-	// Aleph's host itself, the bridge only signs, and the refused row stays.
-	await expect(card.getByTestId('backup-row')).toHaveCount(TWO_STEPS);
-	await expect(card.getByTestId('backup-rekeep')).toHaveCount(TWO_STEPS);
-	// Credits on the account, and the same button makes the backup.
-	aleph.fund(alephAccountOf(KEY), 1_000_000);
-	await card.getByTestId('backup-now').click();
-	await expect(card.getByTestId('backup-made')).toContainText('von Aleph aufbewahrt', {
-		timeout: 30_000
-	});
+	// The refused backup has a row, and the row says why (#1067) – over HTTP,
+	// where the bridge sends the file to Aleph with its order in one request,
+	// and over the stream, where the app uploads and the bridge only signs.
+	const refusedRow = card.getByTestId('backup-row');
+	await expect(refusedRow).toHaveCount(1);
+	await expect(refusedRow).toContainText('Aleph hat abgelehnt');
+	const why = refusedRow.getByTestId('backup-refusal');
+	await expect(why).toHaveAttribute('data-code', 'credits');
+	await expect(why).toHaveText(
+		/Grund: Auf dem zahlenden Konto waren 0 Credits, für einen Tag braucht dieses Backup \d+\./
+	);
+	await expect(refusedRow.getByTestId('backup-refusal-first')).toContainText(
+		'Erst Credits aufladen'
+	);
+	await expect(card.getByTestId('backup-status')).toHaveAttribute('data-level', 'danger');
+	// It is kept with the row, not only said once: there after a reload too.
+	await page.reload();
+	await page.getByRole('button', { name: 'Mit gespeichertem Passkey entsperren' }).click();
+	await expect(page.getByTestId('own-did')).toBeVisible({ timeout: 30_000 });
+	await openIntegration(page, 'backup');
+	await openBackupAdvanced(card);
 	await expect(card.getByTestId('backup-error')).toHaveCount(0);
-	await expect(card.getByTestId('backup-row')).toHaveCount(1 + TWO_STEPS);
+	await expect(why).toHaveText(/Auf dem zahlenden Konto waren 0 Credits/, { timeout: 30_000 });
+	await refusedRow.getByTestId('backup-row-details').locator('summary').click();
+	await expect(refusedRow.getByTestId('backup-row-aleph-code')).toHaveText('Alephs Fehlercode: 6');
+	await refusedRow.getByTestId('backup-row-details').locator('summary').click();
+	// No chain yet: Aleph keeps nothing.
+	await expect(card.getByTestId('backup-chain-current-badge')).toHaveCount(0);
+	// Credits on the account, and "Aleph erneut beauftragen": the same file,
+	// a new order – nothing packed or uploaded again. The row says kept, and
+	// nothing of the refusal any more.
+	aleph.fund(alephAccountOf(KEY), 1_000_000);
+	await card.getByTestId('backup-check').click();
+	await refusedRow.getByTestId('backup-rekeep').click();
+	await expect(refusedRow).toContainText('von Aleph aufbewahrt', { timeout: 30_000 });
+	await expect(card.getByTestId('backup-error')).toHaveCount(0);
+	await expect(card.getByTestId('backup-rekeep')).toHaveCount(0);
+	await expect(card.getByTestId('backup-refusal')).toHaveCount(0);
+	await expect(card.getByTestId('backup-row')).toHaveCount(1);
+	// The chain starts with it, as if the run had been kept (#1069): the books
+	// are saved, and "Jetzt sichern" finds nothing new instead of making the
+	// same full backup once more.
+	await expect(card.getByTestId('backup-chain-current-badge')).toBeVisible();
+	await expect(card.getByTestId('backup-status')).toHaveAttribute('data-level', 'ok');
+	await card.getByTestId('backup-now').click();
+	await expect(card.getByTestId('backup-nothing-new')).toBeVisible({ timeout: 30_000 });
+	await expect(card.getByTestId('backup-row')).toHaveCount(1);
 	// What went in, per database: the one payment, and no receipt file yet.
-	const made = card.getByTestId('backup-made');
+	const first = card.getByTestId('backup-row-details').first();
+	await first.locator('summary').click();
 	await expect(
-		made.locator('[data-testid="backup-contents-row"][data-collection="transactions"] td')
+		first.locator('[data-testid="backup-contents-row"][data-collection="transactions"] td')
 	).toHaveText('1');
-	await expect(made.getByTestId('backup-contents-row')).toHaveCount(9);
-	await expect(made.getByTestId('backup-contents-files')).toHaveText('0');
-	// The history keeps it, folded.
-	await card.getByTestId('backup-row-details').first().locator('summary').click();
-	await expect(
-		card.getByTestId('backup-row-details').first().getByTestId('backup-contents-row')
-	).toHaveCount(9);
+	await expect(first.getByTestId('backup-contents-row')).toHaveCount(9);
+	await expect(first.getByTestId('backup-contents-files')).toHaveText('0');
+	await expect(first.getByTestId('backup-row-aleph-code')).toHaveCount(0);
 
 	// It went up through the bridge, sealed in the browser: nothing readable.
-	// Two uploads: the one Aleph did not keep, and the one it did.
-	expect(aleph.added.size).toBe(2);
+	// One upload: the one Aleph refused first and keeps now.
+	expect(aleph.added.size).toBe(1);
 	const [cid, bytes] = /** @type {[string, Uint8Array]} */ ([...aleph.added].at(-1));
 	expect(Buffer.from(bytes.subarray(0, 8)).toString()).toBe('belegeB2');
 	expect(Buffer.from(bytes).toString('latin1')).not.toContain(MARKER);
-	await expect(card.getByTestId('backup-cid')).toContainText(cid);
+	await expect(first.getByTestId('backup-row-cid')).toContainText(cid);
+	await first.locator('summary').click();
 	const store = aleph.stores.at(-1);
 	expect(store?.cid).toBe(cid);
 	expect(store?.status).toBe('processed');
 	expect(store?.channel).toBe('BELEGE-BACKUP');
-	// Through the bridge, with its order: the log has the size, never the CID.
-	expect(bridge.out()).toMatch(
-		TWO_STEPS ? /backup: kept on Aleph, processed/ : /backup: \d+ byte\(s\) to Aleph, processed/
-	);
+	// Kept by the bridge's order: the log says so, never the CID.
+	expect(bridge.out()).toMatch(/backup: kept on Aleph, processed/);
 	expect(bridge.out()).not.toContain(cid);
 	expect(bridge.out()).not.toContain(KEY);
 	// "Wer hält es?": the peers announcing the backup's CID, named where they are
@@ -241,8 +267,9 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 	// prüfen" asks, says so, and the same file is kept again, not uploaded again.
 	const row = card.getByTestId('backup-row').first();
 	await expect(row.getByTestId('backup-row-order')).toContainText(/[0-9a-f]{64}/);
+	// The order that keeps it: the newer of the two for this file (the first was refused).
 	aleph.stores.splice(
-		aleph.stores.findIndex((s) => s.cid === cid),
+		aleph.stores.findLastIndex((s) => s.cid === cid),
 		1
 	);
 	await card.getByTestId('backup-check').click();
@@ -250,7 +277,7 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 	await row.getByTestId('backup-rekeep').click();
 	await expect(row).toContainText('von Aleph aufbewahrt', { timeout: 30_000 });
 	await expect(row.getByTestId('backup-rekeep')).toHaveCount(0);
-	expect(aleph.added.size).toBe(2);
+	expect(aleph.added.size).toBe(1);
 	expect(aleph.stores.at(-1)).toMatchObject({ cid, status: 'processed' });
 
 	// The account allows this browser's key, with the command the page showed.
@@ -300,7 +327,7 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 	aleph.cors.holdUploads = null;
 	aleph.cors.uploadPreflight = true;
 	await openIntegration(page, 'backup');
-	await expect(card.getByTestId('backup-row')).toHaveCount(2 + TWO_STEPS, { timeout: 30_000 });
+	await expect(card.getByTestId('backup-row')).toHaveCount(2, { timeout: 30_000 });
 	await expect(card.getByTestId('backup-made')).toContainText('Zuwachs 1 gesichert');
 	await expect(card.getByTestId('backup-made')).toContainText('von Aleph aufbewahrt');
 	const own = aleph.stores.at(-1);
@@ -312,11 +339,9 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 		status: 'processed',
 		ref: cid
 	});
-	// By the bridge: the backup it uploaded, and keeping it again; none since the grant.
-	expect(bridge.out().match(/backup: \d+ byte\(s\) to Aleph, processed/g) ?? []).toHaveLength(
-		1 - TWO_STEPS
-	);
-	expect(bridge.out().match(/backup: kept on Aleph/g)).toHaveLength(1 + TWO_STEPS);
+	// By the bridge: keeping the first backup after its refusal, and again
+	// when Aleph did not know the order; none since the grant.
+	expect(bridge.out().match(/backup: kept on Aleph/g)).toHaveLength(2);
 
 	// One chain so far: nothing older to delete.
 	await expect(card.getByTestId('backup-older-chain')).toHaveCount(0);
@@ -325,7 +350,7 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 	// backup and the browser's increment – costs credits until it is deleted,
 	// and says so.
 	await card.getByTestId('backup-full').click();
-	await expect(card.getByTestId('backup-row')).toHaveCount(3 + TWO_STEPS, { timeout: 30_000 });
+	await expect(card.getByTestId('backup-row')).toHaveCount(3, { timeout: 30_000 });
 	const older = card.getByTestId('backup-older-chain');
 	await expect(older).toHaveCount(1);
 	await expect(older).toContainText(/Vollbackup vom .* · 1 Zuwachs · .* Credits am Tag/);
@@ -380,7 +405,7 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 		/** @type {any} */ (window).__belegeBackupAutoDelayMs = 1500;
 	});
 	await card.getByTestId('backup-auto-toggle').check();
-	await expect(card.getByTestId('backup-row')).toHaveCount(4 + TWO_STEPS, { timeout: 30_000 });
+	await expect(card.getByTestId('backup-row')).toHaveCount(4, { timeout: 30_000 });
 	expect(aleph.calls).toContain('/api/v0/ipfs/add_file');
 	aleph.cors.ingestGone = false;
 	await expect(due).toHaveCount(0, { timeout: 30_000 });
@@ -390,6 +415,55 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 		status: 'processed',
 		ref: newFull.cid
 	});
+	// An increment Aleph refuses – the account has run dry – and keeps after
+	// all once credits are there (#1069): "Aleph erneut beauftragen" moves the
+	// chain to it, so the next backup does not ship the same entries again
+	// under the same number. By hand, with automatic backup held off: without
+	// credits it would not run anyway.
+	const storesBefore = aleph.stores.length;
+	aleph.fund(alephAccountOf(KEY), 0);
+	await page.evaluate(async () => {
+		/** @type {any} */ (window).__belegeBackupAutoDelayMs = 10 * 60_000;
+		await /** @type {any} */ (window).__belegeE2E.addTransaction({
+			bookedOn: new Date().toISOString().slice(0, 10),
+			counterparty: 'Probe ohne Credits',
+			purpose: 'Backup-Probe',
+			amountCents: -66
+		});
+	});
+	await expect(card.getByTestId('backup-unsaved')).toBeVisible({ timeout: 30_000 });
+	await card.getByTestId('backup-now').click();
+	await expect(card.getByTestId('backup-row')).toHaveCount(5, { timeout: 30_000 });
+	const dry = card.getByTestId('backup-row').first();
+	await expect(dry).toContainText('Zuwachs 2');
+	await expect(dry.getByTestId('backup-refusal')).toHaveAttribute('data-code', 'credits');
+	await expect(dry.getByTestId('backup-refusal')).toContainText('waren 0 Credits');
+	expect(aleph.stores.at(-1)).toMatchObject({ status: 'rejected', ref: newFull.cid });
+	// The chain did not move: the books are still not saved.
+	await expect(card.getByTestId('backup-unsaved')).toBeVisible();
+	aleph.fund(alephAccountOf(KEY), 1_000_000);
+	await card.getByTestId('backup-check').click();
+	await dry.getByTestId('backup-rekeep').click();
+	await expect(dry).toContainText('von Aleph aufbewahrt', { timeout: 30_000 });
+	await expect(dry.getByTestId('backup-refusal')).toHaveCount(0);
+	// A new order for the same file: one STORE more, nothing uploaded again.
+	expect(aleph.stores.length).toBe(storesBefore + 2);
+	expect(aleph.stores.at(-1)).toMatchObject({
+		cid: aleph.stores.at(-2)?.cid,
+		status: 'processed',
+		ref: newFull.cid
+	});
+	// The chain stands at increment 2 now: saved, and nothing new to ship.
+	await expect(card.getByTestId('backup-unsaved')).toHaveCount(0, { timeout: 30_000 });
+	await expect(due).toHaveCount(0);
+	await card.getByTestId('backup-now').click();
+	await expect(card.getByTestId('backup-nothing-new')).toBeVisible({ timeout: 30_000 });
+	expect(aleph.stores.length).toBe(storesBefore + 2);
+	await expect(card.getByTestId('backup-row')).toHaveCount(5);
+	await page.evaluate(() => {
+		/** @type {any} */ (window).__belegeBackupAutoDelayMs = 1500;
+	});
+
 	// Aleph answers "pending" first and decides later: the headline says so,
 	// not "Alles gesichert", and the page asks Aleph again by itself (on a
 	// short schedule here) – its decision shows without a reload.
@@ -409,7 +483,7 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 			amountCents: -55
 		});
 	});
-	await expect(card.getByTestId('backup-row')).toHaveCount(5 + TWO_STEPS, { timeout: 30_000 });
+	await expect(card.getByTestId('backup-row')).toHaveCount(6, { timeout: 30_000 });
 	aleph.judge.pending = false;
 	const waiting = /** @type {any} */ (aleph.stores.at(-1));
 	expect(waiting).toMatchObject({ sender: browserKey, status: 'pending', ref: newFull.cid });
@@ -441,7 +515,7 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 	});
 	await expect(card.getByTestId('backup-unsaved')).toBeVisible({ timeout: 30_000 });
 	await card.getByTestId('backup-now').click();
-	await expect(card.getByTestId('backup-row')).toHaveCount(6 + TWO_STEPS, { timeout: 30_000 });
+	await expect(card.getByTestId('backup-row')).toHaveCount(7, { timeout: 30_000 });
 	aleph.judge.pending = false;
 	await page.evaluate(() => {
 		/** @type {any} */ (window).__belegeBackupAutoDelayMs = 1500;
@@ -460,10 +534,17 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 	const storesAfterRefusal = aleph.stores.length;
 	await page.waitForTimeout(5_000);
 	expect(aleph.stores.length).toBe(storesAfterRefusal);
-	await expect(card.getByTestId('backup-row')).toHaveCount(6 + TWO_STEPS);
+	await expect(card.getByTestId('backup-row')).toHaveCount(7);
+	// The row says why, and that a new order for a file Aleph could not fetch
+	// does not help: no button for it.
+	const gone = card.getByTestId('backup-row').first();
+	await expect(gone.getByTestId('backup-file-gone')).toContainText(
+		'Aleph konnte die Datei nicht holen'
+	);
+	await expect(gone.getByTestId('backup-rekeep')).toHaveCount(0);
 	// "Jetzt sichern" by hand still goes; once Aleph keeps it, the wait ends.
 	await card.getByTestId('backup-now').click();
-	await expect(card.getByTestId('backup-row')).toHaveCount(7 + TWO_STEPS, { timeout: 30_000 });
+	await expect(card.getByTestId('backup-row')).toHaveCount(8, { timeout: 30_000 });
 	await expect(card.getByTestId('backup-made')).toContainText('von Aleph aufbewahrt');
 	expect(aleph.stores.at(-1)).toMatchObject({ status: 'processed', ref: newFull.cid });
 	await expect(due).toHaveCount(0, { timeout: 30_000 });

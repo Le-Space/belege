@@ -1465,7 +1465,8 @@ export default {
 				'This browser may not back up yet: “Advanced” says how the Aleph account lets it in.',
 			creditsShort:
 				'The credits last only about {days} more days – after that Aleph no longer keeps the backups. Top up under “Advanced”.',
-			refused: 'Aleph refused the last backup. “Advanced” says why, and how to ask again.',
+			refused:
+				'Aleph refused the last backup. {why} What to do next is under “Advanced”, in that backup’s row.',
 			none: 'No backup yet. “Back up now” makes the first.',
 			unsaved: 'Last backed up: {when}. Not backed up yet: {list}.',
 			ok: 'Everything backed up – last {when}.',
@@ -1486,6 +1487,30 @@ export default {
 		fileGone:
 			'Aleph could not fetch the file, so a new order does not help. Its content goes up again with the next “Back up now”. You can take this row off the list.',
 		rekeep: 'Ask Aleph again',
+		refusal: {
+			why: {
+				credits: 'Reason: the paying account has too few credits.',
+				creditsAmounts:
+					'Reason: the paying account had {credits} credits, and a day of this backup needs {required}.',
+				fileUnavailable: 'Reason: Aleph could not fetch the file.',
+				notAllowed:
+					'Reason: the key that signed the request may not write on the channel {channel} for the paying account.',
+				invalid:
+					'Reason: Aleph refused the request itself as faulty (signature, format or reference).',
+				unknown: 'Aleph gave no reason.',
+				unknownCode: 'As the reason, Aleph gives only the error code {code}.'
+			},
+			first: {
+				credits: 'Add credits first, then ask again – that works while the file is still at Aleph.',
+				grant: 'Set up the grant for this browser first (further down), then ask again.'
+			},
+			never:
+				'A new request for the same file would be refused again. Its content goes up again with the next “Back up now”. You can take this row off the list.',
+			nextBackup:
+				'This increment can no longer be added to the chain afterwards. Its content goes up again with the next “Back up now”. You can take this row off the list.',
+			alephCode: 'Aleph’s error code: {code}',
+			alephMessage: 'Aleph writes: {message}'
+		},
 		order: 'Request at Aleph:',
 		days: { about: 'about {days} days', overYear: 'more than a year' },
 		holders: {

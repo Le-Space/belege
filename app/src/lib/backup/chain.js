@@ -14,6 +14,7 @@
 
 import { getSetting, setSetting } from '../store/settings.js';
 import { loadBackups } from './history.js';
+import { chainOfFull, isResume, resumes } from './core/rekeep.js';
 
 /** The settings record with the chain. */
 export const CHAIN_SETTING = 'backup/chain';
@@ -292,9 +293,88 @@ export async function saveChain(settings, chain) {
 		})) {
 			await settings.put({ ...r, value: null });
 		}
+		// Nor is a backup of before kept again into this chain (resumeChain).
+		for (const r of await settings.list({
+			where: (r) =>
+				typeof r.key === 'string' && r.key.startsWith(CHAIN_RESUME_PREFIX) && r.value !== null
+		})) {
+			await settings.put({ ...r, value: null });
+		}
 	}
 	await setSetting(settings, CHAIN_SETTING, record);
 	return chain;
+}
+
+/**
+ * A note per backup a run made and Aleph did not keep (#1069, core/rekeep.js
+ * `Resume`): where the chain stands with it. "Aleph erneut beauftragen" moves
+ * the chain by it when Aleph takes the backup after all. Written only for a
+ * backup that was not kept – a record of its own, like the chain's files, so
+ * the history's rows stay small – and gone once it is used, the row is taken
+ * out of the list, or a new chain starts.
+ */
+export const CHAIN_RESUME_PREFIX = 'backup/chain-resume/';
+
+/**
+ * @param {import('../store/repository.js').Collection} settings
+ * @param {import('./core/rekeep.js').Resume} resume
+ */
+export async function saveResume(settings, resume) {
+	await setSetting(settings, `${CHAIN_RESUME_PREFIX}${resume.cid}`, resume);
+}
+
+/**
+ * The notes there are, by the backup's CID.
+ *
+ * @param {import('../store/repository.js').Collection} settings
+ * @returns {Promise<Record<string, import('./core/rekeep.js').Resume>>}
+ */
+export async function loadResumes(settings) {
+	/** @type {Record<string, import('./core/rekeep.js').Resume>} */
+	const out = {};
+	for (const r of await settings.list({
+		where: (r) => typeof r.key === 'string' && r.key.startsWith(CHAIN_RESUME_PREFIX)
+	})) {
+		if (isResume(r.value) && r.key === `${CHAIN_RESUME_PREFIX}${r.value.cid}`) {
+			out[r.value.cid] = r.value;
+		}
+	}
+	return out;
+}
+
+/** @param {import('../store/repository.js').Collection} settings @param {string} cid */
+export async function dropResume(settings, cid) {
+	if ((await getSetting(settings, `${CHAIN_RESUME_PREFIX}${cid}`)) != null) {
+		await setSetting(settings, `${CHAIN_RESUME_PREFIX}${cid}`, null);
+	}
+}
+
+/**
+ * Aleph took a backup it had refused, or did not know, after all: the chain
+ * moves as the run that made it would have moved it (run.svelte.js) – a full
+ * backup starts the chain, an increment is its next – when it still stands
+ * where that run left it. Returns the chain then, and null when nothing moved:
+ * no note for this backup, the chain has gone on since, or Aleph refused again.
+ *
+ * @param {import('../store/repository.js').Collection} settings
+ * @param {string} cid the backup kept again
+ * @param {string} status Aleph's answer to the new STORE
+ * @returns {Promise<BackupChain | null>}
+ */
+export async function resumeChain(settings, cid, status) {
+	if (status !== 'processed' && status !== 'pending') return null;
+	const resume = (await loadResumes(settings))[cid];
+	if (!resume) return null;
+	const chain = await loadChain(settings);
+	if (!resumes(chain, resume)) return null;
+	const next =
+		resume.kind === 'full'
+			? chainOfFull(resume)
+			: await chainAfter(/** @type {BackupChain} */ (chain), resume, cid, status);
+	await saveChain(settings, next);
+	// A full backup's note went with the chains before it (saveChain).
+	await dropResume(settings, cid);
+	return next;
 }
 
 /**

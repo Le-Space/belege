@@ -16,7 +16,7 @@
 	import { card } from '$lib/ui/styles.js';
 	import { dropBackup, loadBackups, updateBackup } from './history.js';
 	import { membersOf } from '$lib/members/members.js';
-	import { loadChain } from './chain.js';
+	import { dropResume, loadChain, loadResumes, resumeChain } from './chain.js';
 	import { anyPending, recheckPending, recheckSchedule, settlePending } from './recheck.js';
 	import {
 		askRestore,
@@ -51,7 +51,9 @@
 		saveOwner,
 		storeAnswer
 	} from './keeper.js';
-	import { refusalOfRecord } from './core/refusal.js';
+	import { keptRefusal, refusalOfError, refusalOfRecord, storeOfError } from './core/refusal.js';
+	import { rekeptPatch, settlePatch } from './core/settle.js';
+	import { rekeepOffer } from './core/rekeep.js';
 	// The run itself is the app's (run.svelte.js): it goes on when this card is
 	// left, and the header shows it.
 
@@ -139,6 +141,12 @@
 		place ? [place.city, place.country].filter(Boolean).join(', ') : t('backup.holders.noPlace');
 	/** @type {import('./archive.js').BackupChain | null} where the chain of backups stands (#454) */
 	let chain = $state(null);
+	/**
+	 * Where the chain stands with a backup Aleph did not keep, by its CID
+	 * (chain.js `loadResumes`): what "Aleph erneut beauftragen" moves it by.
+	 * @type {Record<string, import('./core/rekeep.js').Resume>}
+	 */
+	let resumes = $state({});
 	/** The chain's full backup, as this browser's history has it (another device's: not there). */
 	const chainBase = $derived(chain ? backups.find((b) => b.cid === chain?.base) : undefined);
 	/**
@@ -248,6 +256,11 @@
 		const store = currentStore();
 		if (!store) return;
 		backups = await dropBackup(store.settings, b);
+		// Unless another row is for the same file: its note for the chain goes too.
+		if (!backups.some((o) => o.cid === b.cid)) {
+			await dropResume(store.settings, b.cid);
+			resumes = await loadResumes(store.settings);
+		}
 	}
 
 	/**
@@ -381,7 +394,14 @@
 				text: t('backup.status.creditsShort', { days: Math.max(0, Math.floor(days)) })
 			};
 		}
-		if (lastRefused) return { level: 'danger', text: t('backup.status.refused') };
+		if (lastRefused) {
+			return {
+				level: 'danger',
+				text: t('backup.status.refused', {
+					why: whyText(lastRefusal ?? { code: 'unknown', retry: 'maybe' })
+				})
+			};
+		}
 		if (!lastKept) return { level: 'warn', text: t('backup.status.none') };
 		if (backupDue.collections.length) {
 			return {
@@ -444,6 +464,7 @@
 			backups = await loadBackups(store.settings);
 			memberNames = await loadMemberNames(store.settings);
 			chain = await loadChain(store.settings);
+			resumes = await loadResumes(store.settings);
 			if (owner) credits = await creditsOf({ owner, endpoints }).catch(() => credits);
 			const { checkBackupCredits } = await import('./credits-watch.js');
 			await checkBackupCredits().catch(() => {});
@@ -486,6 +507,7 @@
 		backups = await loadBackups(store.settings);
 		memberNames = await loadMemberNames(store.settings);
 		chain = await loadChain(store.settings);
+		resumes = await loadResumes(store.settings);
 		key = await ensureBackupKey(store.settings, { create: !app.member });
 		address = key ? await backupAddressOf(key) : null;
 		owner = (await loadOwner(store.settings)) ?? pointedOwner();
@@ -537,7 +559,9 @@
 	/**
 	 * Ask Aleph again what became of every backup: it answers `pending` first
 	 * and decides later, a STORE it never took is `unknown`, and one it kept
-	 * can be forgotten since – none of which shows unless someone asks.
+	 * can be forgotten since – none of which shows unless someone asks. Why it
+	 * refused one is kept with it (#1067, core/settle.js) – also for a row
+	 * refused before that was kept, as long as Aleph still answers for it.
 	 */
 	async function settle() {
 		const store = currentStore();
@@ -546,13 +570,9 @@
 		for (const b of before) {
 			if (!b.itemHash || b.status === 'forgotten') continue;
 			const now = await storeAnswer({ itemHash: b.itemHash, endpoints }).catch(() => null);
-			// Why Aleph refused it is kept too: a file it could not fetch cannot be kept again.
-			if (now && (now.status !== b.status || (now.errorCode ?? null) !== (b.errorCode ?? null))) {
-				backups = await updateBackup(store.settings, b, {
-					status: now.status,
-					...(now.errorCode !== undefined ? { errorCode: now.errorCode } : {})
-				});
-			}
+			// Nothing new: nothing written – the history syncs to every device.
+			const patch = settlePatch(b, now);
+			if (patch) backups = await updateBackup(store.settings, b, patch);
 		}
 		// The chain as far as Aleph keeps it, by these answers (chain.js reconcileChain).
 		if (backups !== before) chain = await loadChain(store.settings);
@@ -575,7 +595,10 @@
 
 	/**
 	 * A backup Aleph does not know, or refused, kept again: the same file on
-	 * Aleph's IPFS host, a new STORE for it – nothing uploaded again.
+	 * Aleph's IPFS host, a new STORE for it – nothing uploaded again. When
+	 * Aleph takes it, the row says so and nothing of the refusal before, and
+	 * the chain moves as the run would have moved it (#1069, chain.js
+	 * `resumeChain`); refused again, the row keeps the new reason.
 	 *
 	 * @param {import('./history.js').BackupRecord} b
 	 */
@@ -590,13 +613,22 @@
 				b.kind === 'increment' ? b.base : undefined,
 				b.size || undefined
 			);
-			backups = await updateBackup(store.settings, b, {
-				status: kept.status,
-				itemHash: kept.itemHash,
-				...(kept.sender ? { sender: kept.sender } : {})
-			});
+			backups = await updateBackup(store.settings, b, rekeptPatch(kept));
+			await resumeChain(store.settings, b.cid, kept.status);
+			chain = await loadChain(store.settings);
+			resumes = await loadResumes(store.settings);
 		} catch (e) {
 			error = refused(e);
+			const why = refusalOfError(e);
+			if (why) {
+				const sent = storeOfError(e);
+				backups = await updateBackup(store.settings, b, {
+					status: 'rejected',
+					errorCode: why.alephCode,
+					refusal: keptRefusal(why),
+					...(sent.itemHash ? { itemHash: sent.itemHash } : {})
+				});
+			}
 		} finally {
 			rekeeping = '';
 		}
@@ -686,6 +718,39 @@
 					: s === 'forgotten'
 						? t('backup.forgotten')
 						: t('backup.pending');
+	/**
+	 * Why Aleph refused, in a sentence (#1067).
+	 * @param {import('./core/refusal.js').Refusal} why
+	 */
+	const whyText = (why) =>
+		why.code === 'credits'
+			? why.credits !== undefined && why.required !== undefined
+				? t('backup.refusal.why.creditsAmounts', {
+						credits: creditsText(why.credits),
+						required: creditsText(why.required)
+					})
+				: t('backup.refusal.why.credits')
+			: why.code === 'file-unavailable'
+				? t('backup.refusal.why.fileUnavailable')
+				: why.code === 'not-allowed'
+					? t('backup.refusal.why.notAllowed', { channel: BACKUP_CHANNEL })
+					: why.code === 'invalid'
+						? t('backup.refusal.why.invalid')
+						: why.alephCode !== undefined
+							? t('backup.refusal.why.unknownCode', { code: why.alephCode })
+							: t('backup.refusal.why.unknown');
+	/**
+	 * What to do before asking Aleph again, where that can work only then.
+	 * @param {import('./core/refusal.js').Refusal | null} why
+	 */
+	const firstText = (why) =>
+		why?.retry === 'after-credits'
+			? t('backup.refusal.first.credits')
+			: why?.retry === 'after-grant'
+				? t('backup.refusal.first.grant')
+				: '';
+	/** The newest backup, when Aleph refused it: why. */
+	const lastRefusal = $derived(refusalOfRecord(backups[0]));
 	/** Days, as "about 8" or "more than a year". @param {number} d */
 	const daysText = (d) =>
 		d > 365
@@ -811,17 +876,34 @@
 			</div>
 		{/if}
 		{#if b.status === 'unknown' || b.status === 'rejected'}
-			<!-- "Aleph hat abgelehnt" stands in the row already; only "unknown" needs a word. -->
-			<span
-				class="flex flex-wrap items-center gap-2 text-xs text-text {b.status === 'unknown'
-					? 'w-full'
-					: ''}"
-			>
+			{@const why = refusalOfRecord(b)}
+			{@const offer = rekeepOffer(b, { refusal: why, chain, resume: resumes[b.cid] })}
+			<span class="flex w-full flex-wrap items-center gap-2 text-xs text-text">
 				{#if b.status === 'unknown'}{t('backup.unknownHint')}{/if}
-				{#if refusalOfRecord(b)?.code === 'file-unavailable'}
-					<!-- Aleph never got the file: a new order for it would be refused again. -->
-					<span class="w-full" data-testid="backup-file-gone">{t('backup.fileGone')}</span>
-				{:else}
+				{#if why && why.code !== 'file-unavailable'}
+					<!-- Why Aleph refused it (#1067), from what the row keeps; a file it could not fetch: said below. -->
+					<span class="w-full" data-testid="backup-refusal" data-code={why.code}
+						>{whyText(why)}</span
+					>
+				{/if}
+				{#if offer === 'never'}
+					<!-- A new order for it would be refused again. -->
+					<span
+						class="w-full"
+						data-testid={why?.code === 'file-unavailable' ? 'backup-file-gone' : 'backup-no-retry'}
+						>{why?.code === 'file-unavailable'
+							? t('backup.fileGone')
+							: t('backup.refusal.never')}</span
+					>
+				{:else if offer === 'next-backup'}
+					<!-- An increment the chain cannot take up any more (#1069). -->
+					<span class="w-full" data-testid="backup-next-backup"
+						>{t('backup.refusal.nextBackup')}</span
+					>
+				{:else if offer === 'retry'}
+					{#if firstText(why)}
+						<span class="w-full" data-testid="backup-refusal-first">{firstText(why)}</span>
+					{/if}
 					<button
 						type="button"
 						class={button}
@@ -848,6 +930,20 @@
 						rel="noopener noreferrer">{b.itemHash}</a
 					>
 				</p>
+			{/if}
+			{#if refusalOfRecord(b)}
+				{@const said = refusalOfRecord(b)}
+				{#if said?.alephCode !== undefined}
+					<p class="text-xs text-faint" data-testid="backup-row-aleph-code">
+						{t('backup.refusal.alephCode', { code: said.alephCode })}
+					</p>
+				{/if}
+				{#if said?.message}
+					<!-- Aleph's own words: third-party text, shown as text. -->
+					<p class="text-xs break-words text-faint" data-testid="backup-row-aleph-message">
+						{t('backup.refusal.alephMessage', { message: said.message })}
+					</p>
+				{/if}
 			{/if}
 			{#if b.elsewhere}
 				<p class="text-xs text-faint">{t('backup.list.elsewhereRow')}</p>

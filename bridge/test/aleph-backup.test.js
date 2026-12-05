@@ -414,10 +414,45 @@ describe('/backup', () => {
 			assert.equal(res.status, 402, res.text);
 			assert.equal(res.json.code, 'ALEPH_BACKUP_REJECTED');
 			// 3 MiB for a day, at the price Aleph asked on 2026-10-03: 161.7 credits.
-			assert.deepEqual(res.json.reason, { credits: 0, required: 162 });
+			// Why, as data: Aleph's code, the amounts and the refused STORE (#1067).
+			assert.deepEqual(res.json.reason, {
+				itemHash: aleph.stores.at(-1)?.itemHash,
+				errorCode: 6,
+				credits: 0,
+				required: 162
+			});
 			assert.match(res.json.error, /has 0 credits, and keeping this backup for a day needs 162/);
 			assert.equal(aleph.stores.at(-1)?.status, 'rejected');
 			for (const secret of [id, addressOf(POOR)]) {
+				assert.ok(!res.json.error.includes(secret));
+				assert.ok(logged.every((l) => !l.includes(secret)));
+			}
+		} finally {
+			await bridge.close();
+		}
+	});
+
+	test('uploaded through the bridge and refused: the answer names the file and the order, the log neither', async () => {
+		const { bridge, port, auth, logged } = await bridgeWith({ configured: true, key: POOR });
+		try {
+			const res = await request(port, '/backup/aleph?name=belege-2026-10-05.car', {
+				method: 'POST',
+				headers: auth,
+				body: new Uint8Array(randomBytes(3 * 1024 * 1024))
+			});
+			assert.equal(res.status, 402, res.text);
+			assert.equal(res.json.code, 'ALEPH_BACKUP_REJECTED');
+			const refused = /** @type {any} */ (aleph.stores.at(-1));
+			assert.equal(refused.status, 'rejected');
+			// The app did not upload it: only this tells it which backup was refused (#1067).
+			assert.deepEqual(res.json.reason, {
+				itemHash: refused.itemHash,
+				errorCode: 6,
+				credits: 0,
+				required: 162,
+				cid: refused.cid
+			});
+			for (const secret of [refused.cid, refused.itemHash, addressOf(POOR)]) {
 				assert.ok(!res.json.error.includes(secret));
 				assert.ok(logged.every((l) => !l.includes(secret)));
 			}
