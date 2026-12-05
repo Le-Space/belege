@@ -188,7 +188,8 @@ test('a month: payments, fees of their own, tokens, a reward', async () => {
 	assert.equal(paid.counterparty, SHOP);
 	assert.equal(paid.memo, 'Bestellung 1');
 	assert.equal(paid.priceAs, 'HBAR');
-	assert.match(paid.hash, /^0x[0-9a-f]{96}$/);
+	// the transaction id as the explorers write it, short enough for a document's line
+	assert.match(paid.hash, /^0\.0\.700001@\d{10}\.\d{9}$/);
 	assert.match(paid.explorerUrl, /^https:\/\/hashscan\.io\/testnet\/transaction\/\d+\.\d{9}$/);
 	assert.deepEqual(
 		[paidFee.counterparty, paidFee.counterpartyLabel, paidFee.hash],
