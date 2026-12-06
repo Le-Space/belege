@@ -534,7 +534,7 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 	const storesAfterRefusal = aleph.stores.length;
 	await page.waitForTimeout(5_000);
 	expect(aleph.stores.length).toBe(storesAfterRefusal);
-	await expect(card.getByTestId('backup-row')).toHaveCount(7);
+	await expect(card.getByTestId('backup-row')).toHaveCount(8);
 	// The row says why, and that a new order for a file Aleph could not fetch
 	// does not help: no button for it.
 	const gone = card.getByTestId('backup-row').first();
@@ -544,7 +544,7 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 	await expect(gone.getByTestId('backup-rekeep')).toHaveCount(0);
 	// "Jetzt sichern" by hand still goes; once Aleph keeps it, the wait ends.
 	await card.getByTestId('backup-now').click();
-	await expect(card.getByTestId('backup-row')).toHaveCount(8, { timeout: 30_000 });
+	await expect(card.getByTestId('backup-row')).toHaveCount(9, { timeout: 30_000 });
 	await expect(card.getByTestId('backup-made')).toContainText('von Aleph aufbewahrt');
 	expect(aleph.stores.at(-1)).toMatchObject({ status: 'processed', ref: newFull.cid });
 	await expect(due).toHaveCount(0, { timeout: 30_000 });
@@ -583,11 +583,11 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 	await page.waitForTimeout(5_000);
 	expect(posts).toBe(tried);
 	expect(aleph.stores.length).toBe(storesAfterFailure);
-	await expect(card.getByTestId('backup-row')).toHaveCount(7);
+	await expect(card.getByTestId('backup-row')).toHaveCount(8);
 	// Aleph is back; "Jetzt sichern" by hand goes, and ends the wait.
 	await page.unroute(`${aleph.url}/**`, unreachable);
 	await card.getByTestId('backup-now').click();
-	await expect(card.getByTestId('backup-row')).toHaveCount(8, { timeout: 30_000 });
+	await expect(card.getByTestId('backup-row')).toHaveCount(9, { timeout: 30_000 });
 	await expect(card.getByTestId('backup-made')).toContainText('von Aleph aufbewahrt');
 	await expect(card.getByTestId('backup-error')).toHaveCount(0);
 	await expect(due).toHaveCount(0, { timeout: 30_000 });
