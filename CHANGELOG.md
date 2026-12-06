@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.70.0] – 2026-12-06
+
 ## [0.69.0] – 2026-12-05
 
 ### Changed
