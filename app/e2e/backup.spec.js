@@ -583,11 +583,11 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 	await page.waitForTimeout(5_000);
 	expect(posts).toBe(tried);
 	expect(aleph.stores.length).toBe(storesAfterFailure);
-	await expect(card.getByTestId('backup-row')).toHaveCount(7 + TWO_STEPS);
+	await expect(card.getByTestId('backup-row')).toHaveCount(7);
 	// Aleph is back; "Jetzt sichern" by hand goes, and ends the wait.
 	await page.unroute(`${aleph.url}/**`, unreachable);
 	await card.getByTestId('backup-now').click();
-	await expect(card.getByTestId('backup-row')).toHaveCount(8 + TWO_STEPS, { timeout: 30_000 });
+	await expect(card.getByTestId('backup-row')).toHaveCount(8, { timeout: 30_000 });
 	await expect(card.getByTestId('backup-made')).toContainText('von Aleph aufbewahrt');
 	await expect(card.getByTestId('backup-error')).toHaveCount(0);
 	await expect(due).toHaveCount(0, { timeout: 30_000 });
