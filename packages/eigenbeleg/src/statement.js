@@ -14,7 +14,10 @@
 // the balance the chain reports after the period (NEAR, from the archival
 // node). A difference is shown, not hidden. Where a chain keeps no old
 // balances (Akash, Filecoin), the balances are derived from today's balance
-// less the movements since, and the statement says that instead.
+// less the movements since, and the statement says that instead. Monero
+// hides amounts on its chain: its statement is made from the wallet's own
+// export, the balances from the wallet's running balance there (`wallet`,
+// checked like the chain's) or the export's transfers summed (`sum`).
 //
 // A difference below what the documents print (twelve decimals) still
 // counts as reconciled, and is still shown: the NEAR reader leaves out the
@@ -144,6 +147,26 @@ export const STATEMENT_NOTE =
 export const STATEMENT_NOTE_EN =
 	'Account statement of a blockchain account, made by the account holder from public chain data. ' +
 	'No document of a bank. Every booking can be checked by its transaction hash in a public block explorer.';
+
+/**
+ * A chain whose statement is not made from public chain data, with its note in place of
+ * STATEMENT_NOTE: Monero hides amounts, senders and receivers, so the statement is made from the
+ * wallet's own export, and a block explorer confirms only that a transaction exists and when.
+ */
+export const STATEMENT_NOTES = /** @type {Record<string, string>} */ ({
+	monero:
+		'Kontoauszug eines Monero-Kontos, erstellt vom Kontoinhaber aus dem Export seiner Wallet. Kein Dokument eines Kreditinstituts. ' +
+		'Monero verbirgt Beträge, Absender und Empfänger auf der Chain: Ein Block-Explorer bestätigt zu jedem Transaktions-Hash nur, ' +
+		'dass und wann die Transaktion stattfand. Den Betrag weist der Kontoinhaber mit seiner Wallet nach (Transaktionsnachweis oder View-Key).'
+});
+
+/** The same notes in English (language.js). */
+export const STATEMENT_NOTES_EN = /** @type {Record<string, string>} */ ({
+	monero:
+		"Account statement of a Monero account, made by the account holder from their wallet's own export. No document of a bank. " +
+		'Monero hides amounts, senders and receivers on its chain: a block explorer confirms for each transaction hash only ' +
+		'that and when the transaction took place. The account holder proves the amount with their wallet (a transaction proof or the view key).'
+});
 
 /**
  * @typedef {object} StatementRow
@@ -369,7 +392,9 @@ function collectFeeRows(rows, opening, currency, L) {
  * @param {import('./value.js').ValuedEntry[]} p.entries this account's entries in the period
  * @param {Record<string, string>} p.opening asset → balance before the period
  * @param {Record<string, string>} p.closing asset → balance after it, as the chain or the derivation says
- * @param {'archive' | 'derived'} p.method
+ * @param {'archive' | 'derived' | 'wallet' | 'sum'} p.method `archive`: the chain's balances before and after;
+ *   `derived`: today's balance less the movements since; `wallet`: the wallet's own running balance in its export
+ *   (Monero CLI), checked like the chain's; `sum`: the export's transfers summed (Monero GUI)
  * @param {{ opening: { height: number, time: string }, closing: { height: number, time: string } } | null} [p.at]
  * @param {Map<string, string>} [p.belege] hash → Eigenbeleg number
  * @param {string} [p.number]
@@ -529,7 +554,11 @@ export function buildStatement({
 		at,
 		sections,
 		unlisted: mine.filter((e) => !e.priceAs && !assets.includes(e.asset)).length,
-		note: usage ? usageNote(chain, currency, L) : L === 'en' ? STATEMENT_NOTE_EN : STATEMENT_NOTE
+		note: usage
+			? usageNote(chain, currency, L)
+			: L === 'en'
+				? (STATEMENT_NOTES_EN[chain] ?? STATEMENT_NOTE_EN)
+				: (STATEMENT_NOTES[chain] ?? STATEMENT_NOTE)
 	};
 }
 
