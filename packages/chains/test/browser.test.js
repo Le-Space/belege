@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sameInChromium } from '@le-space/browser-test';
 
-test('addresses, transactions, a NEAR read, an Aleph and a Bitcoin statement are the same in Chromium and in Node', async (t) => {
+test('addresses, transactions, a NEAR read, an Aleph, a Bitcoin and a Monero statement are the same in Chromium and in Node', async (t) => {
 	const r = await sameInChromium(t, new URL('./browser/scenario.js', import.meta.url));
 	if (!r) return;
 	assert.equal(r.tx.memo, 'Rechnung 2026-001 Wolkenfabrik');
@@ -13,6 +13,7 @@ test('addresses, transactions, a NEAR read, an Aleph and a Bitcoin statement are
 	assert.match(r.f410f, /^f410f[a-z2-7]+$/);
 	assert.match(r.btc[1], /^bc1q/);
 	assert.deepEqual(r.bitcoin, { closing: '0.0001', entries: 1 });
+	assert.deepEqual(r.monero, { closing: '2.999939', method: 'wallet', entries: 2 });
 	assert.deepEqual(r.btcWallet, { closing: '0.0001', entries: 1, account: true });
 	assert.ok(r.near.count > 0 && r.near.explorer);
 	assert.equal(r.near.first.schema, 'le-space.ledger/1');
