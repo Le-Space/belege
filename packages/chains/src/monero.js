@@ -185,11 +185,19 @@ const inOrder = (transfers) =>
 const effect = (t) => (t.direction === 'out' ? -t.amount - t.fee : t.amount);
 
 /**
+ * A `WalletEntry` as Belege books a Monero transfer: a mined block is kind
+ * `mining`, which the ledger's own kinds do not have (a `LedgerEntry` takes it
+ * as `reward`).
+ *
+ * @typedef {Omit<import('@le-space/ledger').WalletEntry, 'kind'> & { kind: import('@le-space/ledger').WalletEntry['kind'] | 'mining' }} MoneroWalletEntry
+ */
+
+/**
  * The transfers as the entries a wallet sync books (`WalletEntry`, as Belege's
  * wallet-sync.js takes them), and the balance they leave.
  *
  * @param {MoneroTransfer[]} transfers
- * @returns {{ entries: import('@le-space/ledger').WalletEntry[], balance: string }}
+ * @returns {{ entries: MoneroWalletEntry[], balance: string }}
  */
 export function moneroEntries(transfers) {
 	/** @type {any[]} */
@@ -262,11 +270,10 @@ export function moneroLedger({ account, history, network = 'mainnet' }) {
 	const { format, transfers, skipped } = parseMoneroExport(history);
 	const { entries } = moneroEntries(transfers);
 	const ledger = sortEntries(
-		entries.map((e) =>
+		entries.map(({ kind, ...e }) =>
 			fromWalletEntry(
-				e,
-				{ chain: 'monero', network, account, priceAs: ASSET },
-				e.kind === 'mining' ? { kind: 'reward' } : {}
+				{ ...e, kind: kind === 'mining' ? 'reward' : kind },
+				{ chain: 'monero', network, account, priceAs: ASSET }
 			)
 		)
 	);
