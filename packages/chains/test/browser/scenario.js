@@ -27,6 +27,8 @@ import day from '../fixtures/relay-aurora-2026-11-01.json' with { type: 'json' }
 import { evmReader } from '../../src/evm.js';
 import { CHAINS } from '../../src/registry.js';
 import { TOKENS_WALLET, fakeAlchemyFetch } from '../support/fake-alchemy-fetch.js';
+import { statementMonero } from '../../src/monero.js';
+import { MONERO_ADDRESS, SAMPLE_TRANSFERS, cliExport } from '../support/monero-export.js';
 
 /** A fetch that answers NearBlocks' two lists from the fixture, one page each. */
 /** @type {typeof fetch} */
@@ -113,7 +115,14 @@ export default async function scenario() {
 		alchemyKey: 'fakeAlchemyKey_0123456789abcdef',
 		fetch: fakeAlchemyFetch().fetch
 	});
+	const monero = statementMonero({
+		account: MONERO_ADDRESS,
+		history: cliExport(SAMPLE_TRANSFERS),
+		from: '2025-05-01',
+		to: '2025-05-31'
+	});
 	return {
+		monero: { closing: monero.closing.XMR, method: monero.method, entries: monero.entries.length },
 		evm: { closing: evm.closing, entries: evm.entries.length },
 		aleph: { statement: aleph, entries: alephEntries(aleph) },
 		btcWallet: {

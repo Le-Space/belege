@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Reading a Monero export lives in `@le-space/chains`** (0.15.0, `@le-space/chains/monero`): `parseMoneroExport`, `moneroEntries`, `csvFields`, `toPiconero` and `fromPiconero` moved there from `app/src/lib/wallets/monero-import.js`, which now only books what it reads. New there: `statementMonero`/`readMonero`, a period's entries as `LedgerEntry` and its balances – from the wallet's running balance in the CLI's export, summed in the GUI's – for the Eigenbeleg's monthly Monero statement (Le-Space/eigenbeleg-agent#148), and made-up exports for tests (`@le-space/chains/testing/monero`). The import in the app is unchanged.
+
 ## [0.70.0] – 2026-12-06
 
 ## [0.69.0] – 2026-12-05
