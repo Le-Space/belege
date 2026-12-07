@@ -416,6 +416,33 @@ export async function statementPdf(
 				// Reconciled is the normal case and reads as text; only a difference is a warning.
 				{ size: TYPE.small, color: ok ? INK : WARN }
 			);
+		} else if (st.method === 'wallet' && s.reported !== null) {
+			// Monero (CLI export): the wallet's own balance after each transfer, not the chain's.
+			const ok = reconciled(s.difference) === true;
+			const difference = /** @type {string} */ (s.difference);
+			const when = st.at?.closing?.height
+				? ` (Block ${st.at.closing.height}, ${st.at.closing.time.slice(0, 19).replace('T', ' ')} UTC)`
+				: '';
+			text(
+				ok
+					? t(
+							`Abgestimmt: Der Kontostand laut Wallet (laufender Saldo in ihrem Export) nach dem Zeitraum${when} ist ${qty(s.reported)} ${s.asset} und stimmt mit Anfangsstand plus Buchungen überein.`,
+							`Reconciled: the balance the wallet gives (the running balance in its export) after the period${when} is ${qty(s.reported)} ${s.asset} and equals the opening balance plus the bookings.`
+						)
+					: t(
+							`Nicht abgestimmt: Der Kontostand laut Wallet (laufender Saldo in ihrem Export)${when} ist ${qty(s.reported)} ${s.asset}; Differenz ${deNumber(difference)} ${s.asset} (Bewegungen, die im Export fehlen).`,
+							`Not reconciled: the balance the wallet gives (the running balance in its export)${when} is ${qty(s.reported)} ${s.asset}; difference ${deNumber(difference)} ${s.asset} (movements missing from the export).`
+						),
+				{ size: TYPE.small, color: ok ? INK : WARN }
+			);
+		} else if (st.method === 'sum') {
+			text(
+				t(
+					'Anfangs- und Endstand sind die Summe der Buchungen im Export der Wallet ab seiner ersten Buchung (der Export nennt keinen Kontostand); sie sind so vollständig wie der Export.',
+					"Opening and closing balance are the sum of the bookings in the wallet's export from its first one (the export names no balance); they are as complete as the export."
+				),
+				{ size: TYPE.small, color: GREY }
+			);
 		} else {
 			text(
 				t(

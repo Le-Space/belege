@@ -60,6 +60,7 @@ export {
 	monthly,
 	reconciled,
 	STATEMENT_NOTE,
+	STATEMENT_NOTES,
 	USAGE_NOTE,
 	USAGE_NOTES,
 	FILECOIN_PAY_USAGE_NOTE,
