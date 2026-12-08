@@ -1,5 +1,6 @@
 // Wires config, keychain, pairing, Hibiscus, mail and the LLM into a running bridge.
 
+import { createRateLog } from './rate-log.js';
 import {
 	loadConfig,
 	saveConfig,
@@ -380,6 +381,8 @@ export async function startBridge({
 						? null
 						: createFileRateStore(rateCache ?? rateCachePath(configPath), { log }),
 				coingeckoKey: () => coingeckoKeychain.read().catch(() => null),
+				// Which source answered: one line per burst in the log (rate-log.js).
+				report: createRateLog(log).report,
 				// A token CoinGecko does not price: its pool at the block, through the Alchemy key (#163).
 				dex: createDexRates({
 					fetch: chainFetch,

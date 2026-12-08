@@ -109,6 +109,33 @@ describe('rate store', () => {
 		assert.deepEqual(again.calls, []);
 	});
 
+	test('a kept rate is reported as the cache, with its source; a rate not found never names the cache', async () => {
+		const path = file();
+		const store = createFileRateStore(path, { now: NOW });
+		const { fetch } = fakeFetch({
+			'https://api.coingecko.com/': 429,
+			'https://api.kraken.com/0/public/OHLC': {
+				error: [],
+				result: { XXBTZEUR: [[DAY_START, '51000.1', '0', '0', '0', '0', '0', 0]], last: DAY_START }
+			}
+		});
+		await service({ fetch, store }).rate('BTC', '2026-09-01');
+		/** @type {unknown[]} */
+		const told = [];
+		const later = service({ fetch: fakeFetch().fetch, store, report: (a) => void told.push(a) });
+		await later.rate('BTC', '2026-09-01');
+		assert.deepEqual(told, [{ asset: 'BTC', date: '2026-09-01', source: 'cache', from: 'kraken' }]);
+		// Another day, not kept, no source has it: the cache is not among the sources asked.
+		await assert.rejects(later.rate('BTC', '2026-08-31'), (e) => {
+			assert.ok(e.tried.length > 0);
+			assert.ok(
+				e.tried.every((/** @type {string} */ t) => !/^cache/.test(t)),
+				e.message
+			);
+			return true;
+		});
+	});
+
 	test('any source kept for the day is taken; with several, the usual order', async () => {
 		const store = createRateStore({ now: NOW });
 		const value = (/** @type {string} */ source, /** @type {string} */ rate) => ({

@@ -145,6 +145,7 @@ class Unreachable extends Error {
 	constructor(host, detail) {
 		super(`${host}: ${detail}`);
 		this.name = 'Unreachable';
+		this.detail = detail;
 	}
 }
 
@@ -167,15 +168,21 @@ async function soft(ask, problems) {
 }
 
 /**
- * "No rate found", or – when a source was not reached – which and why, 503.
+ * "No rate found", with what each source asked said (`tried`) – 503 when a
+ * source was not reached, else 502.
  *
  * @param {string} message
- * @param {string[]} problems
+ * @param {string[]} problems the sources not reached, `<host>: <why>`
+ * @param {string[]} [tried] each source asked and its answer, `<source>: <what it said>`
  */
-function notFound(message, problems) {
-	return problems.length
-		? new RateError(`${message}: source unreachable (${problems.join('; ')})`, 503)
-		: new RateError(message, 502);
+function notFound(message, problems, tried = []) {
+	const why = tried.length ? tried : problems.map((p) => `source unreachable – ${p}`);
+	const error = new RateError(
+		why.length ? `${message} (${why.join('; ')})` : message,
+		problems.length ? 503 : 502
+	);
+	error.tried = why;
+	return error;
 }
 
 export class RateError extends Error {
@@ -184,6 +191,8 @@ export class RateError extends Error {
 		super(message);
 		this.name = 'RateError';
 		this.status = status;
+		/** @type {string[]} each source asked and what it said, when the rate was searched for */
+		this.tried = [];
 	}
 }
 
@@ -265,6 +274,12 @@ const PER_HOST = 4;
 /** A request that has not answered after this long counts as no answer, in ms. */
 const REQUEST_TIMEOUT_MS = 20_000;
 
+/**
+ * Kraken's answers that mean "not now", not "no such data": too many requests,
+ * its rate limit, a lockout for a while, the service busy or down.
+ */
+const KRAKEN_BUSY = /too many requests|rate limit|temporary lockout|EService:(Unavailable|Busy)/i;
+
 /** Waits before Kraken is asked again after "too many requests", in ms. */
 const KRAKEN_RETRIES = Object.freeze([1000, 2000, 4000, 8000]);
 /** The pause between two calls to Kraken's trade history (one per day older than the candles). */
@@ -289,6 +304,8 @@ export const COINGECKO_PLATFORMS = Object.freeze({
  * @param {() => Date} [options.now]
  * @param {number} [options.cacheSize]
  * @param {(ms: number) => Promise<void>} [options.delay] the wait before Kraken is asked again after it said "too many requests"
+ * @param {(answer: { asset: string, date: string, source: string, from?: string }) => void} [options.report]
+ *   told of each rate `rate` answers and where from (`source`; `cache` with `from` for a kept one), for a log
  * @param {ReturnType<typeof import('./dex-rate.js').createDexRates> | null} [options.dex]
  *   a token's pool rate at a block, when CoinGecko has none (issue #163)
  * @param {import('./rate-store.js').RateStore | null} [options.store]
@@ -303,7 +320,8 @@ export function createRateService({
 	cacheSize = 500,
 	dex = null,
 	store = null,
-	delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+	delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+	report = () => {}
 } = {}) {
 	/** @type {Map<string, Rate>} */
 	const cache = new Map();
@@ -320,6 +338,14 @@ export function createRateService({
 	const ecbReading = new Map();
 	/** @type {Map<string, Promise<Rate>>} the same rate asked again while it is being found */
 	const finding = new Map();
+	/** A log's report must never break a rate. @param {Parameters<typeof report>[0]} answer */
+	const tell = (answer) => {
+		try {
+			report(answer);
+		} catch {
+			// a log only
+		}
+	};
 	/** @type {Map<string, { active: number, waiting: (() => void)[] }>} requests per host */
 	const hosts = new Map();
 
@@ -356,8 +382,9 @@ export function createRateService({
 	 * @param {string} url
 	 * @param {Record<string, string>} [headers]
 	 * @param {readonly number[]} [retries]
+	 * @param {(note: string) => void} [note] told why there is no answer (`HTTP 401`)
 	 */
-	async function getJson(url, headers = {}, retries = []) {
+	async function getJson(url, headers = {}, retries = [], note = () => {}) {
 		const host = new URL(url).host;
 		for (let attempt = 0; ; attempt++) {
 			const answer = await oneOfFew(host, async () => {
@@ -372,8 +399,13 @@ export function createRateService({
 					return { failed: timedOut ? 'no answer in time' : 'no answer' };
 				}
 				if (res.status === 429 || res.status >= 500) return { failed: `HTTP ${res.status}` };
-				if (!res.ok) return { body: null };
-				return { body: await res.json().catch(() => null) };
+				if (!res.ok) {
+					note(`HTTP ${res.status}`);
+					return { body: null };
+				}
+				const body = await res.json().catch(() => null);
+				if (body === null) note('no JSON');
+				return { body };
 			});
 			if (!('failed' in answer)) return answer.body;
 			if (attempt >= retries.length) throw new Unreachable(host, String(answer.failed));
@@ -381,15 +413,21 @@ export function createRateService({
 		}
 	}
 
-	/** @param {string} id @param {string} day */
-	async function fromCoinGecko(id, day) {
+	/** @param {string} id @param {string} day @param {(note: string) => void} [note] */
+	async function fromCoinGecko(id, day, note = () => {}) {
 		const key = await coingeckoKey().catch(() => null);
+		const old = day < addDays(now().toISOString().slice(0, 10), -COINGECKO_DAYS_BACK);
 		const body = await getJson(
 			`https://api.coingecko.com/api/v3/coins/${encodeURIComponent(id)}/history?date=${ddmmyyyy(day)}&localization=false`,
-			key ? { 'x-cg-demo-api-key': key } : {}
+			key ? { 'x-cg-demo-api-key': key } : {},
+			[],
+			(n) => note(old ? `${n}, the day is older than a year` : n)
 		);
 		const eur = toDecimal(body?.market_data?.current_price?.eur);
-		if (!eur) return null;
+		if (!eur) {
+			if (body) note(old ? 'no price, the day is older than a year' : 'no price for the day');
+			return null;
+		}
 		return {
 			rate: eur,
 			usdRate: toDecimal(body?.market_data?.current_price?.usd),
@@ -457,6 +495,8 @@ export function createRateService({
 	 * @type {Map<string, { until: number, opens: Map<number, string> }>}
 	 */
 	const krakenSeries = new Map();
+	/** @type {Map<string, string>} why Kraken's candles of a pair could not be read, the last time */
+	const krakenTrouble = new Map();
 	/** @type {Map<string, Promise<{ until: number, opens: Map<number, string> } | null>>} one call per pair at a time */
 	const krakenAsking = new Map();
 
@@ -475,8 +515,7 @@ export function createRateService({
 			}
 			const body = res.ok ? await res.json().catch(() => null) : null;
 			const errors = Array.isArray(body?.error) ? body.error.map(String) : [];
-			const throttled =
-				res.status === 429 || errors.some((e) => /too many requests|rate limit/i.test(e));
+			const throttled = res.status === 429 || errors.some((e) => KRAKEN_BUSY.test(e));
 			if (throttled && attempt < KRAKEN_RETRIES.length) {
 				await delay(KRAKEN_RETRIES[attempt]);
 				continue;
@@ -484,10 +523,18 @@ export function createRateService({
 			// Still refusing, or a server error: not reached – not "no rate for the day".
 			if (throttled) throw new Unreachable('api.kraken.com', errors[0] ?? `HTTP ${res.status}`);
 			if (res.status >= 500) throw new Unreachable('api.kraken.com', `HTTP ${res.status}`);
-			if (!body || errors.length) return null;
+			if (!body || errors.length) {
+				krakenTrouble.set(pair, errors.join(', ') || (res.ok ? 'no JSON' : `HTTP ${res.status}`));
+				return null;
+			}
 			const key = Object.keys(body.result ?? {}).find((k) => k !== 'last');
 			const candles = key ? body.result[key] : null;
-			return Array.isArray(candles) ? /** @type {unknown[][]} */ (candles) : null;
+			if (!Array.isArray(candles)) {
+				krakenTrouble.set(pair, 'no candles in the answer');
+				return null;
+			}
+			krakenTrouble.delete(pair);
+			return /** @type {unknown[][]} */ (candles);
 		}
 	}
 
@@ -516,16 +563,27 @@ export function createRateService({
 		return asking;
 	}
 
-	/** @param {string} pair @param {string} day */
-	async function fromKraken(pair, day) {
+	/** @param {string} pair @param {string} day @param {(note: string) => void} [note] */
+	async function fromKraken(pair, day, note = () => {}) {
 		const time = startOfDay(day);
 		const kept = krakenSeries.get(pair);
 		const series = kept && time < kept.until ? kept : await loadKraken(pair);
-		const open = series?.opens.get(time);
+		if (!series) {
+			const trouble = krakenTrouble.get(pair);
+			note(trouble ? `no candles for ${pair} (${trouble})` : `no candles for ${pair}`);
+			return null;
+		}
+		const open = series.opens.get(time);
 		if (open) return { rate: open, usdRate: null, source: 'kraken', at: `${day}T00:00:00Z` };
 		// Older than the 720 candles: the first trade of that day.
-		const first = series?.opens.size ? Math.min(...series.opens.keys()) : null;
-		return first !== null && time < first ? fromKrakenTrades(pair, time) : null;
+		const first = series.opens.size ? Math.min(...series.opens.keys()) : null;
+		if (first !== null && time < first) {
+			const trade = await fromKrakenTrades(pair, time);
+			if (!trade) note('no trade on the day');
+			return trade;
+		}
+		note('no candle for the day');
+		return null;
 	}
 
 	/** Calls to the trade history, one after the other, spaced (Kraken counts them). */
@@ -552,8 +610,7 @@ export function createRateService({
 				}
 				const body = res.ok ? await res.json().catch(() => null) : null;
 				const errors = Array.isArray(body?.error) ? body.error.map(String) : [];
-				const throttled =
-					res.status === 429 || errors.some((e) => /too many requests|rate limit/i.test(e));
+				const throttled = res.status === 429 || errors.some((e) => KRAKEN_BUSY.test(e));
 				if (throttled && attempt < KRAKEN_RETRIES.length) {
 					await delay(KRAKEN_RETRIES[attempt]);
 					continue;
@@ -710,10 +767,13 @@ export function createRateService({
 		return days.find((d) => d.date <= day && d.date >= start) ?? null;
 	}
 
-	/** EUR per unit of a currency: its ECB reference rate (ecbRate), inverted. @param {string} currency @param {string} day */
-	async function fromEcb(currency, day) {
+	/** EUR per unit of a currency: its ECB reference rate (ecbRate), inverted. @param {string} currency @param {string} day @param {(note: string) => void} [note] */
+	async function fromEcb(currency, day, note = () => {}) {
 		const last = await ecbRate(currency, day);
-		if (!last) return null;
+		if (!last) {
+			note('no rate published for the day or the week before');
+			return null;
+		}
 		return {
 			rate: invert(last.perEur),
 			usdRate: currency === 'USD' ? '1' : null,
@@ -1037,7 +1097,10 @@ export function createRateService({
 		}
 		const key = `${contract ?? asset}@${date}@${prefer ?? ''}@${pool ? block : ''}`;
 		const cached = cache.get(key);
-		if (cached) return cached;
+		if (cached) {
+			tell({ asset, date, source: 'cache', from: cached.source });
+			return cached;
+		}
 		// The same rate asked again while it is being found: one search, one answer.
 		const running = finding.get(key);
 		if (running) return running;
@@ -1065,11 +1128,36 @@ export function createRateService({
 			/** @type {Rate} */
 			const result = { asset, date, currency: 'EUR', ...stored };
 			keep(key, result);
+			tell({ asset, date, source: 'cache', from: stored.source });
 			return result;
 		}
 
-		/** @type {string[]} why a source gave no answer: said with "no rate found" */
+		/** @type {string[]} the sources not reached */
 		const problems = [];
+		/** @type {string[]} each source asked and what it said: with "no rate found", and for the log */
+		const tried = [];
+		/**
+		 * Ask one source; what it said goes into `tried`.
+		 *
+		 * @template T
+		 * @param {string} name
+		 * @param {(note: (n: string) => void) => Promise<T | null>} ask
+		 * @returns {Promise<T | null>}
+		 */
+		const attempt = async (name, ask) => {
+			/** @type {string[]} */
+			const notes = [];
+			try {
+				const found = await ask((n) => void (notes.includes(n) || notes.push(n)));
+				if (!found) tried.push(`${name}: ${notes.join(', ') || 'no rate'}`);
+				return found;
+			} catch (error) {
+				if (!(error instanceof Unreachable)) throw error;
+				if (!problems.includes(error.message)) problems.push(error.message);
+				tried.push(`${name}: source unreachable – ${error.detail}`);
+				return null;
+			}
+		};
 		const search = (async () => {
 			const sources = contract
 				? await (async () => {
@@ -1086,19 +1174,23 @@ export function createRateService({
 				: bySymbol;
 			if (!sources && !pool) throw new RateError(`no rate source for ${asset}`, 502);
 			const coingecko = async () =>
-				sources?.coingecko ? soft(() => fromCoinGecko(sources.coingecko, date), problems) : null;
+				sources?.coingecko
+					? attempt('coingecko', (note) => fromCoinGecko(sources.coingecko, date, note))
+					: null;
 			const kraken = async () =>
-				sources?.kraken ? soft(() => fromKraken(sources.kraken, date), problems) : null;
+				sources?.kraken
+					? attempt('kraken', (note) => fromKraken(sources.kraken, date, note))
+					: null;
 			const found =
-				(sources?.ecb ? await soft(() => fromEcb(asset, date), problems) : null) ??
-				(sources?.cbr ? await fromCbr(date) : null) ??
-				(sources?.nbk ? await fromNbk(date) : null) ??
-				(sources?.cbrCross ? await fromCbrCross(asset, date) : null) ??
+				(sources?.ecb ? await attempt('ecb', (note) => fromEcb(asset, date, note)) : null) ??
+				(sources?.cbr ? await attempt('cbr', () => fromCbr(date)) : null) ??
+				(sources?.nbk ? await attempt('nbk', () => fromNbk(date)) : null) ??
+				(sources?.cbrCross ? await attempt('cbr-cross', () => fromCbrCross(asset, date)) : null) ??
 				(prefer === 'kraken'
 					? ((await kraken()) ?? (await coingecko()))
 					: ((await coingecko()) ?? (await kraken()))) ??
-				(pool ? await fromPool(pool, date) : null);
-			if (!found) throw notFound(`no rate found for ${asset} on ${date}`, problems);
+				(pool ? await attempt('dex', () => fromPool(pool, date)) : null);
+			if (!found) throw notFound(`no rate found for ${asset} on ${date}`, problems, tried);
 
 			/** @type {Rate} */
 			const result = { asset, date, currency: 'EUR', ...found };
@@ -1113,6 +1205,7 @@ export function createRateService({
 					found
 				);
 			}
+			tell({ asset, date, source: result.source });
 			return result;
 		})();
 		finding.set(key, search);

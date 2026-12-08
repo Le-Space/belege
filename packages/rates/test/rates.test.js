@@ -677,7 +677,7 @@ describe('Kraken: one daily series per pair', () => {
 			(e) =>
 				e instanceof RateError &&
 				e.status === 503 &&
-				/source unreachable \(api\.kraken\.com: .*too many requests/i.test(e.message)
+				/kraken: source unreachable – .*too many requests/i.test(e.message)
 		);
 		const tries = krakenCalls();
 		assert.ok(tries > 1 && tries < 10, `${tries} calls`);
@@ -1308,8 +1308,7 @@ describe('many rates at once, and a source that does not answer', () => {
 			(e) =>
 				e instanceof RateError &&
 				e.status === 503 &&
-				e.message ===
-					'no rate found for USD on 2026-08-12: source unreachable (data-api.ecb.europa.eu: HTTP 429)'
+				e.message === 'no rate found for USD on 2026-08-12 (ecb: source unreachable – HTTP 429)'
 		);
 		// The days waiting on that read are told the same.
 		const many = await Promise.allSettled(DAYS.slice(0, 5).map((day) => rates.rate('USD', day)));
@@ -1327,7 +1326,8 @@ describe('many rates at once, and a source that does not answer', () => {
 			(e) =>
 				e instanceof RateError &&
 				e.status === 502 &&
-				e.message === 'no rate found for USD on 2026-08-12'
+				e.message ===
+					'no rate found for USD on 2026-08-12 (ecb: no rate published for the day or the week before)'
 		);
 	});
 
@@ -1341,7 +1341,7 @@ describe('many rates at once, and a source that does not answer', () => {
 			(e) =>
 				e instanceof RateError &&
 				e.status === 503 &&
-				/^no rate found for BTC on 2026-09-01: source unreachable \(api\.coingecko\.com: HTTP 429\)$/.test(
+				/^no rate found for BTC on 2026-09-01 \(coingecko: source unreachable – HTTP 429; kraken: no candle for the day\)$/.test(
 					e.message
 				)
 		);
@@ -1366,5 +1366,59 @@ describe('many rates at once, and a source that does not answer', () => {
 		assert.equal(most, 4);
 		assert.equal(asked.length, DAYS.length);
 		assert.ok(got.every((r) => r.rate === '100'));
+	});
+
+	test('Kraken down or locked out for a while: unreachable, not "no rate"', async () => {
+		for (const error of ['EService:Unavailable', 'EService:Busy', 'EGeneral:Temporary lockout']) {
+			const { fetch } = fakeFetch({
+				'https://api.coingecko.com/': 401,
+				'https://api.kraken.com/': { error: [error] }
+			});
+			await assert.rejects(
+				createRateService({ fetch, now: NOW, delay: async () => {} }).rate('XMR', '2025-07-01'),
+				(e) =>
+					e instanceof RateError &&
+					e.status === 503 &&
+					e.message.includes(`kraken: source unreachable – ${error}`)
+			);
+		}
+	});
+
+	test('every source asked is named with what it said; the error carries the list', async () => {
+		const { fetch } = fakeFetch({
+			'https://api.coingecko.com/': 401,
+			'https://api.kraken.com/': { error: ['EQuery:Unknown asset pair'] }
+		});
+		await assert.rejects(
+			createRateService({ fetch, now: NOW }).rate('XMR', '2025-07-01'),
+			(e) =>
+				e instanceof RateError &&
+				e.status === 502 &&
+				e.message ===
+					'no rate found for XMR on 2025-07-01 (coingecko: HTTP 401, the day is older than a year; kraken: no candles for XMREUR (EQuery:Unknown asset pair))' &&
+				e.tried.length === 2
+		);
+	});
+
+	test('each answer is reported with its source, a kept one as the cache', async () => {
+		const { fetch } = fakeFetch({ [ECB]: weekdays('2026-06-01', '2026-09-25') });
+		/** @type {unknown[]} */
+		const told = [];
+		const rates = createRateService({ fetch, now: NOW, report: (a) => void told.push(a) });
+		await rates.rate('USD', '2026-08-12');
+		await rates.rate('USD', '2026-08-12');
+		assert.deepEqual(told, [
+			{ asset: 'USD', date: '2026-08-12', source: 'ecb' },
+			{ asset: 'USD', date: '2026-08-12', source: 'cache', from: 'ecb' }
+		]);
+		// A report that throws never breaks a rate.
+		const loud = createRateService({
+			fetch,
+			now: NOW,
+			report: () => {
+				throw new Error('log full');
+			}
+		});
+		assert.equal((await loud.rate('USD', '2026-08-13')).rate, '0.8');
 	});
 });

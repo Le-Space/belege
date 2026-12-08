@@ -9,6 +9,11 @@ All notable changes to Le Space Belege. The format follows
 ### Added
 
 - **The bridge keeps the rates of completed days** (`@le-space/rates` 0.12.0, #1106). Each rate a source gave for a day that is over goes into `~/.config/belege/rates-cache.json` next to `bridge.json`, under that source: CoinGecko, Kraken, the ECB, the Bank of Russia, the National Bank of Kazakhstan, a DEX pool. A later lookup of that asset and day asks no source, also after a restart; a period for a chart reads and fills the same file. Today and failures are never kept. The file holds public market data only and is bounded per source. `pnpm seed:rates` loads the ECB's reference rates since 1999 into it, only when run by hand. Delete the file to clear it.
+- **The bridge logs which source answered**: one line per burst of rates, by asset with its days and sources (`rates: 12 rates answered – XMR 12 (… ; kraken 11, cache 1)`), and one line per period of days (`rates.range`). No keys and no URLs are logged.
+
+### Fixed
+
+- **A rate not found says which source was asked and what it said** (`@le-space/rates` 0.12.1), e.g. "no rate found for FIL on <day> (coingecko: HTTP 401, the day is older than a year; kraken: no candle for the day)". The bridge's log and the booking's reason no longer stop at "no rate found". Kraken's "Temporary lockout" and "EService:Unavailable/Busy" now count as unreachable (503, asked again first), as "too many requests" already did.
 
 ## [0.73.3] – 2026-12-08
 
