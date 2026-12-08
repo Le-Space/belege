@@ -39,6 +39,7 @@
 		"setup:paperless": "node src/setup-paperless.js",
 		"setup:enablebanking": "node src/setup-enablebanking.js",
 		"setup:coingecko": "node src/setup-coingecko.js",
+		"seed:rates": "node src/seed-rates.js",
 		"setup:bitcoin": "node src/setup-bitcoin.js",
 		"setup:alchemy": "node src/setup-alchemy.js",
 		"setup:helius": "node src/setup-helius.js",

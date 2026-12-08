@@ -19,6 +19,7 @@
     "setup:paperless": "pnpm --filter @belege/bridge setup:paperless",
     "setup:enablebanking": "pnpm --filter @belege/bridge setup:enablebanking",
     "setup:coingecko": "pnpm --filter @belege/bridge setup:coingecko",
+    "seed:rates": "pnpm --filter @belege/bridge seed:rates",
     "setup:bitcoin": "pnpm --filter @belege/bridge setup:bitcoin",
     "setup:alchemy": "pnpm --filter @belege/bridge setup:alchemy",
     "setup:helius": "pnpm --filter @belege/bridge setup:helius",

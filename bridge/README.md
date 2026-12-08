@@ -153,6 +153,10 @@ addressed to the accounting alias, and sends only redacted text to the LLM.
     key in a hidden prompt (`COINGECKO_API_KEY` from `.env` is offered) and stores it in the
     keychain (account `coingecko`). Without it CoinGecko answers fewer requests. The bridge sends it
     as a header, never in a URL.
+18. **Rate cache** (optional, nothing to set up): the bridge keeps every rate of a completed day it
+    found in `rates-cache.json` next to `bridge.json`, so a source is asked once per asset and day,
+    also across restarts (see [The rate cache](#the-rate-cache)). `pnpm seed:rates` loads the ECB's
+    whole history of reference rates into it once – only when you run it.
 
 ## On Windows
 
@@ -250,8 +254,36 @@ On Windows, read "Credential Manager, `belege-bridge:<account>`" for "macOS keyc
 | The LAN relay's peer key and certificate (optional; `pnpm setup:relay`)                                                                                                             | `~/.config/belege/lan-relay/` (0700; `peer-key`, `cert-key.pem` 0600), next to `bridge.json`                                                                                                                                                           |
 | The node's peer key and UCEP grants (its own libp2p node, #573)                                                                                                                     | `~/.config/belege/node/` (0700; `peer-key` 0600, `grants.json`, `invitations.json`, `device-grants.json` 0600): a peer id names, it does not open; grants are ids and peer ids; `device-grants.json` holds each device's scopes, when it was granted and last used, and per command how often it was let through or refused and when last – command names, counts and times, nothing else |
 | The bridge's own key (from the handover at pairing by invitation; never the books' device key)                                                                                     | macOS keychain, service `belege-bridge`, account `bridge-auth`; leaves with "Kopplung lösen"                                                                                                                                             |
+| Rates of completed days already found (the rate cache, #1106): public market data, no secret | `~/.config/belege/rates-cache.json` (0600), next to `bridge.json`; delete it, best with the bridge stopped, to start empty |
 | The bearer token                                                                                                                                                                    | the app's encrypted store (`settings`), never on the bridge's disk                                                                                                                                                                                     |
 | Own wallets (chain, address, own endpoints)                                                                                                                                         | the app's encrypted store (`settings`, key `wallets`); the bridge keeps nothing, it gets them with each `POST /<chain>/wallet`                                                                                                                         |
+
+## The rate cache
+
+Rates of days that are over do not change, so the bridge keeps each one it found in
+`rates-cache.json` next to `bridge.json` (`~/.config/belege/` by default) and asks no source for
+that asset and day again, also after a restart. It holds public market data only – an asset, a day,
+a rate and where it came from; nothing about a booking.
+
+- **What:** every successful answer, under the source that gave it: CoinGecko, Kraken (candle or
+  first trade), the Bank of Russia (also its cross rates, and the ruble leg of a rate in RUB), the
+  National Bank of Kazakhstan, a token's DEX pool (with its block). The ECB's reference rates are
+  kept as published, per currency and day, with the spans of days held completely.
+- **When:** a day is taken from the cache first. When it holds the day from any of the asset's
+  sources, no source is asked; with several, the usual order picks one (CoinGecko before Kraken, or
+  Kraken first with `prefer=kraken`). `GET /rates/range` reads and fills the same cache.
+- **Never:** today or a later day, and never a failure – "no rate found" (502) and "source
+  unreachable" (503) are asked again next time. The newest ECB days stay live: a day after the
+  last reference rate the cache holds is asked of the ECB, as before.
+- **Size:** at most 50,000 answers per source and 12,000 ECB days per currency (the whole history
+  since 1999 is about 7,000); the oldest go first. Written a moment after a change, through a
+  temporary file and a rename; a file that cannot be read is ignored and written anew.
+- **Seed:** `pnpm seed:rates` (or `pnpm seed:rates -- USD CHF`, `-- --config <path>`) loads the
+  ECB's reference rates since 1999 into the cache: one request per currency to
+  `data-api.ecb.europa.eu`, the host the bridge asks for every ECB rate anyway, and nothing else.
+  It runs only when you start it, never with the bridge. Restart the bridge afterwards so it reads
+  them.
+- **Clear:** stop the bridge and delete `~/.config/belege/rates-cache.json`.
 
 ## The bridge's node
 

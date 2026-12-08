@@ -226,6 +226,15 @@ const ddmmyyyy = (/** @type {string} */ day) => day.split('-').reverse().join('-
 const addDays = (/** @type {string} */ day, /** @type {number} */ n) =>
 	new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 
+/** The first day of the ECB's reference rates (the euro's start). */
+export const ECB_FIRST_DAY = '1999-01-04';
+/**
+ * Where a span of ECB days read from `from` on counts as complete: from the
+ * euro's start on, also every day before it – the ECB has no rate there.
+ *
+ * @param {string} from
+ */
+const ecbSpanStart = (from) => (from <= ECB_FIRST_DAY ? '1900-01-01' : from);
 /** How far back from a day its ECB rate may lie (weekends, holidays). */
 const ECB_LOOKBACK_DAYS = 7;
 /** How many days before and after a day one ECB request reads. */
@@ -262,16 +271,6 @@ const KRAKEN_RETRIES = Object.freeze([1000, 2000, 4000, 8000]);
 const KRAKEN_TRADES_GAP_MS = 1100;
 
 /**
- * @param {object} [options]
- * @param {typeof fetch} [options.fetch]
- * @param {() => Promise<string | null>} [options.coingeckoKey] a CoinGecko demo key, if the caller has one
- * @param {() => Date} [options.now]
- * @param {number} [options.cacheSize]
- * @param {(ms: number) => Promise<void>} [options.delay] the wait before Kraken is asked again after it said "too many requests"
- * @param {ReturnType<typeof import('./dex-rate.js').createDexRates> | null} [options.dex]
- *   a token's pool rate at a block, when CoinGecko has none (issue #163)
- */
-/**
  * CoinGecko's platform ids of the EVM chains a wallet can be on, for a token's
  * rate by its contract (issue #115: a token not in the list).
  */
@@ -283,12 +282,27 @@ export const COINGECKO_PLATFORMS = Object.freeze({
 	polygon: 'polygon-pos'
 });
 
+/**
+ * @param {object} [options]
+ * @param {typeof fetch} [options.fetch]
+ * @param {() => Promise<string | null>} [options.coingeckoKey] a CoinGecko demo key, if the caller has one
+ * @param {() => Date} [options.now]
+ * @param {number} [options.cacheSize]
+ * @param {(ms: number) => Promise<void>} [options.delay] the wait before Kraken is asked again after it said "too many requests"
+ * @param {ReturnType<typeof import('./dex-rate.js').createDexRates> | null} [options.dex]
+ *   a token's pool rate at a block, when CoinGecko has none (issue #163)
+ * @param {import('./rate-store.js').RateStore | null} [options.store]
+ *   rates of completed days already found, asked before any source and kept
+ *   for every source that answers (rate-store.js, #1106); in a file with
+ *   rate-store-file.js, so they outlive a restart
+ */
 export function createRateService({
 	fetch: f = fetch,
 	coingeckoKey = async () => null,
 	now = () => new Date(),
 	cacheSize = 500,
 	dex = null,
+	store = null,
 	delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 } = {}) {
 	/** @type {Map<string, Rate>} */
@@ -650,6 +664,9 @@ export function createRateService({
 		const read = () =>
 			ecbWindows.get(currency)?.find((w) => w.from <= start && w.days[0]?.date >= day)?.days;
 		let days = read();
+		// What the store holds of the ECB (an earlier run, the seed) answers a day it covers.
+		const stored = days ? undefined : store?.ecbDay(currency, day, ECB_LOOKBACK_DAYS);
+		if (stored !== undefined) return stored;
 		// A window being read that holds the day: wait for it, ask nothing more.
 		const reading = days
 			? null
@@ -669,6 +686,7 @@ export function createRateService({
 				to,
 				read: ecbWindow(currency, from, to).then((fetched) => {
 					if (fetched) {
+						store?.putEcb(currency, ecbSpanStart(from), fetched);
 						let windows = ecbWindows.get(currency);
 						if (!windows) ecbWindows.set(currency, (windows = []));
 						if (windows.length >= ECB_WINDOWS_KEPT) windows.shift();
@@ -862,15 +880,22 @@ export function createRateService({
 		const sources = RATE_SOURCES[currency];
 		const ecb = sources.ecb ? await soft(() => ecbRate(currency, day), problems) : null;
 		if (ecb) return { currency, perEur: ecb.perEur, source: 'ecb', at: `${ecb.date}T00:00:00Z` };
-		const d = sources.cbr ? await cbrDay(day) : null;
+		if (!sources.cbr) return null;
+		const kept = store?.get('cbr', 'EUR', currency, day);
+		if (kept && 'perEur' in kept)
+			return { currency, perEur: kept.perEur, source: 'cbr', at: kept.at };
+		const d = await cbrDay(day);
 		const eur = d?.valutes.get('EUR');
 		if (!d || !eur) return null;
-		return {
+		/** @type {Fx} */
+		const fx = {
 			currency,
 			perEur: eur.nominal === '1' ? eur.value : multiplyRates(eur.value, invert(eur.nominal)),
 			source: 'cbr',
 			at: `${d.date}T00:00:00Z`
 		};
+		store?.put('cbr', 'EUR', currency, day, fx);
+		return fx;
 	}
 
 	/**
@@ -987,35 +1012,23 @@ export function createRateService({
 			throw new RateError('a token rate needs a contract and an EVM chain', 400);
 		}
 		const listed = Object.hasOwn(RATE_SOURCES, asset) ? RATE_SOURCES[asset] : null;
-		const byContract =
-			contract && platform
-				? await (async () => {
-						const id = await idOfContract(platform, contract).catch((error) => {
-							if (error instanceof Unreachable) {
-								throw new RateError(`source unreachable (${error.message})`, 503);
-							}
-							throw error;
-						});
-						return id ? { coingecko: id } : null;
-					})()
-				: undefined;
-		const sources =
-			byContract !== undefined
-				? byContract
-				: prefer === 'kraken' && /^[A-Z0-9]{2,10}$/.test(asset)
-					? {
-							...listed,
-							kraken:
-								listed?.ecb || listed?.cbr || listed?.cbrCross || listed?.nbk
-									? undefined
-									: (listed?.kraken ?? `${asset}EUR`)
-						}
-					: listed;
+		/** @type {AssetSources | null} the sources by symbol; a token by its contract finds its own */
+		const bySymbol = contract
+			? null
+			: prefer === 'kraken' && /^[A-Z0-9]{2,10}$/.test(asset)
+				? {
+						...listed,
+						kraken:
+							listed?.ecb || listed?.cbr || listed?.cbrCross || listed?.nbk
+								? undefined
+								: (listed?.kraken ?? `${asset}EUR`)
+					}
+				: listed;
 		const pool =
 			contract && chain && block && decimals !== null && dex
 				? { contract, chain, block, decimals }
 				: null;
-		if (!sources && !pool) throw new RateError(`no rate source for ${asset}`, contract ? 502 : 400);
+		if (!contract && !bySymbol && !pool) throw new RateError(`no rate source for ${asset}`, 400);
 		if (!DAY.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
 			throw new RateError('date must be YYYY-MM-DD', 400);
 		}
@@ -1029,13 +1042,53 @@ export function createRateService({
 		const running = finding.get(key);
 		if (running) return running;
 
+		// A day already priced by any of the asset's sources: no source is asked.
+		/** @type {string} the asset as the store names it: a token by chain and contract */
+		const kept = contract ? `${chain}:${contract}` : asset;
+		const stored = fromStore(
+			contract
+				? ['coingecko', ...(pool ? ['dex'] : [])]
+				: [
+						...(bySymbol?.ecb ? ['ecb'] : []),
+						...(bySymbol?.cbr ? ['cbr'] : []),
+						...(bySymbol?.nbk ? ['nbk'] : []),
+						...(bySymbol?.cbrCross ? ['cbr-cross'] : []),
+						...(prefer === 'kraken' ? ['kraken', 'coingecko'] : ['coingecko', 'kraken']).filter(
+							(s) => bySymbol?.[/** @type {'kraken' | 'coingecko'} */ (s)]
+						)
+					],
+			kept,
+			date,
+			pool?.block
+		);
+		if (stored) {
+			/** @type {Rate} */
+			const result = { asset, date, currency: 'EUR', ...stored };
+			keep(key, result);
+			return result;
+		}
+
 		/** @type {string[]} why a source gave no answer: said with "no rate found" */
 		const problems = [];
-		const coingecko = async () =>
-			sources?.coingecko ? soft(() => fromCoinGecko(sources.coingecko, date), problems) : null;
-		const kraken = async () =>
-			sources?.kraken ? soft(() => fromKraken(sources.kraken, date), problems) : null;
 		const search = (async () => {
+			const sources = contract
+				? await (async () => {
+						const id = await idOfContract(/** @type {string} */ (platform), contract).catch(
+							(error) => {
+								if (error instanceof Unreachable) {
+									throw new RateError(`source unreachable (${error.message})`, 503);
+								}
+								throw error;
+							}
+						);
+						return id ? { coingecko: id } : null;
+					})()
+				: bySymbol;
+			if (!sources && !pool) throw new RateError(`no rate source for ${asset}`, 502);
+			const coingecko = async () =>
+				sources?.coingecko ? soft(() => fromCoinGecko(sources.coingecko, date), problems) : null;
+			const kraken = async () =>
+				sources?.kraken ? soft(() => fromKraken(sources.kraken, date), problems) : null;
 			const found =
 				(sources?.ecb ? await soft(() => fromEcb(asset, date), problems) : null) ??
 				(sources?.cbr ? await fromCbr(date) : null) ??
@@ -1050,6 +1103,16 @@ export function createRateService({
 			/** @type {Rate} */
 			const result = { asset, date, currency: 'EUR', ...found };
 			keep(key, result);
+			// The ECB's rates are kept by ecbRate, as the days it published.
+			if (found.source !== 'ecb') {
+				store?.put(
+					found.source,
+					found.source === 'dex' ? `${kept}@${block}` : kept,
+					'EUR',
+					date,
+					found
+				);
+			}
 			return result;
 		})();
 		finding.set(key, search);
@@ -1058,6 +1121,39 @@ export function createRateService({
 		} finally {
 			finding.delete(key);
 		}
+	}
+
+	/**
+	 * The first answer the store holds for a day, by the sources in the order
+	 * they are asked; null when it holds none.
+	 *
+	 * @param {string[]} order
+	 * @param {string} asset the asset as the store names it
+	 * @param {string} day
+	 * @param {number} [block] a DEX pool's block
+	 * @returns {Omit<Rate, 'asset' | 'date' | 'currency'> | null}
+	 */
+	function fromStore(order, asset, day, block) {
+		if (!store) return null;
+		for (const source of order) {
+			if (source === 'ecb') {
+				const d = store.ecbDay(asset, day, ECB_LOOKBACK_DAYS);
+				if (d) {
+					return {
+						rate: invert(d.perEur),
+						usdRate: asset === 'USD' ? '1' : null,
+						source: 'ecb',
+						at: `${d.date}T00:00:00Z`
+					};
+				}
+				continue;
+			}
+			const hit = store.get(source, source === 'dex' ? `${asset}@${block}` : asset, 'EUR', day);
+			if (hit && 'rate' in hit) {
+				return /** @type {Omit<Rate, 'asset' | 'date' | 'currency'>} */ (hit);
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -1110,7 +1206,22 @@ export function createRateService({
 		const found = new Map();
 		for (const day of days) {
 			const cached = cache.get(keyOf(day));
-			if (cached) found.set(day, cached);
+			if (cached) {
+				found.set(day, cached);
+				continue;
+			}
+			// What the store holds of a crypto asset (a currency's days go through `rate`).
+			const stored =
+				sources.coingecko || sources.kraken
+					? fromStore(
+							['coingecko', 'kraken'].filter(
+								(s) => sources[/** @type {'kraken' | 'coingecko'} */ (s)]
+							),
+							asset,
+							day
+						)
+					: null;
+			if (stored) found.set(day, { asset, date: day, currency: 'EUR', ...stored });
 		}
 		const open = () => days.filter((day) => !found.has(day));
 
@@ -1151,7 +1262,10 @@ export function createRateService({
 					};
 					found.set(day, r);
 					// Kept only with the USD price a rate in dollars is taken from (rateIn).
-					if (usd) keep(keyOf(day), r);
+					if (usd) {
+						keep(keyOf(day), r);
+						store?.put('coingecko', asset, 'EUR', day, r);
+					}
 				}
 			}
 			if (sources.kraken) {
@@ -1162,6 +1276,7 @@ export function createRateService({
 					const r = { asset, date: day, currency: 'EUR', ...k };
 					found.set(day, r);
 					keep(keyOf(day), r);
+					store?.put('kraken', asset, 'EUR', day, k);
 				}
 			}
 		}
@@ -1174,5 +1289,44 @@ export function createRateService({
 		};
 	}
 
-	return { rate, rates, perEuro: perEuroOf };
+	/**
+	 * Load the ECB's whole history of reference rates into the store (#1106):
+	 * one request per currency, up to yesterday, so the ECB is hardly asked for
+	 * a past day afterwards. Only on request – never by itself; it asks
+	 * data-api.ecb.europa.eu and no other host.
+	 *
+	 * @param {object} [options]
+	 * @param {readonly string[]} [options.currencies] from ECB_CURRENCIES
+	 * @param {string} [options.from] YYYY-MM-DD, the first day
+	 * @param {(currency: string, days: number | null, error?: string) => void} [options.progress]
+	 * @returns {Promise<Record<string, number | null>>} ECB days read per currency; null where the ECB did not answer
+	 */
+	async function seedEcb({
+		currencies = ECB_CURRENCIES,
+		from = ECB_FIRST_DAY,
+		progress = () => {}
+	} = {}) {
+		if (!store) throw new RateError('no rate store to fill', 400);
+		if (!DAY.test(from)) throw new RateError('from must be YYYY-MM-DD', 400);
+		const to = addDays(now().toISOString().slice(0, 10), -1);
+		/** @type {Record<string, number | null>} */
+		const read = {};
+		for (const currency of currencies) {
+			if (!ECB_CURRENCIES.includes(currency))
+				throw new RateError(`no ECB rate for ${String(currency).slice(0, 10)}`, 400);
+			try {
+				const days = await ecbWindow(currency, from, to);
+				if (days) store.putEcb(currency, ecbSpanStart(from), days);
+				read[currency] = days ? days.length : null;
+				progress(currency, read[currency]);
+			} catch (error) {
+				if (!(error instanceof Unreachable)) throw error;
+				read[currency] = null;
+				progress(currency, null, error.message);
+			}
+		}
+		return read;
+	}
+
+	return { rate, rates, perEuro: perEuroOf, seedEcb };
 }

@@ -16,6 +16,16 @@ import { DEFAULT_LAN_RELAY_PORT } from './lan-relay-port.js';
 
 export const DEFAULT_PORT = 8765;
 
+/**
+ * The rates of completed days already found (#1106), next to the config:
+ * public market data, no secret – `rates-cache.json` beside `bridge.json`.
+ *
+ * @param {string} configPath
+ */
+export function rateCachePath(configPath) {
+	return join(dirname(configPath), 'rates-cache.json');
+}
+
 /** A public name with a TLS WebSocket in front of the node's own: nothing else may be announced. */
 export const ANNOUNCE =
 	/^\/dns[46]?\/(?=.{1,253}\/)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+\/tcp\/([1-9]\d{0,4})\/tls\/ws$/;
