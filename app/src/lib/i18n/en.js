@@ -2397,6 +2397,7 @@ export default {
 	},
 	matching: {
 		reason: {
+			'swap-receipt': 'swap receipt',
 			instalment: 'instalment',
 			'remaining-amount': 'remaining amount',
 			'amount-original': 'amount (original currency)',
@@ -2472,6 +2473,7 @@ export default {
 	},
 	explain: {
 		reason: {
+			'swap-receipt': 'the swap’s receipt – for both sides',
 			instalment: 'an instalment: less than what is open',
 			'remaining-amount': 'amount equals what is still open',
 			amount: 'Amount matches',
@@ -3707,6 +3709,7 @@ export default {
 			'migration-unlink': 'Token migration removed',
 			'manual-rate': 'Rate entered by hand',
 			'swap-value-from': 'Swap valued from one side',
+			'swap-receipt': 'Receipt for both sides of the swap',
 			'swap-unlink': 'Swap link removed',
 			'refund-link': 'Linked as refund',
 			'prepaid-on': 'Kept as prepaid account',
@@ -4796,6 +4799,13 @@ export default {
 					'The swap’s euro value comes from the {asset} side; the rate here is derived from it, not a market rate.',
 				values: 'This side values the swap; the other side’s rate is derived from it.',
 				fromHere: 'Take the value from this side'
+			},
+			swapReceipt: {
+				match: 'The mail states {out} → {got} – matches both sides.',
+				mismatch: 'Mail and booking differ: {legs}. Check the swap or the receipt.',
+				leg: 'mail {mail}, booked {booked}',
+				partial: 'The mail states one side of the swap only; that one matches.',
+				both: 'Receipt for the other side too'
 			},
 			unlinkTransfer: 'Unlink – receipt needed',
 			notRefund: 'Not a refund – receipt needed',

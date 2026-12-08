@@ -146,6 +146,8 @@ Tokens withdrawn from an exchange to a wallet of our own stay the company's. _In
 
 This follows the usual reading of a swap as a disposal at the value of what was received at the swap's time. **Whether that is the method for your books is for your tax adviser to confirm.** Swaps found from an IBC memo (#170) and DEX swaps in one transaction keep their own rules (`app/src/lib/wallets/swap-value.js`).
 
+**The receipt of a swap over a swap service** (issue #1115): the service's confirmation mail, imported as a receipt by the mail import, is the receipt of both legs of a linked swap. Linked to one leg, it offers _Beleg auch für die andere Seite_, which links it to the other leg too (each link `alongside` the other, with the reason _Tauschbeleg_; no instalments are counted). Where the mail states the amounts – "0,5 XMR" sent, "0,0012 BTC" received, either decimal mark, the symbol before or after – they are read from the mail's subject and text **in the browser** and compared with the two legs' quantities, to the digits the mail gives (rounded or cut). The detail says whether both match, only one side is named, or a side differs (_Mail und Buchung weichen ab: Mail 0,0015 BTC, gebucht 0,0012 BTC_). Nothing is sent anywhere for this check – no bridge, no language model (`app/src/lib/wallets/swap-receipt.js`).
+
 **Across chains** (issue #98): each side has its own transaction and hash, so the shared hash does not pair them.
 
 - An **IBC transfer** names its receiver on the other chain. The receiver is looked up among the own wallets of that chain, found by the address's bech32 prefix. An own receiver makes the transfer an own transfer (1360). The tokens usually arrive there as an `ibc/…` voucher, which is not booked.
