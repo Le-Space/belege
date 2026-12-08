@@ -118,6 +118,10 @@ export const RATE_SOURCES = /** @type {Readonly<Record<string, AssetSources>>} *
 		USDT: { coingecko: 'tether', kraken: 'USDTEUR' },
 		// HBAR (the Hedera reader): CoinGecko's id and Kraken's EUR pair, both asked on 2026-12-05.
 		HBAR: { coingecko: 'hedera-hashgraph', kraken: 'HBAREUR' },
+		// SOL and EURC (the Solana reader): CoinGecko's ids and Kraken's EUR pairs, asked on 2026-12-08.
+		// EURC is Circle's euro coin: about 1 EUR, priced by the market, never taken as 1.
+		SOL: { coingecko: 'solana', kraken: 'SOLEUR' },
+		EURC: { coingecko: 'euro-coin', kraken: 'EURCEUR' },
 		// No EUR pair on Kraken; a swap's other side prices it where CoinGecko has no rate (#163).
 		USDFC: { coingecko: 'usdfc' },
 		...Object.fromEntries(ECB_CURRENCIES.map((c) => [c, { ecb: true }])),

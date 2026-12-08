@@ -119,3 +119,37 @@ test('testing/hedera serves a made-up account to the Hedera reader', async () =>
 		]
 	);
 });
+
+test('testing/solana serves a made-up wallet to the Solana reader', async () => {
+	const { fakeAddress, fakeSolana, solanaTx } = await import('@le-space/chains/testing/solana');
+	const { readSolana } = await import('@le-space/chains/solana');
+	const own = fakeAddress('own');
+	const shop = fakeAddress('shop');
+	const node = fakeSolana({
+		txs: [
+			solanaTx({
+				day: '2026-10-05',
+				payer: own,
+				sol: [
+					[own, -500],
+					[shop, 500]
+				]
+			})
+		]
+	});
+	const entries = await readSolana({
+		account: own,
+		from: '2026-10-01',
+		to: '2026-10-31',
+		fetch: node.fetch,
+		endpoints: { rpc: node.url },
+		intervalMs: 0
+	});
+	assert.deepEqual(
+		entries.map((e) => [e.type, e.amount]),
+		[
+			['sent', '-0.0000005'],
+			['fee', '-0.000005']
+		]
+	);
+});

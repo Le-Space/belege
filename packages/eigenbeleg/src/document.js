@@ -290,7 +290,8 @@ export const CHAIN_NAMES = {
 	bitcoin: 'Bitcoin',
 	doichain: 'Doichain',
 	hedera: 'Hedera',
-	monero: 'Monero'
+	monero: 'Monero',
+	solana: 'Solana'
 };
 
 /**
@@ -310,7 +311,8 @@ export const DATA_SOURCES = /** @type {Record<string, string>} */ ({
 	doichain: 'ElectrumX-Server des Doichain-Netzes',
 	hedera: 'Hedera Mirror Node (mirrornode.hedera.com)',
 	// Monero hides amounts and parties on its chain: no source is asked, the wallet's own export is read.
-	monero: 'Export der Wallet (Verlauf als CSV, Monero GUI oder CLI)'
+	monero: 'Export der Wallet (Verlauf als CSV, Monero GUI oder CLI)',
+	solana: 'Solana-RPC (api.mainnet-beta.solana.com)'
 });
 
 export const DATA_SOURCES_EN = /** @type {Record<string, string>} */ ({
@@ -324,7 +326,8 @@ export const DATA_SOURCES_EN = /** @type {Record<string, string>} */ ({
 	bitcoin: 'Esplora API of mempool.space',
 	doichain: 'ElectrumX servers of the Doichain network',
 	hedera: 'Hedera Mirror Node (mirrornode.hedera.com)',
-	monero: "the wallet's own export (its history as CSV, Monero GUI or CLI)"
+	monero: "the wallet's own export (its history as CSV, Monero GUI or CLI)",
+	solana: 'Solana RPC (api.mainnet-beta.solana.com)'
 });
 
 /**

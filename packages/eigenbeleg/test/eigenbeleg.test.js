@@ -295,7 +295,8 @@ test('every chain Eigenbeleg serves has its name and data source on the document
 		'bitcoin',
 		'doichain',
 		'hedera',
-		'monero'
+		'monero',
+		'solana'
 	];
 	assert.equal(CHAIN_NAMES.bitcoin, CHAINS.bitcoin.name);
 	assert.deepEqual(Object.keys(CHAIN_NAMES).sort(), [...served].sort());

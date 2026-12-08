@@ -6,6 +6,12 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A Solana reader** (`@le-space/chains` 0.16.0, `@le-space/chains/solana`, #1095): one wallet by its address, read only, through Solana's JSON-RPC – the public node, throttled and asked again when it limits requests, or an own endpoint such as Helius. SOL sent and received, the fee of every transaction the wallet paid for as an entry of its own, rent for a token account it opened or closed as an entry of its own, SPL tokens (Token and Token-2022) summed by mint – including those that arrive in a token account without the wallet's address in the transaction. EURC and USDC by Circle's mints; any other mint named by its address, without a value, once the wallet sent it or the caller names it. Transactions of version 1 are read.
+- **SOL and EURC rates** (`@le-space/rates` 0.11.0): CoinGecko first, Kraken's SOLEUR and EURCEUR after. EURC is priced by the market, not taken as 1 EUR.
+- **Chain `solana` on Eigenbelege and Kontoauszüge** (`@le-space/eigenbeleg` 0.16.0).
+
 ## [0.71.0] – 2026-12-08
 
 ### Added

@@ -464,6 +464,35 @@ describe('rate service', () => {
 		assert.deepEqual([fallback.rate, fallback.source], ['0.19', 'kraken']);
 	});
 
+	test('SOL and EURC are listed: CoinGecko at 00:00 UTC, then Kraken SOLEUR and EURCEUR', async () => {
+		// Made-up prices.
+		for (const [symbol, id, pair, price] of [
+			['SOL', 'solana', 'SOLEUR', 150],
+			['EURC', 'euro-coin', 'EURCEUR', 0.999]
+		]) {
+			const first = fakeFetch({
+				[`https://api.coingecko.com/api/v3/coins/${id}/history`]: coingecko(price, price * 1.1)
+			});
+			const got = await createRateService({ fetch: first.fetch, now: NOW }).rate(
+				symbol,
+				'2026-09-01'
+			);
+			assert.deepEqual([got.rate, got.source], [String(price), 'coingecko']);
+			const second = fakeFetch({
+				[`https://api.coingecko.com/api/v3/coins/${id}/`]: 429,
+				[`https://api.kraken.com/0/public/OHLC?pair=${pair}`]: {
+					error: [],
+					result: { [pair]: [[DAY_START, '0.98', '0', '0', '0', '0', '0', 0]], last: DAY_START }
+				}
+			});
+			const fallback = await createRateService({ fetch: second.fetch, now: NOW }).rate(
+				symbol,
+				'2026-09-01'
+			);
+			assert.deepEqual([fallback.rate, fallback.source], ['0.98', 'kraken']);
+		}
+	});
+
 	test('prefer kraken: NEAR by NEAREUR', async () => {
 		const { fetch, calls } = fakeFetch({
 			'https://api.kraken.com/0/public/OHLC': {

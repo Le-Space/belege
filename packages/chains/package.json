@@ -1,6 +1,6 @@
 {
 	"name": "@le-space/chains",
-	"version": "0.15.0",
+	"version": "0.16.0",
 	"description": "Own wallets on public chains, read only, by their address \u2013 Cosmos (Nyx, Akash), EVM (Blockscout, Alchemy), Bitcoin (Esplora, zpub), Filecoin (Filfox), NEAR (NearBlocks), Doichain (ElectrumX), Hedera (Mirror Node), Aleph Cloud credits; Monero from the wallet's own export \u2013 as @le-space/ledger entries. Browser and Node; fetch, endpoints and keys handed in.",
 	"license": "AGPL-3.0-or-later",
 	"type": "module",
@@ -42,6 +42,7 @@
 		"./doichain-chain": "./src/doichain-chain.js",
 		"./electrum": "./src/electrum.js",
 		"./monero": "./src/monero.js",
+		"./solana": "./src/solana.js",
 		"./testing/cosmos": "./test/support/fake-cosmos.js",
 		"./testing/filfox": "./test/support/fake-filfox.js",
 		"./testing/near": "./test/support/fake-near.js",
@@ -53,7 +54,8 @@
 		"./testing/doichain": "./test/support/fake-electrum.js",
 		"./testing/bitcoin": "./test/support/fake-esplora.js",
 		"./testing/hedera": "./test/support/fake-hedera.js",
-		"./testing/monero": "./test/support/monero-export.js"
+		"./testing/monero": "./test/support/monero-export.js",
+		"./testing/solana": "./test/support/fake-solana.js"
 	},
 	"files": [
 		"src",

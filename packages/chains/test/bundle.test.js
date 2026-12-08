@@ -71,3 +71,15 @@ test('@le-space/chains/hedera bundles for a browser without the registry or a pr
 	assert.match(code, /hashscan\.io/);
 	assert.doesNotMatch(code, /alchemy\.com|blockscout|filfox|xmrchain|coingecko|mempool\.space/i);
 });
+
+test('@le-space/chains/solana bundles for a browser without the registry or a price feed', async () => {
+	const code = await bundleForBrowser([import.meta.resolve('@le-space/chains/solana')], {
+		treeshake: false
+	});
+	assert.match(code, /api\.mainnet-beta\.solana\.com/);
+	assert.match(code, /explorer\.solana\.com/);
+	assert.doesNotMatch(
+		code,
+		/alchemy\.com|blockscout|filfox|xmrchain|coingecko|mempool\.space|mirrornode/i
+	);
+});
