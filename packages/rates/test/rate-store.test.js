@@ -373,37 +373,135 @@ describe('rate store', () => {
 		assert.deepEqual(calls, []);
 	});
 
-	test('the ECB seed fills the store; the ECB is not asked again for those days', async () => {
+	/**
+	 * A fake ECB: a rate on every weekday of the span asked; the whole
+	 * history at once refused with 503, as the real one does. Answers one
+	 * request at a time only – `most` says how many were open at once.
+	 *
+	 * @param {{ fail?: (url: URL, n: number) => boolean }} [options]
+	 */
+	function fakeEcb({ fail = () => false } = {}) {
+		/** @type {URL[]} */
+		const asked = [];
+		let open = 0;
+		let most = 0;
+		/** @type {typeof fetch} */
+		const fetch = async (input) => {
+			const url = new URL(String(input));
+			asked.push(url);
+			open++;
+			most = Math.max(most, open);
+			await new Promise((resolve) => setTimeout(resolve, 1));
+			open--;
+			const from = String(url.searchParams.get('startPeriod'));
+			const to = String(url.searchParams.get('endPeriod'));
+			const years = Number(to.slice(0, 4)) - Number(from.slice(0, 4));
+			if (years > 6 || fail(url, asked.length))
+				return new Response('<html>503</html>', { status: 503 });
+			/** @type {Record<string, number>} */
+			const days = {};
+			for (let d = from < '1999-01-04' ? '1999-01-04' : from; d <= to && d < '2026-09-26'; ) {
+				const day = new Date(`${d}T00:00:00Z`).getUTCDay();
+				if (day !== 0 && day !== 6) days[d] = 1.25;
+				d = new Date(Date.parse(`${d}T00:00:00Z`) + 86400_000).toISOString().slice(0, 10);
+			}
+			return new Response(JSON.stringify(ecb(days)));
+		};
+		return { fetch, asked, most: () => most };
+	}
+	/** The spans the seed asks for, `<from>..<to>`. @param {URL[]} asked */
+	const spansOf = (asked) =>
+		asked.map((u) => `${u.searchParams.get('startPeriod')}..${u.searchParams.get('endPeriod')}`);
+
+	test('the ECB seed reads each currency in spans of five years, one request at a time', async () => {
 		const path = file();
 		const store = createFileRateStore(path, { now: NOW });
-		const { fetch, calls } = fakeFetch({
-			'https://data-api.ecb.europa.eu/service/data/EXR/D.USD.': ecb({
-				'1999-01-04': 1.1789,
-				'2026-09-24': 1.2,
-				'2026-09-25': 1.25,
-				'2026-09-26': 1.3
-			}),
-			'https://data-api.ecb.europa.eu/service/data/EXR/D.CHF.': 503
-		});
+		const ecbFake = fakeEcb();
 		/** @type {string[]} */
 		const seen = [];
-		const read = await service({ fetch, store }).seedEcb({
-			currencies: ['USD', 'CHF'],
-			progress: (c, days) => seen.push(`${c}:${days}`)
+		const read = await service({ fetch: ecbFake.fetch, store }).seedEcb({
+			currencies: ['USD'],
+			progress: (c, days, error, spans) =>
+				seen.push(`${c}:${days}:${error ?? ''}:${spans?.missing.length}`)
 		});
-		assert.deepEqual(read, { USD: 4, CHF: null });
-		assert.deepEqual(seen, ['USD:4', 'CHF:null']);
-		assert.match(calls[0], /startPeriod=1999-01-04&endPeriod=2026-09-25/);
+		assert.deepEqual(spansOf(ecbFake.asked), [
+			'1999-01-04..2003-12-31',
+			'2004-01-01..2008-12-31',
+			'2009-01-01..2013-12-31',
+			'2014-01-01..2018-12-31',
+			'2019-01-01..2023-12-31',
+			'2024-01-01..2026-09-25'
+		]);
+		assert.equal(ecbFake.most(), 1);
+		assert.ok(/** @type {number} */ (read.USD) > 7000, String(read.USD));
+		assert.deepEqual(seen, [`USD:${read.USD}::0`]);
 		await store.flush();
 
+		// Read by a new bridge: no request, also on a day just after a span's end.
 		const quiet = fakeFetch();
 		const rates = service({ fetch: quiet.fetch, store: createFileRateStore(path, { now: NOW }) });
-		assert.equal((await rates.rate('USD', '1999-01-05')).at, '1999-01-04T00:00:00Z');
+		assert.equal((await rates.rate('USD', '1999-01-05')).at, '1999-01-05T00:00:00Z');
+		assert.equal((await rates.rate('USD', '2004-01-03')).at, '2004-01-02T00:00:00Z');
 		assert.equal((await rates.rate('USD', '2026-09-25')).rate, '0.8');
 		assert.deepEqual(quiet.calls, []);
 		// Today's rate is never kept: asked.
 		await rates.rate('USD', TODAY).catch(() => {});
 		assert.equal(quiet.calls.length, 1);
+	});
+
+	test('a span refused for the moment is asked again after a wait, then read', async () => {
+		const store = createFileRateStore(file(), { now: NOW });
+		const ecbFake = fakeEcb({ fail: (_, n) => n === 2 });
+		/** @type {number[]} */
+		const waited = [];
+		const read = await createRateService({
+			fetch: ecbFake.fetch,
+			now: NOW,
+			store,
+			delay: async (ms) => void waited.push(ms)
+		}).seedEcb({ currencies: ['CHF'] });
+		assert.deepEqual(waited, [5000]);
+		assert.equal(spansOf(ecbFake.asked)[1], spansOf(ecbFake.asked)[2], 'the same span again');
+		assert.ok(typeof read.CHF === 'number' && read.CHF > 7000);
+	});
+
+	test('the ECB down: the spans left are not asked; the next run goes on where it stopped', async () => {
+		const path = file();
+		const store = createFileRateStore(path, { now: NOW });
+		// The third span of USD fails every time: the ECB counts as down.
+		const down = fakeEcb({ fail: (url) => url.searchParams.get('startPeriod') === '2009-01-01' });
+		/** @type {string[]} */
+		const seen = [];
+		const first = await service({ fetch: down.fetch, store }).seedEcb({
+			currencies: ['USD', 'CHF'],
+			progress: (c, days, error, spans) =>
+				seen.push(`${c}:${days}:${error}:${spans?.missing.map(([a, b]) => `${a}..${b}`).join(',')}`)
+		});
+		assert.deepEqual(first, { USD: null, CHF: null });
+		assert.equal(
+			seen[0],
+			'USD:null:data-api.ecb.europa.eu: HTTP 503:2009-01-01..2013-12-31,2014-01-01..2018-12-31,2019-01-01..2023-12-31,2024-01-01..2026-09-25'
+		);
+		assert.match(seen[1], /^CHF:null:.*:1999-01-04\.\.2003-12-31,/);
+		// Two spans read, the third asked four times (three retries); CHF not at all.
+		assert.equal(down.asked.length, 6);
+		assert.ok(down.asked.every((u) => u.pathname.includes('D.USD.')));
+		await store.flush();
+
+		// A new run, the ECB back: only what is missing is asked.
+		const back = fakeEcb();
+		const again = await service({
+			fetch: back.fetch,
+			store: createFileRateStore(path, { now: NOW })
+		}).seedEcb({ currencies: ['USD', 'CHF'] });
+		assert.ok(typeof again.USD === 'number' && typeof again.CHF === 'number');
+		assert.deepEqual(
+			back.asked
+				.filter((u) => u.pathname.includes('D.USD.'))
+				.map((u) => u.searchParams.get('startPeriod')),
+			['2009-01-01', '2014-01-01', '2019-01-01', '2024-01-01']
+		);
+		assert.equal(back.asked.filter((u) => u.pathname.includes('D.CHF.')).length, 6);
 	});
 
 	test('the seed needs a store', async () => {

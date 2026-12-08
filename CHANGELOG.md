@@ -15,6 +15,11 @@ All notable changes to Le Space Belege. The format follows
 
 ### Fixed
 
+- **`pnpm seed:rates` reads the ECB's history in spans of five years** (`@le-space/rates` 0.12.2). It used to ask for the whole history in one request, which the ECB's data API refuses with 503, so it failed for every currency. Now:
+  - one request at a time, each waited for up to 90 s and asked again after 5, 15 and 45 s;
+  - each span is written to the cache as soon as it is read;
+  - a second run asks only for the spans still missing;
+  - if the ECB stays down, the seed stops asking and says per currency which years are read and which are still missing.
 - **A rate not found says which source was asked and what it said** (`@le-space/rates` 0.12.1), e.g. "no rate found for FIL on <day> (coingecko: HTTP 401, the day is older than a year; kraken: no candle for the day)". The bridge's log and the booking's reason no longer stop at "no rate found". Kraken's "Temporary lockout" and "EService:Unavailable/Busy" now count as unreachable (503, asked again first), as "too many requests" already did.
 
 ## [0.73.3] – 2026-12-08

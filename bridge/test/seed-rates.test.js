@@ -46,12 +46,19 @@ describe('seed:rates', () => {
 			print: (line) => printed.push(line),
 			fetch: async (input) => {
 				asked.push(String(input));
-				return new Response(JSON.stringify(ecb({ '2026-09-24': 1.25, '2026-09-25': 1.2 })));
+				const to = new URL(String(input)).searchParams.get('endPeriod');
+				return new Response(
+					JSON.stringify(
+						to === '2026-09-25' ? ecb({ '2026-09-24': 1.25, '2026-09-25': 1.2 }) : ecb({})
+					)
+				);
 			}
 		});
 		assert.equal(code, 0);
-		assert.equal(asked.length, 1);
-		assert.equal(new URL(asked[0]).host, 'data-api.ecb.europa.eu');
+		// In spans of five years, from 1999 to yesterday.
+		assert.equal(asked.length, 6);
+		assert.ok(asked.every((u) => new URL(u).host === 'data-api.ecb.europa.eu'));
+		assert.ok(printed.includes('  USD: 1999–2026 read (2 days)'), printed.join('\n'));
 		assert.equal(rateCachePath(configPath), join(dir, 'rates-cache.json'));
 		const saved = JSON.parse(await readFile(join(dir, 'rates-cache.json'), 'utf8'));
 		assert.equal(saved.ecb.USD.days['2026-09-24'], '1.25');
@@ -64,6 +71,42 @@ describe('seed:rates', () => {
 			}
 		});
 		assert.equal((await rates.rate('USD', '2026-09-24')).rate, '0.8');
+	});
+
+	test('the ECB down: what is missing is said; a second run asks only for that', async () => {
+		// A directory of its own: the cache lies next to the config.
+		const configPath = join(await mkdtemp(join(dir, 'resume-')), 'bridge.json');
+		/** @type {string[]} */
+		const printed = [];
+		let down = true;
+		/** @type {string[]} */
+		const asked = [];
+		const run = () =>
+			runRateSeed({
+				configPath,
+				currencies: ['USD'],
+				now: NOW,
+				delay: async () => {},
+				print: (line) => printed.push(line),
+				fetch: async (input) => {
+					const from = String(new URL(String(input)).searchParams.get('startPeriod'));
+					asked.push(from);
+					if (down && from >= '2014-01-01') return new Response('<html/>', { status: 503 });
+					return new Response(JSON.stringify(ecb({ [from]: 1.25 })));
+				}
+			});
+		assert.equal(await run(), 1);
+		assert.ok(
+			printed.includes(
+				'  USD: 1999–2013 read; 2014–2026 still missing (data-api.ecb.europa.eu: HTTP 503)'
+			),
+			printed.join('\n')
+		);
+		assert.match(printed.at(-1) ?? '', /run it again later/);
+		down = false;
+		asked.length = 0;
+		assert.equal(await run(), 0);
+		assert.deepEqual(asked, ['2014-01-01', '2019-01-01', '2024-01-01']);
 	});
 
 	test('an unknown currency is refused before anything is asked', async () => {

@@ -244,6 +244,16 @@ export const ECB_FIRST_DAY = '1999-01-04';
  * @param {string} from
  */
 const ecbSpanStart = (from) => (from <= ECB_FIRST_DAY ? '1900-01-01' : from);
+/**
+ * The seed (`seedEcb`) reads a currency's history in spans of this many
+ * years: the ECB's data API refuses the whole history in one request (503),
+ * and answers a span of years slowly – tens of seconds.
+ */
+const ECB_SEED_YEARS = 5;
+/** A span of the seed without an answer after this long is not read, in ms. */
+const ECB_SEED_TIMEOUT_MS = 90_000;
+/** Waits before a span of the seed is asked again (503, no answer in time), in ms. */
+const ECB_SEED_RETRIES = Object.freeze([5_000, 15_000, 45_000]);
 /** How far back from a day its ECB rate may lie (weekends, holidays). */
 const ECB_LOOKBACK_DAYS = 7;
 /** How many days before and after a day one ECB request reads. */
@@ -383,8 +393,15 @@ export function createRateService({
 	 * @param {Record<string, string>} [headers]
 	 * @param {readonly number[]} [retries]
 	 * @param {(note: string) => void} [note] told why there is no answer (`HTTP 401`)
+	 * @param {{ timeoutMs?: number }} [options] how long to wait for an answer
 	 */
-	async function getJson(url, headers = {}, retries = [], note = () => {}) {
+	async function getJson(
+		url,
+		headers = {},
+		retries = [],
+		note = () => {},
+		{ timeoutMs = REQUEST_TIMEOUT_MS } = {}
+	) {
 		const host = new URL(url).host;
 		for (let attempt = 0; ; attempt++) {
 			const answer = await oneOfFew(host, async () => {
@@ -392,7 +409,7 @@ export function createRateService({
 				try {
 					res = await f(url, {
 						headers: { accept: 'application/json', ...headers },
-						signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+						signal: AbortSignal.timeout(timeoutMs)
 					});
 				} catch (error) {
 					const timedOut = /** @type {any} */ (error)?.name === 'TimeoutError';
@@ -682,11 +699,18 @@ export function createRateService({
 	 * @param {string} to YYYY-MM-DD
 	 * @returns {Promise<{ date: string, perEur: string }[] | null>} newest first
 	 */
-	async function ecbWindow(currency, from, to) {
+	async function ecbWindow(
+		currency,
+		from,
+		to,
+		{ retries = ECB_RETRIES, timeoutMs = REQUEST_TIMEOUT_MS } = {}
+	) {
 		const body = await getJson(
 			`https://data-api.ecb.europa.eu/service/data/EXR/D.${currency}.EUR.SP00.A?startPeriod=${from}&endPeriod=${to}&format=jsondata`,
 			{},
-			ECB_RETRIES
+			retries,
+			() => {},
+			{ timeoutMs }
 		);
 		const series = body?.dataSets?.[0]?.series?.['0:0:0:0:0']?.observations;
 		const dates = body?.structure?.dimensions?.observation?.[0]?.values;
@@ -1383,40 +1407,92 @@ export function createRateService({
 	}
 
 	/**
-	 * Load the ECB's whole history of reference rates into the store (#1106):
-	 * one request per currency, up to yesterday, so the ECB is hardly asked for
-	 * a past day afterwards. Only on request – never by itself; it asks
-	 * data-api.ecb.europa.eu and no other host.
+	 * Load the ECB's whole history of reference rates into the store (#1106),
+	 * so the ECB is hardly asked for a past day afterwards. Only on request –
+	 * never by itself; it asks data-api.ecb.europa.eu and no other host.
+	 *
+	 * The ECB refuses the whole history in one request (503) and answers a
+	 * span of years slowly, so each currency is read in spans of
+	 * ECB_SEED_YEARS years, one request at a time, each waited for up to
+	 * ECB_SEED_TIMEOUT_MS and asked again after ECB_SEED_RETRIES. Each span
+	 * read goes into the store at once: a later run skips the spans already
+	 * kept and goes on where this one stopped. When a span is still not read
+	 * after its retries, the ECB is taken to be down: the spans left are not
+	 * asked, and said as missing.
 	 *
 	 * @param {object} [options]
 	 * @param {readonly string[]} [options.currencies] from ECB_CURRENCIES
 	 * @param {string} [options.from] YYYY-MM-DD, the first day
-	 * @param {(currency: string, days: number | null, error?: string) => void} [options.progress]
-	 * @returns {Promise<Record<string, number | null>>} ECB days read per currency; null where the ECB did not answer
+	 * @param {(currency: string, days: number | null, error?: string, spans?: { read: [string, string][], missing: [string, string][] }) => void} [options.progress]
+	 *   per currency: its days kept from `from` to yesterday, or null with the spans still missing
+	 * @param {(currency: string, span: [string, string], days: number | null, error?: string) => void} [options.onSpan]
+	 *   per span asked: the days it had, or null when it was not read
+	 * @returns {Promise<Record<string, number | null>>} ECB days kept per currency; null where a span is still missing
 	 */
 	async function seedEcb({
 		currencies = ECB_CURRENCIES,
 		from = ECB_FIRST_DAY,
-		progress = () => {}
+		progress = () => {},
+		onSpan = () => {}
 	} = {}) {
 		if (!store) throw new RateError('no rate store to fill', 400);
 		if (!DAY.test(from)) throw new RateError('from must be YYYY-MM-DD', 400);
-		const to = addDays(now().toISOString().slice(0, 10), -1);
-		/** @type {Record<string, number | null>} */
-		const read = {};
 		for (const currency of currencies) {
 			if (!ECB_CURRENCIES.includes(currency))
 				throw new RateError(`no ECB rate for ${String(currency).slice(0, 10)}`, 400);
-			try {
-				const days = await ecbWindow(currency, from, to);
-				if (days) store.putEcb(currency, ecbSpanStart(from), days);
-				read[currency] = days ? days.length : null;
-				progress(currency, read[currency]);
-			} catch (error) {
-				if (!(error instanceof Unreachable)) throw error;
-				read[currency] = null;
-				progress(currency, null, error.message);
+		}
+		const to = addDays(now().toISOString().slice(0, 10), -1);
+		/** @type {[string, string][]} */
+		const spans = [];
+		for (let start = from; start <= to; ) {
+			const year = Number(start.slice(0, 4)) + ECB_SEED_YEARS - 1;
+			const end = `${year}-12-31` < to ? `${year}-12-31` : to;
+			spans.push([start, end]);
+			start = `${year + 1}-01-01`;
+		}
+		/** @type {string | null} why the ECB is taken to be down: no span is asked any more */
+		let down = null;
+		/** @type {Record<string, number | null>} */
+		const read = {};
+		for (const currency of currencies) {
+			/** @type {[string, string][]} */
+			const done = [];
+			/** @type {[string, string][]} */
+			const missing = [];
+			for (const span of spans) {
+				const [a, b] = span;
+				const kept = ecbSpanStart(a);
+				if (store.ecbCovers(currency, kept, b)) {
+					done.push(span);
+					continue;
+				}
+				if (down) {
+					missing.push(span);
+					continue;
+				}
+				try {
+					const days = await ecbWindow(currency, a, b, {
+						retries: ECB_SEED_RETRIES,
+						timeoutMs: ECB_SEED_TIMEOUT_MS
+					});
+					// No series for a span (a currency the ECB did not quote then) is an answer too.
+					const inSpan = (days ?? []).filter((d) => d.date >= a && d.date <= b);
+					store.putEcb(currency, kept, inSpan, b);
+					await /** @type {any} */ (store).flush?.();
+					done.push(span);
+					onSpan(currency, span, inSpan.length);
+				} catch (error) {
+					if (!(error instanceof Unreachable)) throw error;
+					down = error.message;
+					missing.push(span);
+					onSpan(currency, span, null, error.message);
+				}
 			}
+			read[currency] = missing.length ? null : store.ecbCount(currency, from, to);
+			progress(currency, read[currency], missing.length ? (down ?? undefined) : undefined, {
+				read: done,
+				missing
+			});
 		}
 		return read;
 	}
