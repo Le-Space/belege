@@ -4,6 +4,7 @@ import {
 	loadConfig,
 	saveConfig,
 	defaultConfigPath,
+	rateCachePath,
 	isLoopbackUrl,
 	redactionOff
 } from './config.js';
@@ -21,6 +22,7 @@ import { isOllamaUrl, providerLabel, providerOf } from './llm/providers.js';
 import { createLlmChoice, needsDefaultQuestion } from './llm/default-choice.js';
 import { createMailAssist } from './llm/assist.js';
 import { createDexRates, createRateService } from '@le-space/rates';
+import { createFileRateStore } from '@le-space/rates/rate-store-file';
 import { createMatchAssist } from './llm/match-assist.js';
 import { createTransferAssist } from './llm/transfer-assist.js';
 import { createVendorAssist } from './llm/vendor-assist.js';
@@ -97,6 +99,8 @@ export { createPortalManager, buildRecipes, isPdf } from './portals/index.js';
  * @param {typeof fetch} [options.backupFetch] fetch for the backup's upload (tests hand in a fake)
  * @param {number} [options.krakenPageDelayMs] pause between Kraken ledger pages (tests: 0)
  * @param {typeof fetch} [options.rateFetch] fetch for the exchange-rate sources (tests hand in a fake)
+ * @param {string | null} [options.rateCache] the file the rates of completed days are kept in
+ *   (#1106); default `rates-cache.json` next to the config, null: in memory only
  * @param {Record<string, string | { rate: string, source?: string, at?: string }> | null} [options.fixedRates] tests only: EUR per unit by asset,
  *   answered for every day instead of asking CoinGecko, Kraken or the ECB (source `manual`)
  * @param {typeof fetch} [options.walletFetch] fetch for the chain nodes (tests hand in a fake)
@@ -150,6 +154,7 @@ export async function startBridge({
 	backupFetch = fetch,
 	krakenPageDelayMs,
 	rateFetch = fetch,
+	rateCache,
 	fixedRates = null,
 	walletFetch = fetch,
 	bitcoinKeychain = systemKeychain({ account: 'bitcoin' }),
@@ -369,6 +374,11 @@ export async function startBridge({
 			)
 		: createRateService({
 				fetch: rateFetch,
+				// Completed days, kept across restarts: a source is asked once per asset and day.
+				store:
+					rateCache === null
+						? null
+						: createFileRateStore(rateCache ?? rateCachePath(configPath), { log }),
 				coingeckoKey: () => coingeckoKeychain.read().catch(() => null),
 				// A token CoinGecko does not price: its pool at the block, through the Alchemy key (#163).
 				dex: createDexRates({

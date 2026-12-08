@@ -11,6 +11,7 @@ export {
 	CBR_CROSS_CURRENCIES,
 	COINGECKO_PLATFORMS,
 	ECB_CURRENCIES,
+	ECB_FIRST_DAY,
 	MAX_RANGE_DAYS,
 	RATE_SOURCES,
 	RateError,
@@ -38,3 +39,11 @@ export {
 	plain
 } from './aleph-credits.js';
 export { referenceRate, withReferenceRates } from './reference-rate.js';
+// Rates already found, for completed days (#1106). Kept in a file by
+// `@le-space/rates/rate-store-file` (Node only, not exported here).
+export {
+	RATE_STORE_ECB_PER_CURRENCY,
+	RATE_STORE_PER_SOURCE,
+	RATE_STORE_VERSION,
+	createRateStore
+} from './rate-store.js';

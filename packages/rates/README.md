@@ -13,6 +13,8 @@ The euro rate of a day, one definition for Le Space's tools – [Belege](https:/
 
 - **a period of days** (`rates(asset, from, to)`, for a chart; at most `MAX_RANGE_DAYS` = 100 days, listed assets, in euros): what `rate` answers for each day, asked for together – CoinGecko's daily points of the period (`/market_chart/range` with `interval=daily`: one point per day at 00:00 UTC, the same figure as the daily snapshot) in two calls, EUR and USD; a day without a point from Kraken's daily candles. The answer is `{ asset, from, to, currency, rates }` with the days that have a rate, oldest first; a day without one is left out, nothing is carried. Past days are kept under the keys `rate` uses.
 
+- **a store of completed days** (`store`, #1106): handed in, it is asked before any source, and what a source answers is kept there under that source – `<source>|<asset>|<quote>|<day>`, e.g. `coingecko|BTC|EUR|2026-01-02` → `{ rate, usdRate, source, at, ref? }`; the fx leg of a rate into another currency as `cbr|EUR|RUB|<day>` → `{ perEur, source, at }`; a token by its contract as `<chain>:<contract>`, a DEX pool's rate with its block (`<chain>:<contract>@<block>`). The ECB's reference rates are kept as what it published, per currency and day, with the spans of days the store holds completely; a day is answered from them only when a span reaches a week back from it and up to the day, as the service's own ECB windows are. Every source counts: when the store holds the day from any of the asset's sources, no source is asked; with several, the usual order picks one. Only days that are over: never today, never a failure (502 or 503). `rates()` reads and fills the same store. It is bounded: 50,000 answers per source and 12,000 ECB days per currency by default, the oldest go first. `createRateStore` keeps it in memory (browser and Node); `@le-space/rates/rate-store-file` (Node only) in a JSON file, written a moment after a change through a temporary file and a rename, and read again before each write so two processes on one file keep each other's days; a file that cannot be read is ignored and written anew. `seedEcb({ currencies, from })` loads the ECB's whole history into the store, one request per currency – only when called.
+
 Every answer says its source and moment (`{ rate, usdRate, source, at }`), so a document can name them. Rates are decimal strings, never floats.
 
 ```js
@@ -25,6 +27,10 @@ const rates = createRateService({
 });
 await rates.rate('AKT', '2026-09-01'); // { rate: '3.5', source: 'coingecko', at: '2026-09-01T00:00:00Z', … }
 await rates.rate('AKT', '2026-09-01', { currency: 'CHF' });
+
+// Node: completed days kept across restarts (the bridge: rates-cache.json next to bridge.json)
+import { createFileRateStore } from '@le-space/rates/rate-store-file';
+const kept = createRateService({ fetch, store: createFileRateStore('/path/to/rates-cache.json') });
 // { currency: 'CHF', rate: '3.325', eurRate: '3.5', source: 'coingecko', at: …,
 //   fx: { currency: 'CHF', perEur: '0.95', source: 'ecb', at: '2026-09-01T00:00:00Z' } }
 ```

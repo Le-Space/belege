@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The bridge keeps the rates of completed days** (`@le-space/rates` 0.12.0, #1106). Each rate a source gave for a day that is over goes into `~/.config/belege/rates-cache.json` next to `bridge.json`, under that source: CoinGecko, Kraken, the ECB, the Bank of Russia, the National Bank of Kazakhstan, a DEX pool. A later lookup of that asset and day asks no source, also after a restart; a period for a chart reads and fills the same file. Today and failures are never kept. The file holds public market data only and is bounded per source. `pnpm seed:rates` loads the ECB's reference rates since 1999 into it, only when run by hand. Delete the file to clear it.
+
 ## [0.73.3] – 2026-12-08
 
 ### Fixed
