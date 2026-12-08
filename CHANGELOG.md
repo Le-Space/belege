@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.72.0] – 2026-12-08
+
 ### Added
 
 - **An own Solana wallet** (#1095): added by its address and read through the bridge like every other chain – SOL, EURC and USDC (Circle's mints), the fee of every transaction it paid and the rent for a token account as bookings of their own, any other token it sent by its mint, without a value. The public RPC node by default, throttled; with `pnpm setup:helius` a Helius key in the bridge's keychain, used only in the URL of the requests to Helius. Consent 65 names both hosts.
