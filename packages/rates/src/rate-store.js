@@ -256,16 +256,26 @@ export function createRateStore({
 	 * span counts as complete from `from` up to its newest day, and never up
 	 * to today: the newest days may still get a rate of their own.
 	 *
+	 * With `through`, the span counts as complete up to that day (never past
+	 * yesterday) even where its last days have no rate (a weekend, a holiday,
+	 * a span without any): the ECB answered for all of it (the seed's chunks).
+	 *
 	 * @param {string} currency
 	 * @param {string} from YYYY-MM-DD, the first day asked
 	 * @param {{ date: string, perEur: string }[]} days
+	 * @param {string} [through] YYYY-MM-DD, the last day asked
 	 */
-	function putEcb(currency, from, days) {
+	function putEcb(currency, from, days, through) {
 		const yesterday = addDays(today(), -1);
 		const kept = days.filter(
 			(d) => DAY.test(d.date) && d.date <= yesterday && DECIMAL.test(d.perEur)
 		);
-		const newest = kept.reduce((n, d) => (d.date > n ? d.date : n), '');
+		const newest =
+			through && DAY.test(through)
+				? through < yesterday
+					? through
+					: yesterday
+				: kept.reduce((n, d) => (d.date > n ? d.date : n), '');
 		if (!DAY.test(from) || !newest || newest < from) return;
 		const series = ecb.get(currency) ?? { days: new Map(), spans: [] };
 		let change = false;
@@ -281,6 +291,33 @@ export function createRateStore({
 		ecb.set(currency, series);
 		boundEcb(currency, series);
 		if (change) changed();
+	}
+
+	/**
+	 * Whether the ECB days of a currency from one day to another are all kept
+	 * (a span read as a whole covers them): the seed asks for them no more.
+	 *
+	 * @param {string} currency
+	 * @param {string} from
+	 * @param {string} to
+	 */
+	function ecbCovers(currency, from, to) {
+		const series = ecb.get(currency);
+		return Boolean(series?.spans.some(([a, b]) => a <= from && b >= to));
+	}
+
+	/**
+	 * How many ECB days of a currency are kept from one day to another.
+	 *
+	 * @param {string} currency
+	 * @param {string} from
+	 * @param {string} to
+	 */
+	function ecbCount(currency, from, to) {
+		const series = ecb.get(currency);
+		let n = 0;
+		for (const d of series?.days.keys() ?? []) if (d >= from && d <= to) n++;
+		return n;
 	}
 
 	/** How much is kept: answers per source, ECB days per currency. */
@@ -315,6 +352,8 @@ export function createRateStore({
 		absorb,
 		ecbDay,
 		putEcb,
+		ecbCovers,
+		ecbCount,
 		size,
 		toJSON,
 		/** Whether the data handed in could not be read as a whole (a file to write anew). */

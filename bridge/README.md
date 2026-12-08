@@ -279,8 +279,15 @@ a rate and where it came from; nothing about a booking.
   since 1999 is about 7,000); the oldest go first. Written a moment after a change, through a
   temporary file and a rename; a file that cannot be read is ignored and written anew.
 - **Seed:** `pnpm seed:rates` (or `pnpm seed:rates -- USD CHF`, `-- --config <path>`) loads the
-  ECB's reference rates since 1999 into the cache: one request per currency to
-  `data-api.ecb.europa.eu`, the host the bridge asks for every ECB rate anyway, and nothing else.
+  ECB's reference rates since 1999 into the cache. It asks only `data-api.ecb.europa.eu`, the host
+  the bridge asks for every ECB rate anyway:
+  - per currency in spans of five years, one request at a time, because the ECB refuses the whole
+    history at once (503) and is slow to answer a span;
+  - each span is waited for up to 90 s and asked again after 5, 15 and 45 s;
+  - each span read is written at once. If the ECB stays down, the spans left are not asked. Run it
+    again later and it asks only for what is still missing.
+
+  It prints per currency what was read (`USD: 1999–2026 read (6950 days)`) or what is still missing.
   It runs only when you start it, never with the bridge. Restart the bridge afterwards so it reads
   them.
 - **Clear:** stop the bridge and delete `~/.config/belege/rates-cache.json`.
