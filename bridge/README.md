@@ -156,7 +156,7 @@ addressed to the accounting alias, and sends only redacted text to the LLM.
 18. **Rate cache** (optional, nothing to set up): the bridge keeps every rate of a completed day it
     found in `rates-cache.json` next to `bridge.json`, so a source is asked once per asset and day,
     also across restarts (see [The rate cache](#the-rate-cache)). `pnpm seed:rates` loads the ECB's
-    whole history of reference rates into it once – only when you run it.
+    reference rates of USD, CHF and GBP since 1999 into it once – only when you run it.
 
 ## On Windows
 
@@ -278,8 +278,9 @@ a rate and where it came from; nothing about a booking.
 - **Size:** at most 50,000 answers per source and 12,000 ECB days per currency (the whole history
   since 1999 is about 7,000); the oldest go first. Written a moment after a change, through a
   temporary file and a rename; a file that cannot be read is ignored and written anew.
-- **Seed:** `pnpm seed:rates` (or `pnpm seed:rates -- USD CHF`, `-- --config <path>`) loads the
-  ECB's reference rates since 1999 into the cache. It asks only `data-api.ecb.europa.eu`, the host
+- **Seed:** `pnpm seed:rates` (or `pnpm seed:rates -- JPY SEK`, `-- --config <path>`) loads the
+  ECB's reference rates of USD, CHF and GBP since 1999 into the cache (named currencies instead,
+  if given); every other rate fills the cache when it is first asked for. It asks only `data-api.ecb.europa.eu`, the host
   the bridge asks for every ECB rate anyway:
   - per currency in spans of five years, one request at a time, because the ECB refuses the whole
     history at once (503) and is slow to answer a span;
