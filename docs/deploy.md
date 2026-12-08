@@ -61,6 +61,8 @@ The two are the same CID for the release that is live. A CID is the hash of the 
 
 `app/static/.well-known/webauthn` names the origins that may use the passkeys of `belege.le-space.de` (WebAuthn Related Origin Requests, [#1100](https://github.com/Le-Space/belege/issues/1100)): today only `https://rechnung.le-space.de`, the invoicing app. Every origin in it is trusted with the passkey that opens the books ([keys.md](keys.md#one-passkey-for-belege-and-the-invoicing-app)), so a new one is a change of the consent screen and of this chain: its deploy has to be held as this one is.
 
+Origins of a local IPFS node's subdomain gateway (`http://belege-le-space-de.ipns.localhost:8080`, `http://rechnung-le-space-de.ipns.localhost:8080`) were tested and are deliberately not listed: an `http` origin on this computer is not bound to a certificate the way an `https` origin is bound to its domain.
+
 A browser fetches the file without cookies and accepts it only with status 200, no redirect, and `Content-Type: application/json`. Aleph's gateway gives a file without an extension its type by reading it – there is no setting for it on an IPFS site –, so it is checked, not assumed:
 
 | Where                                     | What                                                                                           |
