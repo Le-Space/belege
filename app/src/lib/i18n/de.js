@@ -3764,6 +3764,7 @@ export default {
 			'migration-unlink': 'Token-Migration gelöst',
 			'manual-rate': 'Kurs von Hand eingetragen',
 			'swap-value-from': 'Tausch aus einer Seite bewertet',
+			'swap-not': 'Kein Tausch (Vorschlag abgelehnt)',
 			'swap-unlink': 'Tausch-Verknüpfung gelöst',
 			'refund-link': 'Als Erstattung verknüpft',
 			'prepaid-on': 'Als Guthabenkonto geführt',
@@ -4859,6 +4860,14 @@ export default {
 				values:
 					'Diese Seite bewertet den Tausch; der Kurs der anderen Seite ist daraus abgeleitet.',
 				fromHere: 'Wert aus dieser Seite nehmen'
+			},
+			swapOffer: {
+				question:
+					'Sieht nach einem Tausch aus: {out} → {got}, {minutes} Min. später auf {account}.',
+				explain:
+					'Zwei eigene Wallets, zwei Assets, kurz nacheinander – etwa über einen Tauschdienst. Als Tausch verknüpft, braucht keine Seite einen eigenen Beleg.',
+				yes: 'Ja, ist ein Tausch',
+				no: 'Nein'
 			},
 			unlinkTransfer: 'Verknüpfung lösen – Beleg nötig',
 			notRefund: 'Keine Erstattung – Beleg nötig',

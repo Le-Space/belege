@@ -357,6 +357,26 @@ export async function linkSwap(store, transactionId, otherId) {
 }
 
 /**
+ * "Nein, kein Tausch" on a suggested swap (swap-suggest.js, issue #1115): the
+ * two bookings are not suggested as a swap again.
+ *
+ * @param {MatchingStore} store
+ * @param {string} transactionId
+ * @param {string} otherId
+ */
+export async function rejectSwapSuggestion(store, transactionId, otherId) {
+	if (transactionId === otherId) return;
+	const current = cleanMatchingSettings(await getSetting(store.settings, 'matching'));
+	const key = transferPairKey(transactionId, otherId);
+	if (current.notSwaps.includes(key)) return;
+	await setSetting(store.settings, 'matching', {
+		...current,
+		notSwaps: [...current.notSwaps, key]
+	});
+	await decided(store, 'swap-not', { transactionId, counterBookingId: otherId });
+}
+
+/**
  * "Als Migration verknüpfen" (issue #162): a token burned by its project and
  * the replacement it handed out. A booking has one other side.
  *

@@ -3707,6 +3707,7 @@ export default {
 			'migration-unlink': 'Token migration removed',
 			'manual-rate': 'Rate entered by hand',
 			'swap-value-from': 'Swap valued from one side',
+			'swap-not': 'No swap (suggestion declined)',
 			'swap-unlink': 'Swap link removed',
 			'refund-link': 'Linked as refund',
 			'prepaid-on': 'Kept as prepaid account',
@@ -4796,6 +4797,13 @@ export default {
 					'The swap’s euro value comes from the {asset} side; the rate here is derived from it, not a market rate.',
 				values: 'This side values the swap; the other side’s rate is derived from it.',
 				fromHere: 'Take the value from this side'
+			},
+			swapOffer: {
+				question: 'Looks like a swap: {out} → {got}, {minutes} min later on {account}.',
+				explain:
+					'Two own wallets, two assets, shortly one after the other – e.g. through a swap service. Linked as a swap, neither side needs a receipt of its own.',
+				yes: 'Yes, it is a swap',
+				no: 'No'
 			},
 			unlinkTransfer: 'Unlink – receipt needed',
 			notRefund: 'Not a refund – receipt needed',

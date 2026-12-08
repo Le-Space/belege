@@ -105,6 +105,7 @@ export function isOwnName(name, company) {
  * @property {string[]} ownTransfers pairs a person linked as the two sides of an own transfer (`transferPairKey`)
  * @property {string[]} ownSwaps pairs a person linked as the two sides of a swap (`transferPairKey`, issue #170)
  * @property {Record<string, string>} swapValueFrom pair key (`ownSwaps`) → the leg a person chose to value the swap (issue #1115)
+ * @property {string[]} notSwaps pairs a person said are no swap: not suggested again (swap-suggest.js, issue #1115)
  * @property {string[]} migrations a token burned by its project and its replacement, linked by a person (`transferPairKey`, issue #162)
  * @property {string[]} refundPairs `refundPairKey`: a charge and its refund a person linked (refunds.js)
  * @property {string[]} notRefunds pairs a person said are no refund
@@ -191,6 +192,8 @@ export function cleanMatchingSettings(value) {
 				)
 				.slice(-500)
 		),
+		// Suggested swaps a person said are none (swap-suggest.js, #1115).
+		notSwaps: [...new Set(strings(value?.notSwaps))].slice(-500),
 		migrations: [...new Set(strings(value?.migrations))].slice(-500),
 		// A charge and its refund, linked by hand, and pairs kept apart (refunds.js).
 		refundPairs: [...new Set(strings(value?.refundPairs))].slice(-500),
