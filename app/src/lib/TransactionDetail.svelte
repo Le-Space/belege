@@ -75,6 +75,7 @@
 	} from './bank/format.js';
 	import { tradeArrow, tradeSides, tradeSideWhat } from './exchanges/trades.js';
 	import { acknowledgeImportChange, confirmBooking, setManualRate } from './booking/actions.js';
+	import { canRetryRate, retryMissingRates } from './wallets/rate-retry.js';
 	import { isBookingConfirmed } from './booking/suggest.js';
 	import { quantityText, rateInputPlaceholder, valuationText } from './assets/valuation.js';
 	import {
@@ -1094,6 +1095,22 @@
 			await setManualRate(/** @type {any} */ (currentStore()), txId, rateText);
 			rateOpen = false;
 			rateText = '';
+		});
+	/** What "Kurs abrufen" found: null before, 'fetched', or the newest reason. @type {string | null} */
+	let rateFetch = $state(null);
+	let rateFetching = $state(false);
+	/** The day's rate asked again, for this booking alone (wallets/rate-retry.js). */
+	const fetchRate = () =>
+		act(async () => {
+			if (!client) throw new Error(t('zahlungen.detail.rate.noBridge'));
+			rateFetching = true;
+			try {
+				const store = /** @type {any} */ (currentStore());
+				const { priced, missing } = await retryMissingRates({ client, store, ids: [txId] });
+				rateFetch = priced ? 'fetched' : (missing[0]?.reason ?? null);
+			} finally {
+				rateFetching = false;
+			}
 		});
 
 	const notTransfer = () =>
@@ -2920,7 +2937,25 @@
 									disabled={busy || !rateText.trim()}
 									data-testid="tx-rate-save">{t('zahlungen.detail.rate.save')}</button
 								>
+								{#if canRetryRate(tx) && classification?.kind !== 'token-spam'}
+									<button
+										type="button"
+										class={button}
+										disabled={busy || !client}
+										title={client ? undefined : t('zahlungen.detail.rate.noBridge')}
+										onclick={fetchRate}
+										data-testid="tx-rate-fetch"
+										>{rateFetching
+											? t('zahlungen.detail.rate.fetching')
+											: t('zahlungen.detail.rate.fetch')}</button
+									>
+								{/if}
 							</form>
+							{#if rateFetch === 'fetched'}
+								<p class="mt-1 text-xs text-success" role="status" data-testid="tx-rate-fetched">
+									{t('zahlungen.detail.rate.fetched')}
+								</p>
+							{/if}
 							<p class="mt-1 text-xs text-faint">{t('zahlungen.detail.rate.hint')}</p>
 						{:else}
 							<button

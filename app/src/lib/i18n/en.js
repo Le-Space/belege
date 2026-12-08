@@ -4790,9 +4790,13 @@ export default {
 			linkRefund: 'Link as refund …',
 			rate: {
 				missing:
-					'Rate missing: {reason}. The quantity is booked, the euro amount not yet – enter the rate, or Belege will look for it again on the next fetch.',
+					'Rate missing: {reason}. The quantity is booked, the euro amount not yet – ask for it again with “Fetch rate”, or enter it.',
 				label: 'EUR per {asset}',
 				save: 'Enter rate',
+				fetch: 'Fetch rate',
+				fetching: 'Asking the bridge …',
+				fetched: 'Rate found and booked.',
+				noBridge: 'Without a paired bridge no rate can be fetched – enter it by hand.',
 				edit: 'Change rate by hand',
 				hint: 'Marked as “entered by hand” and not overwritten by later fetches. 0 for a token nobody trades any more. Where the rate comes from (e.g. a DEX pool or a trade) belongs on the receipt as a note.'
 			},
@@ -6133,7 +6137,7 @@ export default {
 			syncing: 'Syncing …',
 			remove: 'Remove (bookings stay)',
 			unpriced:
-				'{count} entries without a rate ({assets}) – booked with quantity, the euro amount is still missing (“rate missing” on the booking). Enter it there by hand, otherwise Belege looks for it again at the next fetch.',
+				'{count} entries without a rate ({assets}) – booked with quantity, the euro amount is still missing (“rate missing” on the booking). Fetch it again with “Fetch missing rates” in the wallet’s ⋯ menu, or enter it on the booking by hand.',
 			unknownAssets:
 				'{count} further tokens or denoms not booked (not in the chain’s list, e.g. IBC vouchers or unknown contracts).',
 			pruned:
@@ -6225,6 +6229,10 @@ export default {
 				alephLink: 'To Integrations → Aleph'
 			},
 			explorerMenu: 'In the block explorer ({name})',
+			retryRates: 'Fetch missing rates',
+			retryRatesRunning: 'Rates: {done} of {total} …',
+			retryRatesDone: 'Rates fetched: {priced} found, {missing} still without a rate.',
+			retryRatesNone: 'No booking of this wallet is without a rate.',
 			// The chart of the wallets' value per day (#908).
 			chart: {
 				title: 'Value of the wallets in euros',
