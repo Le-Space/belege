@@ -22,7 +22,10 @@
 //     call per asset, not one per day – Kraken's public API refuses more than a
 //     handful in a row ("EGeneral:Too many requests"), and those days then had
 //     no rate at all. A day older than the candles costs one call to Kraken's
-//     trade history, one at a time and spaced, for the same reason.
+//     trade history, one at a time and spaced, for the same reason – and only
+//     that call: the candles are not loaded for it. Candles that could not be
+//     read are not asked again for a minute, so a burst of bookings does not
+//     wait through Kraken's retries once for each.
 //     With `prefer: 'kraken'` (a booking on the Kraken exchange) the order
 //     turns: Kraken's own EUR price first, CoinGecko as the fallback; and
 //     Kraken can then price any asset it trades against EUR (`<SYMBOL>EUR`),
@@ -294,6 +297,19 @@ const KRAKEN_BUSY = /too many requests|rate limit|temporary lockout|EService:(Un
 const KRAKEN_RETRIES = Object.freeze([1000, 2000, 4000, 8000]);
 /** The pause between two calls to Kraken's trade history (one per day older than the candles). */
 const KRAKEN_TRADES_GAP_MS = 1100;
+/**
+ * How many daily candles Kraken's OHLC endpoint answers with: the last 720,
+ * today's included. A day before them is never in the series, so it goes to
+ * the trade history straight away, without loading the series first.
+ */
+const KRAKEN_CANDLES = 720;
+/**
+ * How long Kraken's candles of a pair are not asked again after they could
+ * not be read (not reached, refused for good), in ms: a burst of bookings
+ * would otherwise pay the whole retry ladder for each of them. Kept in
+ * memory only; the store never holds a failure.
+ */
+const KRAKEN_DOWN_MS = 60_000;
 
 /**
  * CoinGecko's platform ids of the EVM chains a wallet can be on, for a token's
@@ -516,11 +532,14 @@ export function createRateService({
 	const krakenTrouble = new Map();
 	/** @type {Map<string, Promise<{ until: number, opens: Map<number, string> } | null>>} one call per pair at a time */
 	const krakenAsking = new Map();
+	/** @type {Map<string, { until: number, error: Unreachable }>} candles that could not be read, until when they are not asked again */
+	const krakenDown = new Map();
 
 	/** Kraken's daily candles of a pair; on "too many requests" it is asked again, a few times, waiting longer each time. @param {string} pair */
 	async function krakenOhlc(pair) {
 		const url = `https://api.kraken.com/0/public/OHLC?pair=${encodeURIComponent(pair)}&interval=1440`;
 		for (let attempt = 0; ; attempt++) {
+			const asked = Date.now();
 			let res;
 			try {
 				res = await f(url, {
@@ -530,6 +549,7 @@ export function createRateService({
 			} catch {
 				throw new Unreachable('api.kraken.com', 'no answer');
 			}
+			const headers = Date.now() - asked;
 			/** Why a 200 could not be read: what came instead, for the log. */
 			let unread = '';
 			let body = null;
@@ -543,7 +563,10 @@ export function createRateService({
 						unread = `no JSON: ${type}, ${text.length} bytes`;
 					}
 				} catch (e) {
-					unread = `no JSON: ${type}, body not read (${/** @type {any} */ (e)?.name ?? 'error'})`;
+					// When the headers came and when the body was given up: a slow
+					// network and a busy process (the headers late too) look different.
+					const secs = (/** @type {number} */ ms) => `${(ms / 1000).toFixed(1)} s`;
+					unread = `no JSON: ${type}, body not read (${/** @type {any} */ (e)?.name ?? 'error'}; headers after ${secs(headers)}, given up after ${secs(Date.now() - asked)})`;
 				}
 			}
 			const errors = Array.isArray(body?.error) ? body.error.map(String) : [];
@@ -582,7 +605,17 @@ export function createRateService({
 		let asking = krakenAsking.get(pair);
 		if (!asking) {
 			asking = (async () => {
-				const candles = await krakenOhlc(pair);
+				let candles;
+				try {
+					candles = await krakenOhlc(pair);
+				} catch (error) {
+					// Not asked again for a while: the next bookings get the same answer at once.
+					if (error instanceof Unreachable) {
+						krakenDown.set(pair, { until: now().getTime() + KRAKEN_DOWN_MS, error });
+					}
+					throw error;
+				}
+				krakenDown.delete(pair);
 				if (!candles) return null;
 				const until = startOfDay(now().toISOString().slice(0, 10));
 				/** @type {Map<number, string>} */
@@ -605,7 +638,20 @@ export function createRateService({
 	/** @param {string} pair @param {string} day @param {(note: string) => void} [note] */
 	async function fromKraken(pair, day, note = () => {}) {
 		const time = startOfDay(day);
+		// Older than the 720 candles: the first trade of that day, without the series.
+		if (time < startOfDay(now().toISOString().slice(0, 10)) - KRAKEN_CANDLES * 86400) {
+			const trade = await fromKrakenTrades(pair, time);
+			if (!trade) note('no trade on the day');
+			return trade;
+		}
 		const kept = krakenSeries.get(pair);
+		const down = kept && time < kept.until ? null : krakenDown.get(pair);
+		if (down && now().getTime() < down.until) {
+			throw new Unreachable(
+				'api.kraken.com',
+				`${down.error.detail} (not asked again for a minute)`
+			);
+		}
 		const series = kept && time < kept.until ? kept : await loadKraken(pair);
 		if (!series) {
 			const trouble = krakenTrouble.get(pair);
@@ -614,7 +660,7 @@ export function createRateService({
 		}
 		const open = series.opens.get(time);
 		if (open) return { rate: open, usdRate: null, source: 'kraken', at: `${day}T00:00:00Z` };
-		// Older than the 720 candles: the first trade of that day.
+		// Before the series' first candle (the day just past the 720): the first trade of that day.
 		const first = series.opens.size ? Math.min(...series.opens.keys()) : null;
 		if (first !== null && time < first) {
 			const trade = await fromKrakenTrades(pair, time);
