@@ -134,6 +134,50 @@ export const RATE_SOURCES = /** @type {Readonly<Record<string, AssetSources>>} *
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/**
+ * A source that did not answer for the moment – no response, "too many
+ * requests" (429) or a server error (5xx) – as against one that answered and
+ * has no rate. Kept apart so a booking is not told "no rate found" when the
+ * source was only unreachable; `rate` turns it into a RateError with status 503.
+ */
+class Unreachable extends Error {
+	/** @param {string} host @param {string} detail */
+	constructor(host, detail) {
+		super(`${host}: ${detail}`);
+		this.name = 'Unreachable';
+	}
+}
+
+/**
+ * Run a source and take "unreachable" as no answer, noted in `problems`.
+ *
+ * @template T
+ * @param {() => Promise<T>} ask
+ * @param {string[]} problems
+ * @returns {Promise<T | null>}
+ */
+async function soft(ask, problems) {
+	try {
+		return await ask();
+	} catch (error) {
+		if (!(error instanceof Unreachable)) throw error;
+		if (!problems.includes(error.message)) problems.push(error.message);
+		return null;
+	}
+}
+
+/**
+ * "No rate found", or – when a source was not reached – which and why, 503.
+ *
+ * @param {string} message
+ * @param {string[]} problems
+ */
+function notFound(message, problems) {
+	return problems.length
+		? new RateError(`${message}: source unreachable (${problems.join('; ')})`, 503)
+		: new RateError(message, 502);
+}
+
 export class RateError extends Error {
 	/** @param {string} message @param {number} status */
 	constructor(message, status) {
@@ -201,6 +245,17 @@ export const MAX_RANGE_DAYS = 100;
  */
 const COINGECKO_DAYS_BACK = 364;
 
+/**
+ * Waits before the ECB is asked again after it did not answer for the moment
+ * (429, 5xx, no response), in ms. Its data API fails now and then under a burst
+ * of requests, and it is the only source of a currency's rate.
+ */
+const ECB_RETRIES = Object.freeze([1000, 3000]);
+/** At most this many requests to one host at a time (CoinGecko, the ECB). */
+const PER_HOST = 4;
+/** A request that has not answered after this long counts as no answer, in ms. */
+const REQUEST_TIMEOUT_MS = 20_000;
+
 /** Waits before Kraken is asked again after "too many requests", in ms. */
 const KRAKEN_RETRIES = Object.freeze([1000, 2000, 4000, 8000]);
 /** The pause between two calls to Kraken's trade history (one per day older than the candles). */
@@ -242,20 +297,74 @@ export function createRateService({
 	const ids = new Map();
 	/** @type {Map<string, { from: string, days: { date: string, perEur: string }[] }[]>} currency → the ECB windows read */
 	const ecbWindows = new Map();
+	/**
+	 * The ECB windows being read: a day inside one waits for it instead of
+	 * asking the ECB again (forty days of a statement are one or two requests).
+	 *
+	 * @type {Map<string, { from: string, to: string, read: Promise<{ date: string, perEur: string }[] | null> }[]>}
+	 */
+	const ecbReading = new Map();
+	/** @type {Map<string, Promise<Rate>>} the same rate asked again while it is being found */
+	const finding = new Map();
+	/** @type {Map<string, { active: number, waiting: (() => void)[] }>} requests per host */
+	const hosts = new Map();
 
 	/**
+	 * Run a request with at most PER_HOST of them to its host at a time.
+	 *
+	 * @template T
+	 * @param {string} host
+	 * @param {() => Promise<T>} request
+	 * @returns {Promise<T>}
+	 */
+	async function oneOfFew(host, request) {
+		let slot = hosts.get(host);
+		if (!slot) hosts.set(host, (slot = { active: 0, waiting: [] }));
+		const s = slot;
+		if (s.active < PER_HOST) s.active++;
+		else await new Promise((resolve) => s.waiting.push(() => resolve(undefined)));
+		try {
+			return await request();
+		} finally {
+			// The slot goes straight to the next one waiting, or is freed.
+			const next = s.waiting.shift();
+			if (next) next();
+			else s.active--;
+		}
+	}
+
+	/**
+	 * A JSON answer, or null when the source answered without one (404, 401
+	 * for a day CoinGecko keeps no more, a body that is no JSON). A source that
+	 * did not answer for the moment is asked again after each of `retries` ms,
+	 * and then throws Unreachable.
+	 *
 	 * @param {string} url
 	 * @param {Record<string, string>} [headers]
+	 * @param {readonly number[]} [retries]
 	 */
-	async function getJson(url, headers = {}) {
-		let res;
-		try {
-			res = await f(url, { headers: { accept: 'application/json', ...headers } });
-		} catch {
-			return null;
+	async function getJson(url, headers = {}, retries = []) {
+		const host = new URL(url).host;
+		for (let attempt = 0; ; attempt++) {
+			const answer = await oneOfFew(host, async () => {
+				let res;
+				try {
+					res = await f(url, {
+						headers: { accept: 'application/json', ...headers },
+						signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+					});
+				} catch (error) {
+					const timedOut = /** @type {any} */ (error)?.name === 'TimeoutError';
+					return { failed: timedOut ? 'no answer in time' : 'no answer' };
+				}
+				if (res.status === 429 || res.status >= 500) return { failed: `HTTP ${res.status}` };
+				if (!res.ok) return { body: null };
+				return { body: await res.json().catch(() => null) };
+			});
+			if (!('failed' in answer)) return answer.body;
+			if (attempt >= retries.length) throw new Unreachable(host, String(answer.failed));
+			await delay(retries[attempt]);
 		}
-		if (!res.ok) return null;
-		return res.json().catch(() => null);
 	}
 
 	/** @param {string} id @param {string} day */
@@ -343,9 +452,12 @@ export function createRateService({
 		for (let attempt = 0; ; attempt++) {
 			let res;
 			try {
-				res = await f(url, { headers: { accept: 'application/json' } });
+				res = await f(url, {
+					headers: { accept: 'application/json' },
+					signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+				});
 			} catch {
-				return null;
+				throw new Unreachable('api.kraken.com', 'no answer');
 			}
 			const body = res.ok ? await res.json().catch(() => null) : null;
 			const errors = Array.isArray(body?.error) ? body.error.map(String) : [];
@@ -355,6 +467,9 @@ export function createRateService({
 				await delay(KRAKEN_RETRIES[attempt]);
 				continue;
 			}
+			// Still refusing, or a server error: not reached – not "no rate for the day".
+			if (throttled) throw new Unreachable('api.kraken.com', errors[0] ?? `HTTP ${res.status}`);
+			if (res.status >= 500) throw new Unreachable('api.kraken.com', `HTTP ${res.status}`);
 			if (!body || errors.length) return null;
 			const key = Object.keys(body.result ?? {}).find((k) => k !== 'last');
 			const candles = key ? body.result[key] : null;
@@ -498,7 +613,9 @@ export function createRateService({
 	 */
 	async function ecbWindow(currency, from, to) {
 		const body = await getJson(
-			`https://data-api.ecb.europa.eu/service/data/EXR/D.${currency}.EUR.SP00.A?startPeriod=${from}&endPeriod=${to}&format=jsondata`
+			`https://data-api.ecb.europa.eu/service/data/EXR/D.${currency}.EUR.SP00.A?startPeriod=${from}&endPeriod=${to}&format=jsondata`,
+			{},
+			ECB_RETRIES
 		);
 		const series = body?.dataSets?.[0]?.series?.['0:0:0:0:0']?.observations;
 		const dates = body?.structure?.dimensions?.observation?.[0]?.values;
@@ -530,19 +647,47 @@ export function createRateService({
 	 */
 	async function ecbRate(currency, day) {
 		const start = addDays(day, -ECB_LOOKBACK_DAYS);
-		let windows = ecbWindows.get(currency);
-		let days = windows?.find((w) => w.from <= start && w.days[0]?.date >= day)?.days;
+		const read = () =>
+			ecbWindows.get(currency)?.find((w) => w.from <= start && w.days[0]?.date >= day)?.days;
+		let days = read();
+		// A window being read that holds the day: wait for it, ask nothing more.
+		const reading = days
+			? null
+			: ecbReading.get(currency)?.find((r) => r.from <= start && r.to >= day);
+		if (reading) {
+			const got = await reading.read; // its Unreachable is this day's too
+			if (!got) return null;
+			days = read();
+		}
 		if (!days) {
 			const today = now().toISOString().slice(0, 10);
 			const from = addDays(day, -ECB_WINDOW_DAYS);
 			const ahead = addDays(day, ECB_WINDOW_DAYS);
 			const to = ahead < today ? ahead : day > today ? day : today;
-			const fetched = await ecbWindow(currency, from, to);
-			if (!fetched) return null;
-			days = fetched;
-			if (!windows) ecbWindows.set(currency, (windows = []));
-			if (windows.length >= ECB_WINDOWS_KEPT) windows.shift();
-			windows.push({ from, days });
+			const entry = {
+				from,
+				to,
+				read: ecbWindow(currency, from, to).then((fetched) => {
+					if (fetched) {
+						let windows = ecbWindows.get(currency);
+						if (!windows) ecbWindows.set(currency, (windows = []));
+						if (windows.length >= ECB_WINDOWS_KEPT) windows.shift();
+						windows.push({ from, days: fetched });
+					}
+					return fetched;
+				})
+			};
+			const list = ecbReading.get(currency) ?? [];
+			ecbReading.set(currency, [...list, entry]);
+			try {
+				const fetched = await entry.read;
+				if (!fetched) return null;
+				days = fetched;
+			} finally {
+				const left = (ecbReading.get(currency) ?? []).filter((r) => r !== entry);
+				if (left.length) ecbReading.set(currency, left);
+				else ecbReading.delete(currency);
+			}
 		}
 		return days.find((d) => d.date <= day && d.date >= start) ?? null;
 	}
@@ -710,11 +855,12 @@ export function createRateService({
 	 *
 	 * @param {string} currency
 	 * @param {string} day
+	 * @param {string[]} [problems] where a source was not reached, for the error
 	 * @returns {Promise<Fx | null>}
 	 */
-	async function perEuro(currency, day) {
+	async function perEuro(currency, day, problems = /** @type {string[]} */ ([])) {
 		const sources = RATE_SOURCES[currency];
-		const ecb = sources.ecb ? await ecbRate(currency, day) : null;
+		const ecb = sources.ecb ? await soft(() => ecbRate(currency, day), problems) : null;
 		if (ecb) return { currency, perEur: ecb.perEur, source: 'ecb', at: `${ecb.date}T00:00:00Z` };
 		const d = sources.cbr ? await cbrDay(day) : null;
 		const eur = d?.valutes.get('EUR');
@@ -769,8 +915,10 @@ export function createRateService({
 			};
 		}
 		const eur = await rate(asset, date, options);
-		const fx = await perEuro(currency, date);
-		if (!fx) throw new RateError(`no rate found for EUR in ${currency} on ${date}`, 502);
+		/** @type {string[]} */
+		const problems = [];
+		const fx = await perEuro(currency, date, problems);
+		if (!fx) throw notFound(`no rate found for EUR in ${currency} on ${date}`, problems);
 		return { ...eur, currency, rate: multiplyRates(eur.rate, fx.perEur), eurRate: eur.rate, fx };
 	}
 
@@ -796,8 +944,10 @@ export function createRateService({
 		}
 		if (currency === 'EUR')
 			return { currency, perEur: '1', source: 'same', at: `${date}T00:00:00Z` };
-		const fx = await perEuro(currency, date);
-		if (!fx) throw new RateError(`no rate found for EUR in ${currency} on ${date}`, 502);
+		/** @type {string[]} */
+		const problems = [];
+		const fx = await perEuro(currency, date, problems);
+		if (!fx) throw notFound(`no rate found for EUR in ${currency} on ${date}`, problems);
 		return fx;
 	}
 
@@ -840,7 +990,12 @@ export function createRateService({
 		const byContract =
 			contract && platform
 				? await (async () => {
-						const id = await idOfContract(platform, contract);
+						const id = await idOfContract(platform, contract).catch((error) => {
+							if (error instanceof Unreachable) {
+								throw new RateError(`source unreachable (${error.message})`, 503);
+							}
+							throw error;
+						});
 						return id ? { coingecko: id } : null;
 					})()
 				: undefined;
@@ -870,25 +1025,39 @@ export function createRateService({
 		const key = `${contract ?? asset}@${date}@${prefer ?? ''}@${pool ? block : ''}`;
 		const cached = cache.get(key);
 		if (cached) return cached;
+		// The same rate asked again while it is being found: one search, one answer.
+		const running = finding.get(key);
+		if (running) return running;
 
+		/** @type {string[]} why a source gave no answer: said with "no rate found" */
+		const problems = [];
 		const coingecko = async () =>
-			sources?.coingecko ? fromCoinGecko(sources.coingecko, date) : null;
-		const kraken = async () => (sources?.kraken ? fromKraken(sources.kraken, date) : null);
-		const found =
-			(sources?.ecb ? await fromEcb(asset, date) : null) ??
-			(sources?.cbr ? await fromCbr(date) : null) ??
-			(sources?.nbk ? await fromNbk(date) : null) ??
-			(sources?.cbrCross ? await fromCbrCross(asset, date) : null) ??
-			(prefer === 'kraken'
-				? ((await kraken()) ?? (await coingecko()))
-				: ((await coingecko()) ?? (await kraken()))) ??
-			(pool ? await fromPool(pool, date) : null);
-		if (!found) throw new RateError(`no rate found for ${asset} on ${date}`, 502);
+			sources?.coingecko ? soft(() => fromCoinGecko(sources.coingecko, date), problems) : null;
+		const kraken = async () =>
+			sources?.kraken ? soft(() => fromKraken(sources.kraken, date), problems) : null;
+		const search = (async () => {
+			const found =
+				(sources?.ecb ? await soft(() => fromEcb(asset, date), problems) : null) ??
+				(sources?.cbr ? await fromCbr(date) : null) ??
+				(sources?.nbk ? await fromNbk(date) : null) ??
+				(sources?.cbrCross ? await fromCbrCross(asset, date) : null) ??
+				(prefer === 'kraken'
+					? ((await kraken()) ?? (await coingecko()))
+					: ((await coingecko()) ?? (await kraken()))) ??
+				(pool ? await fromPool(pool, date) : null);
+			if (!found) throw notFound(`no rate found for ${asset} on ${date}`, problems);
 
-		/** @type {Rate} */
-		const result = { asset, date, currency: 'EUR', ...found };
-		keep(key, result);
-		return result;
+			/** @type {Rate} */
+			const result = { asset, date, currency: 'EUR', ...found };
+			keep(key, result);
+			return result;
+		})();
+		finding.set(key, search);
+		try {
+			return await search;
+		} finally {
+			finding.delete(key);
+		}
 	}
 
 	/**
@@ -955,11 +1124,18 @@ export function createRateService({
 			// CoinGecko has nothing older than a year: those days are Kraken's, as for `rate`.
 			const oldest = addDays(today, -COINGECKO_DAYS_BACK);
 			const asked = open().filter((day) => day >= oldest);
+			/** @type {string[]} a source not reached: its days stay open, as days without a rate */
+			const problems = [];
 			if (sources.coingecko && asked.length) {
 				const first = asked[0];
 				const last = /** @type {string} */ (asked.at(-1));
-				const eur = await coinGeckoDays(sources.coingecko, first, last, 'eur');
-				const usd = eur?.size ? await coinGeckoDays(sources.coingecko, first, last, 'usd') : null;
+				const eur = await soft(
+					() => coinGeckoDays(sources.coingecko, first, last, 'eur'),
+					problems
+				);
+				const usd = eur?.size
+					? await soft(() => coinGeckoDays(sources.coingecko, first, last, 'usd'), problems)
+					: null;
 				for (const day of asked) {
 					const price = eur?.get(day);
 					if (!price) continue;
@@ -980,7 +1156,7 @@ export function createRateService({
 			}
 			if (sources.kraken) {
 				for (const day of open()) {
-					const k = await fromKraken(sources.kraken, day);
+					const k = await soft(() => fromKraken(sources.kraken, day), problems);
 					if (!k) continue;
 					/** @type {Rate} */
 					const r = { asset, date: day, currency: 'EUR', ...k };

@@ -669,12 +669,15 @@ describe('Kraken: one daily series per pair', () => {
 		assert.ok(waited[1] > waited[0]);
 	});
 
-	test('Kraken throttles for good: no rate, and the next ask tries again', async () => {
+	test('Kraken throttles for good: no rate, said as Kraken not reached (503), and the next ask tries again', async () => {
 		const { fetch, krakenCalls } = throttlingKraken({ allowed: 0 });
 		const rates = createRateService({ fetch, now: NOW, delay: async () => {} });
 		await assert.rejects(
 			rates.rate('BTC', '2025-08-25'),
-			(e) => e instanceof RateError && e.status === 502
+			(e) =>
+				e instanceof RateError &&
+				e.status === 503 &&
+				/source unreachable \(api\.kraken\.com: .*too many requests/i.test(e.message)
 		);
 		const tries = krakenCalls();
 		assert.ok(tries > 1 && tries < 10, `${tries} calls`);
@@ -1234,5 +1237,134 @@ describe('a period of days in one call', () => {
 		assert.equal(calls.length, 0);
 		// A hundred days, both ends included, are answered.
 		assert.deepEqual((await rates.rates('NYM', '2026-06-19', '2026-09-26')).rates, []);
+	});
+});
+
+// A burst of rates at once (a statement of many days asked together): the ECB
+// is read once per window, a source is never asked more than a few times at
+// once, a source that does not answer for the moment is asked again (ECB) and
+// – when it still does not – the error says so, instead of "no rate found".
+// Every day and rate is made up.
+describe('many rates at once, and a source that does not answer', () => {
+	const ECB = 'https://data-api.ecb.europa.eu/';
+	/** An ECB answer with the same rate on every weekday from `from` to `to`. */
+	const weekdays = (/** @type {string} */ from, /** @type {string} */ to, perEur = 1.25) => {
+		/** @type {string[]} */
+		const ids = [];
+		for (let d = new Date(`${from}T00:00:00Z`); d <= new Date(`${to}T00:00:00Z`); ) {
+			if (d.getUTCDay() % 6) ids.push(d.toISOString().slice(0, 10));
+			d = new Date(d.getTime() + 86_400_000);
+		}
+		return {
+			dataSets: [
+				{
+					series: {
+						'0:0:0:0:0': { observations: Object.fromEntries(ids.map((_, i) => [i, [perEur]])) }
+					}
+				}
+			],
+			structure: { dimensions: { observation: [{ values: ids.map((id) => ({ id })) }] } }
+		};
+	};
+	/** Twenty days of August 2026. */
+	const DAYS = Array.from({ length: 20 }, (_, i) => `2026-08-${String(i + 5).padStart(2, '0')}`);
+
+	test('twenty USD days asked together: one ECB request, every day priced', async () => {
+		const { fetch, calls } = fakeFetch({ [ECB]: weekdays('2026-06-01', '2026-09-25') });
+		const rates = createRateService({ fetch, now: NOW });
+		const got = await Promise.all(DAYS.map((day) => rates.rate('USD', day)));
+		assert.equal(calls.length, 1);
+		assert.ok(got.every((r) => r.rate === '0.8' && r.source === 'ecb'));
+	});
+
+	test('the ECB failing for the moment (503, then no answer): asked again, then priced', async () => {
+		let n = 0;
+		/** @type {number[]} */
+		const waited = [];
+		/** @type {typeof fetch} */
+		const fetch = async () => {
+			n++;
+			if (n === 1) return new Response('{}', { status: 503 });
+			if (n === 2) throw new TypeError('fetch failed');
+			return new Response(JSON.stringify(weekdays('2026-06-01', '2026-09-25')), { status: 200 });
+		};
+		const rates = createRateService({ fetch, now: NOW, delay: async (ms) => void waited.push(ms) });
+		const rate = await rates.rate('USD', '2026-08-12');
+		assert.equal(rate.rate, '0.8');
+		assert.equal(n, 3);
+		assert.deepEqual(waited, [1000, 3000]);
+	});
+
+	test('the ECB refusing every time (429): "source unreachable", 503 – and not kept', async () => {
+		let refuse = true;
+		/** @type {typeof fetch} */
+		const fetch = async () =>
+			refuse
+				? new Response('{}', { status: 429 })
+				: new Response(JSON.stringify(weekdays('2026-06-01', '2026-09-25')), { status: 200 });
+		const rates = createRateService({ fetch, now: NOW, delay: async () => {} });
+		await assert.rejects(
+			rates.rate('USD', '2026-08-12'),
+			(e) =>
+				e instanceof RateError &&
+				e.status === 503 &&
+				e.message ===
+					'no rate found for USD on 2026-08-12: source unreachable (data-api.ecb.europa.eu: HTTP 429)'
+		);
+		// The days waiting on that read are told the same.
+		const many = await Promise.allSettled(DAYS.slice(0, 5).map((day) => rates.rate('USD', day)));
+		assert.ok(
+			many.every((r) => r.status === 'rejected' && /source unreachable/.test(r.reason.message))
+		);
+		refuse = false;
+		assert.equal((await rates.rate('USD', '2026-08-12')).rate, '0.8');
+	});
+
+	test('the ECB answering without a rate (404): "no rate found", 502, nothing about reaching it', async () => {
+		const { fetch } = fakeFetch({ [ECB]: 404 });
+		await assert.rejects(
+			createRateService({ fetch, now: NOW }).rate('USD', '2026-08-12'),
+			(e) =>
+				e instanceof RateError &&
+				e.status === 502 &&
+				e.message === 'no rate found for USD on 2026-08-12'
+		);
+	});
+
+	test('a crypto rate: CoinGecko unreachable and Kraken without the day – the error names CoinGecko', async () => {
+		const { fetch } = fakeFetch({
+			'https://api.coingecko.com/': 429,
+			'https://api.kraken.com/': { error: [], result: { XXBTZEUR: [], last: 0 } }
+		});
+		await assert.rejects(
+			createRateService({ fetch, now: NOW, delay: async () => {} }).rate('BTC', '2026-09-01'),
+			(e) =>
+				e instanceof RateError &&
+				e.status === 503 &&
+				/^no rate found for BTC on 2026-09-01: source unreachable \(api\.coingecko\.com: HTTP 429\)$/.test(
+					e.message
+				)
+		);
+	});
+
+	test('at most four requests to one host at a time; the same rate asked twice is one search', async () => {
+		let open = 0;
+		let most = 0;
+		/** @type {string[]} */
+		const asked = [];
+		/** @type {typeof fetch} */
+		const fetch = async (input) => {
+			asked.push(String(input));
+			open++;
+			most = Math.max(most, open);
+			await new Promise((resolve) => setTimeout(resolve, 5));
+			open--;
+			return new Response(JSON.stringify(coingecko(100, 110)), { status: 200 });
+		};
+		const rates = createRateService({ fetch, now: NOW });
+		const got = await Promise.all([...DAYS, DAYS[0], DAYS[0]].map((day) => rates.rate('BTC', day)));
+		assert.equal(most, 4);
+		assert.equal(asked.length, DAYS.length);
+		assert.ok(got.every((r) => r.rate === '100'));
 	});
 });

@@ -6,6 +6,16 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A rate source that is not reached no longer reads as "no rate found"** (`@le-space/rates` 0.11.1). The ECB's data API sometimes fails under a burst of requests. CoinGecko and Kraken refuse with "too many requests". Each of these came back as "no rate found for USD on <day>", and that reason was stored on the booking. Now:
+  - The error is a 503 that names the source and why, e.g. "source unreachable (data-api.ecb.europa.eu: HTTP 429)". A day really without a rate stays a 502 "no rate found".
+  - The ECB is asked twice more, after 1 s and 3 s.
+  - Days asked at once wait for the ECB window already being read instead of each asking for their own, so a burst of 20 days is one request.
+  - The same rate asked twice at once is one search.
+  - At most four requests go to one host at a time.
+  - A request without an answer after 20 s counts as unreachable.
+
 ## [0.73.2] – 2026-12-08
 
 ### Added
