@@ -166,7 +166,10 @@ export const CONSENT_STORAGE_KEY = 'belege.consent';
 //     (api.mainnet-beta.solana.com) or, with a key in the bridge's keychain
 //     (pnpm setup:helius), through Helius (mainnet.helius-rpc.com); both see
 //     the address and the IP address, and the addresses of its token accounts.
-export const CONSENT_VERSION = '65';
+// 66: the invoicing app at rechnung.le-space.de may use the passkeys of
+//     belege.le-space.de (WebAuthn related origins, #1100), with keys of its
+//     own; what it serves is then trusted with that passkey too.
+export const CONSENT_VERSION = '66';
 
 /** @typedef {Pick<Storage, 'getItem' | 'setItem'>} FlagStorage */
 

@@ -890,12 +890,14 @@ export default {
 			title: 'Identity: your passkey',
 			simple: [
 				'Nothing works without a passkey. Your passkey is your identity: it signs you in and unlocks your books. There is no username or password.',
-				'Your passkey must support an extra feature called PRF, from which the key for your data is created. If it can’t, the books stay locked.'
+				'Your passkey must support an extra feature called PRF, from which the key for your data is created. If it can’t, the books stay locked.',
+				'The same passkey also signs you in to the invoicing app at rechnung.le-space.de. It makes keys of its own there and cannot open your books with them – but what that site serves is trusted with your passkey too.'
 			],
 			technical: [
 				'A WebAuthn passkey with P-256 (ES256), stored as discoverable. Your DID (did:key:…) is its public key, formed by @le-space/orbitdb-identity-provider-webauthn-did. The private key never leaves the authenticator.',
 				'The PRF extension (CTAP hmac-secret) is mandatory. If the authenticator provides no PRF secret, start-up aborts; there is no unencrypted fallback.',
-				'Passkey prompts: creating 2, unlocking 1, restoring on a new device 3, opening with recovery words 2.'
+				'Passkey prompts: creating 2, unlocking 1, restoring on a new device 3, opening with recovery words 2.',
+				'The passkey’s relying party is belege.le-space.de. Its /.well-known/webauthn file names https://rechnung.le-space.de as a related origin (WebAuthn Related Origin Requests; Chrome, Edge and Safari), so the invoicing app can use this passkey. It asks the PRF with an input of its own, so its PRF output and every key derived from it are unrelated to the books’ keys. The browser cannot bind a PRF input to an origin, though: a changed build of that site could ask for Belege’s input after you confirm the passkey. That site is therefore deployed like Belege: only a tested release tag, published by its IPFS CID (Le-Space/invoice, docs/deploy.md).'
 			]
 		},
 		storage: {
@@ -1183,7 +1185,9 @@ export default {
 				'If the passkey was added to books another device made, it would get new, empty books here. Then cancel: keep the vault on Aleph there under Settings → Keys (or resume the network here), and try again.',
 			open: 'Open this passkey’s books',
 			cancel: 'Cancel',
-			declined: 'Cancelled: no books were opened and none were made.'
+			declined: 'Cancelled: no books were opened and none were made.',
+			invoicing:
+				'A passkey made in the invoicing app (rechnung.le-space.de) is offered here too, but has no books in Belege. If you picked that one, cancel and choose your Belege passkey.'
 		},
 		steps: {
 			count: 'Passkey prompt {n} of {of}',

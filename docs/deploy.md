@@ -57,6 +57,26 @@ dig +short TXT _dnslink.belege.le-space.de   # "dnslink=/ipfs/<cid>"
 
 The two are the same CID for the release that is live. A CID is the hash of the published files, so the same CID is the same site, wherever it is fetched from. Building a tag again does not yet give the same CID byte for byte; a reproducible build is its own piece of work.
 
+## Related origins
+
+`app/static/.well-known/webauthn` names the origins that may use the passkeys of `belege.le-space.de` (WebAuthn Related Origin Requests, [#1100](https://github.com/Le-Space/belege/issues/1100)): today only `https://rechnung.le-space.de`, the invoicing app. Every origin in it is trusted with the passkey that opens the books ([keys.md](keys.md#one-passkey-for-belege-and-the-invoicing-app)), so a new one is a change of the consent screen and of this chain: its deploy has to be held as this one is.
+
+Origins of a local IPFS node's subdomain gateway (`http://belege-le-space-de.ipns.localhost:8080`, `http://rechnung-le-space-de.ipns.localhost:8080`) were tested and are deliberately not listed: an `http` origin on this computer is not bound to a certificate the way an `https` origin is bound to its domain.
+
+A browser fetches the file without cookies and accepts it only with status 200, no redirect, and `Content-Type: application/json`. Aleph's gateway gives a file without an extension its type by reading it – there is no setting for it on an IPFS site –, so it is checked, not assumed:
+
+| Where                                     | What                                                                                           |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `unit.yml`, `deploy.yml` (before publish) | `node scripts/check-related-origins.mjs build app/build`: in the build, exactly these origins. |
+| `deploy.yml`, before the domain moves     | `… served https://<cid>.ipfs.aleph.sh`: the new CID serves it as a browser accepts it.         |
+| `deploy.yml`, after the domain moved      | `… served https://belege.le-space.de`: the domain does, once it follows the new CID.           |
+
+By hand:
+
+```bash
+curl -sI https://belege.le-space.de/.well-known/webauthn   # 200, content-type: application/json
+```
+
 ## DNS (Cloudflare, once)
 
 | Type  | Name              | Value                                                | Proxy    |

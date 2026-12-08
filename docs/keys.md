@@ -166,6 +166,15 @@ _Einstellungen → Schlüssel → Neue Schlüssel für die Bücher_ ([#627](http
 
 What does not come along: the recovery words (write down new ones), members (they join again with a new join code), the bridge pairing (pair again), the backup chain (the next backup is a full one). Backups made before still restore ([#628](https://github.com/Le-Space/belege/issues/628)): the backup opens with the earlier root kept in the vault, only entries the books of that time signed count, and they add only records today's books do not have – no settings –, the receipt files sealed anew. A passkey you did not tick, and a member taken out, keep only the old books, which get nothing new.
 
+## One passkey for Belege and the invoicing app
+
+The invoicing app at `https://rechnung.le-space.de` ([Le-Space/invoice](https://github.com/Le-Space/invoice)) signs in with the same passkey as Belege. A passkey belongs to one relying party, here `belege.le-space.de`; Belege serves `https://belege.le-space.de/.well-known/webauthn`, which names `https://rechnung.le-space.de` as a related origin (WebAuthn Related Origin Requests). Chrome, Edge (128+) and Safari (18+) then let that origin use Belege's passkeys; Firefox does not yet, and there the invoicing app uses a passkey of its own.
+
+- **Keys of its own.** The invoicing app asks the passkey's PRF with an input of its own. Its PRF output, and every key it derives, are unrelated to the books' keys: with its keys it cannot open Belege's vault, and Belege's cannot open its books.
+- **What that origin serves is trusted with the passkey.** A browser does not bind a PRF input to an origin. A changed build of `rechnung.le-space.de` could ask the passkey for Belege's input once you confirm it, and with the answer open the books. That site is therefore deployed like Belege: only a tested release tag, published by its IPFS CID ([its deploy.md](https://github.com/Le-Space/invoice/blob/main/docs/deploy.md)).
+- **Its passkeys show up here.** A passkey made in the invoicing app is a passkey of `belege.le-space.de`, and the browser offers it when Belege asks for one. Picked in Belege, it has no slot in any vault: a restore asks before it makes new books for it, and the question names this case.
+- **Only the origins in that file.** It names exactly `https://rechnung.le-space.de`. A test keeps the file as it is (`scripts/check-related-origins.mjs`), and every deploy checks that the domain serves it as a browser accepts it ([deploy.md](deploy.md#related-origins)).
+
 ## Passkey prompts
 
 - **Create:** two – the passkey, then its PRF output.

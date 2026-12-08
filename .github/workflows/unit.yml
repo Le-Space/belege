@@ -84,3 +84,8 @@ jobs:
         run: |
           node --test scripts/check-production-build.test.mjs
           node scripts/check-production-build.mjs app/build
+      # The origins that may use the passkeys (#1100): in the build, and no more.
+      - name: Related origins in the production build
+        run: |
+          node --test scripts/check-related-origins.test.mjs
+          node scripts/check-related-origins.mjs build app/build

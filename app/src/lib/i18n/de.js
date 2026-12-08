@@ -918,12 +918,14 @@ export default {
 			title: 'Identität: dein Passkey',
 			simple: [
 				'Ohne Passkey geht nichts. Dein Passkey ist deine Identität: Er meldet dich an und schließt deine Bücher auf. Einen Benutzernamen oder ein Passwort gibt es nicht.',
-				'Dein Passkey muss eine Zusatzfunktion namens PRF können, aus der der Schlüssel für deine Daten entsteht. Kann er das nicht, bleiben die Bücher zu.'
+				'Dein Passkey muss eine Zusatzfunktion namens PRF können, aus der der Schlüssel für deine Daten entsteht. Kann er das nicht, bleiben die Bücher zu.',
+				'Derselbe Passkey meldet dich auch in der Rechnungs-App unter rechnung.le-space.de an. Dort entstehen eigene Schlüssel, mit denen sie deine Bücher nicht öffnen kann – was diese Seite ausliefert, vertraust du damit aber ebenfalls deinem Passkey an.'
 			],
 			technical: [
 				'Ein WebAuthn-Passkey mit P-256 (ES256), auffindbar gespeichert. Deine DID (did:key:…) ist sein öffentlicher Schlüssel, gebildet von @le-space/orbitdb-identity-provider-webauthn-did. Der private Schlüssel verlässt den Authenticator nie.',
 				'Die PRF-Erweiterung (CTAP hmac-secret) ist Pflicht. Liefert der Authenticator kein PRF-Geheimnis, bricht der Start ab; einen unverschlüsselten Ersatzweg gibt es nicht.',
-				'Passkey-Abfragen: Anlegen 2, Entsperren 1, Wiederherstellen auf einem neuen Gerät 3, mit Wiederherstellungswörtern öffnen 2.'
+				'Passkey-Abfragen: Anlegen 2, Entsperren 1, Wiederherstellen auf einem neuen Gerät 3, mit Wiederherstellungswörtern öffnen 2.',
+				'Die Relying Party des Passkeys ist belege.le-space.de. Ihre Datei /.well-known/webauthn nennt https://rechnung.le-space.de als verwandten Origin (WebAuthn Related Origin Requests; Chrome, Edge und Safari), damit die Rechnungs-App diesen Passkey nutzen kann. Sie fragt das PRF mit einer eigenen Eingabe, ihre PRF-Ausgabe und jeder daraus abgeleitete Schlüssel haben mit den Schlüsseln der Bücher nichts zu tun. An einen Origin binden kann der Browser eine PRF-Eingabe aber nicht: Ein veränderter Build dieser Seite könnte nach Bestätigung des Passkeys die Eingabe von Belege erfragen. Diese Seite wird deshalb wie Belege ausgeliefert: nur ein getestetes Release-Tag, veröffentlicht unter seiner IPFS-CID (Le-Space/invoice, docs/deploy.md).'
 			]
 		},
 		storage: {
@@ -1213,7 +1215,9 @@ export default {
 				'Wurde der Passkey zu Büchern hinzugefügt, die ein anderes Gerät angelegt hat, bekäme er hier neue, leere Bücher. Dann brich ab: Hinterlege dort unter Einstellungen → Schlüssel den Tresor bei Aleph (oder setze hier das Netz fort) und versuche es noch einmal.',
 			open: 'Bücher dieses Passkeys öffnen',
 			cancel: 'Abbrechen',
-			declined: 'Abgebrochen: Es wurden keine Bücher geöffnet und keine angelegt.'
+			declined: 'Abgebrochen: Es wurden keine Bücher geöffnet und keine angelegt.',
+			invoicing:
+				'Ein Passkey, der in der Rechnungs-App (rechnung.le-space.de) angelegt wurde, wird hier ebenfalls angeboten, hat in Belege aber keine Bücher. Hast du ihn gewählt, brich ab und wähle deinen Belege-Passkey.'
 		},
 		steps: {
 			count: 'Passkey-Abfrage {n} von {of}',

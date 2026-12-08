@@ -190,6 +190,15 @@ Unter _Einstellungen → Schlüssel → Neue Schlüssel für die Bücher_ ([#627
 
 Ein Passkey, den du nicht angekreuzt hast, und ein herausgenommenes Mitglied behalten nur die alten Bücher. Dort kommt nichts Neues mehr an.
 
+## Ein Passkey für Belege und die Rechnungs-App
+
+Die Rechnungs-App unter `https://rechnung.le-space.de` ([Le-Space/invoice](https://github.com/Le-Space/invoice)) meldet sich mit demselben Passkey an wie Belege. Ein Passkey gehört zu einer Relying Party, hier `belege.le-space.de`; Belege liefert `https://belege.le-space.de/.well-known/webauthn` aus, das `https://rechnung.le-space.de` als verwandten Origin nennt (WebAuthn Related Origin Requests). Chrome, Edge (ab 128) und Safari (ab 18) lassen diesen Origin dann die Passkeys von Belege nutzen; Firefox noch nicht, dort nutzt die Rechnungs-App einen eigenen Passkey.
+
+- **Eigene Schlüssel.** Die Rechnungs-App fragt das PRF des Passkeys mit einer eigenen Eingabe. Ihre PRF-Ausgabe und jeder Schlüssel, den sie ableitet, haben mit den Schlüsseln der Bücher nichts zu tun: Mit ihren Schlüsseln öffnet sie den Tresor von Belege nicht, und die von Belege öffnen ihre Bücher nicht.
+- **Was dieser Origin ausliefert, bekommt den Passkey anvertraut.** Ein Browser bindet eine PRF-Eingabe nicht an einen Origin. Ein veränderter Build von `rechnung.le-space.de` könnte, sobald du den Passkey bestätigst, nach der Eingabe von Belege fragen und mit der Antwort die Bücher öffnen. Diese Seite wird deshalb wie Belege ausgeliefert: nur ein getestetes Release-Tag, veröffentlicht unter seiner IPFS-CID ([ihre deploy.de.md](https://github.com/Le-Space/invoice/blob/main/docs/deploy.de.md)).
+- **Ihre Passkeys tauchen hier auf.** Ein in der Rechnungs-App angelegter Passkey ist ein Passkey von `belege.le-space.de`, und der Browser bietet ihn an, wenn Belege nach einem fragt. In Belege gewählt, hat er in keinem Tresor einen Platz: Eine Wiederherstellung fragt, bevor sie ihm neue Bücher anlegt, und die Frage nennt diesen Fall.
+- **Nur die Origins in dieser Datei.** Sie nennt genau `https://rechnung.le-space.de`. Ein Test hält die Datei, wie sie ist (`scripts/check-related-origins.mjs`), und jeder Deploy prüft, dass die Domain sie so ausliefert, wie ein Browser sie annimmt ([deploy.md](deploy.md#related-origins)).
+
 ## Passkey-Abfragen
 
 So oft fragt der Browser nach dem Passkey:
