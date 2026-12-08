@@ -135,6 +135,7 @@ export default {
 			trade: 'Price of the trade',
 			dex: 'DEX pool',
 			migration: 'Value of the burnt old tokens',
+			swap: 'derived from the swap (no market rate)',
 			manual: 'entered by hand'
 		},
 		valuationLine: '{rate} EUR per {asset} · {source}{when}'
@@ -3705,6 +3706,7 @@ export default {
 			'migration-link': 'Linked as token migration',
 			'migration-unlink': 'Token migration removed',
 			'manual-rate': 'Rate entered by hand',
+			'swap-value-from': 'Swap valued from one side',
 			'swap-unlink': 'Swap link removed',
 			'refund-link': 'Linked as refund',
 			'prepaid-on': 'Kept as prepaid account',
@@ -4789,6 +4791,12 @@ export default {
 			ownNameYes: 'Yes, use it as company name',
 			ownNameNo: 'No, a vendor',
 			notTransfer: 'Not an own transfer – receipt needed',
+			swapValue: {
+				derived:
+					'The swap’s euro value comes from the {asset} side; the rate here is derived from it, not a market rate.',
+				values: 'This side values the swap; the other side’s rate is derived from it.',
+				fromHere: 'Take the value from this side'
+			},
 			unlinkTransfer: 'Unlink – receipt needed',
 			notRefund: 'Not a refund – receipt needed',
 			linkRefund: 'Link as refund …',

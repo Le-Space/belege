@@ -148,7 +148,7 @@
 				"source": {
 					"type": "string",
 					"minLength": 1,
-					"description": "Where the rate comes from: `coingecko`, `kraken`, `ecb`, `trade` (the price of the trade itself), `dex` (a pool's price at the block), `migration`, `manual`; `currency` for the file's own currency (rate 1) – or another source's own name."
+					"description": "Where the rate comes from: `coingecko`, `kraken`, `ecb`, `trade` (the price of the trade itself), `dex` (a pool's price at the block), `migration`, `swap` (derived from the other side of a swap over two transactions), `manual`; `currency` for the file's own currency (rate 1) – or another source's own name."
 				},
 				"at": {
 					"type": "string",

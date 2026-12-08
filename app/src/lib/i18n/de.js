@@ -142,6 +142,7 @@ export default {
 			trade: 'Preis des Handels',
 			dex: 'DEX-Pool',
 			migration: 'Wert der verbrannten alten Token',
+			swap: 'aus dem Tausch abgeleitet (kein Marktkurs)',
 			manual: 'von Hand eingetragen'
 		},
 		valuationLine: '{rate} EUR je {asset} · {source}{when}'
@@ -3762,6 +3763,7 @@ export default {
 			'migration-link': 'Als Token-Migration verknüpft',
 			'migration-unlink': 'Token-Migration gelöst',
 			'manual-rate': 'Kurs von Hand eingetragen',
+			'swap-value-from': 'Tausch aus einer Seite bewertet',
 			'swap-unlink': 'Tausch-Verknüpfung gelöst',
 			'refund-link': 'Als Erstattung verknüpft',
 			'prepaid-on': 'Als Guthabenkonto geführt',
@@ -4851,6 +4853,13 @@ export default {
 			ownNameYes: 'Ja, als Firmennamen übernehmen',
 			ownNameNo: 'Nein, ein Anbieter',
 			notTransfer: 'Keine Umbuchung – Beleg nötig',
+			swapValue: {
+				derived:
+					'Der Euro-Wert des Tauschs kommt aus der {asset}-Seite; der Kurs hier ist daraus abgeleitet, kein Marktkurs.',
+				values:
+					'Diese Seite bewertet den Tausch; der Kurs der anderen Seite ist daraus abgeleitet.',
+				fromHere: 'Wert aus dieser Seite nehmen'
+			},
 			unlinkTransfer: 'Verknüpfung lösen – Beleg nötig',
 			notRefund: 'Keine Erstattung – Beleg nötig',
 			linkRefund: 'Als Erstattung verknüpfen …',

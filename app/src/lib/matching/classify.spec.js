@@ -349,6 +349,7 @@ describe('cleanMatchingSettings', () => {
 			feeKeys: [],
 			notTransfers: [],
 			ownSwaps: [],
+			swapValueFrom: {},
 			migrations: [],
 			ownTransfers: [],
 			refundPairs: [],
@@ -358,6 +359,12 @@ describe('cleanMatchingSettings', () => {
 			networkFeeAccount: '',
 			paymentAccountLedger: '1360'
 		});
+		// Which leg values a linked swap: only a pair key and one of its own ids (#1115).
+		expect(
+			cleanMatchingSettings({
+				swapValueFrom: { 'a|b': 'a', 'a|c': 'x', nopair: 'nopair', 'a|d': 3 }
+			}).swapValueFrom
+		).toEqual({ 'a|b': 'a' });
 		expect(cleanMatchingSettings(null)).toEqual({
 			companyNames: [],
 			ownNames: [],
@@ -370,6 +377,7 @@ describe('cleanMatchingSettings', () => {
 			notTransfers: [],
 			ownTransfers: [],
 			ownSwaps: [],
+			swapValueFrom: {},
 			migrations: [],
 			refundPairs: [],
 			notRefunds: [],

@@ -315,6 +315,19 @@ export async function importTransactions({
 			...(match.valuation?.source === 'manual'
 				? { amountCents: match.amountCents, valuation: match.valuation, rateMissing: null }
 				: {}),
+			// A leg valued from its swap stays so (#1115); its own market rate is kept inside.
+			...(match.valuation?.source === 'swap'
+				? {
+						amountCents: match.amountCents,
+						valuation: {
+							...match.valuation,
+							...(fields.valuation && fields.valuation.source !== 'swap'
+								? { market: fields.valuation }
+								: {})
+						},
+						rateMissing: null
+					}
+				: {}),
 			sourceId: fields.sourceId ?? match.sourceId ?? null,
 			// Matched by id: its repeat count is whatever it was. A shorter sync
 			// window can shift the count, and that is no change.

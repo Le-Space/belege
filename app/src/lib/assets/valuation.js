@@ -23,10 +23,11 @@ import { formatQuantity, groupDigits, separators, valueCents } from './quantity.
  * @property {'EUR'} currency
  * @property {string} rate EUR per whole unit, a decimal string
  * @property {string | null} usdRate USD per whole unit, when the source has it
- * @property {'coingecko' | 'kraken' | 'ecb' | 'cbr' | 'nbk' | 'cbr-cross' | 'trade' | 'dex' | 'migration' | 'manual'} source
+ * @property {'coingecko' | 'kraken' | 'ecb' | 'cbr' | 'nbk' | 'cbr-cross' | 'trade' | 'dex' | 'migration' | 'swap' | 'manual'} source
  *   `trade`: the price of the trade itself (what was paid for the asset);
  *   `dex`: a DEX pool's price at the booking's block (#163);
- *   `migration`: a replacement token, worth the holding burned for it (#162)
+ *   `migration`: a replacement token, worth the holding burned for it (#162);
+ *   `swap`: derived from the other side of a swap linked over two transactions (#1115)
  * @property {string} at the moment the rate is for, ISO 8601
  * @property {string} [ref] `dex`: `uniswap-v2:<pool>@<block>` (V4: the pool id)
  */
@@ -37,7 +38,9 @@ import { formatQuantity, groupDigits, separators, valueCents } from './quantity.
  * @property {'EUR'} currency
  * @property {Rate['source']} source
  * @property {string} at
- * @property {string} [ref] `dex`: the pool and block, `uniswap-v2:<pool>@<block>` (V4: the pool id)
+ * @property {string} [ref] `dex`: the pool and block, `uniswap-v2:<pool>@<block>` (V4: the pool id);
+ *   `swap`: the id of the booking that values the swap
+ * @property {Valuation} [market] `swap`: the booking's own market valuation, where it had one
  */
 
 /** How a source is named in German documents (the Eigenbeleg); the app's own words are in the catalogue. */
@@ -52,6 +55,8 @@ export const SOURCE_NAMES = Object.freeze({
 	trade: 'Preis des Handels',
 	dex: 'DEX-Pool',
 	migration: 'Wert der verbrannten alten Token',
+	// eslint-disable-next-line belege/no-german -- German documents stay German (#192)
+	swap: 'aus dem Tausch abgeleitet (kein Marktkurs)',
 	manual: 'von Hand eingetragen'
 });
 

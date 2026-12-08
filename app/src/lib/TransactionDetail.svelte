@@ -100,6 +100,7 @@
 	} from './bank/payee.js';
 	import { eventCalls } from './stats/usage.js';
 	import { relatedIndex } from './matching/related.js';
+	import { marketOf } from './wallets/swap-value.js';
 	import { scamContext, scamSigns } from './receipts/scam.js';
 	import { receiptDate, receiptVendor } from './receipts/view.js';
 	import { importMailMessages, needsConfirmation } from './receipts/import.js';
@@ -115,6 +116,7 @@
 		sayForBooking,
 		linkSwap,
 		unlinkSwap,
+		setSwapValueFrom,
 		linkMigration,
 		unlinkMigration,
 		rejectRefund,
@@ -1125,6 +1127,28 @@
 							? unlinkMigration
 							: rejectTransfer
 			)(/** @type {any} */ (currentStore()), txId, classification.counterBookingId);
+			await runMatchingNow();
+		});
+
+	// A swap linked by hand is valued from one side (#1115): which, and whether this one could.
+	let swapValue = $derived.by(() => {
+		if (classification?.kind !== 'crypto-swap' || classification.via !== 'manual') return null;
+		const other = app.transactions.find((o) => o.id === classification?.counterBookingId);
+		if (!tx || !other) return null;
+		const from =
+			tx.valuation?.source === 'swap' ? other : other.valuation?.source === 'swap' ? tx : null;
+		if (!from) return null;
+		return {
+			asset: String(from.asset ?? ''),
+			derived: from !== tx,
+			canSwitch: from !== tx && Boolean(marketOf(tx)),
+			otherId: String(other.id)
+		};
+	});
+	const valueFromHere = () =>
+		act(async () => {
+			if (!swapValue?.canSwitch) return;
+			await setSwapValueFrom(/** @type {any} */ (currentStore()), txId, swapValue.otherId);
 			await runMatchingNow();
 		});
 
@@ -2792,6 +2816,21 @@
 												: t('zahlungen.detail.notTransfer')}</button
 									>{/if}
 							</div>
+							{#if swapValue}
+								<p class="text-muted mt-1.5 text-sm" data-testid="tx-swap-value">
+									{swapValue.derived
+										? t('zahlungen.detail.swapValue.derived', { asset: swapValue.asset })
+										: t('zahlungen.detail.swapValue.values')}
+									{#if swapValue.canSwitch}<button
+											type="button"
+											class="ml-1 underline"
+											onclick={valueFromHere}
+											disabled={busy}
+											data-testid="tx-swap-value-here"
+											>{t('zahlungen.detail.swapValue.fromHere')}</button
+										>{/if}
+								</p>
+							{/if}
 						{/if}
 					</div>
 				{/if}
