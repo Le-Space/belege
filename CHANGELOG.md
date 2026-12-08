@@ -10,6 +10,10 @@ All notable changes to Le Space Belege. The format follows
 
 - **`pnpm seed:rates` loads USD, CHF and GBP only** by default, not every ECB currency. Other rates fill the cache when first asked for; `pnpm seed:rates -- JPY SEK` still seeds named currencies.
 
+### Fixed
+
+- **A Kraken answer that is no JSON is asked again** (`@le-space/rates` 0.12.3). A cut-off or non-JSON answer used to end the lookup as "no candles … (no JSON)", so a day Kraken has showed "Kurs fehlt". It is now asked again like a refusal, and if it stays broken, Kraken counts as not reached, not as having no rate.
+
 ## [0.73.6] – 2026-12-08
 
 ## [0.73.5] – 2026-12-08
