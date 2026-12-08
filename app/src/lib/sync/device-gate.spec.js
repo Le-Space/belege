@@ -192,6 +192,61 @@ describe('device gate', () => {
 	});
 });
 
+describe('a peer that restarts while the other stays (#580)', () => {
+	it('is proved to again on the new connection, and its protocols reach the one that stayed', async () => {
+		const key = await deriveDeviceAuthKey(new Uint8Array(32).fill(7));
+		const { generateKeyPair } = await import('@libp2p/crypto/keys');
+		// The bridge's node keeps its key across a restart: the same peer id, a fresh gate.
+		const bridgeKey = await generateKeyPair('Ed25519');
+		/** @param {string} name */
+		const bridgeRun = async (name) => {
+			const gate = createDeviceGate({ authKey: key, waitMs: 800 });
+			const libp2p = await createLibp2p({
+				privateKey: bridgeKey,
+				addresses: { listen: [`/memory/${name}`] },
+				transports: [memory()],
+				connectionEncrypters: [noise()],
+				streamMuxers: [yamux()],
+				services: { deviceGate: gate.service, identify: identify() }
+			});
+			await libp2p.handle(SECRET, async (stream) => {
+				await lpStream(stream).write(new TextEncoder().encode('Stromwerk Test AG'));
+				await stream.close();
+			});
+			return { gate, libp2p };
+		};
+		const pageGate = createDeviceGate({ authKey: key, waitMs: 800 });
+		const page = await node('restart-page', pageGate);
+		/** @type {string[]} */
+		const provedTo = [];
+		pageGate.onProved((peer) => provedTo.push(peer));
+		const first = await bridgeRun('restart-bridge-1');
+		const peer = first.libp2p.peerId.toString();
+		try {
+			await page.dial(multiaddr('/memory/restart-bridge-1'));
+			await until(() => pageGate.isProved(peer) && first.gate.isProved(page.peerId.toString()));
+			expect(await askBooks(page, first.libp2p)).toContain('Stromwerk');
+
+			// `pnpm bridge` run anew, elsewhere: its gate knows nothing of the proof before.
+			await first.libp2p.stop();
+			await until(() => !pageGate.isProved(peer));
+			const second = await bridgeRun('restart-bridge-2');
+			try {
+				await page.dial(multiaddr('/memory/restart-bridge-2'));
+				await until(() => second.gate.isProved(page.peerId.toString()) && pageGate.isProved(peer));
+				expect(await askBooks(page, second.libp2p)).toContain('Stromwerk');
+				// Proved anew: whoever listens learns it again (identify asks for the full list).
+				expect(provedTo).toEqual([peer, peer]);
+			} finally {
+				await second.libp2p.stop();
+			}
+		} finally {
+			await page.stop();
+			await Promise.resolve(first.libp2p.stop()).catch(() => {});
+		}
+	});
+});
+
 describe('the bridge’s own key (#575)', () => {
 	it('proves the bridge as that one peer, with no books and no gossipsub; opens no device', async () => {
 		const deviceKey = await deriveDeviceAuthKey(new Uint8Array(32).fill(7));

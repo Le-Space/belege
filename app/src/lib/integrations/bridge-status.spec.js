@@ -143,6 +143,22 @@ describe('bridgeStatusRows', () => {
 		expect(states(answering)).toEqual(['local:idle:none', 'aleph:idle:none', 'near:ok:answers']);
 	});
 
+	it('the computer’s HTTP answers, its node the books know is not connected: not “answers”', () => {
+		const down = bridgeStatusRows({
+			local: { state: 'online', route: 'local', paired: true, peerId: 'peer-mac', streamUp: false }
+		});
+		expect(states(down)[0]).toBe('local:warn:nodeDown');
+		// A route left over from the last call does not make it answer either.
+		const stale = bridgeStatusRows({
+			local: { state: 'online', route: 'stream', paired: true, peerId: 'peer-mac', streamUp: false }
+		});
+		expect(states(stale)[0]).toBe('local:warn:nodeDown');
+		const up = bridgeStatusRows({
+			local: { state: 'online', route: 'stream', paired: true, peerId: 'peer-mac', streamUp: true }
+		});
+		expect(states(up)[0]).toBe('local:ok:answers');
+	});
+
 	it('a phone using the computer’s bridge: the computer answers, through a device', () => {
 		const rows = bridgeStatusRows({ local: { state: 'online', route: 'device', paired: true } });
 		expect(states(rows)[0]).toBe('local:ok:viaDevice');

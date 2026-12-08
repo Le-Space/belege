@@ -330,10 +330,26 @@ export function setExpectedBridge(which) {
 }
 
 /**
+ * Whether the books know their bridge's node (settings `bridge.peerId`): the
+ * session reads it from the sealed settings. Then an HTTP 401 without a token
+ * means the stream to that node was not there for the call – never that this
+ * device is not paired (#580: HTTP serves none of the bridge's functions
+ * without a token).
+ *
+ * @type {() => boolean | Promise<boolean>}
+ */
+let nodeKnown = () => false;
+
+/** @param {typeof nodeKnown} known */
+export function setBridgeNodeKnown(known) {
+	nodeKnown = known;
+}
+
+/**
  * What to say when the bridge does not answer: for a hosted bridge where its
  * VM is started and unlocked – never whether `pnpm bridge` runs.
  *
- * @param {'unreachable' | 'nodeUnreachable'} key the text for a bridge on a computer
+ * @param {'unreachable' | 'nodeUnreachable' | 'nodeNotConnected' | 'streamFailed'} key the text for a bridge on a computer
  * @param {number} status
  * @param {{ code?: string, error?: string } | null} body
  * @param {unknown} [cause] what the transport threw: said with it, so a booking that keeps
@@ -351,6 +367,15 @@ async function silent(key, status, body, cause) {
 	return which === 'aleph' || which === 'near'
 		? failed(t(`messages.bridge.hostedUnreachable.${which}`), status, body, 'hosted')
 		: failed(withCause(t(`messages.bridge.${key}`), cause), status, body);
+}
+
+/** Whether the books know their bridge's node; not known counts as no. */
+async function knowsNode() {
+	try {
+		return Boolean(await nodeKnown());
+	} catch {
+		return false;
+	}
 }
 
 /** @param {string} message @param {unknown} cause */
@@ -430,6 +455,15 @@ export function createBridgeClient({
 			// Sent only because the bridge's node was not connected (sync/remote-bridge.js).
 			if (res.status === 503 && body?.code === 'BRIDGE_NODE_UNREACHABLE') {
 				throw await silent('nodeUnreachable', 503, body);
+			}
+			// The stream was there and failed on its way, with no token for HTTP (sync/remote-bridge.js).
+			if (res.status === 503 && body?.code === 'BRIDGE_STREAM_FAILED') {
+				throw await silent('streamFailed', 503, body, body.cause);
+			}
+			// No token, and the books know the bridge's node: the call went to HTTP only
+			// because no stream to that node was set up for it. Pairing again would not help.
+			if (res.status === 401 && !token && (await knowsNode())) {
+				throw await silent('nodeNotConnected', 503, body);
 			}
 			// Refused before it was sent: too large for the bridge's node (sync/remote-bridge.js).
 			if (res.status === 413 && body?.code === 'BRIDGE_STREAM_TOO_LARGE') {

@@ -30,7 +30,7 @@ import { formatDate } from '../bank/format.js';
 
 /**
  * @typedef {object} Facts
- * @property {{ token: string | null, paired?: boolean, state: string, via?: 'stream' | 'local' | 'device', health: { hibiscus: boolean, kraken: boolean, paperless?: boolean, mail: boolean, llm: boolean, backup?: boolean } }} bridge
+ * @property {{ token: string | null, paired?: boolean, state: string, via?: 'stream' | 'local' | 'device', node?: boolean, streamUp?: boolean, health: { hibiscus: boolean, kraken: boolean, paperless?: boolean, mail: boolean, llm: boolean, backup?: boolean } }} bridge
  * @property {{ flag: boolean, online: boolean, removed: boolean, error: string | null, connected: number }} devices
  * @property {{ model: string, time: string } | null} [llm] the model's enclave, as the bridge that answers reports it attested (bridge-status.js `llmAttested`), with the time to show
  * @property {boolean} [hostsBridge] whether a bridge can run on this device at all (host.js); a phone cannot
@@ -59,6 +59,9 @@ export function integrationsOverview(f) {
 	const online = f.bridge.state === 'online';
 	// A phone using the Mac's bridge (#142): working, not a pairing to fix here.
 	const viaDevice = online && f.bridge.via === 'device';
+	// The books know its node and the stream to it is down: HTTP answers its
+	// status, but none of its functions can be reached (#580). Not "verbunden".
+	const nodeDown = online && !viaDevice && Boolean(f.bridge.node) && f.bridge.streamUp === false;
 	const attestedLlm = paired && online && f.bridge.health.llm && f.llm ? f.llm : null;
 	/** Needs the bridge and something set up on it. @param {boolean} setUp */
 	const viaBridge = (setUp) => (!paired ? 'off' : !online ? 'off' : setUp ? 'ok' : 'off');
@@ -78,7 +81,7 @@ export function integrationsOverview(f) {
 			initials: 'Br',
 			kind: viaDevice
 				? 'ok'
-				: !paired
+				: !paired || nodeDown
 					? 'warn'
 					: online
 						? 'ok'
@@ -89,11 +92,13 @@ export function integrationsOverview(f) {
 				? 'viaDevice'
 				: !paired
 					? 'unpaired'
-					: online
-						? 'connected'
-						: f.bridge.state === 'offline'
-							? 'error'
-							: 'checking',
+					: nodeDown
+						? 'nodeDown'
+						: online
+							? 'connected'
+							: f.bridge.state === 'offline'
+								? 'error'
+								: 'checking',
 			line: viaDevice ? 'bridgeViaDevice' : 'bridge',
 			when: null
 		},

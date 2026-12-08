@@ -113,6 +113,21 @@ describe('the Integrationen overview', () => {
 		expect(v.needs.map((n) => n.text)).toContain('deviceRemoved');
 	});
 
+	it('the books know the bridge’s node and the stream to it is down: not “verbunden” (#580)', () => {
+		const down = integrationsOverview(
+			facts({
+				bridge: { ...facts().bridge, token: null, paired: true, node: true, streamUp: false }
+			})
+		);
+		expect(row(down, 'bridge')).toMatchObject({ kind: 'warn', state: 'nodeDown' });
+		const up = integrationsOverview(
+			facts({
+				bridge: { ...facts().bridge, token: null, paired: true, node: true, streamUp: true }
+			})
+		);
+		expect(row(up, 'bridge')).toMatchObject({ kind: 'ok', state: 'connected' });
+	});
+
 	it('a phone using the Mac’s bridge: working, no pairing to fix; both unreachable says so', () => {
 		const phone = integrationsOverview(
 			facts({

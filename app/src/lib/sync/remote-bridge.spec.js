@@ -9,6 +9,7 @@ import {
 	allowed,
 	askPeer,
 	NODE_UNREACHABLE,
+	STREAM_FAILED,
 	STREAM_TOO_LARGE,
 	StreamTooLarge,
 	bridgeFetch,
@@ -584,16 +585,34 @@ describe('a call when the bridge’s node is not connected', () => {
 		expect(res.status).toBe(401);
 	});
 
-	it('a stream that failed otherwise (an answer too big): HTTP’s answer stands', async () => {
+	it('a stream that failed otherwise, without a token: that failure, not HTTP’s 401 “not paired”', async () => {
+		// A connection left over from before the bridge restarted, say: the bridge never saw the call.
 		const f = bridgeFetch({
 			local: async () => json({ error: 'unauthorized' }, 401),
+			stream: () => async () => {
+				throw new Error('stream reset');
+			},
+			remote: () => null,
+			waitMs: 0
+		});
+		const res = await f('http://127.0.0.1:8765/rates/rate', { method: 'POST' });
+		expect(res.status).toBe(503);
+		expect(await res.json()).toMatchObject({ code: STREAM_FAILED, cause: 'stream reset' });
+	});
+
+	it('a stream that failed otherwise, with a token: HTTP’s answer stands', async () => {
+		const f = bridgeFetch({
+			local: async () => json({ ok: true }),
 			stream: () => async () => {
 				throw new Error('TOO_LARGE');
 			},
 			remote: () => null,
 			waitMs: 0
 		});
-		expect((await f('http://127.0.0.1:8765/health')).status).toBe(401);
+		const res = await f('http://127.0.0.1:8765/health', {
+			headers: { Authorization: 'Bearer t' }
+		});
+		expect(res.status).toBe(200);
 	});
 
 	it('no node known at all: HTTP’s answer stands', async () => {
