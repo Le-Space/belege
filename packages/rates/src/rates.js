@@ -532,16 +532,23 @@ export function createRateService({
 			}
 			const body = res.ok ? await res.json().catch(() => null) : null;
 			const errors = Array.isArray(body?.error) ? body.error.map(String) : [];
-			const throttled = res.status === 429 || errors.some((e) => KRAKEN_BUSY.test(e));
+			// A 200 whose body is no JSON (cut off by a timeout, a page in front of
+			// the API) is a failed answer, asked again like a refusal.
+			const broken = res.ok && !body;
+			const throttled = broken || res.status === 429 || errors.some((e) => KRAKEN_BUSY.test(e));
 			if (throttled && attempt < KRAKEN_RETRIES.length) {
 				await delay(KRAKEN_RETRIES[attempt]);
 				continue;
 			}
 			// Still refusing, or a server error: not reached – not "no rate for the day".
-			if (throttled) throw new Unreachable('api.kraken.com', errors[0] ?? `HTTP ${res.status}`);
+			if (throttled)
+				throw new Unreachable(
+					'api.kraken.com',
+					broken ? 'no JSON' : (errors[0] ?? `HTTP ${res.status}`)
+				);
 			if (res.status >= 500) throw new Unreachable('api.kraken.com', `HTTP ${res.status}`);
 			if (!body || errors.length) {
-				krakenTrouble.set(pair, errors.join(', ') || (res.ok ? 'no JSON' : `HTTP ${res.status}`));
+				krakenTrouble.set(pair, errors.join(', ') || `HTTP ${res.status}`);
 				return null;
 			}
 			const key = Object.keys(body.result ?? {}).find((k) => k !== 'last');

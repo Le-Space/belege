@@ -685,6 +685,42 @@ describe('Kraken: one daily series per pair', () => {
 		assert.equal(krakenCalls(), 2 * tries);
 	});
 
+	test('an answer that is no JSON is asked again; for good it is Kraken not reached (503)', async () => {
+		let calls = 0;
+		/** @type {typeof fetch} */
+		const cut = async (input) => {
+			const url = String(input);
+			if (url.startsWith('https://api.coingecko.com/')) return new Response('{}', { status: 401 });
+			calls++;
+			return new Response('{"error":[],"result":{"XMREUR":[[17', { status: 200 });
+		};
+		await assert.rejects(
+			createRateService({ fetch: cut, now: NOW, delay: async () => {} }).rate('XMR', '2025-07-01'),
+			(e) =>
+				e instanceof RateError &&
+				e.status === 503 &&
+				e.message.includes('kraken: source unreachable – no JSON')
+		);
+		assert.ok(calls > 1, `${calls} calls`);
+
+		// Once, then whole: the rate is found.
+		const { fetch: whole } = throttlingKraken({ allowed: 1 });
+		let first = true;
+		/** @type {typeof fetch} */
+		const once = async (input, init) => {
+			if (first && String(input).startsWith('https://api.kraken.com/0/public/OHLC')) {
+				first = false;
+				return new Response('<html>', { status: 200 });
+			}
+			return whole(input, init);
+		};
+		const r = await createRateService({ fetch: once, now: NOW, delay: async () => {} }).rate(
+			'BTC',
+			'2025-08-25'
+		);
+		assert.equal(r.rate, openOf('2025-08-25'));
+	});
+
 	test('a day before the candles: the first trade of that day, from the trade history', async () => {
 		const { fetch, krakenCalls, trades } = throttlingKraken({ allowed: 1 });
 		const rates = createRateService({ fetch, now: NOW, delay: async () => {} });
