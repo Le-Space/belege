@@ -8,6 +8,11 @@ All notable changes to Le Space Belege. The format follows
 
 ## [0.73.2] – 2026-12-08
 
+### Added
+
+- **One passkey for Belege and the invoicing app**: `/.well-known/webauthn` names `https://rechnung.le-space.de`, so browsers with related origins (Chrome and Edge from 128, Safari from 18) let the invoicing app use Belege's passkeys. It asks them with its own PRF input and derives its own keys: it cannot open Belege's books, and Belege cannot open its books. The deploy checks the file in the build, on the IPFS gateway and on the domain. A passkey the invoicing app made has no books here; the new-books dialog says so.
+- The consent text says that the invoicing app at rechnung.le-space.de may use the same passkey (consent version 66).
+
 ### Fixed
 
 - "Kurs abrufen" and "Fehlende Kurse holen" now find the bookings that lack a rate. They read the booking's day from a field the stored bookings do not have, so they skipped every one, and the wallet said "Keine Buchung dieser Wallet ist ohne Kurs."
