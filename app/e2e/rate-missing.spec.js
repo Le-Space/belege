@@ -36,9 +36,15 @@ test('a booking without a rate: shown, the rate entered by hand, the amount foll
 
 	await tab(page, 'Zahlungen').click();
 	await page.getByTestId('filter-all').click();
-	await page.getByTestId('transaction').filter({ hasText: 'Beispiel Token-Projekt' }).click();
+	const row = page.getByTestId('transaction').filter({ hasText: 'Beispiel Token-Projekt' });
+	// No amount below a cent: the rate is missing, and the row says so.
+	await expect(row).toContainText('Kurs fehlt');
+	await expect(row).not.toContainText('0,01');
+	await row.click();
 	const detail = page.getByTestId('tx-detail');
 	await expect(detail.getByTestId('tx-rate-missing')).toContainText('Kurs fehlt');
+	// A booking as the books keep it (its day in bookedOn) can ask its rate again.
+	await expect(detail.getByTestId('tx-rate-fetch')).toBeVisible();
 	await detail.getByTestId('tx-rate-input').fill('1,5');
 	await detail.getByTestId('tx-rate-save').click();
 	await expect(detail.getByTestId('tx-rate-missing')).toHaveCount(0);

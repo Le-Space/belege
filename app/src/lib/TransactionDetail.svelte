@@ -2038,7 +2038,9 @@
 						</p>
 						<p class="mt-0.5 text-sm text-text">
 							<span data-testid="tx-detail-amount"
-								>{t('zahlungen.detail.head.eur', { amount: formatTxAmount(tx) })}</span
+								>{tx.rateMissing
+									? formatTxAmount(tx)
+									: t('zahlungen.detail.head.eur', { amount: formatTxAmount(tx) })}</span
 							>{#if valuationText(tx)}<span class="text-xs text-faint" title={valuationText(tx)}
 									>&nbsp;· {valuationText(tx, { short: true })}</span
 								>{/if}

@@ -61,6 +61,14 @@ describe('withFeeGroups', () => {
 		expect(items).toContain(other);
 	});
 
+	it('a group whose fees all lack a rate says so; one priced fee gives it an amount', () => {
+		const open = { amountCents: 0, valuation: null, rateMissing: { reason: 'x' } };
+		const [unpriced] = withFeeGroups([fee(open), fee(open)]).filter(isFeeGroup);
+		expect(unpriced.rateMissing).toEqual({ reason: '' });
+		const [mixed] = withFeeGroups([fee(open), fee()]).filter(isFeeGroup);
+		expect(mixed.rateMissing).toBeUndefined();
+	});
+
 	it('leaves a single fee a row of its own', () => {
 		const one = fee();
 		expect(withFeeGroups([one])).toEqual([one]);
