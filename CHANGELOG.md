@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.73.3] – 2026-12-08
+
 ### Fixed
 
 - **A rate source that is not reached no longer reads as "no rate found"** (`@le-space/rates` 0.11.1). The ECB's data API sometimes fails under a burst of requests. CoinGecko and Kraken refuse with "too many requests". Each of these came back as "no rate found for USD on <day>", and that reason was stored on the booking. Now:
