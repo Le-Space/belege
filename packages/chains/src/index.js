@@ -26,6 +26,9 @@
 //   hedera                one Hedera account through a Mirror Node: HBAR, the
 //                         fee of every transaction it paid for (also a topic
 //                         message's), HTS tokens; `hedera` here, or `/hedera`
+//   solana                one Solana wallet through JSON-RPC: SOL, the fee of
+//                         every transaction it paid for, SPL tokens (EURC,
+//                         USDC listed); `solana` here, or `/solana`
 
 export * from './core.js';
 export { CHAINS, KNOWN_EVM_CONTRACTS, chainOf, publicChains } from './registry.js';
@@ -89,3 +92,4 @@ export * as aleph from './aleph.js';
 export * as doichain from './doichain.js';
 export * as bitcoinAddress from './bitcoin-address.js';
 export * as hedera from './hedera.js';
+export * as solana from './solana.js';
