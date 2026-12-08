@@ -17,6 +17,7 @@
 // (#579). A stranger over libp2p is refused before any of this runs
 // (@belege/device-gate).
 
+import { rangeLine } from './rate-log.js';
 import { MAX_SHARE_BYTES } from './shares.js';
 import { HibiscusUnreachableError, PinMismatchError } from './hibiscus.js';
 import { ibanAllowed, normalizeAccount, normalizeTransaction } from './normalize.js';
@@ -1130,7 +1131,9 @@ export function createCommands({
 				}
 				// An older rate service (a hosted bridge's own) may not have it.
 				if (typeof rates.rates !== 'function') return json(404, { error: 'not found' });
-				return json(200, await rates.rates(asset, from, to));
+				const period = await rates.rates(asset, from, to);
+				log(rangeLine(asset, from, to, period.rates ?? []));
+				return json(200, period);
 			}
 		},
 		{
