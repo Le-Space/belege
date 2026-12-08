@@ -36,6 +36,9 @@
 		</p>
 		<p class="mt-2 text-sm leading-relaxed">{t('onboarding.newBooks.made')}</p>
 		<p class="mt-2 text-sm leading-relaxed text-faint">{t('onboarding.newBooks.added')}</p>
+		<p class="mt-2 text-sm leading-relaxed text-faint" data-testid="new-books-invoicing">
+			{t('onboarding.newBooks.invoicing')}
+		</p>
 		<div class="mt-4 flex flex-wrap justify-end gap-2">
 			<!-- svelte-ignore a11y_autofocus -->
 			<button

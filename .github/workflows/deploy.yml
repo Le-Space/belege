@@ -131,6 +131,10 @@ jobs:
       - run: pnpm run build
       - name: No test hook in what is published
         run: node scripts/check-production-build.mjs app/build
+      # The origins that may use the passkeys (#1100): exactly these, in what is
+      # published.
+      - name: Related origins in what is published
+        run: node scripts/check-related-origins.mjs build app/build
       # The tool that signs the publish: from its own lockfile (deploy/), apart
       # from the app's dependencies, and without running any install script.
       - name: Install the deploy tool from its lockfile
@@ -205,6 +209,13 @@ jobs:
       - name: Install the deploy tool from its lockfile
         working-directory: deploy
         run: pnpm install --frozen-lockfile --ignore-workspace --ignore-scripts
+      # Before the domain moves: the new CID serves /.well-known/webauthn as a
+      # browser accepts it (200, application/json, no redirect, #1100). Aleph's
+      # gateway types the file by reading it; a change there stops here.
+      - name: Related origins served by the CID
+        env:
+          CID: ${{ needs.publish.outputs.cid }}
+        run: node scripts/check-related-origins.mjs served "https://${CID}.ipfs.aleph.sh" 5
       - name: Link the custom domain
         env:
           DEPLOY_TOOL: ${{ github.workspace }}/deploy/node_modules/@le-space/node/index.js
@@ -236,3 +247,7 @@ jobs:
           # shared by every CID on it, and the app does not open there.
           printf '\n\n**On IPFS:** `%s`\n\nhttps://%s · https://belege-le--space-de.ipns.inbrowser.link/\n' "$CID" "$SITE_DOMAIN" >> notes.md
           gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file notes.md
+      # … and by the domain, once it follows the new CID. Last, so the CID is on
+      # the release whatever this finds.
+      - name: Related origins served by the domain
+        run: node scripts/check-related-origins.mjs served "https://${SITE_DOMAIN}" 20

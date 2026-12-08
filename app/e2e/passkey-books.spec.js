@@ -294,6 +294,45 @@ test('a restored passkey derives the same books secret and keeps none', async ({
 	}
 });
 
+test('a passkey the invoicing app made has no books here: asked, named, nothing made', async ({
+	page
+}) => {
+	// The invoicing app registers its passkeys under Belege's relying party
+	// (related origins, #1100), so the passkey picker here offers them too. One
+	// made outside Belege, as that app does, has no slot in any vault.
+	await page.route('**/api/v0/aggregates/**', (route) =>
+		route.fulfill({ status: 404, contentType: 'application/json', body: '{}' })
+	);
+	await addVirtualAuthenticator(page);
+	await page.goto('/');
+	await acceptConsent(page);
+	await page.evaluate(async () => {
+		await navigator.credentials.create({
+			publicKey: {
+				challenge: crypto.getRandomValues(new Uint8Array(32)),
+				rp: { id: location.hostname, name: 'Rechnungen' },
+				user: {
+					id: crypto.getRandomValues(new Uint8Array(64)),
+					name: 'Rechnungen – E2E',
+					displayName: 'Rechnungen – E2E'
+				},
+				pubKeyCredParams: [{ alg: -7, type: 'public-key' }],
+				authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+				extensions: { prf: {} }
+			}
+		});
+	});
+
+	await page.getByTestId('passkey-restore').click();
+	await expect(page.getByTestId('new-books-dialog')).toBeVisible();
+	await expect(page.getByTestId('new-books-invoicing')).toContainText('rechnung.le-space.de');
+	await page.getByTestId('new-books-cancel').click();
+	await expect(page.getByTestId('passkey-error')).toContainText('keine angelegt');
+	await expect(page.getByTestId('own-did')).toHaveCount(0);
+	expect(await page.evaluate(() => localStorage.getItem('belege.vaults.v1'))).toBeNull();
+	expect(await page.evaluate(() => localStorage.getItem('belege.webauthnCredential'))).toBeNull();
+});
+
 test('without PRF the books stay shut, with a clear message', async ({ page }) => {
 	const cdp = await page.context().newCDPSession(page);
 	await cdp.send('WebAuthn.enable');
