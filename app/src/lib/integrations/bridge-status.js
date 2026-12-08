@@ -17,7 +17,7 @@ import {
  * @typedef {'ok' | 'warn' | 'idle' | 'err'} Kind
  * @typedef {{ id: 'local' | 'aleph' | 'near', kind: Kind, state: string, answers: boolean }} Row
  * @typedef {object} StatusFacts
- * @property {{ state: string, route?: string, paired: boolean, peerId?: string | null, streamUp?: boolean }} local
+ * @property {{ state: string, route?: string, paired: boolean, peerId?: string | null, streamUp?: boolean, reconnecting?: boolean }} local
  *   the bridge as this device reaches it (bridge-state); `streamUp`: the stream to the books'
  *   bridge's node is connected now (`app.sync.bridgeStreamUp`)
  * @property {{ vm?: any, kept?: any, said?: { instance: string, state: string } | null, startHint?: 'starting' | 'nodeStuck' | 'noRelay' | null, notUp?: boolean }} [aleph]
@@ -65,7 +65,12 @@ export function bridgeStatusRows(f) {
 		// Its HTTP answers, but the node the books know is not connected: none of
 		// its functions can be reached (#580).
 		online && paired === 'local' && peer && local.streamUp === false && local.route !== 'device'
-			? { id: 'local', kind: 'warn', state: 'nodeDown', answers: false }
+			? {
+					id: 'local',
+					kind: 'warn',
+					state: local.reconnecting ? 'reconnecting' : 'nodeDown',
+					answers: false
+				}
 			: answering === 'local'
 				? {
 						id: 'local',

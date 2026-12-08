@@ -120,6 +120,19 @@ describe('the Integrationen overview', () => {
 			})
 		);
 		expect(row(down, 'bridge')).toMatchObject({ kind: 'warn', state: 'nodeDown' });
+		const again = integrationsOverview(
+			facts({
+				bridge: {
+					...facts().bridge,
+					token: null,
+					paired: true,
+					node: true,
+					streamUp: false,
+					reconnecting: true
+				}
+			})
+		);
+		expect(row(again, 'bridge')).toMatchObject({ kind: 'warn', state: 'reconnecting' });
 		const up = integrationsOverview(
 			facts({
 				bridge: { ...facts().bridge, token: null, paired: true, node: true, streamUp: true }

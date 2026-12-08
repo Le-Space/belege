@@ -174,6 +174,8 @@ export const app = $state({
 		 * of the bridge can be reached, whatever its HTTP status says (#580).
 		 */
 		bridgeStreamUp: false,
+		/** While it is not: the app dials the node again by itself (not while the network is paused). */
+		bridgeReconnecting: false,
 		/** When the bridge's node last took the books' device list (#579): its grants are read again. */
 		bridgeDevicesAt: 0,
 		/**

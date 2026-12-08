@@ -2,9 +2,9 @@
 // (#580): its node comes back armed, on a new port for its WebSocket. The
 // app finds it there again, and "Kurs abrufen" goes over the stream – never
 // over HTTP, which serves none of the bridge's functions without a token and
-// answered 401, said as "nicht gekoppelt". Meanwhile the card does not say
-// "gekoppelt" while the node is not connected. Made-up passkey, booking and
-// rate; nothing is real.
+// answered 401, said as "nicht gekoppelt". Meanwhile the card says
+// "verbindet neu …"; nothing is clicked and nothing reloaded to reconnect.
+// Made-up passkey, booking and rate; nothing is real.
 import { test, expect } from '@playwright/test';
 
 import { addVirtualAuthenticator } from './webauthn.js';
@@ -65,14 +65,28 @@ test('the bridge restarted while the app is open: the rate is still asked over t
 		return route.abort('connectionrefused');
 	});
 
-	// `pnpm bridge` run anew; the page stays open and unlocked.
+	// What the card says, every 100 ms, while the bridge restarts.
+	await page.evaluate(() => {
+		const seen = /** @type {string[]} */ ([]);
+		/** @type {any} */ (window).__seenStream = seen;
+		setInterval(() => {
+			const now = document.querySelector('[data-testid="bridge-status"]');
+			const state = `${now?.getAttribute('data-stream')}:${now?.textContent?.trim() ?? ''}`;
+			if (seen.at(-1) !== state) seen.push(state);
+		}, 100);
+	});
+
+	// `pnpm bridge` run anew; the page stays open and unlocked, nothing is clicked.
 	await bridge.restart();
-	// Until the node is back, the card does not say "gekoppelt".
-	await page.getByTestId('bridge-check').click();
-	await expect(status).not.toContainText('dieses Gerät ist gekoppelt');
-	// Found again, on its new port.
+	// It notices by itself, says "verbindet neu …", and finds the node again on its new port.
 	await expect(status).toHaveAttribute('data-stream', 'up', { timeout: 90_000 });
 	await expect(status).toContainText('über ihren eigenen Knoten');
+	const seen = /** @type {string[]} */ (
+		await page.evaluate(() => /** @type {any} */ (window).__seenStream)
+	);
+	expect(seen.some((s) => s.startsWith('reconnecting:') && s.includes('verbindet neu'))).toBe(true);
+	// Never "gekoppelt" meanwhile: that would be a pairing, which a restart is not.
+	expect(seen.some((s) => s.includes('dieses Gerät ist gekoppelt'))).toBe(false);
 
 	await page.evaluate(async () => {
 		await /** @type {any} */ (window).__belegeE2E.addTransaction({
@@ -94,6 +108,11 @@ test('the bridge restarted while the app is open: the rate is still asked over t
 	await page.getByTestId('filter-all').click();
 	await page.getByTestId('transaction').filter({ hasText: 'Beispiel Wallet' }).click();
 	const detail = page.getByTestId('tx-detail');
+	await expect(detail.getByTestId('tx-rate-fetch')).toBeVisible();
+
+	// Restarted again, and "Kurs abrufen" at once, while the app is still
+	// reconnecting: the command waits for the stream, it does not go to HTTP.
+	await bridge.restart();
 	await detail.getByTestId('tx-rate-fetch').click();
 	await expect(detail.getByTestId('tx-rate-fetched')).toBeVisible({ timeout: 60_000 });
 	await expect(detail.getByTestId('tx-rate-missing')).toHaveCount(0);

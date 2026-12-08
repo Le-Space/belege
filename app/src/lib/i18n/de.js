@@ -5240,6 +5240,7 @@ export default {
 				connected: 'verbunden',
 				unpaired: 'nicht gekoppelt',
 				nodeDown: 'erreichbar · Knoten nicht verbunden',
+				reconnecting: 'verbindet neu …',
 				error: 'Fehler',
 				checking: 'wird geprüft',
 				setUp: 'eingerichtet',
@@ -5330,6 +5331,8 @@ export default {
 			unpaired: 'nicht gekoppelt',
 			viaDevice: 'über deinen Mac (eigenes Gerät)',
 			viaStream: 'über ihren eigenen Knoten (Gerät dieser Bücher)',
+			reconnecting:
+				'verbindet neu … – ihr Knoten ist gerade nicht verbunden; Befehle warten kurz auf ihn.',
 			nodeDown:
 				'ihr Knoten ist gerade nicht verbunden – ihre Funktionen (Kurse, Konten, Belege) erreichen sie nicht. Die App wählt ihn neu an; sonst die Seite neu laden.',
 			viaStreamHint:
@@ -5381,6 +5384,7 @@ export default {
 					answers: 'antwortet',
 					viaDevice: 'antwortet über dein eigenes Gerät',
 					nodeDown: 'antwortet, Knoten nicht verbunden',
+					reconnecting: 'verbindet neu …',
 					silent: 'gekoppelt, antwortet nicht',
 					none: 'keine Bridge hier'
 				},

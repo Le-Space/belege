@@ -128,6 +128,7 @@ async function startLoopbackBridgeOnce() {
 	// else every call goes to HTTP, which serves none of its functions (#580).
 	if (outcome === 'absent' && saved?.peerId && !loopback) {
 		clearTimeout(loopbackRetry);
+		ctx.app.sync.bridgeReconnecting = !networkPause();
 		loopbackRetry = setTimeout(() => {
 			if (ctx.session !== session || loopback) return;
 			startLoopbackBridge().catch(() => {});
@@ -279,6 +280,9 @@ function watchStream(consumer, redial) {
 		if (bridgeConsumer !== consumer) return clearInterval(id);
 		const up = Boolean(consumer.streamServer());
 		if (ctx.app.sync.bridgeStreamUp !== up) ctx.app.sync.bridgeStreamUp = up;
+		// Dialled again by itself, unless the network is paused: "verbindet neu …".
+		const again = !up && !networkPause();
+		if (ctx.app.sync.bridgeReconnecting !== again) ctx.app.sync.bridgeReconnecting = again;
 		if (up) {
 			pause = 5_000;
 			next = Date.now() + pause;

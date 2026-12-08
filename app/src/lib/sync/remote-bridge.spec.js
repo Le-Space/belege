@@ -250,7 +250,7 @@ describe('the bridge’s own node (#575)', () => {
 		expect(await (await plain('http://127.0.0.1:8765/health')).json()).toEqual({ local: true });
 	});
 
-	it('waits for the node without a token, not with one', async () => {
+	it('waits for the node with a token too: HTTP serves none of its functions (#580)', async () => {
 		/** @type {(number | undefined)[]} */
 		const waits = [];
 		const f = bridgeFetch({
@@ -264,7 +264,7 @@ describe('the bridge’s own node (#575)', () => {
 		});
 		await f('http://127.0.0.1:8765/health');
 		await f('http://127.0.0.1:8765/health', { headers: { Authorization: 'Bearer t' } });
-		expect(waits).toEqual([1234, 0]);
+		expect(waits).toEqual([1234, 1234]);
 	});
 
 	it('knows the bridge’s node only by a peer id', () => {

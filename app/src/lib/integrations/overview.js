@@ -30,7 +30,7 @@ import { formatDate } from '../bank/format.js';
 
 /**
  * @typedef {object} Facts
- * @property {{ token: string | null, paired?: boolean, state: string, via?: 'stream' | 'local' | 'device', node?: boolean, streamUp?: boolean, health: { hibiscus: boolean, kraken: boolean, paperless?: boolean, mail: boolean, llm: boolean, backup?: boolean } }} bridge
+ * @property {{ token: string | null, paired?: boolean, state: string, via?: 'stream' | 'local' | 'device', node?: boolean, streamUp?: boolean, reconnecting?: boolean, health: { hibiscus: boolean, kraken: boolean, paperless?: boolean, mail: boolean, llm: boolean, backup?: boolean } }} bridge
  * @property {{ flag: boolean, online: boolean, removed: boolean, error: string | null, connected: number }} devices
  * @property {{ model: string, time: string } | null} [llm] the model's enclave, as the bridge that answers reports it attested (bridge-status.js `llmAttested`), with the time to show
  * @property {boolean} [hostsBridge] whether a bridge can run on this device at all (host.js); a phone cannot
@@ -93,7 +93,9 @@ export function integrationsOverview(f) {
 				: !paired
 					? 'unpaired'
 					: nodeDown
-						? 'nodeDown'
+						? f.bridge.reconnecting
+							? 'reconnecting'
+							: 'nodeDown'
 						: online
 							? 'connected'
 							: f.bridge.state === 'offline'

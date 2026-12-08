@@ -148,6 +148,17 @@ describe('bridgeStatusRows', () => {
 			local: { state: 'online', route: 'local', paired: true, peerId: 'peer-mac', streamUp: false }
 		});
 		expect(states(down)[0]).toBe('local:warn:nodeDown');
+		const again = bridgeStatusRows({
+			local: {
+				state: 'online',
+				route: 'local',
+				paired: true,
+				peerId: 'peer-mac',
+				streamUp: false,
+				reconnecting: true
+			}
+		});
+		expect(states(again)[0]).toBe('local:warn:reconnecting');
 		// A route left over from the last call does not make it answer either.
 		const stale = bridgeStatusRows({
 			local: { state: 'online', route: 'stream', paired: true, peerId: 'peer-mac', streamUp: false }

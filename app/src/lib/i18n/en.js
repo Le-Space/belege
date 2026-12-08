@@ -5172,6 +5172,7 @@ export default {
 				connected: 'connected',
 				unpaired: 'not paired',
 				nodeDown: 'reachable · node not connected',
+				reconnecting: 'reconnecting …',
 				error: 'error',
 				checking: 'checking',
 				setUp: 'set up',
@@ -5261,6 +5262,8 @@ export default {
 			unpaired: 'not paired',
 			viaDevice: 'via your Mac (own device)',
 			viaStream: 'via its own node (a device of these books)',
+			reconnecting:
+				'reconnecting … – its node is not connected right now; commands wait for it a moment.',
 			nodeDown:
 				'its node is not connected right now – its functions (rates, accounts, receipts) cannot reach it. The app dials it again; otherwise reload the page.',
 			viaStreamHint:
@@ -5312,6 +5315,7 @@ export default {
 					answers: 'answers',
 					viaDevice: 'answers through your own device',
 					nodeDown: 'answers, node not connected',
+					reconnecting: 'reconnecting …',
 					silent: 'paired, not answering',
 					none: 'no bridge here'
 				},

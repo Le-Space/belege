@@ -22,7 +22,8 @@
 				route: app.sync.bridgeRoute,
 				paired: bridgePaired(),
 				peerId: bridge.peerId,
-				streamUp: app.sync.bridgeStreamUp
+				streamUp: app.sync.bridgeStreamUp,
+				reconnecting: app.sync.bridgeReconnecting
 			},
 			aleph: { ...hosted.aleph, ...alephStart() },
 			near: hosted.near

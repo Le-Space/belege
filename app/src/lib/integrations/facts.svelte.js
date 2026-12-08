@@ -85,6 +85,7 @@ export const integrationFacts = () => ({
 		via: app.sync.bridgeRoute,
 		node: Boolean(bridge.peerId),
 		streamUp: app.sync.bridgeStreamUp,
+		reconnecting: app.sync.bridgeReconnecting,
 		health: bridge.health
 	},
 	hostsBridge: hostsBridge(),

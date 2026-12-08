@@ -154,7 +154,13 @@
 				data-state={bridge.state}
 				data-paired={bridgePaired() ? 'true' : 'false'}
 				data-route={app.sync.bridgeRoute}
-				data-stream={bridge.peerId ? (app.sync.bridgeStreamUp ? 'up' : 'down') : 'none'}
+				data-stream={bridge.peerId
+					? app.sync.bridgeStreamUp
+						? 'up'
+						: app.sync.bridgeReconnecting
+							? 'reconnecting'
+							: 'down'
+					: 'none'}
 			>
 				{#if bridge.state === 'checking'}
 					{t('integrationen.bridge.checking')}
@@ -163,7 +169,9 @@
 					·
 					{#if nodeDown}
 						<span class="text-warning" data-testid="bridge-node-down"
-							>{t('integrationen.bridge.nodeDown')}</span
+							>{app.sync.bridgeReconnecting
+								? t('integrationen.bridge.reconnecting')
+								: t('integrationen.bridge.nodeDown')}</span
 						>
 					{:else}
 						{bridgeViaDevice()

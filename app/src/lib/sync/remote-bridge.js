@@ -1046,7 +1046,10 @@ export function bridgeFetch({
 			let streamError = null;
 			if (over) {
 				try {
-					const res = await over(input, { ...init, headers }, { waitMs: hasToken ? 0 : waitMs });
+					// A while for the node, token or not: HTTP serves none of the bridge's
+					// functions since #580, and a node reconnecting (a restarted bridge) is
+					// there again in a moment.
+					const res = await over(input, { ...init, headers }, { waitMs });
 					onRoute('stream');
 					return res;
 				} catch (error) {
