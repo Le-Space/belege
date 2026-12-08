@@ -1,0 +1,60 @@
+{
+	"date": "2026-12-08",
+	"label": "batched",
+	"machine": {
+		"cpus": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz",
+		"cores": 16,
+		"memGB": 32
+	},
+	"bookings": 10000,
+	"receipts": 2000,
+	"storageMB": 89.2,
+	"runs": [
+		{
+			"run": 0,
+			"homeMs": 5879,
+			"steps": [
+				"unlock: keys took 0.0 s",
+				"unlock: network storage took 0.0 s",
+				"unlock: network node took 0.0 s",
+				"unlock: network start took 0.0 s",
+				"unlock: identity took 0.0 s",
+				"unlock: open transactions took 0.0 s",
+				"unlock: open receipts took 0.0 s",
+				"unlock: open partners took 0.0 s",
+				"unlock: open accounts took 0.0 s",
+				"unlock: open settings took 0.0 s",
+				"unlock: open matches took 0.0 s",
+				"unlock: open questions took 0.0 s",
+				"unlock: open events took 0.0 s",
+				"unlock: open travel took 0.0 s",
+				"unlock: blobs took 0.0 s",
+				"unlock: books took 4.8 s",
+				"unlock: ready after 5.0 s"
+			]
+		},
+		{
+			"run": 1,
+			"homeMs": 5972,
+			"steps": [
+				"unlock: keys took 0.0 s",
+				"unlock: network storage took 0.0 s",
+				"unlock: network node took 0.0 s",
+				"unlock: network start took 0.0 s",
+				"unlock: identity took 0.0 s",
+				"unlock: open transactions took 0.0 s",
+				"unlock: open receipts took 0.0 s",
+				"unlock: open partners took 0.0 s",
+				"unlock: open accounts took 0.0 s",
+				"unlock: open settings took 0.0 s",
+				"unlock: open matches took 0.0 s",
+				"unlock: open questions took 0.0 s",
+				"unlock: open events took 0.0 s",
+				"unlock: open travel took 0.0 s",
+				"unlock: blobs took 0.0 s",
+				"unlock: books took 5.1 s",
+				"unlock: ready after 5.3 s"
+			]
+		}
+	]
+}

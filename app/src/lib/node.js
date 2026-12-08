@@ -40,6 +40,7 @@ import { withBitswap } from '@helia/bitswap';
 import { BLOCKS_PROTOCOL } from '@le-space/bridge-protocol/exchange';
 import { withLibp2p } from '@helia/libp2p';
 import { LevelBlockstore } from 'blockstore-level';
+import { levelBlockReader } from './store/block-reader.js';
 import { LevelDatastore } from 'datastore-level';
 import { createOrbitDB, useIdentityProvider } from '@orbitdb/core';
 import {
@@ -622,6 +623,8 @@ export async function startSession(
 					// What a member writes names them by their write identity – the one
 					// the owner's member list knows them by (#614).
 					author: booksIdentity.id,
+					// Every index built from this browser's blockstore, many blocks at once (#1110).
+					readBlocks: levelBlockReader(blockstore),
 					onOpen: (collection) => onStatus?.({ step: 'open', collection })
 				})
 			: await openStore({
@@ -638,6 +641,8 @@ export async function startSession(
 								moveFromPasskey: !flagSet(booksFlag)
 							}),
 					move: !flagSet(moveFlag),
+					// Every index built from this browser's blockstore, many blocks at once (#1110).
+					readBlocks: levelBlockReader(blockstore),
 					onOpen: (collection) => onStatus?.({ step: 'open', collection }),
 					onMove: ({ collection, moved, total }) =>
 						onStatus?.({ step: 'move', collection, done: moved, total })
