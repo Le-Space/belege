@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.73.2] – 2026-12-08
+
 ### Fixed
 
 - "Kurs abrufen" and "Fehlende Kurse holen" now find the bookings that lack a rate. They read the booking's day from a field the stored bookings do not have, so they skipped every one, and the wallet said "Keine Buchung dieser Wallet ist ohne Kurs."
