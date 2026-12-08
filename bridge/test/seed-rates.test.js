@@ -109,6 +109,22 @@ describe('seed:rates', () => {
 		assert.deepEqual(asked, ['2014-01-01', '2019-01-01', '2024-01-01']);
 	});
 
+	test('without currencies named it seeds USD, CHF and GBP only', async () => {
+		/** @type {Set<string>} */
+		const series = new Set();
+		const code = await runRateSeed({
+			configPath: join(dir, 'defaults', 'bridge.json'),
+			now: NOW,
+			print: () => {},
+			fetch: async (input) => {
+				series.add(new URL(String(input)).pathname.split('/').pop()?.split('.')[1] ?? '');
+				return new Response(JSON.stringify(ecb({})));
+			}
+		});
+		assert.equal(code, 0);
+		assert.deepEqual([...series].sort(), ['CHF', 'GBP', 'USD']);
+	});
+
 	test('an unknown currency is refused before anything is asked', async () => {
 		/** @type {string[]} */
 		const printed = [];

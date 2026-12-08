@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **`pnpm seed:rates` loads USD, CHF and GBP only** by default, not every ECB currency. Other rates fill the cache when first asked for; `pnpm seed:rates -- JPY SEK` still seeds named currencies.
+
 ## [0.73.6] – 2026-12-08
 
 ## [0.73.5] – 2026-12-08
