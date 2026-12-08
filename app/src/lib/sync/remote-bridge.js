@@ -1023,6 +1023,8 @@ export function bridgeFetch({
 			// The node was meant to answer and was not connected, with no token for HTTP:
 			// whatever HTTP says then is about the token, not about this device.
 			let nodeMissing = false;
+			/** What the stream threw, when it was there and failed: the telling cause if HTTP fails too. @type {unknown} */
+			let streamError = null;
 			if (over) {
 				try {
 					const res = await over(input, { ...init, headers }, { waitMs: hasToken ? 0 : waitMs });
@@ -1032,6 +1034,7 @@ export function bridgeFetch({
 					if (error instanceof StreamTooLarge) return tooLarge();
 					// Not connected, or the answer too big for the stream: HTTP, when there is one.
 					nodeMissing = !hasToken && notConnected(error);
+					if (!notConnected(error)) streamError = error;
 				}
 			}
 			/** @type {Response | null} */
@@ -1050,7 +1053,8 @@ export function bridgeFetch({
 			} catch (error) {
 				if (!remote()) {
 					if (nodeMissing) return nodeUnreachable();
-					throw error;
+					// The stream reached the node and failed there: that is the cause, not HTTP's.
+					throw streamError ?? error;
 				}
 			}
 			const through = remote();

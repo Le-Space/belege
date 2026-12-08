@@ -291,6 +291,17 @@
 							>{t('integrationen.wallets.explorerMenu', { name: ctx.explorerName(wallet) })} ↗</a
 						>
 					{/if}
+					<button
+						type="button"
+						role="menuitem"
+						class={item}
+						disabled={ctx.busy}
+						onclick={() => {
+							menuOpen = false;
+							void ctx.retryRates(wallet);
+						}}
+						data-testid="wallet-retry-rates">{t('integrationen.wallets.retryRates')}</button
+					>
 					<hr class="my-1 border-border" />
 					<button
 						type="button"
@@ -372,6 +383,11 @@
 		{error}
 	/>
 
+	{#if ctx.rateNote(wallet)}
+		<p class="mx-3 mb-1 text-sm text-heading sm:ml-11" role="status" data-testid="wallet-rate-note">
+			{ctx.rateNote(wallet)}
+		</p>
+	{/if}
 	{#if result}
 		<div class="mx-3 mb-3 sm:ml-11">
 			<p class="text-sm text-heading" role="status" data-testid="wallet-result">

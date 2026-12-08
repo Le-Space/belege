@@ -162,6 +162,36 @@ describe('the phone’s fetch', () => {
 		await expect(alone('http://127.0.0.1:8765/health')).rejects.toThrow('Failed to fetch');
 	});
 
+	it('a call the node’s stream took and failed: that failure is said, not HTTP’s', async () => {
+		const f = bridgeFetch({
+			stream: () => async () => {
+				throw new Error('stream reset by the node');
+			},
+			local: async () => {
+				throw new TypeError('Failed to fetch');
+			},
+			remote: () => null
+		});
+		await expect(f('http://127.0.0.1:8765/rates?asset=XMR&date=2025-05-02')).rejects.toThrow(
+			'stream reset by the node'
+		);
+		// Not connected at all: HTTP's failure stays the one said.
+		const none = bridgeFetch({
+			stream: () => async () => {
+				throw new TypeError('the bridge’s node is not connected');
+			},
+			local: async () => {
+				throw new TypeError('Failed to fetch');
+			},
+			remote: () => null
+		});
+		await expect(
+			none('http://127.0.0.1:8765/rates?asset=XMR&date=2025-05-02', {
+				headers: { Authorization: 'Bearer t' }
+			})
+		).rejects.toThrow('Failed to fetch');
+	});
+
 	it('says which way each call went', async () => {
 		/** @type {string[]} */
 		const routes = [];

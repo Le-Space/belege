@@ -336,8 +336,10 @@ export function setExpectedBridge(which) {
  * @param {'unreachable' | 'nodeUnreachable'} key the text for a bridge on a computer
  * @param {number} status
  * @param {{ code?: string, error?: string } | null} body
+ * @param {unknown} [cause] what the transport threw: said with it, so a booking that keeps
+ *   "Kurs fehlt" shows why, not only that the bridge was not reached
  */
-async function silent(key, status, body) {
+async function silent(key, status, body, cause) {
 	/** @type {Awaited<ReturnType<typeof expected>>} */
 	let which = null;
 	try {
@@ -348,7 +350,13 @@ async function silent(key, status, body) {
 	// A hosted bridge is started and unlocked on its page, not in a terminal.
 	return which === 'aleph' || which === 'near'
 		? failed(t(`messages.bridge.hostedUnreachable.${which}`), status, body, 'hosted')
-		: failed(t(`messages.bridge.${key}`), status, body);
+		: failed(withCause(t(`messages.bridge.${key}`), cause), status, body);
+}
+
+/** @param {string} message @param {unknown} cause */
+function withCause(message, cause) {
+	const said = cause instanceof Error ? cause.message : cause ? String(cause) : '';
+	return said ? `${message} (${said.slice(0, 160)})` : message;
 }
 
 /**
@@ -413,8 +421,8 @@ export function createBridgeClient({
 				cache: 'no-store',
 				credentials: 'omit'
 			});
-		} catch {
-			throw await silent('unreachable', 0, null);
+		} catch (error) {
+			throw await silent('unreachable', 0, null, error);
 		}
 		if (binary && res.ok) return new Uint8Array(await res.arrayBuffer());
 		const body = await res.json().catch(() => ({}));

@@ -16,6 +16,7 @@
 	import ChartColors from '$lib/charts/ChartColors.svelte';
 	import { importedChain, safeExplorerUrl, walletChain } from './chains.js';
 	import { importMoneroExport } from './monero-import.js';
+	import { retryMissingRates } from './rate-retry.js';
 	import FilecoinPayCard from '$lib/filecoin-pay/FilecoinPayCard.svelte';
 	import { loadWallets, removeWallet, updateWalletMeta } from './wallet-sync.js';
 	import { walletList } from './wallet-list.svelte.js';
@@ -261,6 +262,62 @@
 		if (done) await runMatchingNow();
 	}
 
+	/** What "Fehlende Kurse holen" said last, or is doing, by wallet id. @type {Record<string, string>} */
+	let rateNotes = $state({});
+
+	/**
+	 * "Fehlende Kurse holen": every booking of the wallet without a rate, its
+	 * day's rate asked again – one after the other, without a sync or import.
+	 *
+	 * @param {import('./wallet-sync.js').Wallet} wallet
+	 */
+	async function retryRates(wallet) {
+		const store = currentStore();
+		if (!store) return;
+		walletRun.syncing = wallet.id;
+		walletRun.errors = Object.fromEntries(
+			Object.entries(walletRun.errors).filter(([id]) => id !== wallet.id)
+		);
+		let done = false;
+		try {
+			const { priced, missing } = await retryMissingRates({
+				client,
+				store,
+				accountIds: accountsOf(wallet).map((a) => String(a.account.id)),
+				onProgress: (n, total) =>
+					(rateNotes = {
+						...rateNotes,
+						[wallet.id]: t('integrationen.wallets.retryRatesRunning', { done: n, total })
+					})
+			});
+			rateNotes = {
+				...rateNotes,
+				[wallet.id]:
+					priced + missing.length === 0
+						? t('integrationen.wallets.retryRatesNone')
+						: t('integrationen.wallets.retryRatesDone', { priced, missing: missing.length })
+			};
+			// The last sync's note of entries without a rate is out of date now.
+			const last = walletRun.results[wallet.id];
+			if (last)
+				walletRun.results = { ...walletRun.results, [wallet.id]: { ...last, unpriced: missing } };
+			await updateAlerts(store.settings, (a) => ({
+				...a,
+				wallets: { ...a.wallets, [wallet.id]: missing.length }
+			}));
+			await refreshNow();
+			done = priced > 0;
+		} catch (e) {
+			walletRun.errors = {
+				...walletRun.errors,
+				[wallet.id]: e instanceof Error ? e.message : String(e)
+			};
+		} finally {
+			walletRun.syncing = null;
+		}
+		if (done) await runMatchingNow();
+	}
+
 	/** @param {import('./wallet-sync.js').Wallet} wallet */
 	async function remove(wallet) {
 		const store = currentStore();
@@ -298,6 +355,8 @@
 		problemOf,
 		sync,
 		importHistory,
+		retryRates,
+		rateNote: (w) => rateNotes[w.id] ?? null,
 		remove,
 		saveMeta
 	};

@@ -385,7 +385,7 @@ function unpricedFields(e, units, error) {
 		valuation: /** @type {any} */ (null),
 		rateMissing: {
 			// eslint-disable-next-line belege/no-german -- stored in the books, see the follow-up on #192
-			reason: String(/** @type {any} */ (error)?.message ?? error ?? 'kein Kurs').slice(0, 200)
+			reason: String(/** @type {any} */ (error)?.message ?? error ?? 'kein Kurs').slice(0, 400)
 		}
 	};
 }

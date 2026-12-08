@@ -8,6 +8,14 @@ All notable changes to Le Space Belege. The format follows
 
 ### Added
 
+- **„Kurs abrufen“ and „Fehlende Kurse holen“**: a booking kept without a rate („Kurs fehlt“) gets its day's rate asked again from the bridge, without a new sync or import – on the booking itself, or for all of a wallet's bookings from its ⋯ menu, one call after the other, every wallet alike. A rate entered by hand is never touched; a booking that still has none keeps its quantity and shows the newest reason. The hint no longer promises a „nächster Abruf“ that a wallet read from its export (Monero) never has.
+
+### Fixed
+
+- **„Die Bridge ist nicht erreichbar“ now says why**: when a call reached the bridge's node over its stream and failed there, that failure is said with it, instead of the HTTP fallback's – which, for a page that reaches its bridge only over the stream, always looked like a bridge that does not run.
+
+### Added
+
 - **An own Solana wallet** (#1095): added by its address and read through the bridge like every other chain – SOL, EURC and USDC (Circle's mints), the fee of every transaction it paid and the rent for a token account as bookings of their own, any other token it sent by its mint, without a value. The public RPC node by default, throttled; with `pnpm setup:helius` a Helius key in the bridge's keychain, used only in the URL of the requests to Helius. Consent 65 names both hosts.
 
 ### Added

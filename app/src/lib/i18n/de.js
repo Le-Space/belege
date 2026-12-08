@@ -4852,9 +4852,13 @@ export default {
 			linkRefund: 'Als Erstattung verknüpfen …',
 			rate: {
 				missing:
-					'Kurs fehlt: {reason}. Die Menge ist gebucht, der Euro-Betrag noch nicht – trag den Kurs ein, oder Belege sucht ihn beim nächsten Abruf erneut.',
+					'Kurs fehlt: {reason}. Die Menge ist gebucht, der Euro-Betrag noch nicht – frag ihn mit „Kurs abrufen“ noch einmal ab, oder trag ihn ein.',
 				label: 'EUR je {asset}',
 				save: 'Kurs eintragen',
+				fetch: 'Kurs abrufen',
+				fetching: 'Frage die Bridge …',
+				fetched: 'Kurs gefunden und gebucht.',
+				noBridge: 'Ohne gekoppelte Bridge lässt sich kein Kurs abrufen – trag ihn von Hand ein.',
 				edit: 'Kurs von Hand ändern',
 				hint: 'Wird als „von Hand eingetragen“ gekennzeichnet und bei späteren Abrufen nicht überschrieben. 0 für einen Token, den niemand mehr handelt. Woher der Kurs stammt (z. B. ein DEX-Pool oder ein Handel), gehört als Notiz zum Beleg.'
 			},
@@ -6209,7 +6213,7 @@ export default {
 			syncing: 'Synchronisiere …',
 			remove: 'Entfernen (Buchungen bleiben)',
 			unpriced:
-				'{count} Einträge ohne Kurs ({assets}) – gebucht mit Menge, der Euro-Betrag fehlt noch („Kurs fehlt“ an der Buchung). Trag ihn dort von Hand ein, sonst sucht Belege ihn beim nächsten Abruf erneut.',
+				'{count} Einträge ohne Kurs ({assets}) – gebucht mit Menge, der Euro-Betrag fehlt noch („Kurs fehlt“ an der Buchung). Hol ihn mit „Fehlende Kurse holen“ im Menü ⋯ der Wallet noch einmal, oder trag ihn an der Buchung von Hand ein.',
 			unknownAssets:
 				'{count} weitere Token oder Denoms nicht gebucht (nicht in der Liste der Chain, z. B. IBC-Gutscheine oder unbekannte Verträge).',
 			pruned:
@@ -6301,6 +6305,10 @@ export default {
 				alephLink: 'Zu Integrationen → Aleph'
 			},
 			explorerMenu: 'Im Block-Explorer ({name})',
+			retryRates: 'Fehlende Kurse holen',
+			retryRatesRunning: 'Kurse: {done} von {total} …',
+			retryRatesDone: 'Kurse abgerufen: {priced} gefunden, {missing} weiterhin ohne Kurs.',
+			retryRatesNone: 'Keine Buchung dieser Wallet ist ohne Kurs.',
 			// The chart of the wallets' value per day (#908).
 			chart: {
 				title: 'Wert der Wallets in Euro',
