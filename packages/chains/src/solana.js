@@ -756,6 +756,38 @@ export async function statementSolana(p) {
 }
 
 /**
+ * A wallet's whole reading for Belege's wallet service: every entry from a
+ * day on (its first, for an own wallet), the balances now with their
+ * decimals – an unlisted mint booked by its address – and the mints left out.
+ *
+ * @param {Omit<ReadOptions, 'to'>} p
+ */
+export async function readSolanaWallet(p) {
+	const raw = await fetchRaw(p);
+	const { entries, unlisted, booked } = mapTransactions({
+		...raw,
+		tokens: p.tokens,
+		explorer: p.endpoints?.explorer
+	});
+	const decimalsOf = (/** @type {string} */ asset) =>
+		asset === 'SOL'
+			? SOL_DECIMALS
+			: (Object.values(TOKENS[raw.network] ?? {}).find((t) => t.symbol === asset)?.decimals ??
+				raw.tokenAccounts.find((t) => t.mint === asset)?.decimals ??
+				entries.find((e) => e.contract === asset)?.decimals ??
+				0);
+	return {
+		account: raw.account,
+		entries,
+		balances: balancesOf(raw, entries, booked).map((b) => ({
+			...b,
+			decimals: decimalsOf(b.asset)
+		})),
+		unlisted
+	};
+}
+
+/**
  * Does the node answer? The newest transaction of the Token program must have
  * the form this reader maps.
  *

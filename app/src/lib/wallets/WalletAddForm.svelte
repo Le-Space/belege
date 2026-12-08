@@ -189,7 +189,9 @@
 							? '4… · 8…'
 							: localChain?.kind === 'near'
 								? 'name.near'
-								: `${localChain?.bech32Prefix ?? ''}1…`}
+								: localChain?.kind === 'solana'
+									? 'base58…'
+									: `${localChain?.bech32Prefix ?? ''}1…`}
 				data-testid="wallet-address-input"
 			/>
 		</label>

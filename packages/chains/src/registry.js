@@ -16,6 +16,8 @@
 //   near     NearBlocks' API for the history and an archival RPC for the
 //            balance, by the account id (near.js, near-wallet.js); NEAR and
 //            the NEP-141 tokens listed for it.
+//   solana   a Solana RPC node's JSON-RPC, by the address (solana.js,
+//            solana-wallet.js); SOL and the SPL mints listed for it.
 //
 // Only assets listed here are booked. A Cosmos denom or an ERC-20 contract
 // that is not listed is counted and left out: a token contract can name
@@ -110,7 +112,21 @@ import { BITCOIN } from './bitcoin-chain.js';
  * @property {Explorer} explorer
  */
 
-/** @typedef {CosmosChain | EvmChain | BitcoinChain | FilecoinChain | NearChain | MoneroChain} Chain */
+/**
+ * @typedef {object} SolanaChain
+ * @property {string} id
+ * @property {'solana'} kind
+ * @property {string} name
+ * @property {string} shortName
+ * @property {string} caip2
+ * @property {ChainAsset} native
+ * @property {Record<string, ChainAsset>} tokens SPL mint (base58) → asset
+ * @property {{ rpc: string }} endpoints a JSON-RPC node
+ * @property {{ rpc: string[] }} alternatives
+ * @property {Explorer} explorer
+ */
+
+/** @typedef {CosmosChain | EvmChain | BitcoinChain | FilecoinChain | NearChain | SolanaChain | MoneroChain} Chain */
 
 const USDC = { symbol: 'USDC', decimals: 6 };
 const ETH = { symbol: 'ETH', decimals: 18 };
@@ -234,6 +250,30 @@ export const CHAINS = Object.freeze({
 			address: 'https://nearblocks.io/address/{address}'
 		}
 	},
+	// Read through Solana's JSON-RPC, by the address (solana-wallet.js); with
+	// a Helius key in the bridge's keychain (`pnpm setup:helius`) through
+	// Helius. EURC and USDC are Circle's mints (solana.js TOKENS); wSOL is
+	// booked as the SOL it is; any other mint the wallet sent is booked by
+	// its address without a value.
+	solana: {
+		id: 'solana',
+		kind: 'solana',
+		name: 'Solana',
+		shortName: 'Solana',
+		caip2: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+		native: { symbol: 'SOL', decimals: 9 },
+		tokens: {
+			HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr: { symbol: 'EURC', decimals: 6 },
+			EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v: USDC
+		},
+		endpoints: { rpc: 'https://api.mainnet-beta.solana.com' },
+		alternatives: { rpc: [] },
+		explorer: {
+			name: 'Solscan',
+			tx: 'https://solscan.io/tx/{tx}',
+			address: 'https://solscan.io/account/{address}'
+		}
+	},
 	// Not read here: Monero hides amounts and parties on its chain. The app
 	// imports the wallet's own export (app/src/lib/wallets/monero-import.js);
 	// listed so both tables name the same chains, and for its explorer.
@@ -277,7 +317,7 @@ export function publicChains() {
 					assets: Object.values(c.denoms).map((a) => a.symbol),
 					nativeSymbol: c.denoms[c.nativeDenom].symbol
 				}
-			: c.kind === 'evm' || c.kind === 'filecoin' || c.kind === 'near'
+			: c.kind === 'evm' || c.kind === 'filecoin' || c.kind === 'near' || c.kind === 'solana'
 				? {
 						assets: [c.native.symbol, ...Object.values(c.tokens).map((a) => a.symbol)],
 						nativeSymbol: c.native.symbol

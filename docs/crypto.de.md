@@ -674,6 +674,28 @@ Beide sehen den Kontonamen und die IP-Adresse dieses Macs. Für beide kannst du 
 
 **Grenzen:** NearBlocks begrenzt Abfragen ohne Schlüssel. Der Leser wartet dann und fragt erneut (bis etwa eine halbe Minute je Abfrage). Ein NearBlocks-Schlüssel im Schlüsselbund der Bridge ist noch nicht gebaut.
 
+### Solana
+
+**Anlegen:** Eine eigene Solana-Wallet legst du mit ihrer Adresse an (base58, 32 Bytes). Belege hält sie, wie sie ist: base58 unterscheidet Groß- und Kleinschreibung.
+
+**Abrufen:** Die Bridge liest über die JSON-RPC eines Solana-Knotens (`packages/chains/src/solana-wallet.js`, auf dem Leser `solana.js`, den auch Eigenbeleg nutzt):
+
+- `getBalance` für das SOL jetzt, `getTokenAccountsByOwner` für die Token-Konten der Wallet (Token- und Token-2022-Programm) mit Mint und Bestand.
+- `getSignaturesForAddress` für die Transaktionen der Adresse, 1 000 je Seite, mit `before` geblättert, die ganze Geschichte. Danach dasselbe für jedes Token-Konto einer gebuchten Mint: Eine Überweisung auf ein bestehendes Token-Konto nennt nur dieses Konto, nicht die Wallet. Mehr als 20 000 Transaktionen lehnt die Bridge ab (`WALLET_TOO_LARGE`).
+- `getTransaction` (`jsonParsed`) für jede Transaktion. Transaktionen der Version 1 gibt es auf Mainnet schon; die Bridge fragt mit der Version nach, die der Knoten nennt.
+
+Voreingestellt ist der öffentliche Knoten (`api.mainnet-beta.solana.com`). Er erlaubt nur wenige Abfragen je Sekunde und IP; die Bridge macht zwischen zwei Abfragen eine Pause von 250 ms und fragt nach einem HTTP 429 mit wachsender Pause erneut. Mit einem Helius-API-Schlüssel (`pnpm setup:helius`, im macOS-Schlüsselbund der Bridge, Konto `helius`) liest sie stattdessen über Helius (`mainnet.helius-rpc.com`), schneller. Der Schlüssel steht nur in der Adresse dieser Abfragen. Eine eigene RPC-Adresse an der Wallet (`rpc`) geht beiden vor. Der Knoten sieht die Adresse, die Adressen ihrer Token-Konten und die IP-Adresse dieses Macs.
+
+**Buchungen:** Je Transaktion wird das bewegte SOL als Ausgang oder Eingang mit dem anderen Konto gebucht, ohne die Gebühr. Die Gebühr einer Transaktion, die die Wallet bezahlt hat (sie ist das erste Konto der Transaktion), ist eine eigene Buchung (`<Signatur>:fee`), auch bei einer gescheiterten Transaktion. Die Rent, die die Wallet in ein Token-Konto legt, das sie eröffnet (etwa das Token-Konto eines Händlers für EURC), ist eine eigene Buchung an dieses Konto; Rent, die aus einem geschlossenen Token-Konto zurückkommt, ebenso. Tokens: der Bestand nach minus vor der Transaktion, summiert über die Token-Konten der Wallet, je Mint.
+
+**Hash:** Der Hash ist die Signatur der Transaktion (base58, 87–88 Zeichen); der Link führt zu Solscan.
+
+**Gebucht werden** SOL, **EURC** und **USDC** nach Circles Mints (`HzwqbKZw…uBEDKtr`, `EPjFWdd5…yTDt1v`). Gewickeltes SOL (wSOL) wird als SOL gebucht, sein Bestand zählt zu dem der Wallet; das Wickeln selbst steht als SOL-Ausgang und SOL-Eingang derselben Transaktion da, die sich aufheben. Ein anderes Token bucht die Bridge erst, wenn die Wallet es selbst gesendet hat – unter den ersten acht Zeichen seiner Mint-Adresse, mit der vollen Mint, ohne Wert: Sein Name ist seine eigene Behauptung. Was nur ankam und nie gesendet wurde (Airdrops, Spam), wird ausgelassen; dessen Token-Konten liest die Bridge gar nicht.
+
+**Kurse:** SOL und EURC von CoinGecko (`solana`, `euro-coin`), sonst von Kraken (`SOLEUR`, `EURCEUR`). EURC wird zu seinem Marktkurs bewertet, nicht als 1 EUR angenommen.
+
+**Grenzen:** Ein Token-Konto, das vor dem Abruf geschlossen wurde, findet die Bridge über die Wallet nicht mehr; was darüber lief, fehlt. Der Bestand kommt vom Knoten, nicht aus den Buchungen, so zeigt sich eine solche Lücke als Differenz. Was in einem Tausch über ein Programm geschieht, liest die Bridge nur an den Beständen, die er änderte; einen Tausch als solchen erkennt sie noch nicht.
+
 ### Monero
 
 Monero verbirgt Beträge, Absender und Empfänger auf seiner Chain. Über eine Adresse lässt sich nichts lesen. Belege importiert stattdessen den Verlauf, den deine Wallet exportiert. Es liest ihn nur im Browser. Weder ein View-Key noch die Datei verlassen den Rechner.

@@ -109,6 +109,25 @@ export const ASSETS = Object.freeze({
 		kind: 'crypto',
 		chain: 'near:mainnet',
 		caip19: 'near:mainnet/slip44:397'
+	},
+	SOL: {
+		symbol: 'SOL',
+		name: 'Solana',
+		decimals: 9,
+		kind: 'crypto',
+		chain: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+		caip19: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/slip44:501'
+	},
+	// Circle's euro coin: priced by the market (about 1 EUR), never taken as 1. Its home here is
+	// Solana (Circle's mint); it also exists on Ethereum and Base.
+	EURC: {
+		symbol: 'EURC',
+		name: 'Euro Coin',
+		decimals: 6,
+		kind: 'crypto',
+		chain: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+		caip19:
+			'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr'
 	}
 });
 

@@ -87,6 +87,7 @@ export { createPortalManager, buildRecipes, isPdf } from './portals/index.js';
  * @param {import('./keychain.js').Keychain} [options.enablebankingKeychain] the key to the sealed Enable Banking file
  * @param {import('./keychain.js').Keychain} [options.alchemyKeychain] an optional Alchemy API key (own EVM wallets)
  * @param {(network: string) => string} [options.alchemyBaseUrl] tests: a fake Alchemy on 127.0.0.1
+ * @param {import('./keychain.js').Keychain} [options.heliusKeychain] an optional Helius API key (own Solana wallets)
  * @param {import('./keychain.js').Keychain} [options.blockscoutKeychain] an optional Blockscout API key (Filecoin Pay's events)
  * @param {{ index: string, filfox: string, blockscout: string, keyedApi: string, keyedRpc: string }} [options.filecoinPayFake]
  *   tests: a fake of what the Filecoin Pay reader asks, on 127.0.0.1 – the key is then sent there only
@@ -140,6 +141,7 @@ export async function startBridge({
 	enablebankingKeychain = systemKeychain({ account: 'enablebanking' }),
 	alchemyKeychain = systemKeychain({ account: 'alchemy' }),
 	alchemyBaseUrl,
+	heliusKeychain = systemKeychain({ account: 'helius' }),
 	blockscoutKeychain = systemKeychain({ account: 'blockscout' }),
 	filecoinPayFake,
 	alephApi,
@@ -557,6 +559,7 @@ export async function startBridge({
 			coingecko: coingeckoKeychain,
 			bitcoin: bitcoinKeychain,
 			alchemy: alchemyKeychain,
+			helius: heliusKeychain,
 			blockscout: blockscoutKeychain
 		};
 		/** @type {Record<string, string>} */
@@ -713,7 +716,8 @@ export async function startBridge({
 			bitcoinPauseMs,
 			// Read on every sync, so a key set up while the bridge runs counts at once.
 			alchemyKey: () => alchemyKeychain.read().catch(() => null),
-			alchemyBaseUrl
+			alchemyBaseUrl,
+			heliusKey: () => heliusKeychain.read().catch(() => null)
 		}),
 		log
 	});

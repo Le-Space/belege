@@ -88,6 +88,12 @@ addressed to the accounting alias, and sends only redacted text to the LLM.
    a stored one, `-` deletes it), checks it with one call to Blockscout's keyed host and stores it
    in the keychain. Without it Blockscout answers about ten requests and then none for minutes.
    Read on every statement: no restart needed. Nothing is taken from `.env`.
+   **Helius** (optional, for own Solana wallets): `pnpm setup:helius` asks for a Helius API key
+   (dashboard.helius.dev, the free plan is enough) in a hidden prompt (Enter keeps a stored one,
+   `-` deletes it), checks it with `getSlot` and stores it in the keychain. Without it Solana
+   wallets are read from the public node, a few calls a second. Used only for a wallet that names
+   no RPC endpoint of its own; read on every sync: no restart needed. Nothing is taken from `.env`.
+   `GET /chains` also says `helius: true` when one is set up – never the key.
 9. **Relay for own devices in the own network** (optional, [#148](https://github.com/Le-Space/belege/issues/148)):
    `pnpm setup:relay` lists this Mac's addresses in a private network, asks which one and a UDP
    port (default 4990), and saves them in `bridge.json`; `pnpm setup:relay -- --off` switches it
@@ -232,6 +238,7 @@ On Windows, read "Credential Manager, `belege-bridge:<account>`" for "macOS keyc
 | LLM API key                                                                                                                                                                         | macOS keychain, service `belege-bridge`, account `llm`                                                                                                                                                                                                 |
 | Paperless-ngx API token (optional; `pnpm setup:paperless`)                                                                                                                          | macOS keychain, service `belege-bridge`, account `paperless`; only ever in the Authorization header to the configured Paperless, which gets no redirect followed                                                                                       |
 | Alchemy API key (optional; `pnpm setup:alchemy`)                                                                                                                                    | macOS keychain, service `belege-bridge`, account `alchemy`; only ever in the URL of the bridge's requests to Alchemy                                                                                                                                   |
+| Helius API key (optional; `pnpm setup:helius`)                                                                                                                                      | macOS keychain, service `belege-bridge`, account `helius`; only ever in the URL of the bridge's requests to Helius                                                                                                                                     |
 | Blockscout API key (optional; `pnpm setup:blockscout`) | macOS keychain, service `belege-bridge`, account `blockscout`; only ever in the `authorization` header of the bridge's requests to `api.blockscout.com`, in no URL |
 | Aleph backup key (optional; `pnpm setup:aleph`, made on this machine)                                                                                                               | macOS keychain, service `belege-bridge`, account `aleph-backup`; only its signature leaves, on the STORE messages for the backups; the setup prints the address, never the key                                                                         |
 | A portal password (optional; `pnpm setup:portal` or "Zugangsdaten speichern")                                                                                                       | macOS keychain, service `belege-bridge`, account `portal:<portal>`                                                                                                                                                                                     |

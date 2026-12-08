@@ -236,11 +236,11 @@ describe('importCryptoLedger', () => {
 		doc.accounts.push(
 			{ id: 'binance', type: 'exchange', name: 'Binance', exchange: 'binance' },
 			{
-				id: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:ExampleSolanaAddress1111111111111111111',
+				id: 'cosmos:osmosis-1:osmo1exampleaddress000000000000000000000000',
 				type: 'wallet',
-				name: 'Solana',
-				chain: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-				address: 'ExampleSolanaAddress1111111111111111111'
+				name: 'Osmosis',
+				chain: 'cosmos:osmosis-1',
+				address: 'osmo1exampleaddress000000000000000000000000'
 			}
 		);
 		doc.movements.push({ ...doc.movements[3], id: 'B-1', account: 'binance' });
@@ -248,8 +248,8 @@ describe('importCryptoLedger', () => {
 		expect(r.left).toEqual([
 			{ account: 'binance', reason: 'exchange binance', movements: 1 },
 			{
-				account: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:ExampleSolanaAddress1111111111111111111',
-				reason: 'chain solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+				account: 'cosmos:osmosis-1:osmo1exampleaddress000000000000000000000000',
+				reason: 'chain cosmos:osmosis-1',
 				movements: 0
 			}
 		]);
