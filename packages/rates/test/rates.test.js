@@ -699,7 +699,9 @@ describe('Kraken: one daily series per pair', () => {
 			(e) =>
 				e instanceof RateError &&
 				e.status === 503 &&
-				e.message.includes('kraken: source unreachable – no JSON')
+				e.message.includes(
+					'kraken: source unreachable – no JSON: text/plain;charset=UTF-8, 35 bytes'
+				)
 		);
 		assert.ok(calls > 1, `${calls} calls`);
 

@@ -530,7 +530,22 @@ export function createRateService({
 			} catch {
 				throw new Unreachable('api.kraken.com', 'no answer');
 			}
-			const body = res.ok ? await res.json().catch(() => null) : null;
+			/** Why a 200 could not be read: what came instead, for the log. */
+			let unread = '';
+			let body = null;
+			if (res.ok) {
+				const type = res.headers.get('content-type') ?? 'no type';
+				try {
+					const text = await res.text();
+					try {
+						body = JSON.parse(text);
+					} catch {
+						unread = `no JSON: ${type}, ${text.length} bytes`;
+					}
+				} catch (e) {
+					unread = `no JSON: ${type}, body not read (${/** @type {any} */ (e)?.name ?? 'error'})`;
+				}
+			}
 			const errors = Array.isArray(body?.error) ? body.error.map(String) : [];
 			// A 200 whose body is no JSON (cut off by a timeout, a page in front of
 			// the API) is a failed answer, asked again like a refusal.
@@ -544,7 +559,7 @@ export function createRateService({
 			if (throttled)
 				throw new Unreachable(
 					'api.kraken.com',
-					broken ? 'no JSON' : (errors[0] ?? `HTTP ${res.status}`)
+					broken ? unread || 'no JSON' : (errors[0] ?? `HTTP ${res.status}`)
 				);
 			if (res.status >= 500) throw new Unreachable('api.kraken.com', `HTTP ${res.status}`);
 			if (!body || errors.length) {
