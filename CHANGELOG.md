@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.71.0] – 2026-12-08
+
 ### Added
 
 - **A Kontoauszug for a Monero wallet, from its own export** (`@le-space/eigenbeleg` 0.15.0, for Le-Space/eigenbeleg-agent#148). Monero hides amounts and parties on its chain, so the statement cannot say it was made from public chain data: its note says it was made from the wallet's export, and that a block explorer confirms only that and when a transaction took place. Two more balance methods: `wallet` (the wallet's own running balance in the CLI's export, the bookings checked against it, a difference said to be missing from the export) and `sum` (the GUI's export summed, said as such). Nothing changes for the other chains.
