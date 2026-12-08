@@ -7,7 +7,8 @@ import {
 	formatMoney,
 	groupByDay,
 	matchesSearch,
-	monthSummaries
+	monthSummaries,
+	sortedAccounts
 } from './format.js';
 
 const nb = (/** @type {string} */ s) => s.replace(/\u00a0/g, ' ');
@@ -148,5 +149,21 @@ describe('a date', () => {
 		expect(formatDate('', 'de-DE')).toBe('');
 		expect(formatDate(/** @type {any} */ (null), 'de-DE')).toBe('');
 		expect(formatDate('2026-13-45', 'de-DE')).toBe('');
+	});
+});
+
+describe('sortedAccounts', () => {
+	it('orders by label, case aside and numbers as numbers, the assets of one wallet together, without changing the list', () => {
+		const accounts = [
+			{ id: '1', name: 'Wallet EURC', ibanLast4: null },
+			{ id: '2', name: 'Kraken USDC' },
+			{ id: '3', name: 'Konto A', ibanLast4: '0010' },
+			{ id: '4', name: 'Wolkenfabrik · ETH (Ethereum)' },
+			{ id: '5', name: 'konto a', ibanLast4: '0009' },
+			{ id: '6', name: 'Wolkenfabrik · ALEPH (Ethereum)' },
+			{ id: '7', name: 'Kraken EUR' }
+		];
+		expect(sortedAccounts(accounts).map((a) => a.id)).toEqual(['5', '3', '7', '2', '1', '6', '4']);
+		expect(accounts[0].id).toBe('1');
 	});
 });

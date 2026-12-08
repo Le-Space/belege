@@ -11,7 +11,7 @@
 	import { parseCamt053 } from '$lib/bank/camt.js';
 	import { importCamtStatements } from '$lib/bank/import.js';
 	import { fileImportContents, isFileAccount, removeFileImport } from '$lib/bank/remove-import.js';
-	import { accountLabel, formatDate, formatMoney } from '$lib/bank/format.js';
+	import { accountLabel, formatDate, formatMoney, sortedAccounts } from '$lib/bank/format.js';
 	import { isWalletSource } from '$lib/wallets/chains.js';
 	import { t } from '$lib/i18n/index.js';
 	import { bridge, bridgeClient, bridgePaired } from './bridge-state.svelte.js';
@@ -307,7 +307,7 @@
 	>
 		<h2 id="acc-h" class="text-lg font-semibold">{t('integrationen.books.title')}</h2>
 		<ul class="mt-2 text-sm text-text" data-testid="book-accounts">
-			{#each app.accounts as account (account.id)}
+			{#each sortedAccounts(app.accounts) as account (account.id)}
 				<li class="py-1" data-testid="book-account">
 					{accountLabel(account)} · {account.source === 'card'
 						? t('integrationen.books.card')

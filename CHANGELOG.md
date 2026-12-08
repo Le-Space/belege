@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Accounts in alphabetical order**: the account filter in Zahlungen and the list of accounts under Integrationen are sorted by name (case aside, numbers as numbers), so the assets of one wallet stand together; they were in the order they were stored, the newest first.
+
 ## [0.72.0] – 2026-12-08
 
 ### Added

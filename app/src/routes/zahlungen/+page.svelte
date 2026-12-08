@@ -14,6 +14,7 @@
 	import { t } from '$lib/i18n/index.js';
 	import {
 		accountLabel,
+		sortedAccounts,
 		displayPurpose,
 		formatBookingTime,
 		formatTxAmount,
@@ -418,7 +419,7 @@
 			data-testid="account-filter"
 		>
 			<option value="">{t('zahlungen.allAccounts')}</option>
-			{#each app.accounts as account (account.id)}
+			{#each sortedAccounts(app.accounts) as account (account.id)}
 				<option value={account.id}>{accountLabel(account)}</option>
 			{/each}
 		</select>
