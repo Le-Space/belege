@@ -37,5 +37,5 @@
     "test:bridge": "pnpm --filter @belege/bridge test",
     "test:skills": "node --test --test-reporter=spec skills/test/skills.test.js"
   },
-  "version": "0.73.5"
+  "version": "0.73.6"
 }
