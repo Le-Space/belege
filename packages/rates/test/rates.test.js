@@ -669,9 +669,10 @@ describe('Kraken: one daily series per pair', () => {
 		assert.ok(waited[1] > waited[0]);
 	});
 
-	test('Kraken throttles for good: no rate, said as Kraken not reached (503), and the next ask tries again', async () => {
+	test('Kraken throttles for good: no rate, said as Kraken not reached (503); not asked again for a minute, then again', async () => {
 		const { fetch, krakenCalls } = throttlingKraken({ allowed: 0 });
-		const rates = createRateService({ fetch, now: NOW, delay: async () => {} });
+		let clock = Date.parse('2026-09-26T10:00:00Z');
+		const rates = createRateService({ fetch, now: () => new Date(clock), delay: async () => {} });
 		await assert.rejects(
 			rates.rate('BTC', '2025-08-25'),
 			(e) =>
@@ -681,8 +682,57 @@ describe('Kraken: one daily series per pair', () => {
 		);
 		const tries = krakenCalls();
 		assert.ok(tries > 1 && tries < 10, `${tries} calls`);
-		await assert.rejects(rates.rate('BTC', '2025-08-26'));
+		// The next bookings of the burst: the same answer at once, Kraken is not asked.
+		clock += 30_000;
+		for (const d of ['2025-08-26', '2025-08-27', '2025-08-28']) {
+			await assert.rejects(
+				rates.rate('BTC', d),
+				(e) =>
+					e instanceof RateError &&
+					e.status === 503 &&
+					/too many requests.*not asked again for a minute/i.test(e.message)
+			);
+		}
+		assert.equal(krakenCalls(), tries);
+		// A minute later Kraken is asked again.
+		clock += 31_000;
+		await assert.rejects(rates.rate('BTC', '2025-08-29'));
 		assert.equal(krakenCalls(), 2 * tries);
+	});
+
+	test('candles not read do not stop a day older than them: it asks the trade history', async () => {
+		const { fetch, krakenCalls, trades } = throttlingKraken({ allowed: 0 });
+		const rates = createRateService({ fetch, now: NOW, delay: async () => {} });
+		await assert.rejects(rates.rate('BTC', '2025-08-25'));
+		const old = await rates.rate('BTC', '2023-01-02');
+		assert.equal(old.source, 'kraken');
+		assert.equal(old.ref, 'kraken-trade:4711');
+		assert.equal(trades.length, 1);
+		assert.ok(krakenCalls() > 1);
+	});
+
+	test('a body that is not read in time says when the headers came', async () => {
+		/** @type {typeof fetch} */
+		const slow = async (input) => {
+			const url = String(input);
+			if (url.startsWith('https://api.coingecko.com/')) return new Response('{}', { status: 401 });
+			const res = new Response('{}', {
+				status: 200,
+				headers: { 'content-type': 'application/json' }
+			});
+			res.text = async () => {
+				throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+			};
+			return res;
+		};
+		await assert.rejects(
+			createRateService({ fetch: slow, now: NOW, delay: async () => {} }).rate('XMR', '2025-07-01'),
+			(e) =>
+				e instanceof RateError &&
+				/no JSON: application\/json, body not read \(TimeoutError; headers after \d+\.\d s, given up after \d+\.\d s\)/.test(
+					e.message
+				)
+		);
 	});
 
 	test('an answer that is no JSON is asked again; for good it is Kraken not reached (503)', async () => {
@@ -721,6 +771,22 @@ describe('Kraken: one daily series per pair', () => {
 			'2025-08-25'
 		);
 		assert.equal(r.rate, openOf('2025-08-25'));
+	});
+
+	test('a day older than the 720 candles asks the trade history only, not the candles', async () => {
+		const { fetch, krakenCalls, trades } = throttlingKraken({ allowed: 1 });
+		const rates = createRateService({ fetch, now: NOW, delay: async () => {} });
+		// 2024-10-05 is 721 days before NOW: before the series' first candle.
+		const old = await rates.rate('XMR', '2024-10-05');
+		assert.equal(old.source, 'kraken');
+		assert.equal(old.rate, '12345.6');
+		assert.equal(krakenCalls(), 0, 'no candles loaded');
+		assert.deepEqual(trades, [
+			`https://api.kraken.com/0/public/Trades?pair=XMREUR&since=${day('2024-10-05')}&count=1`
+		]);
+		// The first candle's day itself comes from the series.
+		assert.equal((await rates.rate('XMR', '2024-10-07')).rate, openOf('2024-10-07'));
+		assert.equal(krakenCalls(), 1);
 	});
 
 	test('a day before the candles: the first trade of that day, from the trade history', async () => {

@@ -13,6 +13,7 @@ All notable changes to Le Space Belege. The format follows
 ### Fixed
 
 - **A Kraken answer that is no JSON is asked again** (`@le-space/rates` 0.12.3). A cut-off or non-JSON answer used to end the lookup as "no candles … (no JSON)", so a day Kraken has showed "Kurs fehlt". It is now asked again like a refusal, and if it stays broken, Kraken counts as not reached, not as having no rate.
+- **A crypto day older than Kraken's 720 daily candles asks Kraken's trade history only** (`@le-space/rates` 0.12.4). It used to load the whole candle series first and fall back to the day's first trade only after that, so a series that could not be read left such a day without a rate although the small trade answer was there. Candles of a pair that could not be read are not asked again for a minute: a burst of "Fehlende Kurse holen" no longer waits through Kraken's retries once per booking. That failure is kept in memory only, never in the rate cache. A body that is not read in time now says when the headers came and when it was given up.
 
 ## [0.73.6] – 2026-12-08
 
