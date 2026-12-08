@@ -92,6 +92,7 @@ export const INTEGRATION_GROUPS = [
 			{ id: 'nyx', name: 'Nym (Nyx)', initials: 'Ny' },
 			{ id: 'akash', name: 'Akash', initials: 'Ak' },
 			{ id: 'near', name: 'NEAR', initials: 'Ne' },
+			{ id: 'solana', name: 'Solana', initials: 'So' },
 			{ id: 'monero', name: 'Monero', initials: 'XM' }
 		]
 	},
@@ -103,6 +104,7 @@ export const INTEGRATION_GROUPS = [
 			{ id: 'filecoin-pay-index', name: 'Goldsky (Filecoin Pay)', initials: 'Gs' },
 			{ id: 'mempool', name: 'mempool.space / Blockstream (Bitcoin)', initials: 'Mp' },
 			{ id: 'nearblocks', name: 'NearBlocks / FastNEAR (NEAR)', initials: 'Nb' },
+			{ id: 'solana-rpc', name: 'Solana RPC / Helius (Solana)', initials: 'Sr' },
 			{
 				id: 'cosmos-nodes',
 				name: 'Nym, Nodes Guru, PublicNode, Polkachu',

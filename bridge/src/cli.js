@@ -88,6 +88,7 @@ let enablebankingKeychain;
 let coingeckoKeychain;
 let bitcoinKeychain;
 let alchemyKeychain;
+let heliusKeychain;
 /** @type {((network: string) => string) | undefined} */
 let alchemyBaseUrl;
 /** @type {Record<string, string> | null} */
@@ -135,6 +136,8 @@ if (testMode) {
 	);
 	bitcoinKeychain = memoryKeychain(process.env.BELEGE_BRIDGE_TEST_BITCOIN_KEY ?? null, 'bitcoin');
 	alchemyKeychain = memoryKeychain(process.env.BELEGE_BRIDGE_TEST_ALCHEMY_KEY ?? null, 'alchemy');
+	// No Helius key in tests: Solana is read from the wallet's own (fake) endpoint.
+	heliusKeychain = memoryKeychain(null, 'helius');
 	const fakeAlchemy = process.env.BELEGE_BRIDGE_TEST_ALCHEMY_URL;
 	if (fakeAlchemy) {
 		if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(fakeAlchemy)) {
@@ -255,6 +258,7 @@ try {
 		bitcoinKeychain,
 		alchemyKeychain,
 		alchemyBaseUrl,
+		heliusKeychain,
 		blockscoutKeychain,
 		filecoinPayFake,
 		alephApi,

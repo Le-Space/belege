@@ -42,6 +42,7 @@ export const BRIDGE_SPECS = [
 	'paperless',
 	'portal',
 	'receipts',
+	'solana-wallet',
 	'transfer-first',
 	'travel-mail',
 	'travel-review',

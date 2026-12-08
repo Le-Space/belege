@@ -1294,7 +1294,12 @@ export function createCommands({
 			run: async () => {
 				if (!wallets) return notSetUpAnswer.wallets;
 				// Whether an Alchemy key is set up (EVM wallets are then read there); never the key.
-				return json(200, { chains: wallets.chains(), alchemy: await wallets.alchemy() });
+				return json(200, {
+					chains: wallets.chains(),
+					alchemy: await wallets.alchemy(),
+					// Whether a Helius key is set up (Solana is then read there); never the key.
+					helius: Boolean(await wallets.helius?.())
+				});
 			}
 		},
 		{

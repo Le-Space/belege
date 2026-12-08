@@ -11,14 +11,15 @@ import { isEthStyle, toFilecoinAddress } from './filecoin-address.js';
 /**
  * @typedef {object} WalletChain
  * @property {string} id
- * @property {'cosmos' | 'evm' | 'bitcoin' | 'filecoin' | 'near' | 'monero'} kind
+ * @property {'cosmos' | 'evm' | 'bitcoin' | 'filecoin' | 'near' | 'solana' | 'monero'} kind
  * @property {string} name
  * @property {string} shortName
  * @property {string} nativeSymbol
  * @property {string} caip2 the chain as CAIP-2, as the bridge's registry names it
  * @property {number | null} nativeSlip44 the native asset's SLIP-44 coin type, for its CAIP-19 id
  *   (`<caip2>/slip44:<n>`); null where no such id is established (Cosmos denoms, Monero)
- * @property {Readonly<Record<string, string>>} [tokens] evm, filecoin (FEVM) and near (NEP-141): symbol → lower-case contract
+ * @property {Readonly<Record<string, string>>} [tokens] evm, filecoin (FEVM), near (NEP-141) and solana (SPL): symbol → contract,
+ *   lower case except a Solana mint (base58 is case-sensitive)
  *   of the tokens the bridge books there (registry.js `tokens`)
  * @property {string} [evmCaip2] filecoin only: the FEVM's CAIP-2, for its tokens' CAIP-19
  * @property {string} [bech32Prefix] cosmos only
@@ -141,6 +142,23 @@ export const WALLET_CHAINS = Object.freeze({
 		// Circle's USDC on NEAR, by its contract.
 		tokens: { USDC: '17208628f84f5d6ad33f0da3bbbeb27ffcb398eac501a31bd6ad2011e36133a1' }
 	},
+	// Read by the address through Solana's JSON-RPC (the public node, or Helius
+	// with a key in the bridge's keychain); a transaction's signature is base58,
+	// 87–88 characters (packages/chains/src/solana-wallet.js).
+	solana: {
+		id: 'solana',
+		kind: 'solana',
+		name: 'Solana',
+		shortName: 'Solana',
+		nativeSymbol: 'SOL',
+		caip2: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+		nativeSlip44: 501,
+		// Circle's mints.
+		tokens: {
+			EURC: 'HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr',
+			USDC: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+		}
+	},
 	// Not read by address: Monero hides amounts and parties on its chain. The
 	// wallet's own export is imported in the browser (monero-import.js); the
 	// address names the account.
@@ -200,6 +218,8 @@ export function looksLikeAddress(chain, address) {
 	}
 	// A named account (`name.near`) or an implicit one (64 hex), lower case.
 	if (chain.kind === 'near') return isNearAccountId(a.toLowerCase());
+	// base58 of 32 bytes; the bridge decodes it before it asks a node.
+	if (chain.kind === 'solana') return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a);
 	// A primary address (4…) or a subaddress (8…), base58, 95 characters.
 	if (chain.kind === 'monero') return /^[48][1-9A-HJ-NP-Za-km-z]{94}$/.test(a);
 	const prefix = chain.bech32Prefix ?? '';
@@ -251,7 +271,8 @@ export function walletAccountName(chain, asset, address) {
 /**
  * The explorer's page of an address, from the booking's link to its
  * transaction: the same explorer, `/address/<address>` where the link has
- * `/tx/<hash>`, `/message/<hash>` (Filfox) or `/txns/<hash>` (NearBlocks).
+ * `/tx/<hash>`, `/message/<hash>` (Filfox) or `/txns/<hash>` (NearBlocks); on
+ * Solscan `/account/<address>`.
  * Null when the link has none of them.
  *
  * @param {unknown} explorerUrl
@@ -266,7 +287,9 @@ export function addressExplorerUrl(explorerUrl, hash, address) {
 	if (!url || !h || !a || !/^[A-Za-z0-9]+([._-][A-Za-z0-9]+)*$/.test(a)) return null;
 	for (const kind of ['tx', 'message', 'txns']) {
 		const at = url.indexOf(`/${kind}/${h}`);
-		if (at > 0) return `${url.slice(0, at)}/address/${a}`;
+		// Solscan names an address's page `/account/`.
+		const page = /^https:\/\/solscan\.io\//.test(url) ? 'account' : 'address';
+		if (at > 0) return `${url.slice(0, at)}/${page}/${a}`;
 	}
 	return null;
 }

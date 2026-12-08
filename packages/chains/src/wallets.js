@@ -19,6 +19,7 @@ import { createEvmClient } from './evm.js';
 import { createBitcoinClient } from './bitcoin.js';
 import { createFilecoinClient } from './filecoin.js';
 import { createNearClient } from './near-wallet.js';
+import { createSolanaClient } from './solana-wallet.js';
 import { checkEndpoint, WalletError } from './http.js';
 
 /**
@@ -31,6 +32,8 @@ import { checkEndpoint, WalletError } from './http.js';
  * @param {number} [options.bitcoinPauseMs] between Esplora requests (tests: 0)
  * @param {() => Promise<string | null>} [options.alchemyKey] the Alchemy API key, or null
  * @param {(network: string) => string} [options.alchemyBaseUrl] tests: a fake Alchemy
+ * @param {() => Promise<string | null>} [options.heliusKey] a Helius API key for Solana, or null
+ * @param {number} [options.solanaIntervalMs] the pause between Solana RPC calls (tests: 0)
  */
 export function createWalletService({
 	fetch: f = fetch,
@@ -40,7 +43,9 @@ export function createWalletService({
 	getZpub = async () => null,
 	bitcoinPauseMs,
 	alchemyKey = async () => null,
-	alchemyBaseUrl
+	alchemyBaseUrl,
+	heliusKey = async () => null,
+	solanaIntervalMs
 } = {}) {
 	const cosmos = createCosmosClient({ fetch: f, timeoutMs, sleep });
 	const indexer = createAkashConsoleClient({ fetch: f, sleep });
@@ -52,6 +57,13 @@ export function createWalletService({
 	});
 	const filecoin = createFilecoinClient({ fetch: f, timeoutMs, sleep });
 	const near = createNearClient({ fetch: f, timeoutMs });
+	const solana = createSolanaClient({
+		fetch: f,
+		timeoutMs,
+		sleep,
+		heliusKey,
+		intervalMs: solanaIntervalMs
+	});
 	const deployments = createAkashDeploymentsClient({ fetch: f, timeoutMs, sleep });
 	const bitcoin = createBitcoinClient({
 		fetch: f,
@@ -100,6 +112,8 @@ export function createWalletService({
 		bitcoinKey: () => bitcoin.fingerprint(),
 		/** Whether an Alchemy key is set up; never the key. */
 		alchemy: async () => Boolean(await alchemyKey().catch(() => null)),
+		/** Whether a Helius key is set up (Solana is then read there); never the key. */
+		helius: async () => Boolean(await heliusKey().catch(() => null)),
 		/** @param {string} id */
 		has: (id) => Boolean(chainOf(id)),
 
@@ -121,36 +135,43 @@ export function createWalletService({
 			const address = typeof request?.address === 'string' ? request.address.trim() : '';
 			const { endpoints, ownEndpoint } = endpointsOf(chain, request);
 			let result =
-				chain.kind === 'near'
-					? await near.history({
+				chain.kind === 'solana'
+					? await solana.history({
 							chain,
 							address,
-							endpoints: /** @type {{ api: string, rpc: string }} */ (endpoints)
+							endpoints: /** @type {{ rpc: string }} */ (endpoints),
+							ownEndpoint
 						})
-					: chain.kind === 'filecoin'
-						? await filecoin.history({
+					: chain.kind === 'near'
+						? await near.history({
 								chain,
 								address,
-								endpoints: /** @type {{ api: string }} */ (endpoints)
+								endpoints: /** @type {{ api: string, rpc: string }} */ (endpoints)
 							})
-						: chain.kind === 'bitcoin'
-							? await bitcoin.history({
+						: chain.kind === 'filecoin'
+							? await filecoin.history({
 									chain,
 									address,
 									endpoints: /** @type {{ api: string }} */ (endpoints)
 								})
-							: chain.kind === 'cosmos'
-								? await cosmos.history({
+							: chain.kind === 'bitcoin'
+								? await bitcoin.history({
 										chain,
 										address,
-										endpoints: /** @type {{ rpc: string, rest: string }} */ (endpoints)
+										endpoints: /** @type {{ api: string }} */ (endpoints)
 									})
-								: await evm.history({
-										chain,
-										address,
-										endpoints: /** @type {{ api: string }} */ (endpoints),
-										ownEndpoint
-									});
+								: chain.kind === 'cosmos'
+									? await cosmos.history({
+											chain,
+											address,
+											endpoints: /** @type {{ rpc: string, rest: string }} */ (endpoints)
+										})
+									: await evm.history({
+											chain,
+											address,
+											endpoints: /** @type {{ api: string }} */ (endpoints),
+											ownEndpoint
+										});
 			// A pruned node: what it no longer knows, from the chain's indexer. If
 			// that fails, the sync keeps what the node gave and says the history
 			// is short, as without an indexer.

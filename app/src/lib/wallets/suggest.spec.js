@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { walletSuggestion } from './suggest.js';
 import { HASH_CHAINS } from '../assets/hash-chain.js';
+import { WALLET_CHAINS } from './chains.js';
 
 const EVM = '0x' + 'ab'.repeat(20);
 const evmChains = ['ethereum', 'base', 'arbitrum', 'optimism', 'polygon'].map(
@@ -62,13 +63,19 @@ describe('walletSuggestion', () => {
 	});
 
 	it('names a chain Belege cannot read', () => {
+		const other = { id: 'beispielchain', name: 'Beispielchain', explorer: '', tx: '' };
 		expect(
-			walletSuggestion({
-				address: 'So1' + '1'.repeat(40),
-				chains: [HASH_CHAINS.solana],
-				wallets: []
-			})
-		).toEqual({ state: 'unsupported', address: 'So1' + '1'.repeat(40), chainName: 'Solana' });
+			walletSuggestion({ address: 'B' + '1'.repeat(40), chains: [other], wallets: [] })
+		).toEqual({ state: 'unsupported', address: 'B' + '1'.repeat(40), chainName: 'Beispielchain' });
+	});
+
+	it('offers a Solana address as an own wallet', () => {
+		const address = 'So1' + '1'.repeat(40);
+		expect(walletSuggestion({ address, chains: [HASH_CHAINS.solana], wallets: [] })).toEqual({
+			state: 'add',
+			address,
+			chains: [WALLET_CHAINS.solana]
+		});
 	});
 
 	it('offers nothing for Bitcoin, for an address of another form, or without an address', () => {

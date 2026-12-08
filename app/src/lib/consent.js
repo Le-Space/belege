@@ -162,7 +162,11 @@ export const CONSENT_STORAGE_KEY = 'belege.consent';
 //     recovery words, and that the DATEV export is still in development;
 //     "Verstanden" needs "gelesen" ticked, and the acceptance is also kept in
 //     the books' sealed settings (#1053).
-export const CONSENT_VERSION = '64';
+// 65: an own Solana wallet is read through Solana's public RPC node
+//     (api.mainnet-beta.solana.com) or, with a key in the bridge's keychain
+//     (pnpm setup:helius), through Helius (mainnet.helius-rpc.com); both see
+//     the address and the IP address, and the addresses of its token accounts.
+export const CONSENT_VERSION = '65';
 
 /** @typedef {Pick<Storage, 'getItem' | 'setItem'>} FlagStorage */
 

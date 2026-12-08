@@ -227,6 +227,22 @@ Per transaction: the NEAR it moved a booking sent or received with the other acc
 
 NearBlocks limits requests without a key; the reader waits and asks again (up to about half a minute per request). A NearBlocks key in the bridge's keychain is not built yet.
 
+### Solana
+
+An own Solana wallet is added by its address (base58, 32 bytes), kept as it is: base58 is case-sensitive. The bridge reads it through a Solana node's JSON-RPC (`packages/chains/src/solana-wallet.js`, on the reader `solana.js`, which Eigenbeleg uses too):
+
+- `getBalance` for the SOL now, `getTokenAccountsByOwner` for the wallet's token accounts (Token and Token-2022 program) with mint and balance.
+- `getSignaturesForAddress` for the address's transactions, 1,000 a page, paged with `before`, the whole history; then the same for each token account of a booked mint, as a transfer into an existing token account names that account, not the wallet. More than 20,000 transactions are refused (`WALLET_TOO_LARGE`).
+- `getTransaction` (`jsonParsed`) for each transaction. Mainnet already has transactions of version 1; the bridge asks again with the version the node names.
+
+The default is the public node (`api.mainnet-beta.solana.com`), which allows only a few calls a second per IP: the bridge pauses 250 ms between calls and asks again after an HTTP 429 with a growing pause. With a Helius API key (`pnpm setup:helius`, in the bridge's macOS Keychain, account `helius`) it reads through Helius (`mainnet.helius-rpc.com`) instead, faster; the key appears only in the address of those requests. An own RPC endpoint on the wallet (`rpc`) wins over both. The node sees the address, its token accounts' addresses and this Mac's IP address.
+
+Per transaction: the SOL it moved, without the fee, a booking sent or received with the other account; the fee of a transaction the wallet paid (it is the transaction's first account) a fee of its own (`<signature>:fee`), also for a failed one; rent the wallet put into a token account it opened (a shop's EURC account, say) a booking of its own to that account, and rent back from a closed one likewise; tokens as the balance after minus before, summed over the wallet's token accounts, per mint. The hash is the transaction's signature (base58, 87–88 characters); links go to Solscan.
+
+**Booked**: SOL, **EURC** and **USDC** by Circle's mints (`HzwqbKZw…uBEDKtr`, `EPjFWdd5…yTDt1v`). Wrapped SOL (wSOL) is booked as SOL and its balance counts to the wallet's; wrapping itself shows as a SOL sent and a SOL received in the same transaction, which cancel. Another token is booked only once the wallet sent it itself – under the first eight characters of its mint address, with the full mint, without a value: its name is its own claim. What only arrived and was never sent (airdrops, spam) is left out, and its token accounts are not read. Rates: SOL and EURC from CoinGecko (`solana`, `euro-coin`), else Kraken (`SOLEUR`, `EURCEUR`); EURC is valued at its market rate, not taken as 1 EUR.
+
+**Limits**: a token account closed before the read is not found through the wallet any more; what moved through it is missing. The balance comes from the node, not from the bookings, so such a gap shows as a difference. A swap through a program is read only by the balances it changed; it is not recognised as a swap yet.
+
 ### Monero
 
 Monero hides amounts, senders and receivers on its chain, so nothing can be read by an address. Instead Belege imports the history your wallet exports, and reads it only in the browser. No view key and no file leaves the computer.
@@ -262,6 +278,7 @@ Both formats were taken from the wallets' own source (monero-gui `TransactionHis
 - **Checked against the source**: Nyx and Akash chain id, bech32 prefix, denoms, exponents, RPC/REST and explorer URL patterns against the Cosmos chain registry (`nyx/`, `akash/` `chain.json` and `assetlist.json`); Nyx's node reports chain `nyx`, CometBFT 0.38 and cosmos-sdk 0.53 (so events are plain text, the fee is in the `tx` event). The USDC contracts against Circle's list of USDC contract addresses, their 6 decimals against each chain's Blockscout. ALEPH (Aleph Cloud's token, on Ethereum and Base) on 2026-11-06 against CoinGecko's platform list, Ethereum's Blockscout and the Base contract's own `symbol()` and `decimals()` (18). The Blockscout API answers on each host (Optimism's Blockscout moved to `explorer.optimism.io`) and reports chain ids 1, 42161, 10 and 137.
 - **Checked by trying**: Nym's RPC answers `tx_search` for `transfer.sender` and `transfer.recipient` in well under a second (an earlier project found sender queries hanging; not reproduced). It is **pruned** (its oldest block is from 2025); Nodes Guru's RPC goes back to the first block. Akash (checked 2026-09-27): every public node is pruned. PublicNode's keeps the most (from 2026-05-25); Polkachu's and Ecostake's keep only a few weeks, and Polkachu's `/status` says 0 all the same. Blockscout refuses page × offset above 10 000. Blockscout's `tokentx` gives no log index, so a token transfer's id is built from contract, sender, receiver and value (stable, but not a log index).
 - NEAR's endpoints are the ones Eigenbeleg reads (`api.nearblocks.io`, `archival-rpc.mainnet.fastnear.com`); USDC's contract is Circle's.
+- Solana (checked 2026-12-08 against the public node): EURC's and USDC's mints are owned by the Token program with 6 decimals and match CoinGecko's `euro-coin` and `usd-coin` for the platform `solana`; the Token-2022 program id is the owner of a Token-2022 mint; the public node refuses version-1 transactions unless asked for that version.
 - Filecoin and Monero were not part of this check. Filecoin is read through `filfox.info/api/v1` and links to Filfox; Monero has no endpoint, its explorer is xmrchain.net.
 - **Not checked**: Base's chain id through its API (rate-limited at the time; 8453 is the well-known id); that the explorers' pages render (they are single-page apps and answer 200 for anything); Akash's history depth on Polkachu's node.
 
