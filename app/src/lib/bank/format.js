@@ -134,6 +134,22 @@ export function accountLabel(account) {
 	return `${account?.name ?? ''}${last4 ? ` ···${last4}` : ''}`;
 }
 
+/**
+ * Accounts in the order a person looks for them: by their label, in the app's
+ * language, case and accents aside and numbers as numbers – so the assets of
+ * one wallet ("Le Space Ethereum · ALEPH", "· ETH", …) stand together.
+ *
+ * @template A
+ * @param {readonly A[]} accounts
+ * @returns {A[]}
+ */
+export function sortedAccounts(accounts) {
+	const collator = new Intl.Collator(intlLocale(), { sensitivity: 'base', numeric: true });
+	return [...accounts].sort((x, y) =>
+		collator.compare(accountLabel(/** @type {any} */ (x)), accountLabel(/** @type {any} */ (y)))
+	);
+}
+
 /** `2026-09-22` → `Dienstag, 22.9.2026` */
 export function formatDayHeading(/** @type {string} */ isoDate) {
 	return formatter('date', intlLocale(), {
