@@ -1,9 +1,11 @@
 // "Kurs abrufen" / "Fehlende Kurse holen": the day's rate asked again for
 // bookings kept without one, one after the other; a rate entered by hand is
 // never touched, and a booking still without a rate gets the newest reason.
-// Every asset amount, date and rate is made up.
+// Every asset amount, date and rate is made up. Bookings are stored as the
+// books keep them: their day is `bookedOn` (#1099 asked `date` and found none).
 import { describe, expect, it } from 'vitest';
 
+import { importTransactions } from '../bank/import.js';
 import { memoryCollection } from '../bank/test-support.js';
 import { canRetryRate, retryMissingRates } from './rate-retry.js';
 
@@ -13,7 +15,7 @@ let ids = { xmr: '', kraken: '', other: '' };
 /** @param {Record<string, any>} over */
 const unpriced = (over = {}) => ({
 	accountId: ids.xmr,
-	date: '2025-05-02',
+	bookedOn: '2025-05-02',
 	amountCents: 0,
 	currency: 'EUR',
 	asset: 'XMR',
@@ -70,9 +72,9 @@ describe('the day’s rate asked again', () => {
 
 	it('a wallet’s bookings, one call after the other, one per day; a Kraken booking with prefer', async () => {
 		const store = await books();
-		await store.transactions.put(unpriced({ date: '2025-05-02' }));
-		await store.transactions.put(unpriced({ date: '2025-05-02', quantity: '-61000000' }));
-		await store.transactions.put(unpriced({ date: '2025-06-01', quantity: '600000000000' }));
+		await store.transactions.put(unpriced({ bookedOn: '2025-05-02' }));
+		await store.transactions.put(unpriced({ bookedOn: '2025-05-02', quantity: '-61000000' }));
+		await store.transactions.put(unpriced({ bookedOn: '2025-06-01', quantity: '600000000000' }));
 		await store.transactions.put(
 			unpriced({ accountId: ids.kraken, asset: 'DOT', quantity: '50000000000', decimals: 10 })
 		);
@@ -168,5 +170,50 @@ describe('the day’s rate asked again', () => {
 		await retryMissingRates({ client: /** @type {any} */ (client), store, ids: [tx.id] });
 		const now = await store.transactions.get(tx.id);
 		expect(now).toMatchObject({ amountCents: -150_00, valuation: { source: 'manual' } });
+	});
+
+	it('a booking as a wallet import stores it (its day in bookedOn): found and priced', async () => {
+		const store = await books();
+		const account = await store.accounts.put({
+			source: 'monero',
+			asset: 'XMR',
+			walletAddress: '4FAKEADDRESS',
+			fingerprintAccount: 'monero:fake'
+		});
+		await importTransactions({
+			transactions: store.transactions,
+			account: /** @type {any} */ (account),
+			incoming: [
+				{
+					sourceId: 'fake-send-1',
+					date: '2025-03-04',
+					amountCents: 0,
+					currency: 'EUR',
+					counterpartyName: '',
+					purpose: 'Gesendet',
+					movement: 'transfer',
+					txRef: 'fakehash',
+					rateMissing: { reason: 'Die Bridge ist nicht erreichbar.' },
+					crypto: { asset: 'XMR', quantity: '-2500000000000', decimals: 12, valuation: null }
+				}
+			]
+		});
+		const [stored] = await store.transactions.list();
+		expect(stored.date).toBeUndefined();
+		expect(stored.bookedOn).toBe('2025-03-04');
+		expect(canRetryRate(stored)).toBe(true);
+		const client = {
+			rate: async () => ({ rate: '200', source: 'kraken', at: '2025-03-04T00:00:00Z' })
+		};
+		const result = await retryMissingRates({
+			client: /** @type {any} */ (client),
+			store,
+			accountIds: [account.id]
+		});
+		expect(result).toEqual({ priced: 1, missing: [] });
+		expect(await store.transactions.get(stored.id)).toMatchObject({
+			amountCents: -500_00,
+			rateMissing: null
+		});
 	});
 });

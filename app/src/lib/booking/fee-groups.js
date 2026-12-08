@@ -32,6 +32,7 @@ import { isBookingConfirmed } from './suggest.js';
  * @property {number | undefined} decimals
  * @property {string} quantity the sum in the asset's smallest unit, like a record's `quantity`
  * @property {number} amountCents the sum in cents, from the records
+ * @property {{ reason: string }} [rateMissing] when not one fee has a rate: the amount is open
  * @property {string} currency
  * @property {Tx[]} fees oldest first
  * @property {Tx[]} open the fees without a confirmed account
@@ -136,6 +137,8 @@ export function withFeeGroups(txs, { covered = () => false, min = 2 } = {}) {
 			decimals: members.find((tx) => Number.isInteger(tx.decimals))?.decimals,
 			quantity: g.amount,
 			amountCents: members.reduce((n, tx) => n + (Number(tx.amountCents) || 0), 0),
+			// Not one fee with a rate: the group's euro amount is open, not below a cent.
+			...(members.every((tx) => tx.rateMissing) ? { rateMissing: { reason: '' } } : {}),
 			currency: String(members[0].currency ?? 'EUR'),
 			fees: members,
 			open,

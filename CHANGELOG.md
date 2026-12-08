@@ -6,6 +6,11 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- "Kurs abrufen" and "Fehlende Kurse holen" now find the bookings that lack a rate. They read the booking's day from a field the stored bookings do not have, so they skipped every one, and the wallet said "Keine Buchung dieser Wallet ist ohne Kurs."
+- A crypto booking without a rate shows "Kurs fehlt" as its amount, not "> -0,01 EUR". Its 0 cents mean no amount is known, not an amount below a cent. The same goes for a group of fees when none of them has a rate.
+
 ## [0.73.1] – 2026-12-08
 
 ## [0.73.0] – 2026-12-08

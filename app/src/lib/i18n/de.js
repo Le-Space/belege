@@ -4859,6 +4859,7 @@ export default {
 				fetching: 'Frage die Bridge …',
 				fetched: 'Kurs gefunden und gebucht.',
 				noBridge: 'Ohne gekoppelte Bridge lässt sich kein Kurs abrufen – trag ihn von Hand ein.',
+				amount: 'Kurs fehlt',
 				edit: 'Kurs von Hand ändern',
 				hint: 'Wird als „von Hand eingetragen“ gekennzeichnet und bei späteren Abrufen nicht überschrieben. 0 für einen Token, den niemand mehr handelt. Woher der Kurs stammt (z. B. ein DEX-Pool oder ein Handel), gehört als Notiz zum Beleg.'
 			},

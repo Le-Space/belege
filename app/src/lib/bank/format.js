@@ -2,7 +2,7 @@
 // and search for the Zahlungen view. Pure but for the language, so it is
 // tested without a database or a browser.
 
-import { intlLocale } from '../i18n/index.js';
+import { intlLocale, t } from '../i18n/index.js';
 
 /** @type {Map<string, Intl.DateTimeFormat | Intl.NumberFormat>} */
 const formats = new Map();
@@ -48,11 +48,13 @@ export function formatMoney(cents, currency = 'EUR', locale = intlLocale()) {
 /**
  * A booking's euro amount; a crypto quantity worth less than a cent is
  * `< 0,01 EUR` (in) or `> -0,01 EUR` (out), not `0,00 EUR`, which reads
- * as if the value were missing.
+ * as if the value were missing. A booking kept without a rate says so
+ * ("Kurs fehlt"): its 0 cents are no amount, not one below a cent.
  *
  * @param {Record<string, any>} tx
  */
 export function formatTxAmount(tx) {
+	if (tx.rateMissing) return t('zahlungen.detail.rate.amount');
 	const cents = Number(tx.amountCents ?? 0);
 	const q = typeof tx.quantity === 'string' ? tx.quantity : '';
 	if (cents === 0 && /^-?\d+$/.test(q) && BigInt(q) !== 0n) {

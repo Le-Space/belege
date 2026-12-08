@@ -8,6 +8,15 @@
 import { valuedFields } from '../assets/valuation.js';
 
 /**
+ * A stored booking's day: `bookedOn` in the books (`date` is the import's word for it).
+ *
+ * @param {Record<string, any>} tx
+ */
+function dayOf(tx) {
+	return String(tx.bookedOn ?? tx.date ?? '');
+}
+
+/**
  * Whether a stored booking is one the rate can be asked again for: a crypto
  * movement with its quantity, no rate yet, and none entered by hand.
  *
@@ -24,7 +33,7 @@ export function canRetryRate(tx) {
 			/^-?\d+$/.test(String(tx.quantity ?? '')) &&
 			BigInt(String(tx.quantity)) !== 0n &&
 			Number.isInteger(tx.decimals) &&
-			/^\d{4}-\d{2}-\d{2}$/.test(String(tx.date ?? ''))
+			/^\d{4}-\d{2}-\d{2}$/.test(dayOf(tx))
 	);
 }
 
@@ -37,7 +46,7 @@ export function canRetryRate(tx) {
  */
 async function rateFields(tx, getRate) {
 	try {
-		const rate = await getRate(String(tx.asset).toUpperCase(), tx.date);
+		const rate = await getRate(String(tx.asset).toUpperCase(), dayOf(tx));
 		const value = valuedFields({
 			asset: tx.asset,
 			units: String(tx.quantity),
@@ -80,7 +89,7 @@ export async function retryMissingRates({ client, store, ids, accountIds, onProg
 				(!wanted || wanted.has(r.id)) &&
 				(!inAccounts || inAccounts.has(String(r.accountId)))
 		})
-	).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+	).sort((a, b) => dayOf(a).localeCompare(dayOf(b)));
 
 	// A Kraken booking: Kraken's own EUR price first, as its sync asks.
 	/** @type {Map<string, string>} */
@@ -110,7 +119,8 @@ export async function retryMissingRates({ client, store, ids, accountIds, onProg
 			if (!same) await store.transactions.put({ ...now, ...answer.fields });
 		}
 		if (answer.priced) result.priced++;
-		else result.missing.push({ id: tx.id, date: tx.date, asset: tx.asset, reason: answer.reason });
+		else
+			result.missing.push({ id: tx.id, date: dayOf(tx), asset: tx.asset, reason: answer.reason });
 		onProgress(++done, open.length);
 	}
 	return result;

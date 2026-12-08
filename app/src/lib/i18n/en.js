@@ -4797,6 +4797,7 @@ export default {
 				fetching: 'Asking the bridge …',
 				fetched: 'Rate found and booked.',
 				noBridge: 'Without a paired bridge no rate can be fetched – enter it by hand.',
+				amount: 'Rate missing',
 				edit: 'Change rate by hand',
 				hint: 'Marked as “entered by hand” and not overwritten by later fetches. 0 for a token nobody trades any more. Where the rate comes from (e.g. a DEX pool or a trade) belongs on the receipt as a note.'
 			},

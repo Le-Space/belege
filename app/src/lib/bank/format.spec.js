@@ -5,6 +5,7 @@ import {
 	formatDate,
 	formatDayHeading,
 	formatMoney,
+	formatTxAmount,
 	groupByDay,
 	matchesSearch,
 	monthSummaries,
@@ -19,6 +20,16 @@ describe('German formatting', () => {
 		expect(nb(formatMoney(143976))).toBe('1.439,76 EUR');
 		expect(nb(formatMoney(0))).toBe('0,00 EUR');
 		expect(nb(formatMoney(-1999, 'USD'))).toBe('-19,99 USD');
+	});
+
+	it('a crypto amount below a cent, and one with no rate at all (made-up quantities)', () => {
+		const out = { amountCents: 0, currency: 'EUR', quantity: '-2500000000000', decimals: 12 };
+		expect(nb(formatTxAmount(out))).toBe('> -0,01 EUR');
+		expect(nb(formatTxAmount({ ...out, quantity: '25' }))).toBe('< 0,01 EUR');
+		// Kept without a rate: its 0 cents are no amount, not one below a cent.
+		expect(formatTxAmount({ ...out, valuation: null, rateMissing: { reason: 'x' } })).toBe(
+			'Kurs fehlt'
+		);
 	});
 
 	it('day headings as the Belege.AI list shows them', () => {
