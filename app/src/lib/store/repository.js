@@ -290,6 +290,8 @@ export async function oldBooksNames(prfOutput) {
  * @param {(name: string) => void} [params.onOpen] before each collection is opened (its index is
  *   built from the log then – on large books what takes the time on every unlock)
  * @param {Record<string, any>} [params.openOptions] extra `orbitdb.open` options (tests pass memory storages)
+ * @param {import('./block-reader.js').ReadBlocks} [params.readBlocks] read many sealed blocks of this
+ *   browser at once (store/block-reader.js): how each index is built at unlock (#1110)
  * @param {any} [params.accessController] who may write: `booksAccessController` (books-access.js);
  *   OrbitDB's default when absent
  * @param {string} [params.author] who a record says wrote it: the passkey's DID, not the books' (#496);
@@ -309,6 +311,7 @@ export async function openStore({
 	onOpen,
 	onMove,
 	openOptions = {},
+	readBlocks,
 	accessController,
 	author: writtenBy,
 	formerWriter,
@@ -347,7 +350,7 @@ export async function openStore({
 		if (!where) throw new Error(`No name for ${name}.`);
 		dbs[name] = await orbitdb.open(where, {
 			type: SealedDocuments.type,
-			Database: SealedDocuments({ indexBy: 'id' }),
+			Database: SealedDocuments({ indexBy: 'id', readBlocks }),
 			encryption,
 			...(accessController ? { AccessController: accessController } : {}),
 			...(await extra(name))

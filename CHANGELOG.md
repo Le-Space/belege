@@ -9,6 +9,7 @@ All notable changes to Le Space Belege. The format follows
 ### Changed
 
 - **`pnpm seed:rates` loads USD, CHF and GBP only** by default, not every ECB currency. Other rates fill the cache when first asked for; `pnpm seed:rates -- JPY SEK` still seeds named currencies.
+- **Large books open about three times as fast** (#1110). At unlock every collection builds its index from its log; that read now takes the log's own set of entry hashes and reads the sealed blocks from this browser's blockstore 500 in one IndexedDB transaction, instead of following the log one entry at a time with two transactions each through Helia. On made-up books of 10 000 bookings and 2 000 receipts (about 25 000 log entries) the unlock to Home went from 18–19 s to 6 s. Nothing is stored differently and nothing is opened that was not opened before. Two own devices that changed one record at the same moment now keep the same version on both (by hash), where the order was left open before. `pnpm bench:startup` measures it (docs/performance.md).
 
 ### Fixed
 

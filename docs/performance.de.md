@@ -43,6 +43,21 @@ Dieselben Bücher (1 000 Buchungen), derselbe Rechner, sonst nichts laufend. `ap
 - **Der Index:** `SealedDocuments` geht beim ersten Lesen einmal durch das Protokoll in Schlüssel → neueste Fassung und hält das mit den eigenen Schreibvorgängen aktuell; ein Eintrag von außen (Replikation) lässt das nächste Lesen neu durchgehen. Lesen gibt Kopien heraus.
 - Noch offen: das Schreiben (etwa 9 ms je Datensatz: signieren, verschlüsseln, IndexedDB), das einmalige Durchgehen jedes Protokolls beim Entsperren und der Abgleich (24 s bei 1 000 sind noch alle Paare) – die nächsten Schritte aus #78.
 
+## Die Bücher öffnen (#1110)
+
+`pnpm --filter @belege/app bench:startup` (standardmäßig `STARTUP_TX=10000`, `STARTUP_RC=2000`, `STARTUP_RUNS=2`) schreibt erfundene Bücher – 10 000 Buchungen über 24 Monate auf zwölf Konten, 2 000 Belege in je drei Fassungen (eingegangen, ausgelesen mit etwa 3 KB Text, zugeordnet), 1 600 Zuordnungen, 6 380 Verlaufseinträge; etwa 25 000 Protokolleinträge, 96 MB IndexedDB ohne Belegdateien –, lädt die Seite neu, entsperrt und misst vom Klick, bis Home seine Zahlen zeigt. Dieselbe Maschine wie oben.
+
+| Entsperren bis Home | `main` | Index aus der Hash-Menge des Protokolls, Blöcke gebündelt gelesen |
+| ------------------- | ------ | ----------------------------------------------------------------- |
+| Lauf 1              | 19,4 s | 5,9 s                                                             |
+| Lauf 2              | 18,2 s | 6,0 s                                                             |
+
+- Fast das ganze Entsperren ist das erste Lesen jeder Sammlung: `SealedDocuments` baut seinen Index aus dem ganzen Protokoll, jeder je geschriebenen Fassung. Schlüssel, Speicher, Knoten, Identität und das Öffnen der neun Sammlungen brauchen zusammen etwa eine halbe Sekunde.
+- Dieses Lesen hing an IndexedDB, nicht an der Versiegelung: jeder Eintrag ein Blockzugriff über Helia – `has`, dann `get`, zwei Transaktionen – und das Protokoll Eintrag für Eintrag verfolgt. Beide Siegel öffnen und dekodieren ist etwa ein Zehntel.
+- Jetzt entsteht der Index aus der eigenen Hash-Menge des Protokolls, die Blöcke kommen zu 500 in einer Transaktion aus dem LevelBlockstore (`store/block-reader.js`), werden zu 64 gleichzeitig geöffnet und dann so geordnet, wie der Durchlauf sie ordnet (`sealed-documents.js`). Nur parallel über Helia zu lesen brachte wenig: Die Sammlungen wurden schon nebeneinander gelesen, und zwei Transaktionen je Block waren die Grenze.
+- Die Blöcke der Hash-Menge zu 64 gleichzeitig über Helia zu lesen, ohne die Bündel, ergab 13,2 s und 12,0 s (`2026-12-08-startup-10000-parallel-index.json`); auf `main` brauchten dieselben Bücher über die Läufe des Tages 13–19 s.
+- Als Nächstes (#1110): ein versiegelter Schnappschuss jedes Index, damit ein Entsperren je Sammlung einen Blob und die Einträge seither liest.
+
 ## Warum
 
 - `SealedDocuments` hat keinen Index: `get` sucht rückwärts ab den Heads, `all` geht durch das ganze Protokoll samt jeder überholten Fassung; jeder Eintrag ist ein IndexedDB-Zugriff, eine AES-GCM-Entschlüsselung und ein CBOR-Dekodieren. Der älteste Datensatz kostet das Zehnfache des neuesten.

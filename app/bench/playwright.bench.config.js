@@ -7,7 +7,7 @@ const port = Number(process.env.BENCH_PORT || 4395);
 
 export default defineConfig({
 	testDir: '.',
-	testMatch: '*.bench.js',
+	testMatch: 'books.bench.js',
 	retries: 0,
 	workers: 1,
 	// 50 000 bookings take a while to write, let alone to read.

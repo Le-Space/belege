@@ -11,6 +11,19 @@
 // the next read walk the log again. Reads hand out copies, so no caller can
 // change the index by changing a record.
 //
+// Building the index (#1110): not by following the log from its heads, one
+// entry after the other – each an IndexedDB read that waits for the one
+// before, about 1 ms an entry, minutes on large books – but from the log's own
+// set of entry hashes (OrbitDB's `indexStorage`, kept on disk beside the
+// heads), read and opened `READ_AHEAD` at a time, then ordered as the walk
+// orders them: by clock, newest first (OrbitDB's LastWriteWins). Two entries
+// with the same clock – two own devices write as the same identity – are
+// ordered by hash, so every device keeps the same version. When the set does
+// not hold every head (storage that keeps no such set), the log is walked as
+// before. With `readBlocks` (store/block-reader.js) the sealed blocks come
+// from this browser's blockstore many in one IndexedDB transaction, instead of
+// two transactions each through Helia.
+//
 // Why this copy exists: in @orbitdb/core 4.0.0 the Documents factory
 // destructures its options as `{ …, onUpdate, encrypt }` while `orbitdb.open()`
 // passes `encryption`, and `Database` reads `encryption` too. So
@@ -22,7 +35,7 @@
 // prove the payloads here are sealed; drop this file once upstream is fixed
 // and that test still passes with the stock `Documents`.
 
-import { Database } from '@orbitdb/core';
+import { ComposedStorage, Database, Entry, LevelStorage, LRUStorage } from '@orbitdb/core';
 
 const type = 'documents';
 
@@ -45,18 +58,82 @@ function plain(v) {
 	return out;
 }
 
+/** How many entries are read and opened at a time when the index is built. */
+export const READ_AHEAD = 64;
+
+/** How many blocks one batched read (`readBlocks`) asks for. */
+export const READ_BATCH = 500;
+
+/** OrbitDB's own path join (`@orbitdb/core` src/utils/path-join.js), so the hash set is found where it is. */
+const pathJoin = (/** @type {string[]} */ ...paths) =>
+	paths.join('/').replace(/((?<=\/)\/+)|(^\.\/)|((?<=\/)\.\/)/g, '') || '.';
+
+/**
+ * The storage of a log's entry hashes, as `Database` makes it when none is
+ * given (`@orbitdb/core` src/database.js): made here, so the index can read it.
+ *
+ * @param {{ directory?: string, address: string }} options
+ */
+async function hashSetStorage({ directory, address }) {
+	const path = pathJoin(pathJoin(directory || './orbitdb', `./${address}/`), '/log/_index/');
+	return ComposedStorage(await LRUStorage({ size: 1000 }), await LevelStorage({ path }));
+}
+
+/**
+ * Newest first, as the log's walk yields them: the later clock, then the
+ * greater clock id (`@orbitdb/core` LastWriteWins); then, where OrbitDB has no
+ * order – the same clock, written as the same identity on two devices – the
+ * greater hash.
+ *
+ * @param {{ hash: string, clock: { id: string, time: number } }} a
+ * @param {{ hash: string, clock: { id: string, time: number } }} b
+ */
+export function newestFirst(a, b) {
+	const time = b.clock.time - a.clock.time;
+	if (time) return time;
+	if (a.clock.id !== b.clock.id) return a.clock.id < b.clock.id ? 1 : -1;
+	return a.hash < b.hash ? 1 : a.hash > b.hash ? -1 : 0;
+}
+
+/**
+ * `fn` over `items`, at most `limit` at a time; results in the items' order.
+ *
+ * @template T, R
+ * @param {T[]} items
+ * @param {number} limit
+ * @param {(item: T) => Promise<R>} fn
+ * @returns {Promise<R[]>}
+ */
+async function mapLimit(items, limit, fn) {
+	/** @type {R[]} */
+	const out = new Array(items.length);
+	let next = 0;
+	const worker = async () => {
+		while (next < items.length) {
+			const i = next++;
+			out[i] = await fn(items[i]);
+		}
+	};
+	await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+	return out;
+}
+
 /** About what an entry takes beside its sealed payload: an estimate for the identity hash, the key, the clock, the links and the signature. */
 export const ENVELOPE_BYTES = 350;
 
 /**
  * A documents database that honours the `encryption` option.
  *
- * @param {{ indexBy?: string }} [options]
+ * @param {{ indexBy?: string, readAhead?: number, readBlocks?: import('./block-reader.js').ReadBlocks, onIndex?: (how: { from: 'hashes' | 'walk', entries: number, ms: number }) => void }} [options]
+ *   `readBlocks`: read many sealed blocks of this device at once (store/block-reader.js);
+ *   `onIndex`: told how each index was built (tests, the startup benchmark)
  */
 const SealedDocuments =
-	({ indexBy = '_id' } = {}) =>
+	({ indexBy = '_id', readAhead = READ_AHEAD, readBlocks, onIndex } = {}) =>
 	async (/** @type {any} */ options) => {
-		const database = await Database(options);
+		// The log's entry hashes: the storage given (tests pass memory), or OrbitDB's default.
+		const hashSet = options.indexStorage ?? (await hashSetStorage(options));
+		const database = await Database({ ...options, indexStorage: hashSet });
 
 		const { addOperation, log, events } = database;
 
@@ -70,23 +147,81 @@ const SealedDocuments =
 		// The access list changed – a member taken out, say: walk the log again.
 		database.access?.events?.on?.('update', () => (index = null));
 
-		/** Walk the log once: newest first, the first sight of a key wins. */
+		/**
+		 * Every entry of the log, newest first, read from its hash set; null when
+		 * that set lacks a head – then only a walk from the heads finds them all.
+		 */
+		async function entriesFromHashSet() {
+			/** @type {string[]} */
+			const hashes = [];
+			for await (const [hash] of hashSet.iterator()) hashes.push(String(hash));
+			const known = new Set(hashes);
+			for (const head of await log.heads()) if (!known.has(head.hash)) return null;
+			const entries = readBlocks
+				? await readInBatches(hashes)
+				: await mapLimit(hashes, readAhead, (hash) => log.get(hash));
+			return entries.filter(Boolean).sort(newestFirst);
+		}
+
+		/**
+		 * The entries of these hashes: their sealed blocks read many at a time,
+		 * opened as OrbitDB opens them (`Entry.decode`, both seals); a block not
+		 * on this device is read the usual way.
+		 *
+		 * @param {string[]} hashes
+		 */
+		async function readInBatches(hashes) {
+			const { replication, data } = log.encryption ?? {};
+			const out = [];
+			for (let i = 0; i < hashes.length; i += READ_BATCH) {
+				const batch = hashes.slice(i, i + READ_BATCH);
+				const blocks = await /** @type {import('./block-reader.js').ReadBlocks} */ (readBlocks)(
+					batch
+				);
+				out.push(
+					...(await mapLimit(
+						batch.map((hash, j) => /** @type {const} */ ([hash, blocks[j]])),
+						readAhead,
+						([hash, bytes]) =>
+							bytes ? Entry.decode(bytes, replication?.decrypt, data?.decrypt) : log.get(hash)
+					))
+				);
+			}
+			return out;
+		}
+
+		/** Every entry of the log, newest first, by following it from its heads. */
+		async function entriesByWalk() {
+			const entries = [];
+			for await (const entry of log.iterator()) entries.push(entry);
+			return entries;
+		}
+
+		/** Read the log once: newest first, the first sight of a key wins. */
 		async function build() {
+			const start = performance.now();
 			/** @type {{ hash: string, key: string, value: any }[]} */
-			const newestFirst = [];
+			const docs = [];
 			/** @type {Set<string>} */
 			const seen = new Set();
-			for await (const entry of log.iterator()) {
+			const fromHashes = await entriesFromHashSet();
+			const entries = fromHashes ?? (await entriesByWalk());
+			for (const entry of entries) {
 				// A member taken out (#614): what they wrote after does not count,
 				// even if it came in before the access list said so.
 				if (database.access?.admits && !(await database.access.admits(entry))) continue;
 				const { op, key, value } = entry.payload;
 				if (seen.has(key)) continue;
 				seen.add(key);
-				if (op === 'PUT') newestFirst.push({ hash: entry.hash, key, value });
+				if (op === 'PUT') docs.push({ hash: entry.hash, key, value });
 			}
+			onIndex?.({
+				from: fromHashes ? 'hashes' : 'walk',
+				entries: entries.length,
+				ms: performance.now() - start
+			});
 			// Oldest write first, as upstream's `all` returns them.
-			return new Map(newestFirst.reverse().map((doc) => [doc.key, doc]));
+			return new Map(docs.reverse().map((doc) => [doc.key, doc]));
 		}
 
 		/** The index, walked again when something arrived from elsewhere. */
