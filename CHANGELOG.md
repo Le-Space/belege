@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.73.7] – 2026-12-09
+
 ### Added
 
 - **A swap over a swap service is valued once, from one side** (#1115). Two bookings linked with _Als Tausch verknüpfen …_ – asset A out of one own wallet, asset B into another – carry the same euro value: that of the more liquid side with a market rate (BTC first), or of the side the person picks with _Wert aus dieser Seite nehmen_. The other side's rate is derived from it (_aus dem Tausch abgeleitet_, `source: 'swap'`), so it no longer shows "Kurs fehlt". A rate by hand still wins; a sync keeps the swap value; undoing the link brings the market rate back. Fees stay separate. The method is for the tax adviser to confirm (docs/crypto.md).
