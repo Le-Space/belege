@@ -132,8 +132,7 @@ const notConnected = (error) =>
  * bytes, one not offered over the stream): no transport failure.
  * @param {unknown} error
  */
-const refusedByNode = (error) =>
-	/** @type {any} */ (error)?.code === 'INVALID_ARGUMENTS';
+const refusedByNode = (error) => /** @type {any} */ (error)?.code === 'INVALID_ARGUMENTS';
 
 /** @returns {Response} */
 const nodeUnreachable = () =>
