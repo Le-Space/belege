@@ -122,6 +122,7 @@ export function reasonPhrase(code, { tx = null, receipt = null } = {}) {
 		case 'crypto-hash':
 		case 'crypto-address':
 		case 'crypto-amount':
+		case 'swap-receipt':
 			return t(`explain.reason.${code}`);
 		default:
 			return code;

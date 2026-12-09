@@ -51,6 +51,21 @@
 		Boolean(bridge.peerId) && !app.sync.bridgeStreamUp && !bridgeViaDevice() && !localBesideHosted
 	);
 
+	// The stream to the bridge's node is up again, but the card still says what
+	// /health said while the bridge was restarting ("nicht erreichbar"): asked
+	// again, once while the stream stays up, so the card says how it is (#580).
+	let recheckedWhileUp = false;
+	$effect(() => {
+		if (!app.sync.bridgeStreamUp) {
+			recheckedWhileUp = false;
+			return;
+		}
+		if (bridge.peerId && bridge.state === 'offline' && !recheckedWhileUp) {
+			recheckedWhileUp = true;
+			checkBridge();
+		}
+	});
+
 	/** @param {SubmitEvent} event */
 	async function pair(event) {
 		event.preventDefault();
@@ -188,6 +203,12 @@
 					<span class="font-medium text-text">{t('integrationen.bridge.noneHere')}</span>
 				{:else if bridge.state === 'offline'}
 					<span class="font-medium text-danger">{t('integrationen.bridge.offline')}</span>
+					{#if nodeDown && app.sync.bridgeReconnecting}
+						·
+						<span class="text-warning" data-testid="bridge-node-down"
+							>{t('integrationen.bridge.reconnecting')}</span
+						>
+					{/if}
 				{:else}
 					{t('integrationen.bridge.unknown')}
 				{/if}

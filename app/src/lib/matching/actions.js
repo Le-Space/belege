@@ -357,6 +357,25 @@ export async function linkSwap(store, transactionId, otherId) {
 }
 
 /**
+ * "Beleg für beide Seiten" (issue #1115): a swap service's confirmation mail
+ * is the receipt of both legs of the swap, linked to each alongside the other.
+ *
+ * @param {MatchingStore} store
+ * @param {string} receiptId
+ * @param {string[]} transactionIds the swap's legs
+ */
+export async function linkSwapReceipt(store, receiptId, transactionIds) {
+	for (const transactionId of transactionIds) {
+		await confirmMatch(
+			store,
+			{ receiptId, transactionId, reasons: ['manual', 'swap-receipt'], alongside: true },
+			{ log: false }
+		);
+	}
+	await decided(store, 'swap-receipt', { receiptId, transactionId: transactionIds[0] ?? null });
+}
+
+/**
  * "Nein, kein Tausch" on a suggested swap (swap-suggest.js, issue #1115): the
  * two bookings are not suggested as a swap again.
  *

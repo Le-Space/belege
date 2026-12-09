@@ -412,6 +412,15 @@ Asset A geht von einer eigenen Wallet an einen Tauschdienst ohne Konto, und kurz
 
 Das folgt der üblichen Lesart eines Tauschs als Veräußerung zum Wert dessen, was zum Zeitpunkt des Tauschs ankam. **Ob das die Methode für eure Bücher ist, bestätigt der Steuerberater.** Tauschvorgänge aus einem IBC-Memo (#170) und DEX-Tausch in einer Transaktion behalten ihre eigenen Regeln (`app/src/lib/wallets/swap-value.js`).
 
+### Beleg eines Tauschs über einen Tauschdienst (Issue #1115)
+
+Die Bestätigungsmail des Dienstes, per Mailabruf als Beleg importiert, ist der Beleg beider Seiten eines verknüpften Tauschs.
+
+- Ist sie einer Seite zugeordnet, bietet das Detail _Beleg auch für die andere Seite_ an. Dann hängt sie auch an der anderen Seite (jeweils neben der anderen, Grund _Tauschbeleg_; als Teilzahlungen zählt das nicht).
+- Nennt die Mail die Mengen – „0,5 XMR“ gesendet, „0,0012 BTC“ erhalten, mit Komma oder Punkt, das Kürzel davor oder dahinter –, liest Belege sie **im Browser** aus Betreff und Text und vergleicht sie mit den Mengen der beiden Seiten, auf die Stellen genau, die die Mail nennt (gerundet oder abgeschnitten).
+- Das Detail sagt, ob beide stimmen, nur eine Seite genannt ist oder eine abweicht (_Mail und Buchung weichen ab: Mail 0,0015 BTC, gebucht 0,0012 BTC_).
+- Für diesen Abgleich geht nichts aus dem Browser – keine Bridge, kein Sprachmodell (`app/src/lib/wallets/swap-receipt.js`).
+
 ### Tausch über einen Tauschdienst: Vorschlag (Issue #1115)
 
 Asset A geht von einer eigenen Wallet an einen Tauschdienst ohne Konto, kurz danach kommt Asset B auf einer anderen eigenen Wallet an. Das sind zwei Transaktionen ohne gemeinsamen Hash. Das Detail beider Seiten fragt dann: _Sieht nach einem Tausch aus: 0,5 XMR → 0,0012 BTC, 20 Min. später auf Wallet BTC_.

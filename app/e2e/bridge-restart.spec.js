@@ -65,28 +65,40 @@ test('the bridge restarted while the app is open: the rate is still asked over t
 		return route.abort('connectionrefused');
 	});
 
-	// What the card says, every 100 ms, while the bridge restarts.
+	// Everything the card says while the bridge restarts: each change of the
+	// page as it happens (a sampler can miss a short state).
 	await page.evaluate(() => {
 		const seen = /** @type {string[]} */ ([]);
 		/** @type {any} */ (window).__seenStream = seen;
-		setInterval(() => {
+		const note = () => {
 			const now = document.querySelector('[data-testid="bridge-status"]');
-			const state = `${now?.getAttribute('data-stream')}:${now?.textContent?.trim() ?? ''}`;
+			const text = now?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+			const state = `${now?.getAttribute('data-stream')}:${text}`;
 			if (seen.at(-1) !== state) seen.push(state);
-		}, 100);
+		};
+		note();
+		new MutationObserver(note).observe(document.body, {
+			subtree: true,
+			childList: true,
+			characterData: true,
+			attributes: true
+		});
 	});
+	const seen = () =>
+		page.evaluate(() => /** @type {string[]} */ (/** @type {any} */ (window).__seenStream));
 
 	// `pnpm bridge` run anew; the page stays open and unlocked, nothing is clicked.
 	await bridge.restart();
-	// It notices by itself, says "verbindet neu …", and finds the node again on its new port.
+	// It notices by itself and says "verbindet neu …" (waited for first: the old
+	// stream's "up" would pass the next look at once)...
+	await expect
+		.poll(seen, { timeout: 60_000 })
+		.toContainEqual(expect.stringMatching(/^reconnecting:.*verbindet neu/));
+	// ...and finds the node again on its new port, and says so.
 	await expect(status).toHaveAttribute('data-stream', 'up', { timeout: 90_000 });
-	await expect(status).toContainText('über ihren eigenen Knoten');
-	const seen = /** @type {string[]} */ (
-		await page.evaluate(() => /** @type {any} */ (window).__seenStream)
-	);
-	expect(seen.some((s) => s.startsWith('reconnecting:') && s.includes('verbindet neu'))).toBe(true);
+	await expect(status).toContainText('über ihren eigenen Knoten', { timeout: 30_000 });
 	// Never "gekoppelt" meanwhile: that would be a pairing, which a restart is not.
-	expect(seen.some((s) => s.includes('dieses Gerät ist gekoppelt'))).toBe(false);
+	expect((await seen()).filter((s) => s.includes('dieses Gerät ist gekoppelt'))).toEqual([]);
 
 	await page.evaluate(async () => {
 		await /** @type {any} */ (window).__belegeE2E.addTransaction({

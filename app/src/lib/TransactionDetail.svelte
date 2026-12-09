@@ -101,6 +101,7 @@
 	import { eventCalls } from './stats/usage.js';
 	import { relatedIndex } from './matching/related.js';
 	import { marketOf } from './wallets/swap-value.js';
+	import { swapReceiptCheck } from './wallets/swap-receipt.js';
 	import { swapSuggestions, takenIds } from './wallets/swap-suggest.js';
 	import { scamContext, scamSigns } from './receipts/scam.js';
 	import { receiptDate, receiptVendor } from './receipts/view.js';
@@ -118,6 +119,7 @@
 		linkSwap,
 		unlinkSwap,
 		setSwapValueFrom,
+		linkSwapReceipt,
 		rejectSwapSuggestion,
 		linkMigration,
 		unlinkMigration,
@@ -457,6 +459,52 @@
 			return receipt ? [{ match: m, receipt }] : [];
 		})
 	);
+	// A swap's receipt (#1115): the service's mail for both legs, and what it says of them.
+	let swapReceipt = $derived.by(() => {
+		if (!tx || classification?.kind !== 'crypto-swap' || !classification.counterBookingId) {
+			return null;
+		}
+		const other = app.transactions.find((o) => o.id === classification?.counterBookingId);
+		const first = linked[0];
+		if (!other || !first) return null;
+		const out = String(tx.quantity ?? '').startsWith('-') ? tx : other;
+		const got = out === tx ? other : tx;
+		const check = swapReceiptCheck(
+			/** @type {{ subject?: string, excerpt?: string, text?: string }} */ (first.receipt),
+			out,
+			got
+		);
+		return {
+			receiptId: String(first.receipt.id),
+			ids: [String(tx.id), String(other.id)],
+			shared: matchesOfTx(String(other.id), app.matches).some(
+				(m) => m.receiptId === first.receipt.id
+			),
+			check,
+			// What the mail says against what is booked, for each side that differs.
+			mismatches: /** @type {const} */ ([
+				[check.out, out],
+				[check.got, got]
+			])
+				.filter(([c]) => c.state === 'mismatch')
+				.map(([c, leg]) =>
+					t('zahlungen.detail.swapReceipt.leg', {
+						mail: `${c.mail} ${c.asset}`,
+						booked: quantityText(leg).replace(/^[-−]/, '')
+					})
+				)
+		};
+	});
+	const swapReceiptBoth = () =>
+		act(async () => {
+			if (!swapReceipt || swapReceipt.shared) return;
+			await linkSwapReceipt(
+				/** @type {any} */ (currentStore()),
+				swapReceipt.receiptId,
+				swapReceipt.ids
+			);
+		});
+
 	let choices = $derived(
 		tx
 			? receiptChoices(tx, app.receipts, app.matches, {
@@ -3236,10 +3284,42 @@
 						{/each}
 					</div>
 				{/if}
+				{#if swapReceipt}
+					<div class="mt-2 text-sm" data-testid="tx-swap-receipt">
+						{#if swapReceipt.check.state === 'match'}
+							<p class="text-muted" data-testid="tx-swap-receipt-match">
+								{t('zahlungen.detail.swapReceipt.match', {
+									out: `${swapReceipt.check.out.mail} ${swapReceipt.check.out.asset}`,
+									got: `${swapReceipt.check.got.mail} ${swapReceipt.check.got.asset}`
+								})}
+							</p>
+						{:else if swapReceipt.check.state === 'mismatch'}
+							<p class="text-warning" data-testid="tx-swap-receipt-mismatch">
+								{t('zahlungen.detail.swapReceipt.mismatch', {
+									legs: swapReceipt.mismatches.join('; ')
+								})}
+							</p>
+						{:else if swapReceipt.check.state === 'partial'}
+							<p class="text-muted" data-testid="tx-swap-receipt-partial">
+								{t('zahlungen.detail.swapReceipt.partial')}
+							</p>
+						{/if}
+						{#if !swapReceipt.shared}<button
+								type="button"
+								class="underline"
+								onclick={swapReceiptBoth}
+								disabled={busy}
+								data-testid="tx-swap-receipt-both">{t('zahlungen.detail.swapReceipt.both')}</button
+							>{/if}
+					</div>
+				{/if}
 				{#each linked as l (l.match.id)}
 					{@const r = l.receipt}
 					{@const paidOf = invoiceSettlement(r, app.matches, app.transactions)}
-					{@const part = instalmentOf(paidOf, txId)}
+					<!-- A swap's receipt stands for both legs (#1115): no instalments. -->
+					{@const part = l.match.reasons?.includes('swap-receipt')
+						? null
+						: instalmentOf(paidOf, txId)}
 					<div class="mt-2 border-t border-border pt-2" data-testid="tx-linked-receipt">
 						<div class="flex flex-wrap items-baseline justify-between gap-2">
 							<span class="font-medium text-heading" data-testid="tx-linked-vendor"

@@ -2444,6 +2444,7 @@ export default {
 	},
 	matching: {
 		reason: {
+			'swap-receipt': 'Tauschbeleg',
 			instalment: 'Teilzahlung',
 			'remaining-amount': 'Restbetrag',
 			'amount-original': 'Betrag (Originalwährung)',
@@ -2517,6 +2518,7 @@ export default {
 	},
 	explain: {
 		reason: {
+			'swap-receipt': 'Beleg des Tauschs – für beide Seiten',
 			instalment: 'eine Teilzahlung: weniger als noch offen',
 			'remaining-amount': 'Betrag gleich dem noch offenen Rest',
 			amount: 'Betrag gleich',
@@ -3768,6 +3770,7 @@ export default {
 			'migration-unlink': 'Token-Migration gelöst',
 			'manual-rate': 'Kurs von Hand eingetragen',
 			'swap-value-from': 'Tausch aus einer Seite bewertet',
+			'swap-receipt': 'Beleg für beide Seiten des Tauschs',
 			'swap-not': 'Kein Tausch (Vorschlag abgelehnt)',
 			'swap-unlink': 'Tausch-Verknüpfung gelöst',
 			'refund-link': 'Als Erstattung verknüpft',
@@ -4864,6 +4867,13 @@ export default {
 				values:
 					'Diese Seite bewertet den Tausch; der Kurs der anderen Seite ist daraus abgeleitet.',
 				fromHere: 'Wert aus dieser Seite nehmen'
+			},
+			swapReceipt: {
+				match: 'Die Mail nennt {out} → {got} – stimmt mit beiden Seiten überein.',
+				mismatch: 'Mail und Buchung weichen ab: {legs}. Prüf den Tausch oder den Beleg.',
+				leg: 'Mail {mail}, gebucht {booked}',
+				partial: 'Die Mail nennt nur eine Seite des Tauschs; die stimmt.',
+				both: 'Beleg auch für die andere Seite'
 			},
 			swapOffer: {
 				question:
