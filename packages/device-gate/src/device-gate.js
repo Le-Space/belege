@@ -18,6 +18,12 @@
 // so it does not learn the protocol's name, and identify does not announce it
 // (quiet-identify.js).
 //
+// A proof holds while the peer stays connected. When its last connection
+// closes, it proves again on the next one: a peer that restarted (the bridge's
+// node, a reloaded page) knows nothing of the proof given to the one before,
+// and would wait for it in vain – refusing every stream, and telling only its
+// public protocols through identify.
+//
 // Until a peer has proved it, every protocol except identify, the relay's and
 // the proof itself refuses it: its streams are aborted, and libp2p's topologies
 // (gossipsub, Bitswap) do not learn of it. A relay therefore never takes part
@@ -122,7 +128,7 @@ export function createDeviceGate({
 	if (!authKey && !chosen) throw new Error('A device gate needs a key.');
 	/** @type {(peer: string) => Uint8Array} */
 	const keyFor = chosen ?? (() => /** @type {Uint8Array} */ (authKey));
-	/** Peers that proved the passkey on this run. */
+	/** Peers that proved the passkey and are connected since. */
 	const proved = new Set();
 	/** @type {Map<string, Set<() => void>>} */
 	const waiting = new Map();
@@ -292,15 +298,21 @@ export function createDeviceGate({
 			// A stranger does not speak the protocol: nothing to do.
 			prove(connection).catch(() => {});
 		};
+		/** Its last connection closed: the next one proves again. @param {any} e */
+		const onGone = (e) => {
+			proved.delete(String(e.detail));
+		};
 		return {
 			[Symbol.toStringTag]: '@belege/device-gate',
 			async start() {
 				self = components.peerId.toString();
 				await handle(PROOF_PROTOCOL, answer, { runOnLimitedConnection: true });
 				components.events.addEventListener('connection:open', onOpen);
+				components.events.addEventListener('peer:disconnect', onGone);
 			},
 			async stop() {
 				components.events.removeEventListener('connection:open', onOpen);
+				components.events.removeEventListener('peer:disconnect', onGone);
 				await registrar.unhandle(PROOF_PROTOCOL).catch(() => {});
 			}
 		};
@@ -308,7 +320,7 @@ export function createDeviceGate({
 
 	return {
 		service,
-		/** Whether the peer proved on this run that it holds the passkey. @param {string} peerId */
+		/** Whether the peer proved that it holds the passkey, and is connected since. @param {string} peerId */
 		isProved: (peerId) => proved.has(String(peerId)),
 		/** @param {(peerId: string) => void} listener @returns {() => void} */
 		onProved(listener) {

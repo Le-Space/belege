@@ -29,7 +29,8 @@
 // $BELEGE_BRIDGE_TEST_PORTAL_DIALOG, or is cancelled without it), and it
 // refuses to run on the real config file.
 
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -186,7 +187,11 @@ if (testMode) {
 		'aleph-backup'
 	);
 	// The bridge's key a test device hands over (node.js): in memory, never the real keychain.
-	bridgeAuthKeychain = memoryKeychain(null, 'bridge-auth');
+	// A spec that restarts the bridge (app/e2e/bridge-restart.spec.js) keeps it beside its
+	// throwaway config instead, as the keychain keeps it across runs of `pnpm bridge`.
+	bridgeAuthKeychain = process.env.BELEGE_BRIDGE_TEST_KEEP_BRIDGE_AUTH
+		? keptTestKeychain(join(dirname(configPath), 'bridge-auth.test-key'))
+		: memoryKeychain(null, 'bridge-auth');
 	if (process.env.BELEGE_BRIDGE_TEST_FIXED_RATES) {
 		fixedRates = JSON.parse(process.env.BELEGE_BRIDGE_TEST_FIXED_RATES);
 	}
@@ -298,4 +303,20 @@ try {
 } catch (/** @type {any} */ error) {
 	console.error(`Cannot start the bridge: ${error.message}`);
 	process.exit(1);
+}
+
+/**
+ * `--test-mode` only: a memory keychain whose value is also kept in a file of
+ * the spec's own temporary directory, so a restarted test bridge finds it.
+ *
+ * @param {string} file
+ */
+function keptTestKeychain(file) {
+	const kept = memoryKeychain(existsSync(file) ? readFileSync(file, 'utf8') : null, 'bridge-auth');
+	const write = kept.write;
+	kept.write = async (/** @type {string} */ value) => {
+		await write(value);
+		writeFileSync(file, value, { mode: 0o600 });
+	};
+	return kept;
 }

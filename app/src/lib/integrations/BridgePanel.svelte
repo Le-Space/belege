@@ -42,6 +42,15 @@
 		})
 	);
 
+	/**
+	 * The books know the bridge's node, and the stream to it is not connected:
+	 * HTTP answers the status, but none of its functions can be reached (#580).
+	 * Not "gekoppelt" then – the card says the node is not connected.
+	 */
+	const nodeDown = $derived(
+		Boolean(bridge.peerId) && !app.sync.bridgeStreamUp && !bridgeViaDevice() && !localBesideHosted
+	);
+
 	/** @param {SubmitEvent} event */
 	async function pair(event) {
 		event.preventDefault();
@@ -145,19 +154,34 @@
 				data-state={bridge.state}
 				data-paired={bridgePaired() ? 'true' : 'false'}
 				data-route={app.sync.bridgeRoute}
+				data-stream={bridge.peerId
+					? app.sync.bridgeStreamUp
+						? 'up'
+						: app.sync.bridgeReconnecting
+							? 'reconnecting'
+							: 'down'
+					: 'none'}
 			>
 				{#if bridge.state === 'checking'}
 					{t('integrationen.bridge.checking')}
 				{:else if bridge.state === 'online'}
 					<span class="font-medium text-success">{t('integrationen.bridge.online')}</span>
 					·
-					{bridgeViaStream()
-						? t('integrationen.bridge.viaStream')
-						: bridgeViaDevice()
+					{#if nodeDown}
+						<span class="text-warning" data-testid="bridge-node-down"
+							>{app.sync.bridgeReconnecting
+								? t('integrationen.bridge.reconnecting')
+								: t('integrationen.bridge.nodeDown')}</span
+						>
+					{:else}
+						{bridgeViaDevice()
 							? t('integrationen.bridge.viaDevice')
-							: bridgePaired() && !localBesideHosted
-								? t('integrationen.bridge.paired')
-								: t('integrationen.bridge.unpaired')}
+							: bridge.peerId && app.sync.bridgeStreamUp && !localBesideHosted
+								? t('integrationen.bridge.viaStream')
+								: bridgePaired() && !localBesideHosted
+									? t('integrationen.bridge.paired')
+									: t('integrationen.bridge.unpaired')}
+					{/if}
 					{#if !bridge.health.hibiscus}· {t('integrationen.bridge.noHibiscus')}{/if}
 				{:else if bridge.state === 'offline' && !bridgePaired()}
 					<!-- Nothing paired and nothing answering: no bridge here, not a failure. -->

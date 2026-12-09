@@ -17,8 +17,9 @@ import {
  * @typedef {'ok' | 'warn' | 'idle' | 'err'} Kind
  * @typedef {{ id: 'local' | 'aleph' | 'near', kind: Kind, state: string, answers: boolean }} Row
  * @typedef {object} StatusFacts
- * @property {{ state: string, route?: string, paired: boolean, peerId?: string | null }} local
- *   the bridge as this device reaches it (bridge-state)
+ * @property {{ state: string, route?: string, paired: boolean, peerId?: string | null, streamUp?: boolean, reconnecting?: boolean }} local
+ *   the bridge as this device reaches it (bridge-state); `streamUp`: the stream to the books'
+ *   bridge's node is connected now (`app.sync.bridgeStreamUp`)
  * @property {{ vm?: any, kept?: any, said?: { instance: string, state: string } | null, startHint?: 'starting' | 'nodeStuck' | 'noRelay' | null, notUp?: boolean }} [aleph]
  *   the VM the books started and the one unlocked last; what Aleph last said of it; what the
  *   unlocked VM says about its own start (hosted-start.js `hostedStartHint`), and whether it
@@ -61,16 +62,25 @@ export function bridgeStatusRows(f) {
 
 	/** @type {Row} */
 	const localRow =
-		answering === 'local'
+		// Its HTTP answers, but the node the books know is not connected: none of
+		// its functions can be reached (#580).
+		online && paired === 'local' && peer && local.streamUp === false && local.route !== 'device'
 			? {
 					id: 'local',
-					kind: 'ok',
-					state: local.route === 'device' ? 'viaDevice' : 'answers',
-					answers: true
+					kind: 'warn',
+					state: local.reconnecting ? 'reconnecting' : 'nodeDown',
+					answers: false
 				}
-			: paired === 'local' && silent
-				? { id: 'local', kind: 'err', state: 'silent', answers: false }
-				: { id: 'local', kind: 'idle', state: 'none', answers: false };
+			: answering === 'local'
+				? {
+						id: 'local',
+						kind: 'ok',
+						state: local.route === 'device' ? 'viaDevice' : 'answers',
+						answers: true
+					}
+				: paired === 'local' && silent
+					? { id: 'local', kind: 'err', state: 'silent', answers: false }
+					: { id: 'local', kind: 'idle', state: 'none', answers: false };
 
 	/** @type {Row} */
 	const alephRow = alephUnlocked

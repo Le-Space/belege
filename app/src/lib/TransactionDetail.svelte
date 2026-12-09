@@ -102,6 +102,7 @@
 	import { relatedIndex } from './matching/related.js';
 	import { marketOf } from './wallets/swap-value.js';
 	import { swapReceiptCheck } from './wallets/swap-receipt.js';
+	import { swapSuggestions, takenIds } from './wallets/swap-suggest.js';
 	import { scamContext, scamSigns } from './receipts/scam.js';
 	import { receiptDate, receiptVendor } from './receipts/view.js';
 	import { importMailMessages, needsConfirmation } from './receipts/import.js';
@@ -119,6 +120,7 @@
 		unlinkSwap,
 		setSwapValueFrom,
 		linkSwapReceipt,
+		rejectSwapSuggestion,
 		linkMigration,
 		unlinkMigration,
 		rejectRefund,
@@ -518,6 +520,39 @@
 	let othersWithout = $derived(others.filter((o) => !isTxCovered(o, app.classifications)).length);
 	// "Ist das ein eigenes Konto?" (#256): this booking came from, or went to, an
 	// IBAN that sends under the company's name.
+	// Two own wallets, two assets, minutes apart: maybe one swap over a service (#1115).
+	let swapOffer = $derived.by(() => {
+		if (!tx || classification?.counterBookingId || tx.movement === 'fee') return null;
+		const settings = cleanMatchingSettings(app.matchingSettings);
+		const other = swapSuggestions(app.transactions, {
+			accounts: app.accounts,
+			taken: takenIds(settings, app.classifications),
+			notSwaps: settings.notSwaps,
+			ownSwaps: settings.ownSwaps
+		}).get(String(tx.id));
+		if (!other) return null;
+		const out = String(tx.quantity ?? '').startsWith('-') ? tx : other;
+		const got = out === tx ? other : tx;
+		const minutes = Math.round(
+			(Date.parse(String(got.bookedAt)) - Date.parse(String(out.bookedAt))) / 60_000
+		);
+		return {
+			other,
+			out: quantityText(out).replace(/^[-−]/, ''),
+			got: quantityText(got).replace(/^[-−]/, ''),
+			minutes: Math.max(0, minutes),
+			account: relatedAccount(other)
+		};
+	});
+	const answerSwapOffer = (/** @type {boolean} */ yes) =>
+		act(async () => {
+			if (!swapOffer) return;
+			const store = /** @type {any} */ (currentStore());
+			if (yes) await linkSwap(store, txId, String(swapOffer.other.id));
+			else await rejectSwapSuggestion(store, txId, String(swapOffer.other.id));
+			await runMatchingNow();
+		});
+
 	let ownIbanOffer = $derived.by(() => {
 		if (!tx?.counterpartyIban) return null;
 		const settings = cleanMatchingSettings(app.matchingSettings);
@@ -1146,7 +1181,11 @@
 			rateOpen = false;
 			rateText = '';
 		});
-	/** What "Kurs abrufen" found: null before, 'fetched', or the newest reason. @type {string | null} */
+	/**
+	 * What "Kurs abrufen" found: null before (and while it asks), 'fetched', or
+	 * why there is still none – said even when it is the reason already stored,
+	 * so a click never looks as if nothing happened. @type {string | null}
+	 */
 	let rateFetch = $state(null);
 	let rateFetching = $state(false);
 	/** The day's rate asked again, for this booking alone (wallets/rate-retry.js). */
@@ -1154,10 +1193,11 @@
 		act(async () => {
 			if (!client) throw new Error(t('zahlungen.detail.rate.noBridge'));
 			rateFetching = true;
+			rateFetch = null;
 			try {
 				const store = /** @type {any} */ (currentStore());
 				const { priced, missing } = await retryMissingRates({ client, store, ids: [txId] });
-				rateFetch = priced ? 'fetched' : (missing[0]?.reason ?? null);
+				rateFetch = priced ? 'fetched' : (missing[0]?.reason ?? '');
 			} finally {
 				rateFetching = false;
 			}
@@ -2882,6 +2922,38 @@
 						{/if}
 					</div>
 				{/if}
+				{#if swapOffer}
+					<div
+						class="mt-2 rounded-md border border-border bg-surface-2 px-3 py-2 text-sm"
+						data-testid="tx-swap-offer"
+					>
+						<p class="text-text">
+							{t('zahlungen.detail.swapOffer.question', {
+								out: swapOffer.out,
+								got: swapOffer.got,
+								minutes: swapOffer.minutes,
+								account: swapOffer.account
+							})}
+						</p>
+						<p class="mt-0.5 text-faint">{t('zahlungen.detail.swapOffer.explain')}</p>
+						<div class="mt-1.5 flex flex-wrap gap-3">
+							<button
+								type="button"
+								class={button}
+								disabled={busy}
+								onclick={() => answerSwapOffer(true)}
+								data-testid="tx-swap-offer-yes">{t('zahlungen.detail.swapOffer.yes')}</button
+							>
+							<button
+								type="button"
+								class="text-sm text-faint underline hover:text-heading"
+								disabled={busy}
+								onclick={() => answerSwapOffer(false)}
+								data-testid="tx-swap-offer-no">{t('zahlungen.detail.swapOffer.no')}</button
+							>
+						</div>
+					</div>
+				{/if}
 				{#if ownIbanOffer}
 					<div
 						class="mt-2 rounded-md border border-border bg-surface-2 px-3 py-2 text-sm"
@@ -2994,8 +3066,8 @@
 						{/if}
 					</div>
 				{/each}
-				<!-- A fake token has no rate to find, nor one to enter. -->
-				{#if (tx.rateMissing && classification?.kind !== 'token-spam') || (showDetails && tx.quantity)}
+				<!-- A fake token has no rate to find, nor one to enter. A rate just found says so. -->
+				{#if (tx.rateMissing && classification?.kind !== 'token-spam') || (showDetails && tx.quantity) || rateFetch === 'fetched'}
 					<div class="mt-2 text-sm" data-testid="tx-rate">
 						{#if tx.rateMissing && classification?.kind !== 'token-spam'}
 							<p class="text-warning" data-testid="tx-rate-missing">
@@ -3040,11 +3112,6 @@
 									>
 								{/if}
 							</form>
-							{#if rateFetch === 'fetched'}
-								<p class="mt-1 text-xs text-success" role="status" data-testid="tx-rate-fetched">
-									{t('zahlungen.detail.rate.fetched')}
-								</p>
-							{/if}
 							<p class="mt-1 text-xs text-faint">{t('zahlungen.detail.rate.hint')}</p>
 						{:else}
 							<button
@@ -3053,6 +3120,18 @@
 								onclick={() => (rateOpen = true)}
 								data-testid="tx-rate-edit">{t('zahlungen.detail.rate.edit')}</button
 							>
+						{/if}
+						<!-- Outside the form: once a rate came the form goes, and "Kurs gefunden" stays. -->
+						{#if rateFetch === 'fetched'}
+							<p class="mt-1 text-xs text-success" role="status" data-testid="tx-rate-fetched">
+								{t('zahlungen.detail.rate.fetched')}
+							</p>
+						{:else if rateFetch !== null}
+							<p class="mt-1 text-xs text-warning" role="status" data-testid="tx-rate-not-fetched">
+								{rateFetch
+									? t('zahlungen.detail.rate.notFetched', { reason: rateFetch })
+									: t('zahlungen.detail.rate.notFetchedNoReason')}
+							</p>
 						{/if}
 					</div>
 				{/if}

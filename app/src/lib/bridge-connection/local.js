@@ -87,10 +87,24 @@ async function pairNodeByCode(http, saved) {
  * or unpaired on purpose, is not reached this way; HTTP answers its functions
  * 410 then, and the card says so.
  */
-export async function startLoopbackBridge() {
+export function startLoopbackBridge() {
+	// One start at a time: the unlock and the card's check may both ask, and two
+	// nodes with the same key would each take the other's place.
+	loopbackStarting ??= startLoopbackBridgeOnce().finally(() => (loopbackStarting = null));
+	return loopbackStarting;
+}
+
+/** The start under way, if any. @type {Promise<void> | null} */
+let loopbackStarting = null;
+/** Asked again while the bridge was not there to start the node for. @type {ReturnType<typeof setTimeout> | undefined} */
+let loopbackRetry;
+let loopbackRetryPause = 2_000;
+
+async function startLoopbackBridgeOnce() {
 	if (!ctx.session || ctx.session.online || loopback || !ctx.session.devicePeerKey) return;
 	if (networkPause()) return;
-	const settings = ctx.session.store.settings;
+	const session = ctx.session;
+	const settings = session.store.settings;
 	const saved = await readBridgeRecord(settings);
 	if (!saved?.token && !saved?.peerId) return;
 	const { createBridgeClient, setBridgeTransport, holdBridgeTransport } = await import(
@@ -99,12 +113,29 @@ export async function startLoopbackBridge() {
 	// Calls wait until the stream is the bridge's transport, and until the
 	// bridge's node is paired when this pairs it: over HTTP they would only
 	// get 410 (a page opened right after pairing by code). From then on each
-	// call waits for the node itself (`waitMs` below).
-	const release = holdBridgeTransport(30_000);
+	// call waits for the node itself (`waitMs` below). Not again on a retry:
+	// calls then say at once that the node is not connected.
+	const release = loopbackRetry === undefined ? holdBridgeTransport(30_000) : () => {};
+	/** @type {'absent' | undefined} */
+	let outcome;
 	try {
-		await startLoopbackBridgeHeld(saved, createBridgeClient, setBridgeTransport, release);
+		outcome = await startLoopbackBridgeHeld(saved, createBridgeClient, setBridgeTransport, release);
 	} finally {
 		release();
+	}
+	// The books know its node, and the bridge was not there (not running yet, or
+	// restarting): asked again, with growing pauses, while these books are open –
+	// else every call goes to HTTP, which serves none of its functions (#580).
+	if (outcome === 'absent' && saved?.peerId && !loopback) {
+		clearTimeout(loopbackRetry);
+		ctx.app.sync.bridgeReconnecting = !networkPause();
+		loopbackRetry = setTimeout(() => {
+			if (ctx.session !== session || loopback) return;
+			startLoopbackBridge().catch(() => {});
+		}, loopbackRetryPause);
+		loopbackRetryPause = Math.min(loopbackRetryPause * 2, 30_000);
+	} else {
+		loopbackRetryPause = 2_000;
 	}
 }
 
@@ -113,9 +144,10 @@ export async function startLoopbackBridge() {
  * @param {typeof import('../bridge/client.js').createBridgeClient} createBridgeClient
  * @param {typeof import('../bridge/client.js').setBridgeTransport} setBridgeTransport
  * @param {() => void} release lets the held calls go
+ * @returns {Promise<'absent' | undefined>} `absent`: no bridge, or no node of it, answered here
  */
 async function startLoopbackBridgeHeld(saved, createBridgeClient, setBridgeTransport, release) {
-	if (!ctx.session) return;
+	if (!ctx.session) return undefined;
 	const http = createBridgeClient({
 		...(saved?.url ? { url: saved.url } : {}),
 		token: saved?.token ?? null,
@@ -124,12 +156,13 @@ async function startLoopbackBridgeHeld(saved, createBridgeClient, setBridgeTrans
 	/** @type {any} */
 	const health = await http.health().catch(() => null);
 	const { loopbackAddr, startLoopbackNode } = await import('../sync/loopback-bridge.js');
-	const addr = loopbackAddr(health?.node?.addrs);
-	if (!health?.node?.enabled || !addr || typeof health.node.peerId !== 'string') return;
+	/** @type {string} */
+	let addr = loopbackAddr(health?.node?.addrs) ?? '';
+	if (!health?.node?.enabled || !addr || typeof health.node.peerId !== 'string') return 'absent';
 	// A node already paired, but not with these books: theirs is not ours to call.
-	if (health.node.armed && saved?.peerId !== health.node.peerId) return;
+	if (health.node.armed && saved?.peerId !== health.node.peerId) return undefined;
 	// Unpaired on purpose: not paired again unasked.
-	if (!health.node.armed && !mayPairNodeByCode(saved)) return;
+	if (!health.node.armed && !mayPairNodeByCode(saved)) return undefined;
 
 	const { startBridgeConsumer, bridgeFetch, setBridgeNode } = await import(
 		'../sync/remote-bridge.js'
@@ -143,11 +176,29 @@ async function startLoopbackBridgeHeld(saved, createBridgeClient, setBridgeTrans
 		bridge: ctx.session.bridgeAuth
 	});
 	const node = loopback;
+	const dialAt = (/** @type {string} */ at) =>
+		node.libp2p.dial(multiaddr(`${at}/p2p/${nodePeer}`), { signal: AbortSignal.timeout(5000) });
 	loopbackDial = async () => {
-		await node.libp2p.dial(multiaddr(`${addr}/p2p/${nodePeer}`), {
-			signal: AbortSignal.timeout(5000)
-		});
+		try {
+			await dialAt(addr);
+		} catch (error) {
+			// The bridge's node takes a free port at every start: a bridge restarted
+			// while this page stayed open listens elsewhere now. Asked where, over
+			// HTTP (no token needed), and dialled there – only the node these books know.
+			/** @type {any} */
+			const now = await http.health().catch(() => null);
+			const at = loopbackAddr(now?.node?.addrs);
+			if (!at || at === addr || now?.node?.peerId !== nodePeer) throw error;
+			addr = at;
+			await dialAt(addr);
+		}
 	};
+	// Connected and proved (the gate forgets a proof when the connection goes).
+	const there = () =>
+		node.gate.isProved(nodePeer) &&
+		node.libp2p
+			.getConnections()
+			.some((/** @type {any} */ c) => c.remotePeer.toString() === nodePeer && c.status === 'open');
 	// Dialled until it is there and proved, with growing pauses: the bridge
 	// may start after the page, or take its time to restart (a pairing, an
 	// update). One loop at a time; none while the network is paused.
@@ -156,9 +207,9 @@ async function startLoopbackBridgeHeld(saved, createBridgeClient, setBridgeTrans
 		if (dialling) return;
 		dialling = true;
 		try {
-			for (let pause = 1000; loopback === node && !node.gate.isProved(nodePeer); ) {
+			for (let pause = 1000; loopback === node && !there(); ) {
 				if (!networkPause()) await loopbackDial?.().catch(() => {});
-				if (node.gate.isProved(nodePeer)) break;
+				if (there()) break;
 				await new Promise((r) => setTimeout(r, pause));
 				pause = Math.min(pause * 2, 30_000);
 			}
@@ -178,6 +229,7 @@ async function startLoopbackBridgeHeld(saved, createBridgeClient, setBridgeTrans
 		bridgeKey: () => ctx.session?.bridgeAuth.key ?? null
 	});
 	bridgeConsumer = consumer;
+	watchStream(consumer, keepDialling);
 	setBridgeTransport(
 		bridgeFetch({
 			// HTTP no longer carries the bridge's functions: a call waits a while for
@@ -192,7 +244,7 @@ async function startLoopbackBridgeHeld(saved, createBridgeClient, setBridgeTrans
 	if (health.node.armed) {
 		release();
 		keepDialling().catch(() => {});
-		return;
+		return undefined;
 	}
 	// Not paired yet: the calls stay held until it is. The node answers the
 	// dial below at once, unpaired, and restarts when it is paired; a call let
@@ -202,6 +254,47 @@ async function startLoopbackBridgeHeld(saved, createBridgeClient, setBridgeTrans
 	await pairNodeByCode(http, saved);
 	release();
 	keepDialling().catch(() => {});
+	return undefined;
+}
+
+/** The look at the stream to the bridge's node that runs now. @type {ReturnType<typeof setInterval> | undefined} */
+let streamWatch;
+/** How often the card's state of the stream is looked at. */
+const STREAM_LOOK_MS = 2_000;
+
+/**
+ * Keep `app.sync.bridgeStreamUp` – whether the stream to the books' bridge's
+ * node is connected and proved now – for the card: it says "verbunden" only
+ * when the bridge's functions can be reached (#580). While the books know a
+ * node and the stream is not up, `redial` is asked to find it, with growing
+ * pauses: a bridge restarted while this page stayed open listens elsewhere.
+ *
+ * @param {{ streamServer: () => string | null }} consumer
+ * @param {() => Promise<unknown>} redial
+ */
+function watchStream(consumer, redial) {
+	clearInterval(streamWatch);
+	let pause = 5_000;
+	let next = Date.now() + pause;
+	const look = () => {
+		if (bridgeConsumer !== consumer) return clearInterval(id);
+		const up = Boolean(consumer.streamServer());
+		if (ctx.app.sync.bridgeStreamUp !== up) ctx.app.sync.bridgeStreamUp = up;
+		// Dialled again by itself, unless the network is paused: "verbindet neu …".
+		const again = !up && !networkPause();
+		if (ctx.app.sync.bridgeReconnecting !== again) ctx.app.sync.bridgeReconnecting = again;
+		if (up) {
+			pause = 5_000;
+			next = Date.now() + pause;
+		} else if (Date.now() >= next && !networkPause()) {
+			next = Date.now() + pause;
+			pause = Math.min(pause * 2, 60_000);
+			redial().catch(() => {});
+		}
+	};
+	const id = setInterval(look, STREAM_LOOK_MS);
+	streamWatch = id;
+	look();
 }
 
 /**
@@ -290,6 +383,11 @@ export async function startBridgeForDevices() {
 		bridgeKey: () => ctx.session?.bridgeAuth.key ?? null
 	});
 	bridgeConsumer = consumer;
+	// Not up while the books know a node: where it listens on this machine now, if it runs here.
+	watchStream(consumer, async () => {
+		const saved = await readBridgeRecord(settings);
+		if (saved?.peerId) await findBridgeNodeHere(saved);
+	});
 	setBridgeTransport(
 		bridgeFetch({
 			stream: () => consumer.streamFetch,

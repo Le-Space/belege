@@ -39,6 +39,9 @@ export const BRIDGE_CLI = fileURLToPath(new URL('../../bridge/src/cli.js', impor
  * @property {() => string} out everything it printed so far, stdout and stderr
  * @property {() => string} code its pairing code; throws when it printed none
  * @property {() => Promise<void>} stop stops it, waits for it, removes `dir`
+ * @property {(ready?: RegExp) => Promise<void>} restart stops it and starts it again on the same
+ *   directory, as `pnpm bridge` run anew: its node keeps its key and pairing, and takes a new
+ *   port for its WebSocket; waits until it prints `ready` again (by default its node's line)
  */
 
 /**
@@ -83,13 +86,17 @@ export async function startBridge({
 		configPath
 	);
 	await before?.({ dir, configPath });
-	const child = spawn(process.execPath, [BRIDGE_CLI, mode, ...args, '--config', configPath], {
-		env: { ...process.env, ...env },
-		stdio: ['ignore', 'pipe', 'pipe']
-	});
 	let printed = '';
-	child.stdout?.on('data', (d) => (printed += d));
-	child.stderr?.on('data', (d) => (printed += d));
+	const run = () => {
+		const c = spawn(process.execPath, [BRIDGE_CLI, mode, ...args, '--config', configPath], {
+			env: { ...process.env, ...env },
+			stdio: ['ignore', 'pipe', 'pipe']
+		});
+		c.stdout?.on('data', (d) => (printed += d));
+		c.stderr?.on('data', (d) => (printed += d));
+		return c;
+	};
+	let child = run();
 	/** @type {StartedBridge} */
 	const started = {
 		child,
@@ -101,6 +108,13 @@ export async function startBridge({
 			const m = /Pairing code[^:]*: (\S+)/.exec(printed);
 			if (!m) throw new Error(`no pairing code in the bridge output:\n${printed}`);
 			return m[1];
+		},
+		async restart(again = /Node: peer \S+, armed/) {
+			await stopBridge(child);
+			const from = printed.length;
+			child = run();
+			started.child = child;
+			await expect.poll(() => printed.slice(from), { timeout }).toMatch(again);
 		},
 		async stop() {
 			await stopBridge(child);

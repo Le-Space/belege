@@ -76,7 +76,10 @@ export async function pairBridge(page, { code, out, port = Number(process.env.E2
 	if (!viaStream) {
 		await page.getByTestId('pairing-code').fill(typeof code === 'function' ? code() : code);
 		await page.getByRole('button', { name: 'Koppeln', exact: true }).click();
-		await expect(page.getByTestId('bridge-status')).toContainText('dieses Gerät ist gekoppelt');
+		// Paired by code, then its node over 127.0.0.1 (#580): the card names the node once it is.
+		await expect(page.getByTestId('bridge-status')).toContainText(
+			/dieses Gerät ist gekoppelt|über ihren eigenen Knoten/
+		);
 		return;
 	}
 	/** @type {string[]} */

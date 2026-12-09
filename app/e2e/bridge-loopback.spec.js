@@ -60,9 +60,13 @@ test('paired by code, device sync off: the bridge’s node is paired over 127.0.
 	expect(code).not.toBe('');
 	await page.getByTestId('pairing-code').fill(code);
 	await page.getByRole('button', { name: 'Koppeln', exact: true }).click();
-	await expect(page.getByTestId('bridge-status')).toContainText('dieses Gerät ist gekoppelt');
+	await expect(page.getByTestId('bridge-status')).toHaveAttribute('data-paired', 'true');
 	// The app paired the node by its invitation, over this machine: it came back armed.
 	await expect.poll(() => bridge.out(), { timeout: 60_000 }).toMatch(/node is armed/);
+	// And the card says so once the stream to it is up – not "gekoppelt" before.
+	await expect(page.getByTestId('bridge-status')).toContainText('über ihren eigenen Knoten', {
+		timeout: 60_000
+	});
 
 	// From now on no HTTP to the bridge at all.
 	/** @type {string[]} */
