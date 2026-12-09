@@ -409,9 +409,31 @@ export async function unlinkSwap(store, transactionId, otherId) {
 	const key = transferPairKey(transactionId, otherId);
 	await setSetting(store.settings, 'matching', {
 		...current,
-		ownSwaps: current.ownSwaps.filter((k) => k !== key)
+		ownSwaps: current.ownSwaps.filter((k) => k !== key),
+		swapValueFrom: Object.fromEntries(
+			Object.entries(current.swapValueFrom).filter(([k]) => k !== key)
+		)
 	});
 	await decided(store, 'swap-unlink', { transactionId, counterBookingId: otherId });
+}
+
+/**
+ * "Wert aus dieser Seite" (issue #1115): a linked swap is valued from this
+ * leg; the other one's rate is derived from it on the next matching run.
+ *
+ * @param {MatchingStore} store
+ * @param {string} transactionId the leg that values the swap
+ * @param {string} otherId the swap's other leg
+ */
+export async function setSwapValueFrom(store, transactionId, otherId) {
+	const current = cleanMatchingSettings(await getSetting(store.settings, 'matching'));
+	const key = transferPairKey(transactionId, otherId);
+	if (!current.ownSwaps.includes(key)) return;
+	await setSetting(store.settings, 'matching', {
+		...current,
+		swapValueFrom: { ...current.swapValueFrom, [key]: transactionId }
+	});
+	await decided(store, 'swap-value-from', { transactionId, counterBookingId: otherId });
 }
 
 /**

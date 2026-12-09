@@ -28,6 +28,7 @@ export function canRetryRate(tx) {
 			!tx.deleted &&
 			tx.rateMissing &&
 			tx.valuation?.source !== 'manual' &&
+			tx.valuation?.source !== 'swap' &&
 			typeof tx.asset === 'string' &&
 			/^[A-Z0-9]{2,10}$/i.test(tx.asset) &&
 			/^-?\d+$/.test(String(tx.quantity ?? '')) &&

@@ -22,7 +22,7 @@ import { scamContext, scamSigns } from '../receipts/scam.js';
 import { recordEvent } from '../activity/events.js';
 import { needsConfirmation } from '../receipts/import.js';
 import { getSetting } from '../store/settings.js';
-import { classifyTransaction, DEFAULT_GRACE_DAYS } from './classify.js';
+import { classifyTransaction, cleanMatchingSettings, DEFAULT_GRACE_DAYS } from './classify.js';
 import { buildMatchingContext } from './context.js';
 import { forgetSelfReceiptPartners } from './partners.js';
 import { graceWait, localDay } from './grace.js';
@@ -30,6 +30,7 @@ import { assign, receiptFacts, txFacts } from './score.js';
 import { cryptoEvidence } from './view.js';
 import { walletChain } from '../wallets/chains.js';
 import { settlement } from './instalments.js';
+import { swapValuations } from '../wallets/swap-value.js';
 
 /** @typedef {import('../store/repository.js').Collection} Collection */
 /** @typedef {import('../store/repository.js').StoredRecord} StoredRecord */
@@ -158,6 +159,18 @@ export async function runMatching({
 			getSetting(store.settings, 'aleph')
 		]);
 	const txs = allTxs.filter((t) => !t.deleted);
+	let writes = 0;
+	// A linked swap is valued from one side, the other leg's rate derived (#1115).
+	{
+		const clean = cleanMatchingSettings(settings);
+		const at = new Map(txs.map((t, i) => [String(t.id), i]));
+		for (const { id, fields } of swapValuations(txs, clean.ownSwaps, clean.swapValueFrom)) {
+			const i = at.get(id);
+			if (i === undefined) continue;
+			txs[i] = await store.transactions.put({ ...txs[i], ...fields });
+			writes++;
+		}
+	}
 	const receipts = allReceipts.filter((r) => !r.deleted);
 	// What is known to be gone – as opposed to not here yet: with device sync a
 	// match can arrive before its receipt or booking (issue: links that vanish).
@@ -172,7 +185,6 @@ export async function runMatching({
 	});
 	const today = localDay(now);
 	const graceDays = ctx.graceDays ?? DEFAULT_GRACE_DAYS;
-	let writes = 0;
 
 	const txById = new Map(txs.map((t) => [t.id, t]));
 	const receiptById = new Map(receipts.map((r) => [r.id, r]));

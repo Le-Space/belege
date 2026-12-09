@@ -104,6 +104,7 @@ export function isOwnName(name, company) {
  * @property {string[]} notTransfers pairs of booking ids a person said are no transfer (`transferPairKey`)
  * @property {string[]} ownTransfers pairs a person linked as the two sides of an own transfer (`transferPairKey`)
  * @property {string[]} ownSwaps pairs a person linked as the two sides of a swap (`transferPairKey`, issue #170)
+ * @property {Record<string, string>} swapValueFrom pair key (`ownSwaps`) → the leg a person chose to value the swap (issue #1115)
  * @property {string[]} migrations a token burned by its project and its replacement, linked by a person (`transferPairKey`, issue #162)
  * @property {string[]} refundPairs `refundPairKey`: a charge and its refund a person linked (refunds.js)
  * @property {string[]} notRefunds pairs a person said are no refund
@@ -177,6 +178,19 @@ export function cleanMatchingSettings(value) {
 		// through every run, whatever the rules find.
 		ownTransfers: [...new Set(strings(value?.ownTransfers))].slice(-500),
 		ownSwaps: [...new Set(strings(value?.ownSwaps))].slice(-500),
+		// Which leg values a linked swap, where a person chose (swap-value.js, #1115).
+		swapValueFrom: Object.fromEntries(
+			Object.entries(
+				value?.swapValueFrom && typeof value.swapValueFrom === 'object' ? value.swapValueFrom : {}
+			)
+				.filter(
+					([k, v]) =>
+						typeof v === 'string' &&
+						/^[^|]{1,200}\|[^|]{1,200}$/.test(k) &&
+						k.split('|').includes(v)
+				)
+				.slice(-500)
+		),
 		migrations: [...new Set(strings(value?.migrations))].slice(-500),
 		// A charge and its refund, linked by hand, and pairs kept apart (refunds.js).
 		refundPairs: [...new Set(strings(value?.refundPairs))].slice(-500),

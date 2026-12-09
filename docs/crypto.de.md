@@ -401,6 +401,17 @@ Ein Tausch sieht so aus: In einer Transaktion gibt eine eigene EVM-Wallet ein As
 
 Steuerlich ist ein Tausch Veräußerung und Anschaffung zum Tageswert. Das klärst du mit dem Steuerberater.
 
+### Tausch über einen Tauschdienst (Issue #1115)
+
+Asset A geht von einer eigenen Wallet an einen Tauschdienst ohne Konto, und kurz danach kommt Asset B auf einer anderen eigenen Wallet an. Das sind zwei Transaktionen, oft auf zwei Chains, ohne gemeinsamen Hash. Mit _Als Tausch verknüpfen …_ werden die beiden Seiten ein Tausch (`matching.ownSwaps` in den versiegelten Einstellungen). Bewertet wird er **einmal, aus einer Seite**:
+
+- Standardmäßig aus dem liquideren Asset mit Marktkurs: BTC, dann ETH, dann USDC, USDT, DAI, EURC; zwischen anderen aus dem, was ankam. Eine Seite ohne Marktkurs bewertet nie. _Wert aus dieser Seite nehmen_ an der anderen Seite wechselt sie (`matching.swapValueFrom`).
+- Beide Seiten tragen diesen Euro-Wert. Der Kurs der anderen Seite ist daraus abgeleitet – Wert geteilt durch ihre Menge – und als `source: 'swap'` markiert, mit der bewertenden Buchung als `ref`: _aus dem Tausch abgeleitet (kein Marktkurs)_. Eine Seite ohne Kurs („Kurs fehlt“) bekommt so einen. Ihr eigener Marktkurs bleibt in der Bewertung erhalten (`market`); Seite wechseln oder Verknüpfung lösen braucht keine neue Abfrage.
+- Ein von Hand eingetragener Kurs geht immer vor. Ein Abruf behält den Tauschwert wie einen Kurs von Hand; der Abgleich danach zieht die abgeleitete Seite nach, wenn sich der Wert der bewertenden Seite ändert. Ist die Verknüpfung gelöst, gilt wieder der Marktkurs, oder „Kurs fehlt“ für _Kurs abrufen_.
+- Netzwerkgebühren bleiben eigene Buchungen.
+
+Das folgt der üblichen Lesart eines Tauschs als Veräußerung zum Wert dessen, was zum Zeitpunkt des Tauschs ankam. **Ob das die Methode für eure Bücher ist, bestätigt der Steuerberater.** Tauschvorgänge aus einem IBC-Memo (#170) und DEX-Tausch in einer Transaktion behalten ihre eigenen Regeln (`app/src/lib/wallets/swap-value.js`).
+
 ### Über Chains hinweg
 
 Wechseln Tokens die Chain, hat jede Seite eine eigene Transaktion mit eigenem Hash. Der gemeinsame Hash paart sie also nicht (Issue #98).
