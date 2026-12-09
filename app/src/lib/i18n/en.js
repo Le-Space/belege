@@ -442,6 +442,10 @@ export default {
 				'The request is too large for the bridge’s node and was not sent. No need to pair again.',
 			nodeUnreachable:
 				'The bridge’s node cannot be reached over the network right now. No need to pair again: check in the “Network” menu at the top whether a Le Space relay can be reached, and otherwise reload the page.',
+			nodeNotConnected:
+				'The bridge’s node is not connected to this device right now, and without it no command reaches the bridge. Pairing again does not help: the app dials it again by itself – wait a moment and try again, or reload the page. Integrations → Bridge shows whether it is connected.',
+			streamFailed:
+				'The call over the bridge’s node failed on its way. Pairing again does not help: try again; if it stays so, reload the page.',
 			hostedUnreachable: {
 				aleph:
 					'The hosted bridge on Aleph does not answer. If its VM is not running or still locked: start and unlock it under Integrations → Bridge. If it runs and is unlocked: check in the “Network” menu at the top whether a Le Space relay can be reached.',
@@ -4808,6 +4812,8 @@ export default {
 				fetch: 'Fetch rate',
 				fetching: 'Asking the bridge …',
 				fetched: 'Rate found and booked.',
+				notFetched: 'Asked just now, still no rate: {reason}',
+				notFetchedNoReason: 'Asked just now, still no rate.',
 				noBridge: 'Without a paired bridge no rate can be fetched – enter it by hand.',
 				amount: 'Rate missing',
 				edit: 'Change rate by hand',
@@ -5173,6 +5179,8 @@ export default {
 				backedUp: 'backed up',
 				connected: 'connected',
 				unpaired: 'not paired',
+				nodeDown: 'reachable · node not connected',
+				reconnecting: 'reconnecting …',
 				error: 'error',
 				checking: 'checking',
 				setUp: 'set up',
@@ -5262,6 +5270,10 @@ export default {
 			unpaired: 'not paired',
 			viaDevice: 'via your Mac (own device)',
 			viaStream: 'via its own node (a device of these books)',
+			reconnecting:
+				'reconnecting … – its node is not connected right now; commands wait for it a moment.',
+			nodeDown:
+				'its node is not connected right now – its functions (rates, accounts, receipts) cannot reach it. The app dials it again; otherwise reload the page.',
 			viaStreamHint:
 				'The bridge is a device of these books: every device of yours reaches it through the relays, with no browser open on the computer. Pairing and setting up happen on the computer.',
 			invitation: 'The bridge’s invitation',
@@ -5310,6 +5322,8 @@ export default {
 				local: {
 					answers: 'answers',
 					viaDevice: 'answers through your own device',
+					nodeDown: 'answers, node not connected',
+					reconnecting: 'reconnecting …',
 					silent: 'paired, not answering',
 					none: 'no bridge here'
 				},

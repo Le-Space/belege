@@ -127,10 +127,36 @@ const tooLarge = () =>
 const notConnected = (error) =>
 	error instanceof TypeError && /not connected|no bridge node is known/.test(error.message);
 
+/**
+ * The node was reached and refused the call itself (a command that takes
+ * bytes, one not offered over the stream): no transport failure.
+ * @param {unknown} error
+ */
+const refusedByNode = (error) => /** @type {any} */ (error)?.code === 'INVALID_ARGUMENTS';
+
 /** @returns {Response} */
 const nodeUnreachable = () =>
 	new Response(
 		JSON.stringify({ error: 'the bridge’s node is not connected', code: NODE_UNREACHABLE }),
+		{ status: 503, headers: { 'content-type': 'application/json' } }
+	);
+
+/**
+ * What a call says when the stream to the bridge's node was there and failed
+ * on its way – a connection left over from before the bridge restarted, a node
+ * not identified yet, an answer too big –, and this device holds no HTTP token
+ * to try instead: that failure, not HTTP's 401.
+ */
+export const STREAM_FAILED = 'BRIDGE_STREAM_FAILED';
+
+/** @param {unknown} cause @returns {Response} */
+const streamFailed = (cause) =>
+	new Response(
+		JSON.stringify({
+			error: 'the call over the bridge’s node failed',
+			code: STREAM_FAILED,
+			cause: String(cause instanceof Error ? cause.message || cause.name : cause).slice(0, 160)
+		}),
 		{ status: 503, headers: { 'content-type': 'application/json' } }
 	);
 
@@ -1027,23 +1053,38 @@ export function bridgeFetch({
 			let streamError = null;
 			if (over) {
 				try {
-					const res = await over(input, { ...init, headers }, { waitMs: hasToken ? 0 : waitMs });
+					// A while for the node, token or not: HTTP serves none of the bridge's
+					// functions since #580, and a node reconnecting (a restarted bridge) is
+					// there again in a moment.
+					const res = await over(input, { ...init, headers }, { waitMs });
 					onRoute('stream');
 					return res;
 				} catch (error) {
 					if (error instanceof StreamTooLarge) return tooLarge();
-					// Not connected, or the answer too big for the stream: HTTP, when there is one.
-					nodeMissing = !hasToken && notConnected(error);
-					if (!notConnected(error)) streamError = error;
+					// Not connected, or the stream failed on its way (a connection left over
+					// from before the bridge restarted, a node not identified yet): HTTP, when
+					// there is one. Without a token HTTP serves none of the bridge's functions
+					// (#580), so its 401 says nothing about this device's pairing either way.
+					// The node answered and refused the call itself (bytes do not go over
+					// the stream, `backup.put`): it is there, and HTTP's answer stands – a
+					// 401 lets the caller take its other way (backup/keeper.js).
+					if (refusedByNode(error)) {
+						streamError = error;
+					} else {
+						nodeMissing = !hasToken;
+						if (!notConnected(error)) streamError = error;
+					}
 				}
 			}
+			/** Why the node did not answer, for a device without a token. */
+			const missing = () => (streamError ? streamFailed(streamError) : nodeUnreachable());
 			/** @type {Response | null} */
 			let gone = null;
 			try {
 				const res = await local(input, init);
 				// Not this device the bridge here refuses, but a call without its token:
 				// another device's bridge may still answer, else the node is missing.
-				if (nodeMissing && res.status === 401 && !remote()) return nodeUnreachable();
+				if (nodeMissing && res.status === 401 && !remote()) return missing();
 				// A bridge since #580 serves this over its node only: another device's may still.
 				if (res.status !== 410 && !(nodeMissing && res.status === 401)) {
 					onRoute('local');
@@ -1052,7 +1093,7 @@ export function bridgeFetch({
 				gone = res;
 			} catch (error) {
 				if (!remote()) {
-					if (nodeMissing) return nodeUnreachable();
+					if (nodeMissing && !streamError) return nodeUnreachable();
 					// The stream reached the node and failed there: that is the cause, not HTTP's.
 					throw streamError ?? error;
 				}
@@ -1070,7 +1111,7 @@ export function bridgeFetch({
 				if (error instanceof StreamTooLarge) return tooLarge();
 				// No own device serves one either: the books' bridge's node is
 				// what is missing – a hosted one stopped, say –, not this device's pairing.
-				if (nodeMissing) return nodeUnreachable();
+				if (nodeMissing) return missing();
 				throw error;
 			}
 		}

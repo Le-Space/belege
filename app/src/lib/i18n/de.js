@@ -460,6 +460,10 @@ export default {
 				'Die Anfrage ist zu groß für den Knoten der Bridge und wurde nicht gesendet. Neu koppeln ist nicht nötig.',
 			nodeUnreachable:
 				'Der Knoten der Bridge ist über das Netz gerade nicht erreichbar. Neu koppeln ist nicht nötig: Sieh im Menü „Netzwerk“ oben nach, ob ein Le-Space-Relay erreichbar ist, und lade sonst die Seite neu.',
+			nodeNotConnected:
+				'Der Knoten der Bridge ist gerade nicht mit diesem Gerät verbunden, und ohne ihn erreicht kein Befehl die Bridge. Neu koppeln hilft nicht: Die App wählt ihn von selbst neu an – einen Moment warten und noch einmal versuchen, sonst die Seite neu laden. Unter Integrationen → Bridge steht, ob er verbunden ist.',
+			streamFailed:
+				'Der Aufruf über den Knoten der Bridge ist unterwegs gescheitert. Neu koppeln hilft nicht: noch einmal versuchen; bleibt es so, die Seite neu laden.',
 			hostedUnreachable: {
 				aleph:
 					'Die gehostete Bridge bei Aleph antwortet nicht. Läuft ihre VM nicht oder ist sie noch gesperrt: starten und entsperren unter Integrationen → Bridge. Läuft sie und ist entsperrt: Sieh im Menü „Netzwerk“ oben nach, ob ein Le-Space-Relay erreichbar ist.',
@@ -4871,6 +4875,8 @@ export default {
 				fetch: 'Kurs abrufen',
 				fetching: 'Frage die Bridge …',
 				fetched: 'Kurs gefunden und gebucht.',
+				notFetched: 'Gerade gefragt, wieder kein Kurs: {reason}',
+				notFetchedNoReason: 'Gerade gefragt, wieder kein Kurs.',
 				noBridge: 'Ohne gekoppelte Bridge lässt sich kein Kurs abrufen – trag ihn von Hand ein.',
 				amount: 'Kurs fehlt',
 				edit: 'Kurs von Hand ändern',
@@ -5242,6 +5248,8 @@ export default {
 				backedUp: 'gesichert',
 				connected: 'verbunden',
 				unpaired: 'nicht gekoppelt',
+				nodeDown: 'erreichbar · Knoten nicht verbunden',
+				reconnecting: 'verbindet neu …',
 				error: 'Fehler',
 				checking: 'wird geprüft',
 				setUp: 'eingerichtet',
@@ -5332,6 +5340,10 @@ export default {
 			unpaired: 'nicht gekoppelt',
 			viaDevice: 'über deinen Mac (eigenes Gerät)',
 			viaStream: 'über ihren eigenen Knoten (Gerät dieser Bücher)',
+			reconnecting:
+				'verbindet neu … – ihr Knoten ist gerade nicht verbunden; Befehle warten kurz auf ihn.',
+			nodeDown:
+				'ihr Knoten ist gerade nicht verbunden – ihre Funktionen (Kurse, Konten, Belege) erreichen sie nicht. Die App wählt ihn neu an; sonst die Seite neu laden.',
 			viaStreamHint:
 				'Die Bridge ist ein Gerät dieser Bücher: Jedes deiner Geräte erreicht sie über die Relays, auch ohne offenen Browser am Rechner. Koppeln und Einrichten geschehen am Rechner.',
 			invitation: 'Einladung der Bridge',
@@ -5380,6 +5392,8 @@ export default {
 				local: {
 					answers: 'antwortet',
 					viaDevice: 'antwortet über dein eigenes Gerät',
+					nodeDown: 'antwortet, Knoten nicht verbunden',
+					reconnecting: 'verbindet neu …',
 					silent: 'gekoppelt, antwortet nicht',
 					none: 'keine Bridge hier'
 				},

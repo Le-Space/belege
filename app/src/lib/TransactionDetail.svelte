@@ -1098,7 +1098,11 @@
 			rateOpen = false;
 			rateText = '';
 		});
-	/** What "Kurs abrufen" found: null before, 'fetched', or the newest reason. @type {string | null} */
+	/**
+	 * What "Kurs abrufen" found: null before (and while it asks), 'fetched', or
+	 * why there is still none – said even when it is the reason already stored,
+	 * so a click never looks as if nothing happened. @type {string | null}
+	 */
 	let rateFetch = $state(null);
 	let rateFetching = $state(false);
 	/** The day's rate asked again, for this booking alone (wallets/rate-retry.js). */
@@ -1106,10 +1110,11 @@
 		act(async () => {
 			if (!client) throw new Error(t('zahlungen.detail.rate.noBridge'));
 			rateFetching = true;
+			rateFetch = null;
 			try {
 				const store = /** @type {any} */ (currentStore());
 				const { priced, missing } = await retryMissingRates({ client, store, ids: [txId] });
-				rateFetch = priced ? 'fetched' : (missing[0]?.reason ?? null);
+				rateFetch = priced ? 'fetched' : (missing[0]?.reason ?? '');
 			} finally {
 				rateFetching = false;
 			}
@@ -2946,8 +2951,8 @@
 						{/if}
 					</div>
 				{/each}
-				<!-- A fake token has no rate to find, nor one to enter. -->
-				{#if (tx.rateMissing && classification?.kind !== 'token-spam') || (showDetails && tx.quantity)}
+				<!-- A fake token has no rate to find, nor one to enter. A rate just found says so. -->
+				{#if (tx.rateMissing && classification?.kind !== 'token-spam') || (showDetails && tx.quantity) || rateFetch === 'fetched'}
 					<div class="mt-2 text-sm" data-testid="tx-rate">
 						{#if tx.rateMissing && classification?.kind !== 'token-spam'}
 							<p class="text-warning" data-testid="tx-rate-missing">
@@ -2992,11 +2997,6 @@
 									>
 								{/if}
 							</form>
-							{#if rateFetch === 'fetched'}
-								<p class="mt-1 text-xs text-success" role="status" data-testid="tx-rate-fetched">
-									{t('zahlungen.detail.rate.fetched')}
-								</p>
-							{/if}
 							<p class="mt-1 text-xs text-faint">{t('zahlungen.detail.rate.hint')}</p>
 						{:else}
 							<button
@@ -3005,6 +3005,18 @@
 								onclick={() => (rateOpen = true)}
 								data-testid="tx-rate-edit">{t('zahlungen.detail.rate.edit')}</button
 							>
+						{/if}
+						<!-- Outside the form: once a rate came the form goes, and "Kurs gefunden" stays. -->
+						{#if rateFetch === 'fetched'}
+							<p class="mt-1 text-xs text-success" role="status" data-testid="tx-rate-fetched">
+								{t('zahlungen.detail.rate.fetched')}
+							</p>
+						{:else if rateFetch !== null}
+							<p class="mt-1 text-xs text-warning" role="status" data-testid="tx-rate-not-fetched">
+								{rateFetch
+									? t('zahlungen.detail.rate.notFetched', { reason: rateFetch })
+									: t('zahlungen.detail.rate.notFetchedNoReason')}
+							</p>
 						{/if}
 					</div>
 				{/if}

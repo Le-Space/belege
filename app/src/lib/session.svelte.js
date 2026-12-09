@@ -168,6 +168,14 @@ export const app = $state({
 		 * @type {'stream' | 'local' | 'device'}
 		 */
 		bridgeRoute: 'local',
+		/**
+		 * Whether the stream to the books' bridge's node is connected and proved
+		 * now (bridge-connection/local.js `watchStream`): without it no function
+		 * of the bridge can be reached, whatever its HTTP status says (#580).
+		 */
+		bridgeStreamUp: false,
+		/** While it is not: the app dials the node again by itself (not while the network is paused). */
+		bridgeReconnecting: false,
 		/** When the bridge's node last took the books' device list (#579): its grants are read again. */
 		bridgeDevicesAt: 0,
 		/**
@@ -733,10 +741,17 @@ async function unlockWith(
 		.catch(() => {});
 	{
 		// The bridge's calls wait until device sync has set up the stream to its node (#575).
-		const { holdBridgeTransport, setExpectedBridge } = await import('./bridge/client.js');
+		const { holdBridgeTransport, setExpectedBridge, setBridgeNodeKnown } = await import(
+			'./bridge/client.js'
+		);
 		// Which bridge these books expect, for what the client says when none answers (#844).
 		const { expectedBridgeOf } = await import('./bridge-connection/expected.js');
 		setExpectedBridge(() => (session ? expectedBridgeOf(session.store.settings) : null));
+		// Whether they know its node: then HTTP's 401 is a missing stream, not a missing pairing.
+		const { readBridgeRecord } = await import('./bridge-connection/record.js');
+		setBridgeNodeKnown(async () =>
+			Boolean(session && (await readBridgeRecord(session.store.settings))?.peerId)
+		);
 		const release = holdBridgeTransport();
 		// With device sync off, the bridge on this machine over a stream of its own (#580).
 		(session?.online ? startDeviceSyncIfOn() : startLoopbackBridge())
