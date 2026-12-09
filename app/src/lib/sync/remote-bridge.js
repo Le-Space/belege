@@ -127,6 +127,14 @@ const tooLarge = () =>
 const notConnected = (error) =>
 	error instanceof TypeError && /not connected|no bridge node is known/.test(error.message);
 
+/**
+ * The node was reached and refused the call itself (a command that takes
+ * bytes, one not offered over the stream): no transport failure.
+ * @param {unknown} error
+ */
+const refusedByNode = (error) =>
+	/** @type {any} */ (error)?.code === 'INVALID_ARGUMENTS';
+
 /** @returns {Response} */
 const nodeUnreachable = () =>
 	new Response(
@@ -1058,8 +1066,15 @@ export function bridgeFetch({
 					// from before the bridge restarted, a node not identified yet): HTTP, when
 					// there is one. Without a token HTTP serves none of the bridge's functions
 					// (#580), so its 401 says nothing about this device's pairing either way.
-					nodeMissing = !hasToken;
-					if (!notConnected(error)) streamError = error;
+					// The node answered and refused the call itself (bytes do not go over
+					// the stream, `backup.put`): it is there, and HTTP's answer stands – a
+					// 401 lets the caller take its other way (backup/keeper.js).
+					if (refusedByNode(error)) {
+						streamError = error;
+					} else {
+						nodeMissing = !hasToken;
+						if (!notConnected(error)) streamError = error;
+					}
 				}
 			}
 			/** Why the node did not answer, for a device without a token. */

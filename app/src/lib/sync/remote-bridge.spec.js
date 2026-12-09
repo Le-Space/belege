@@ -615,6 +615,19 @@ describe('a call when the bridge’s node is not connected', () => {
 		expect(res.status).toBe(200);
 	});
 
+	it('a call the node refuses itself (bytes: not over the stream): HTTP’s 401 stands, so the caller takes its other way', async () => {
+		const f = bridgeFetch({
+			local: async () => json({ error: 'unauthorized' }, 401),
+			stream: () => async () => {
+				throw new UcepError('INVALID_ARGUMENTS', 'backup.put takes bytes: not over the stream');
+			},
+			remote: () => null,
+			waitMs: 0
+		});
+		const res = await f('http://127.0.0.1:8765/backup/put?name=b', { method: 'POST' });
+		expect(res.status).toBe(401);
+	});
+
 	it('no node known at all: HTTP’s answer stands', async () => {
 		const f = bridgeFetch({
 			local: async () => json({ error: 'unauthorized' }, 401),
