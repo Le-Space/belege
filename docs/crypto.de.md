@@ -412,6 +412,21 @@ Asset A geht von einer eigenen Wallet an einen Tauschdienst ohne Konto, und kurz
 
 Das folgt der üblichen Lesart eines Tauschs als Veräußerung zum Wert dessen, was zum Zeitpunkt des Tauschs ankam. **Ob das die Methode für eure Bücher ist, bestätigt der Steuerberater.** Tauschvorgänge aus einem IBC-Memo (#170) und DEX-Tausch in einer Transaktion behalten ihre eigenen Regeln (`app/src/lib/wallets/swap-value.js`).
 
+### Tausch über einen Tauschdienst: Vorschlag (Issue #1115)
+
+Asset A geht von einer eigenen Wallet an einen Tauschdienst ohne Konto, kurz danach kommt Asset B auf einer anderen eigenen Wallet an. Das sind zwei Transaktionen ohne gemeinsamen Hash. Das Detail beider Seiten fragt dann: _Sieht nach einem Tausch aus: 0,5 XMR → 0,0012 BTC, 20 Min. später auf Wallet BTC_.
+
+- _Ja, ist ein Tausch_ verknüpft die beiden wie _Als Tausch verknüpfen …_.
+- _Nein_ – das Paar wird nicht wieder vorgeschlagen (`matching.notSwaps`).
+- Ohne dich wird nichts verknüpft.
+
+Vorgeschlagen wird ein Paar, wenn alles zutrifft:
+
+- Beide Seiten liegen auf eigenen Wallets, auf verschiedenen Konten, mit verschiedenen Assets; eine geht hinaus, eine kommt herein; keine ist eine Gebühr, keine ist schon mit etwas verknüpft.
+- Die eingehende Seite kommt höchstens sechs Stunden nach der ausgehenden an (zehn Minuten früher gelten als Uhrenunterschied zweier Chains).
+- Haben beide einen Euro-Wert zum eigenen Kurs, liegen sie höchstens 15 % auseinander – außer die ausgehende Seite ging an eine Adresse, an die schon ein verknüpfter Tausch ging (die Einzahlungsadresse des Dienstes).
+- Es ist für beide Seiten das einzige solche Paar. Zwei mögliche Eingänge ergeben keinen Vorschlag: dann von Hand verknüpfen (`app/src/lib/wallets/swap-suggest.js`).
+
 ### Über Chains hinweg
 
 Wechseln Tokens die Chain, hat jede Seite eine eigene Transaktion mit eigenem Hash. Der gemeinsame Hash paart sie also nicht (Issue #98).

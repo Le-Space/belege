@@ -101,6 +101,7 @@
 	import { eventCalls } from './stats/usage.js';
 	import { relatedIndex } from './matching/related.js';
 	import { marketOf } from './wallets/swap-value.js';
+	import { swapSuggestions, takenIds } from './wallets/swap-suggest.js';
 	import { scamContext, scamSigns } from './receipts/scam.js';
 	import { receiptDate, receiptVendor } from './receipts/view.js';
 	import { importMailMessages, needsConfirmation } from './receipts/import.js';
@@ -117,6 +118,7 @@
 		linkSwap,
 		unlinkSwap,
 		setSwapValueFrom,
+		rejectSwapSuggestion,
 		linkMigration,
 		unlinkMigration,
 		rejectRefund,
@@ -470,6 +472,39 @@
 	let othersWithout = $derived(others.filter((o) => !isTxCovered(o, app.classifications)).length);
 	// "Ist das ein eigenes Konto?" (#256): this booking came from, or went to, an
 	// IBAN that sends under the company's name.
+	// Two own wallets, two assets, minutes apart: maybe one swap over a service (#1115).
+	let swapOffer = $derived.by(() => {
+		if (!tx || classification?.counterBookingId || tx.movement === 'fee') return null;
+		const settings = cleanMatchingSettings(app.matchingSettings);
+		const other = swapSuggestions(app.transactions, {
+			accounts: app.accounts,
+			taken: takenIds(settings, app.classifications),
+			notSwaps: settings.notSwaps,
+			ownSwaps: settings.ownSwaps
+		}).get(String(tx.id));
+		if (!other) return null;
+		const out = String(tx.quantity ?? '').startsWith('-') ? tx : other;
+		const got = out === tx ? other : tx;
+		const minutes = Math.round(
+			(Date.parse(String(got.bookedAt)) - Date.parse(String(out.bookedAt))) / 60_000
+		);
+		return {
+			other,
+			out: quantityText(out).replace(/^[-−]/, ''),
+			got: quantityText(got).replace(/^[-−]/, ''),
+			minutes: Math.max(0, minutes),
+			account: relatedAccount(other)
+		};
+	});
+	const answerSwapOffer = (/** @type {boolean} */ yes) =>
+		act(async () => {
+			if (!swapOffer) return;
+			const store = /** @type {any} */ (currentStore());
+			if (yes) await linkSwap(store, txId, String(swapOffer.other.id));
+			else await rejectSwapSuggestion(store, txId, String(swapOffer.other.id));
+			await runMatchingNow();
+		});
+
 	let ownIbanOffer = $derived.by(() => {
 		if (!tx?.counterpartyIban) return null;
 		const settings = cleanMatchingSettings(app.matchingSettings);
@@ -2837,6 +2872,38 @@
 								</p>
 							{/if}
 						{/if}
+					</div>
+				{/if}
+				{#if swapOffer}
+					<div
+						class="mt-2 rounded-md border border-border bg-surface-2 px-3 py-2 text-sm"
+						data-testid="tx-swap-offer"
+					>
+						<p class="text-text">
+							{t('zahlungen.detail.swapOffer.question', {
+								out: swapOffer.out,
+								got: swapOffer.got,
+								minutes: swapOffer.minutes,
+								account: swapOffer.account
+							})}
+						</p>
+						<p class="mt-0.5 text-faint">{t('zahlungen.detail.swapOffer.explain')}</p>
+						<div class="mt-1.5 flex flex-wrap gap-3">
+							<button
+								type="button"
+								class={button}
+								disabled={busy}
+								onclick={() => answerSwapOffer(true)}
+								data-testid="tx-swap-offer-yes">{t('zahlungen.detail.swapOffer.yes')}</button
+							>
+							<button
+								type="button"
+								class="text-sm text-faint underline hover:text-heading"
+								disabled={busy}
+								onclick={() => answerSwapOffer(false)}
+								data-testid="tx-swap-offer-no">{t('zahlungen.detail.swapOffer.no')}</button
+							>
+						</div>
 					</div>
 				{/if}
 				{#if ownIbanOffer}
