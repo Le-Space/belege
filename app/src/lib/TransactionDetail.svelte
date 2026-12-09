@@ -467,7 +467,11 @@
 		if (!other || !first) return null;
 		const out = String(tx.quantity ?? '').startsWith('-') ? tx : other;
 		const got = out === tx ? other : tx;
-		const check = swapReceiptCheck(first.receipt, out, got);
+		const check = swapReceiptCheck(
+			/** @type {{ subject?: string, excerpt?: string, text?: string }} */ (first.receipt),
+			out,
+			got
+		);
 		return {
 			receiptId: String(first.receipt.id),
 			ids: [String(tx.id), String(other.id)],
