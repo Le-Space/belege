@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   cleanup:
-    uses: NiKrause/relay-button/.github/workflows/playwright-runner-janitor.yml@32b59d95614ff1fbc7a4bbf89fa7423f4887e85b # main on 2026-11-19
+    uses: NiKrause/relay-button/.github/workflows/playwright-runner-janitor.yml@bd2beaed71f1cb65e77fed2d527d753c40eebb13 # main on 2026-11-19
     with:
       repository_scope: Le-Space/belege
       ttl_ms: 3600000
