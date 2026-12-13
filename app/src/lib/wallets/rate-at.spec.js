@@ -188,7 +188,7 @@ describe('stored bookings', () => {
 		...over
 	});
 
-	it('which can be valued anew: a day’s market rate with a moment, never one by hand', () => {
+	it('which can be valued anew: a day’s market rate with a moment – asked before or not – never one by hand', () => {
 		expect(canRevalueAtTime(dayRated())).toBe(true);
 		expect(canRevalueAtTime(dayRated({ bookedAt: undefined }))).toBe(false);
 		expect(
@@ -202,7 +202,10 @@ describe('stored bookings', () => {
 		).toBe(false);
 		expect(
 			canRevalueAtTime(dayRated({ valuation: { ...dayRated().valuation, precision: 'day' } }))
-		).toBe(false);
+		).toBe(true);
+		expect(canRevalueAtTime(dayRated({ valuation: { rate: '1', source: 'dex', at: '' } }))).toBe(
+			false
+		);
 	});
 
 	it('"Kurse neu bewerten (zur Uhrzeit)": at the booking’s moment; one by hand stays', async () => {
@@ -225,7 +228,7 @@ describe('stored bookings', () => {
 			accountIds: ['acc-1'],
 			revalue: true
 		});
-		expect(out).toEqual({ priced: 1, atTime: 1, missing: [] });
+		expect(out).toEqual({ priced: 1, atTime: 1, kept: 0, missing: [] });
 		expect(asked).toEqual([{ asset: 'XMR', date: '2026-09-02', at: '2026-09-02T20:05:47.000Z' }]);
 		expect(await transactions.get(valued.id)).toMatchObject({
 			amountCents: 350_00,
@@ -256,10 +259,71 @@ describe('stored bookings', () => {
 			accountIds: ['acc-1'],
 			revalue: true
 		});
-		expect(out.atTime).toBe(0);
+		expect(out).toMatchObject({ atTime: 0, kept: 1 });
 		expect(await transactions.get(tx.id)).toMatchObject({
 			amountCents: 310_00,
 			valuation: { rate: '310', source: 'coingecko', precision: 'day' }
+		});
+		// Pressed again later: asked again, and a source that has the moment by now answers.
+		const { answer } = fakeRates();
+		const again = await retryMissingRates({
+			client: /** @type {any} */ ({
+				rate: async (/** @type {string} */ a, /** @type {string} */ d, /** @type {any} */ o) =>
+					answer(a, d, o?.at)
+			}),
+			store: { transactions },
+			accountIds: ['acc-1'],
+			revalue: true
+		});
+		expect(again).toMatchObject({ atTime: 1, kept: 0 });
+		expect(await transactions.get(tx.id)).toMatchObject({
+			valuation: { source: 'kraken', precision: 'time' }
+		});
+	});
+
+	it('valuing anew takes the bookings still without a rate along, any asset, at their moment', async () => {
+		const transactions = memoryCollection('transactions').collection;
+		const open = await transactions.put(
+			dayRated({
+				asset: 'SOL',
+				decimals: 9,
+				quantity: '1000000000',
+				valuation: null,
+				amountCents: 0,
+				rateMissing: { reason: 'x' }
+			})
+		);
+		const asked = /** @type {any[]} */ ([]);
+		const client = {
+			rate: async (
+				/** @type {string} */ asset,
+				/** @type {string} */ date,
+				/** @type {any} */ o
+			) => {
+				asked.push({ asset, at: o?.at });
+				return {
+					asset,
+					date,
+					rate: '120',
+					source: 'kraken',
+					at: o.at,
+					precision: 'time',
+					ref: 'kraken-trade:9'
+				};
+			}
+		};
+		const out = await retryMissingRates({
+			client: /** @type {any} */ (client),
+			store: { transactions },
+			accountIds: ['acc-1'],
+			revalue: true
+		});
+		expect(out).toEqual({ priced: 1, atTime: 1, kept: 0, missing: [] });
+		expect(asked).toEqual([{ asset: 'SOL', at: '2026-09-02T20:05:47.000Z' }]);
+		expect(await transactions.get(open.id)).toMatchObject({
+			amountCents: 120_00,
+			rateMissing: null,
+			valuation: { rate: '120', precision: 'time' }
 		});
 	});
 
@@ -277,7 +341,7 @@ describe('stored bookings', () => {
 			client: /** @type {any} */ (client),
 			store: { transactions }
 		});
-		expect(out).toEqual({ priced: 1, atTime: 1, missing: [] });
+		expect(out).toEqual({ priced: 1, atTime: 1, kept: 0, missing: [] });
 		expect(asked[0].at).toBe('2026-09-02T20:05:47.000Z');
 	});
 

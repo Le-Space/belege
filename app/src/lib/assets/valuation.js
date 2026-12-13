@@ -36,7 +36,7 @@ import { formatQuantity, groupDigits, separators, valueCents } from './quantity.
  * @property {string} at the moment the rate is for, ISO 8601
  * @property {string} [ref] `dex`: `uniswap-v2:<pool>@<block>` (V4: the pool id);
  *   `kraken-trade:<id>` Kraken's trade, `kraken-ohlc:15m` Kraken's 15-minute candle, `kraken-ohlc:vwap` its day's VWAP
- * @property {'time' | 'day'} [precision] only when the booking's moment was asked:
+ * @property {'time' | 'block' | 'day'} [precision] only when the booking's moment was asked:
  *   `time` the price at that moment, `day` the day's rate instead
  * @property {string} [askedAt] the minute asked (the booking's), beside `at`, the price's own moment
  * @property {string} [pair] the Kraken pair a price at a moment came from, e.g. `XMRUSD`
@@ -61,7 +61,7 @@ import { formatQuantity, groupDigits, separators, valueCents } from './quantity.
  * @property {string} [ref] `dex`: the pool and block, `uniswap-v2:<pool>@<block>` (V4: the pool id);
  *   `swap`: the id of the booking that values the swap
  * @property {Valuation} [market] `swap`: the booking's own market valuation, where it had one
- * @property {'time' | 'day'} [precision] see Rate
+ * @property {'time' | 'block' | 'day'} [precision] see Rate
  * @property {string} [askedAt] see Rate
  * @property {string} [pair] see Rate
  * @property {Via} [via] see Rate
@@ -132,7 +132,7 @@ export function valuedFields({ asset, units, rate, decimals }) {
 			source: rate.source,
 			at: rate.at,
 			...(rate.ref ? { ref: rate.ref } : {}),
-			...(rate.precision === 'time' || rate.precision === 'day'
+			...(rate.precision === 'time' || rate.precision === 'block' || rate.precision === 'day'
 				? { precision: rate.precision }
 				: {}),
 			// How a price at a moment was found: kept, so the booking explains itself.

@@ -164,6 +164,34 @@ describe('a rate at the booking’s moment', () => {
 		assert.deepEqual(kept && 'via' in kept ? kept.via : null, r.via);
 	});
 
+	test('both pairs traded within 15 minutes: the trade nearer to the moment counts', async () => {
+		const { fetch } = fakeFetch({
+			[KRAKEN_TRADES]: trade('330', '2026-03-10T14:47:10Z', 2),
+			[KRAKEN_USD_TRADES]: trade('400', '2026-03-10T14:43:00Z', 3)
+		});
+		const store = storeWithUsd([['2026-03-10', '1.25']], '2026-03-10');
+		const rates = createRateService({ fetch, now: NOW, delay: noWait, store });
+		const r = await rates.rate('BTC', '2026-03-10', { at: '2026-03-10T14:40:00Z' });
+		assert.equal(r.pair, 'XBTUSD');
+		assert.equal(Number(r.rate), 320);
+		assert.equal(r.at, '2026-03-10T14:43:00.000Z');
+	});
+
+	test('the EUR pair traded within the minute: the USD pair is not asked', async () => {
+		const { fetch, calls } = fakeFetch({
+			[KRAKEN_TRADES]: trade('330', '2026-03-10T14:40:20Z', 2),
+			[KRAKEN_USD_TRADES]: trade('400', '2026-03-10T14:40:05Z', 3)
+		});
+		const rates = createRateService({ fetch, now: NOW, delay: noWait });
+		const r = await rates.rate('BTC', '2026-03-10', { at: '2026-03-10T14:40:00Z' });
+		assert.equal(r.pair, 'XBTEUR');
+		assert.equal(r.rate, '330');
+		assert.equal(
+			calls.some((u) => u.startsWith(KRAKEN_USD_TRADES)),
+			false
+		);
+	});
+
 	test('on a weekend the ECB’s last rate before it converts the USD price', async () => {
 		const { fetch } = fakeFetch({
 			[KRAKEN_TRADES]: noTrades,

@@ -44,10 +44,12 @@
 //          (`ref: kraken-ohlc:15m`); otherwise its first trade at or after
 //          the moment within 15 minutes (`/0/public/Trades?since=…&count=1`),
 //          the trade's own time as `at`, `ref: kraken-trade:<id>`
-//       2. a thin EUR pair (XMR/EUR's next trade can be hours later): the
-//          same on Kraken's USD pair, turned into euros with the ECB
-//          reference rate of the price's day or the last before it;
-//          `pair` and `via` keep the way it took
+//       2. unless the EUR pair traded within the minute: the same on Kraken's
+//          deeper USD pair (XMR/EUR's next trade can be hours later, XMR/USD
+//          trades within a minute), turned into euros with the ECB reference
+//          rate of the price's day or the last before it; the one nearer to
+//          the moment counts, the EUR pair on a tie; `pair` and `via` keep
+//          the way it took
 //       3. CoinGecko's market_chart/range around the moment (hourly points,
 //          5-minute ones near today; the last 365 days only): the point
 //          nearest to it, at most half an hour away
@@ -57,7 +59,8 @@
 //     Invoices for crypto payments state the price at the time of payment,
 //     and for VAT the consideration is the euro value when the coins arrive;
 //     the day's opening price can be well off that on a volatile day. A
-//     currency has no price at a moment: its day's rate, `precision: 'day'`.
+//     currency has no price at a moment: its day's rate, `precision: 'day'`;
+//     a token priced by its DEX pool at the booking's block, `precision: 'block'`.
 //     Prices at a moment are kept under their minute once they cannot
 //     change any more (a CoinGecko point an hour after it).
 //   - a currency: the ECB reference rate of that day, or the last one before
@@ -1330,7 +1333,7 @@ export function createRateService({
 	 */
 
 	/**
-	 * @typedef {{ asset: string, date: string, currency: string, rate: string, usdRate: string | null, source: 'coingecko' | 'kraken' | 'ecb' | 'cbr' | 'nbk' | 'cbr-cross' | 'dex' | 'same', at: string, ref?: string, eurRate?: string, fx?: Fx, precision?: 'time' | 'day', askedAt?: string, pair?: string, via?: { quote: 'USD', price: string, perEur: string, fxSource: 'ecb', fxDay: string } }} Rate
+	 * @typedef {{ asset: string, date: string, currency: string, rate: string, usdRate: string | null, source: 'coingecko' | 'kraken' | 'ecb' | 'cbr' | 'nbk' | 'cbr-cross' | 'dex' | 'same', at: string, ref?: string, eurRate?: string, fx?: Fx, precision?: 'time' | 'block' | 'day', askedAt?: string, pair?: string, via?: { quote: 'USD', price: string, perEur: string, fxSource: 'ecb', fxDay: string } }} Rate
 	 *   `ref` for `dex`: `uniswap-v2:<pool>@<block>`, V4 with its pool id; for a
 	 *   price at a moment `kraken-trade:<id>` (Kraken's trade) or
 	 *   `kraken-ohlc:15m` (the open of Kraken's 15-minute candle, which had
@@ -1451,7 +1454,8 @@ export function createRateService({
 		const time = await timeRate(asset, date, rest, minute);
 		if (time) return time;
 		const day = await dayRate(asset, date, rest, 'day');
-		return { ...day, precision: 'day' };
+		// A token's pool at the booking's block is that moment's price already (#163).
+		return { ...day, precision: day.source === 'dex' ? 'block' : 'day' };
 	}
 
 	/**
@@ -1473,6 +1477,26 @@ export function createRateService({
 							: (listed?.kraken ?? `${asset}EUR`)
 				}
 			: listed;
+	}
+
+	/**
+	 * Kraken's price nearest to a minute: the EUR pair's, and – unless that
+	 * one traded within the minute – the deeper USD pair's through the ECB
+	 * (XMR/USD trades within a minute where XMR/EUR waits hours); the one
+	 * closer to the moment counts, the EUR pair on a tie (no conversion).
+	 *
+	 * @param {string} pair the EUR pair
+	 * @param {number} minute seconds
+	 * @param {<T>(ask: () => Promise<T>) => Promise<T | null>} softly
+	 */
+	async function krakenNearest(pair, minute, softly) {
+		const off = (/** @type {{ at: string } | null} */ r) =>
+			r ? Math.abs(Date.parse(r.at) / 1000 - minute) : Infinity;
+		const eur = await softly(() => fromKrakenAt(pair, minute));
+		const usdPair = usdPairOf(pair);
+		if (!usdPair || off(eur) <= 60) return eur;
+		const usd = await softly(() => fromKrakenUsdAt(usdPair, minute));
+		return off(usd) < off(eur) ? usd : eur;
 	}
 
 	/** @type {Set<string>} moments asked before without a price at them (bounded) */
@@ -1546,13 +1570,7 @@ export function createRateService({
 					})
 				: bySymbol;
 			const found =
-				(sources?.kraken ? await softly(() => fromKrakenAt(sources.kraken, minute)) : null) ??
-				// The EUR pair too thin at that moment: the USD pair, through the ECB's rate of the day.
-				(sources?.kraken && usdPairOf(sources.kraken)
-					? await softly(() =>
-							fromKrakenUsdAt(/** @type {string} */ (usdPairOf(sources.kraken)), minute)
-						)
-					: null) ??
+				(sources?.kraken ? await krakenNearest(sources.kraken, minute, softly) : null) ??
 				(sources?.coingecko
 					? await softly(() => fromCoinGeckoAt(sources.coingecko, minute))
 					: null);

@@ -6366,7 +6366,7 @@ export default {
 			retryRatesNone: 'Keine Buchung dieser Wallet ist ohne Kurs.',
 			revalueAtTime: 'Kurse neu bewerten (zur Uhrzeit)',
 			revalueAtTimeHint:
-				'Buchungen dieser Wallet, die mit dem Tageskurs (Eröffnung) bewertet sind, mit dem Kurs zur Uhrzeit der Zahlung neu bewerten. Von Hand eingetragene Kurse bleiben.',
+				'Buchungen dieser Wallet, die mit dem Tageskurs bewertet sind oder noch keinen Kurs haben, mit dem Kurs zur Uhrzeit der Zahlung bewerten – jede Krypto-Währung mit Marktkurs. Findet sich keiner nahe der Uhrzeit, bleibt der Tageskurs und wird beim nächsten Mal wieder gefragt. Von Hand eingetragene Kurse bleiben.',
 			revalueAtTimeRunning: 'Neu bewerten: {done} von {total} …',
 			revalueAtTimeDone:
 				'Neu bewertet: {atTime} zum Kurs ihrer Uhrzeit, {day} behalten den Tageskurs.',

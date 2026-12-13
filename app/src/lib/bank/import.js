@@ -189,7 +189,7 @@ export function keepsDayRate(stored, incoming) {
 			!stored.rateMissing &&
 			before.precision === undefined &&
 			(before.source === 'coingecko' || before.source === 'kraken') &&
-			(now?.precision === 'time' || now?.precision === 'day')
+			(now?.precision === 'time' || now?.precision === 'block' || now?.precision === 'day')
 	);
 }
 

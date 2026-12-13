@@ -373,6 +373,29 @@ describe('rate store', () => {
 		assert.deepEqual(calls, []);
 	});
 
+	test('asked at a moment, the pool at the booking’s block is that moment’s price: precision block', async () => {
+		const store = createRateStore({ now: NOW });
+		const contract = '0x' + 'cd'.repeat(20);
+		store.put('dex', `ethereum:${contract}@456`, 'EUR', '2026-09-01', {
+			rate: '0.25',
+			usdRate: null,
+			source: 'dex',
+			at: '2026-09-01T00:00:00Z',
+			ref: 'uniswap-v2:0x0000000000000000000000000000000000000002@456'
+		});
+		const { fetch } = fakeFetch();
+		const dex = /** @type {any} */ ({ poolPrice: async () => null });
+		const rate = await service({ fetch, store, dex }).rate('TOKEN', '2026-09-01', {
+			contract,
+			chain: 'ethereum',
+			block: 456,
+			decimals: 18,
+			at: '2026-09-01T20:05:00Z'
+		});
+		assert.equal(rate.source, 'dex');
+		assert.equal(rate.precision, 'block');
+	});
+
 	/**
 	 * A fake ECB: a rate on every weekday of the span asked; the whole
 	 * history at once refused with 503, as the real one does. Answers one

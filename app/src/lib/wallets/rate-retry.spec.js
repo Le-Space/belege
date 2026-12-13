@@ -62,7 +62,7 @@ describe('the day’s rate asked again', () => {
 			store,
 			ids: [tx.id]
 		});
-		expect(out).toEqual({ priced: 1, atTime: 0, missing: [] });
+		expect(out).toEqual({ priced: 1, atTime: 0, kept: 0, missing: [] });
 		expect(asked).toEqual(['XMR@2025-05-02']);
 		const now = await store.transactions.get(tx.id);
 		// 0.7 XMR out at 200 EUR: -140 EUR.
@@ -210,7 +210,7 @@ describe('the day’s rate asked again', () => {
 			store,
 			accountIds: [account.id]
 		});
-		expect(result).toEqual({ priced: 1, atTime: 0, missing: [] });
+		expect(result).toEqual({ priced: 1, atTime: 0, kept: 0, missing: [] });
 		expect(await store.transactions.get(stored.id)).toMatchObject({
 			amountCents: -500_00,
 			rateMissing: null

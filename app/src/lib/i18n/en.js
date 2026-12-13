@@ -6288,7 +6288,7 @@ export default {
 			retryRatesNone: 'No booking of this wallet is without a rate.',
 			revalueAtTime: 'Revalue rates (at the time)',
 			revalueAtTimeHint:
-				'Value this wallet’s bookings that carry the day rate (open) anew at the rate at the time of the payment. Rates entered by hand stay.',
+				'Value this wallet’s bookings that carry a day rate or no rate yet at the rate at the time of the payment – every crypto asset with a market rate. Where none is found near the time, the day rate stays and is asked again next time. Rates entered by hand stay.',
 			revalueAtTimeRunning: 'Revaluing: {done} of {total} …',
 			revalueAtTimeDone: 'Revalued: {atTime} at the rate of their time, {day} keep the day rate.',
 			revalueAtTimeNone: 'No booking of this wallet has a day rate to revalue.',

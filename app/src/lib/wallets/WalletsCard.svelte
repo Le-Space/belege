@@ -334,7 +334,7 @@
 		);
 		let done = false;
 		try {
-			const { priced, atTime, missing } = await retryMissingRates({
+			const { priced, atTime, kept, missing } = await retryMissingRates({
 				client,
 				store,
 				revalue: true,
@@ -352,7 +352,7 @@
 						? t('integrationen.wallets.revalueAtTimeNone')
 						: t('integrationen.wallets.revalueAtTimeDone', {
 								atTime,
-								day: priced - atTime + missing.length
+								day: kept
 							})
 			};
 			await refreshNow();

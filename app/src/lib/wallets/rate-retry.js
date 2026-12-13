@@ -43,7 +43,8 @@ function isMovement(tx) {
 /**
  * Whether a stored booking can be valued anew at its moment: a crypto
  * movement valued at its day's market rate (CoinGecko, Kraken; not yet
- * asked at its moment), and the books know that moment.
+ * asked at its moment, or asked when no source had a price near it), and
+ * the books know that moment.
  *
  * @param {Record<string, any> | null | undefined} tx
  */
@@ -54,7 +55,8 @@ export function canRevalueAtTime(tx) {
 			!tx.rateMissing &&
 			tx.valuation?.rate &&
 			MARKET_SOURCES.includes(tx.valuation.source) &&
-			tx.valuation.precision === undefined &&
+			// Not asked at its moment yet, or asked when no source had a price near it.
+			(tx.valuation.precision === undefined || tx.valuation.precision === 'day') &&
 			momentOf(tx) &&
 			isMovement(tx)
 	);
@@ -112,8 +114,9 @@ async function rateFields(tx, getRate) {
  * Ask the rate again for bookings without one, one after the other – at the
  * booking's moment where the books know it. With `revalue`, instead the
  * bookings valued at their day's market rate, at their moment
- * (canRevalueAtTime); one that finds no price near its moment keeps its
- * day's rate, marked as asked (`precision: 'day'`).
+ * (canRevalueAtTime), and those still without a rate; one that finds no
+ * price near its moment keeps its day's rate, marked as asked
+ * (`precision: 'day'`), and is asked again the next time (`kept`).
  *
  * @param {object} p
  * @param {{ rate: (asset: string, date: string, options?: { prefer?: 'kraken', at?: string }) => Promise<import('../assets/valuation.js').Rate> }} p.client the bridge client
@@ -122,7 +125,7 @@ async function rateFields(tx, getRate) {
  * @param {string[]} [p.accountIds] or every booking of these accounts (a wallet's)
  * @param {(done: number, total: number) => void} [p.onProgress]
  * @param {boolean} [p.revalue] value the day-rate bookings anew at their moment
- * @returns {Promise<{ priced: number, atTime: number, missing: { id: string, date: string, asset: string, reason: string }[] }>}
+ * @returns {Promise<{ priced: number, atTime: number, kept: number, missing: { id: string, date: string, asset: string, reason: string }[] }>}
  */
 export async function retryMissingRates({
 	client,
@@ -134,7 +137,9 @@ export async function retryMissingRates({
 }) {
 	const wanted = ids ? new Set(ids) : null;
 	const inAccounts = accountIds ? new Set(accountIds) : null;
-	const candidate = revalue ? canRevalueAtTime : canRetryRate;
+	// Valuing anew takes the bookings still without a rate along, asked at their moment too.
+	/** @type {(tx: Record<string, any>) => boolean} */
+	const candidate = revalue ? (tx) => canRevalueAtTime(tx) || canRetryRate(tx) : canRetryRate;
 	const open = (
 		await store.transactions.list({
 			where: (r) =>
@@ -156,6 +161,8 @@ export async function retryMissingRates({
 		priced: 0,
 		/** how many of them got the price of their moment */
 		atTime: 0,
+		/** how many valued ones found no price near their moment and keep their day's rate */
+		kept: 0,
 		missing: /** @type {{ id: string, date: string, asset: string, reason: string }[]} */ ([])
 	};
 	let done = 0;
@@ -180,10 +187,12 @@ export async function retryMissingRates({
 		const now = await store.transactions.get(tx.id);
 		if (now && candidate(now)) {
 			// Valuing anew: a booking whose moment found no price keeps its day's rate, as it was.
-			const failedAnew = revalue && !answer.priced;
+			const valued = !now.rateMissing;
+			const failedAnew = revalue && valued && !answer.priced;
 			const same = !answer.priced && now.rateMissing?.reason === answer.reason;
-			if (revalue && answer.priced && answer.fields.valuation?.precision !== 'time') {
+			if (revalue && valued && answer.priced && answer.fields.valuation?.precision !== 'time') {
 				// No price near its moment: its day's rate stays as it was, marked as asked.
+				result.kept++;
 				await store.transactions.put({ ...now, valuation: { ...now.valuation, precision: 'day' } });
 			} else if (!same && !failedAnew) await store.transactions.put({ ...now, ...answer.fields });
 		}
