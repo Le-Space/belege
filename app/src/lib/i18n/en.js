@@ -143,7 +143,10 @@ export default {
 		valuationLineTime: '{rate} EUR per {asset} · rate at {time} UTC, {date} ({source}{detail})',
 		valuationLineDay: '{rate} EUR per {asset} · day rate (open) · {source}, {date}',
 		valuationTrade: ', trade {id}',
-		valuationHour: ', hourly candle'
+		valuationLineDayVwap: '{rate} EUR per {asset} · day rate (average) · {source}, {date}',
+		valuationQuarter: ', 15-minute candle',
+		valuationVia: ', converted at the ECB reference rate of {day}',
+		valuationAsked: '; payment at {time} UTC'
 	},
 	storage: {
 		title: 'Storage & reset',

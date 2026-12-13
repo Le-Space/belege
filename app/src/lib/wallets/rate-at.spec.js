@@ -376,11 +376,11 @@ describe('the rate line', () => {
 					rate: '350.5',
 					source: 'kraken',
 					at: '2026-09-02T20:00:00.000Z',
-					ref: 'kraken-ohlc:1h',
+					ref: 'kraken-ohlc:15m',
 					precision: 'time'
 				})
 			)
-		).toBe('350,50 EUR je BTC · Kurs um 20:00 UTC, 02.09.2026 (Kraken, Stundenkerze)');
+		).toBe('350,50 EUR je BTC · Kurs um 20:00 UTC, 02.09.2026 (Kraken, 15-Minuten-Kerze)');
 		expect(
 			valuationText(
 				tx({
@@ -391,6 +391,40 @@ describe('the rate line', () => {
 				})
 			)
 		).toBe('350,50 EUR je BTC · Kurs um 20:00 UTC, 02.09.2026 (CoinGecko)');
+	});
+
+	it('through the USD pair: which pair, which ECB day, and the booking’s time when it differs', () => {
+		const fields = valuedFields({
+			asset: 'BTC',
+			units: '100000000',
+			rate: {
+				rate: '320',
+				source: 'kraken',
+				at: '2026-03-08T23:41:30.000Z',
+				ref: 'kraken-trade:9001',
+				precision: 'time',
+				askedAt: '2026-03-08T23:39:00.000Z',
+				pair: 'XBTUSD',
+				via: { quote: 'USD', price: '400', perEur: '1.25', fxSource: 'ecb', fxDay: '2026-03-06' }
+			}
+		});
+		// The record keeps the way it took.
+		expect(fields.valuation).toMatchObject({
+			askedAt: '2026-03-08T23:39:00.000Z',
+			pair: 'XBTUSD',
+			via: { price: '400', perEur: '1.25', fxDay: '2026-03-06' }
+		});
+		expect(valuationText(fields)).toBe(
+			'320,00 EUR je BTC · Kurs um 23:41 UTC, 08.03.2026 (Kraken XBT/USD, Handel 9001, umgerechnet mit dem EZB-Referenzkurs vom 06.03.2026; Zahlung um 23:39 UTC)'
+		);
+	});
+
+	it('the day’s rate as Kraken’s VWAP says so', () => {
+		expect(
+			valuationText(
+				tx({ rate: '310', source: 'kraken', at: '2026-09-02T00:00:00Z', ref: 'kraken-ohlc:vwap' })
+			)
+		).toBe('310,00 EUR je BTC · Tageskurs (Durchschnitt) · Kraken, 02.09.2026');
 	});
 
 	it('the day’s rate: the opening price of the day', () => {

@@ -383,6 +383,8 @@ export async function startBridge({
 				coingeckoKey: () => coingeckoKeychain.read().catch(() => null),
 				// Which source answered: one line per burst in the log (rate-log.js).
 				report: createRateLog(log).report,
+				// The day's rate from Kraken's daily candle: its open (default) or its VWAP.
+				dayPrice: rateDayPrice(),
 				// A token CoinGecko does not price: its pool at the block, through the Alchemy key (#163).
 				dex: createDexRates({
 					fetch: chainFetch,
@@ -787,6 +789,22 @@ export async function startBridge({
 			return bridge.close();
 		}
 	};
+}
+
+/**
+ * What Kraken's daily candle gives as a day's rate (@le-space/rates
+ * `dayPrice`): `open` (00:00 UTC, the default) or `vwap` (the day's
+ * volume-weighted average), set with BELEGE_RATE_DAY_PRICE. Anything else is
+ * the default, said once in the log.
+ *
+ * @returns {'open' | 'vwap'}
+ */
+function rateDayPrice() {
+	const v = process.env.BELEGE_RATE_DAY_PRICE;
+	if (v === 'vwap') return 'vwap';
+	if (v && v !== 'open')
+		console.error(`BELEGE_RATE_DAY_PRICE=${v.slice(0, 20)}: not open or vwap, open is used`);
+	return 'open';
 }
 
 /**

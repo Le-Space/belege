@@ -35,9 +35,21 @@ import { formatQuantity, groupDigits, separators, valueCents } from './quantity.
  *   `swap`: derived from the other side of a swap linked over two transactions (#1115)
  * @property {string} at the moment the rate is for, ISO 8601
  * @property {string} [ref] `dex`: `uniswap-v2:<pool>@<block>` (V4: the pool id);
- *   `kraken-trade:<id>` Kraken's trade, `kraken-ohlc:1h` Kraken's hourly candle
+ *   `kraken-trade:<id>` Kraken's trade, `kraken-ohlc:15m` Kraken's 15-minute candle, `kraken-ohlc:vwap` its day's VWAP
  * @property {'time' | 'day'} [precision] only when the booking's moment was asked:
  *   `time` the price at that moment, `day` the day's rate instead
+ * @property {string} [askedAt] the minute asked (the booking's), beside `at`, the price's own moment
+ * @property {string} [pair] the Kraken pair a price at a moment came from, e.g. `XMRUSD`
+ * @property {Via} [via] a price in USD turned into euros with the ECB's rate of a day
+ */
+
+/**
+ * @typedef {object} Via
+ * @property {'USD'} quote
+ * @property {string} price USD per whole unit
+ * @property {string} perEur USD per EUR, the ECB reference rate
+ * @property {'ecb'} fxSource
+ * @property {string} fxDay YYYY-MM-DD of that reference rate
  */
 
 /**
@@ -50,6 +62,9 @@ import { formatQuantity, groupDigits, separators, valueCents } from './quantity.
  *   `swap`: the id of the booking that values the swap
  * @property {Valuation} [market] `swap`: the booking's own market valuation, where it had one
  * @property {'time' | 'day'} [precision] see Rate
+ * @property {string} [askedAt] see Rate
+ * @property {string} [pair] see Rate
+ * @property {Via} [via] see Rate
  */
 
 /** Sources whose rate is a market price of a day or of a moment (not a trade, a pool, a hand). */
@@ -96,7 +111,7 @@ export const SOURCE_NAMES = Object.freeze({
  * more digits (Kraken: 10 for BTC) passes its own, and may then also name an
  * asset Belege does not list.
  *
- * @param {{ asset: string, units: string, rate: Pick<Rate, 'rate' | 'source' | 'at' | 'ref' | 'precision'>, decimals?: number }} params
+ * @param {{ asset: string, units: string, rate: Pick<Rate, 'rate' | 'source' | 'at' | 'ref' | 'precision' | 'askedAt' | 'pair' | 'via'>, decimals?: number }} params
  */
 export function valuedFields({ asset, units, rate, decimals }) {
 	const known = assetOf(asset);
@@ -119,6 +134,22 @@ export function valuedFields({ asset, units, rate, decimals }) {
 			...(rate.ref ? { ref: rate.ref } : {}),
 			...(rate.precision === 'time' || rate.precision === 'day'
 				? { precision: rate.precision }
+				: {}),
+			// How a price at a moment was found: kept, so the booking explains itself.
+			...(rate.precision === 'time' && typeof rate.askedAt === 'string'
+				? { askedAt: rate.askedAt }
+				: {}),
+			...(rate.precision === 'time' && typeof rate.pair === 'string' ? { pair: rate.pair } : {}),
+			...(rate.precision === 'time' && rate.via
+				? {
+						via: {
+							quote: rate.via.quote,
+							price: rate.via.price,
+							perEur: rate.via.perEur,
+							fxSource: rate.via.fxSource,
+							fxDay: rate.via.fxDay
+						}
+					}
 				: {})
 		}
 	};
@@ -258,21 +289,40 @@ export function valuationText(tx, { short = false } = {}) {
 		// The price of the booking's own moment: when, and which trade or hour.
 		if (v.precision === 'time') {
 			const trade = /^kraken-trade:(\d{1,20})$/.exec(String(v.ref ?? ''));
+			const pair = /^([A-Z0-9]{2,12})(EUR|USD)$/.exec(String(v.pair ?? ''));
+			const asked = /^\d{4}-\d{2}-\d{2}T(\d{2}):(\d{2})/.exec(String(v.askedAt ?? ''));
+			const fxDay = /^\d{4}-\d{2}-\d{2}$/.test(String(v.via?.fxDay ?? '')) ? v.via.fxDay : '';
 			return t('assets.valuationLineTime', {
 				rate,
 				asset,
 				time: `${at[4]}:${at[5]}`,
 				date,
-				source,
-				detail: trade
-					? t('assets.valuationTrade', { id: trade[1] })
-					: v.ref === 'kraken-ohlc:1h'
-						? t('assets.valuationHour')
+				// The pair it came from, where it is not the plain EUR one: Kraken XMR/USD.
+				source: pair && pair[2] === 'USD' ? `${source} ${pair[1]}/${pair[2]}` : source,
+				detail: [
+					trade
+						? t('assets.valuationTrade', { id: trade[1] })
+						: v.ref === 'kraken-ohlc:15m'
+							? t('assets.valuationQuarter')
+							: '',
+					fxDay ? t('assets.valuationVia', { day: formatDate(fxDay) }) : '',
+					// The price's moment is not the booking's: say when the booking was.
+					asked && `${asked[1]}:${asked[2]}` !== `${at[4]}:${at[5]}`
+						? t('assets.valuationAsked', { time: `${asked[1]}:${asked[2]}` })
 						: ''
+				].join('')
 			});
 		}
-		// The day's rate: its opening price (00:00 UTC, or the day's first trade).
-		return t('assets.valuationLineDay', { rate, asset, source, date });
+		// The day's rate: its opening price (00:00 UTC, or the day's first trade), or Kraken's VWAP.
+		return t(
+			v.ref === 'kraken-ohlc:vwap' ? 'assets.valuationLineDayVwap' : 'assets.valuationLineDay',
+			{
+				rate,
+				asset,
+				source,
+				date
+			}
+		);
 	}
 	const when = at ? `${formatDate(`${at[1]}-${at[2]}-${at[3]}`)} ${at[4]}:${at[5]} UTC` : '';
 	return t('assets.valuationLine', {

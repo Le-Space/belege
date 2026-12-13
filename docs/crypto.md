@@ -43,11 +43,14 @@ A booking that knows its own moment is valued at the price of **that moment**, n
 
 The app sends the moment along (`GET /rates?asset=BTC&date=2026-09-01&at=2026-09-01T20:05:00Z`), and the bridge looks for the price of that minute:
 
-1. **Kraken**, within its last 720 hours: the open of the **hourly candle** nearest to the moment (on the hour, at most half an hour away). Older, or where that candle is missing: Kraken's **first trade at or after the moment**, within the hour after it; the trade's own time and id are kept (`kraken-trade:<id>`);
-2. failing that, **CoinGecko**'s points over the two hours around the moment (hourly, 5-minute near today; the last 365 days only): the point nearest to it, at most half an hour away;
-3. neither: the **day's rate** as above. The answer says which it is: `precision: 'time'` or `precision: 'day'`.
+1. **Kraken**, the asset's EUR pair: within its last 7.5 days the open of the **15-minute candle** the moment falls in, if that quarter had trades. Older, or in a quarter without trades: Kraken's **first trade at or after the moment**, within 15 minutes; the trade's own time and id are kept (`kraken-trade:<id>`);
+2. a **thin EUR pair** – XMR/EUR's next trade after a payment is often hours later, sometimes the next morning, while XMR/USD trades within a minute: the same on Kraken's **USD pair**, turned into euros with the **ECB reference rate** of that day, or the last one before it on weekends and holidays. The booking keeps the pair, the USD price and the ECB day;
+3. failing that, **CoinGecko**'s points around the moment (hourly, 5-minute near today; the last 365 days only): the point nearest to it, at most half an hour away;
+4. none: the **day's rate** as above. The answer says which it is: `precision: 'time'` or `precision: 'day'`.
 
-A currency (USD, CHF, …) has no price at a moment: its reference rate of the day. A price at a moment is kept in the rate cache under its minute once it cannot change any more.
+The price's own moment (`at`) is kept beside the booking's (`askedAt`): where they differ, the rate line says when the payment was, instead of passing the price off as more precise than it is. A currency (USD, CHF, …) has no price at a moment: its reference rate of the day. A price at a moment is kept in the rate cache under its minute once it cannot change any more.
+
+**The day's rate from Kraken: open or average.** Kraken's daily candle gives its open (00:00 UTC) by default. `BELEGE_RATE_DAY_PRICE=vwap` for the bridge makes it the day's volume-weighted average price instead (_Tageskurs (Durchschnitt)_); the two are kept apart in the cache. A day older than Kraken's candles stays its first trade, and CoinGecko's daily snapshot (the first source of a day's rate) is unchanged.
 
 **Existing bookings keep their day's rate.** A new sync does not change them. _Kurse neu bewerten (zur Uhrzeit)_ in a wallet's menu values its bookings anew at their moment, once, when you ask for it; a booking that finds no price near its moment keeps its day's rate. A rate entered by hand, a trade's own price, a swap's and a pool's are never touched. _Fehlende Kurse holen_ and _Kurs abrufen_ ask at the booking's moment too.
 

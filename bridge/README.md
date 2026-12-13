@@ -272,6 +272,8 @@ a rate and where it came from; nothing about a booking.
 - **When:** a day is taken from the cache first. When it holds the day from any of the asset's
   sources, no source is asked; with several, the usual order picks one (CoinGecko before Kraken, or
   Kraken first with `prefer=kraken`). `GET /rates/range` reads and fills the same cache.
+- **Day price:** Kraken's daily candle gives its open by default; `BELEGE_RATE_DAY_PRICE=vwap`
+  makes it the day's volume-weighted average (kept as `kraken-vwap`, never mixed with the opens).
 - **At a moment:** a price asked with `at` is kept under its minute in UTC
   (`kraken|BTC|EUR|2026-09-01T20:05`) once that minute is over – a CoinGecko point only an hour
   after it, when it no longer moves.

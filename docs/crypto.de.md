@@ -69,11 +69,14 @@ Eine Buchung, die ihren eigenen Zeitpunkt kennt, wird mit dem Kurs **dieses Zeit
 
 Die App schickt den Zeitpunkt mit (`GET /rates?asset=BTC&date=2026-09-01&at=2026-09-01T20:05:00Z`), und die Bridge sucht den Kurs dieser Minute:
 
-1. **Kraken**, innerhalb der letzten 720 Stunden: der Eröffnungskurs der **Stundenkerze**, die dem Zeitpunkt am nächsten liegt (zur vollen Stunde, höchstens eine halbe Stunde entfernt). Älter, oder fehlt diese Kerze: Krakens **erster Handel ab dem Zeitpunkt**, innerhalb der Stunde danach. Zeit und Nummer des Handels bleiben erhalten (`kraken-trade:<id>`).
-2. Sonst **CoinGecko**, dessen Punkte in den zwei Stunden um den Zeitpunkt (stündlich, nahe heute alle 5 Minuten; nur die letzten 365 Tage): der Punkt, der am nächsten liegt, höchstens eine halbe Stunde entfernt.
-3. Keiner von beiden: der **Tageskurs** wie oben. Die Antwort sagt, welcher es ist: `precision: 'time'` oder `precision: 'day'`.
+1. **Kraken**, das EUR-Paar des Assets: innerhalb der letzten 7,5 Tage der Eröffnungskurs der **15-Minuten-Kerze**, in die der Zeitpunkt fällt, wenn in dieser Viertelstunde gehandelt wurde. Älter, oder ohne Handel in der Viertelstunde: Krakens **erster Handel ab dem Zeitpunkt**, innerhalb von 15 Minuten. Zeit und Nummer des Handels bleiben erhalten (`kraken-trade:<id>`).
+2. Ein **dünnes EUR-Paar** – bei XMR/EUR kommt der nächste Handel nach einer Zahlung oft Stunden später, manchmal erst am nächsten Morgen, XMR/USD handelt innerhalb einer Minute: dasselbe mit Krakens **USD-Paar**, umgerechnet mit dem **EZB-Referenzkurs** des Tages, am Wochenende und an Feiertagen mit dem letzten davor. Die Buchung behält Paar, USD-Preis und EZB-Tag.
+3. Sonst **CoinGecko**, dessen Punkte um den Zeitpunkt (stündlich, nahe heute alle 5 Minuten; nur die letzten 365 Tage): der Punkt, der am nächsten liegt, höchstens eine halbe Stunde entfernt.
+4. Keiner davon: der **Tageskurs** wie oben. Die Antwort sagt, welcher es ist: `precision: 'time'` oder `precision: 'day'`.
 
-Eine Währung (USD, CHF, …) hat keinen Kurs zu einem Zeitpunkt: Es gilt ihr Referenzkurs des Tages. Einen Kurs zu einem Zeitpunkt behält der Kurs-Cache unter seiner Minute, sobald er sich nicht mehr ändern kann.
+Der Zeitpunkt des Kurses selbst (`at`) steht neben dem der Buchung (`askedAt`): Weichen sie ab, nennt die Kurszeile die Uhrzeit der Zahlung, statt den Kurs genauer erscheinen zu lassen, als er ist. Eine Währung (USD, CHF, …) hat keinen Kurs zu einem Zeitpunkt: Es gilt ihr Referenzkurs des Tages. Einen Kurs zu einem Zeitpunkt behält der Kurs-Cache unter seiner Minute, sobald er sich nicht mehr ändern kann.
+
+**Der Tageskurs von Kraken: Eröffnung oder Durchschnitt.** Krakens Tageskerze liefert standardmäßig ihren Eröffnungskurs (00:00 UTC). Mit `BELEGE_RATE_DAY_PRICE=vwap` für die Bridge ist es stattdessen der volumengewichtete Durchschnittskurs des Tages (_Tageskurs (Durchschnitt)_); beide liegen getrennt im Cache. Ein Tag vor Krakens Kerzen bleibt sein erster Handel, und CoinGeckos Tagesstand (die erste Quelle des Tageskurses) bleibt unverändert.
 
 **Bestehende Buchungen behalten ihren Tageskurs.** Ein neuer Abgleich ändert sie nicht. _Kurse neu bewerten (zur Uhrzeit)_ im Menü einer Wallet bewertet ihre Buchungen einmal neu zu ihrer Uhrzeit, wenn du es anstößt. Eine Buchung, für die es keinen Kurs nahe ihrem Zeitpunkt gibt, behält ihren Tageskurs. Ein von Hand eingetragener Kurs, der Preis eines Handels, ein aus einem Tausch abgeleiteter Kurs und ein Pool-Kurs bleiben immer unberührt. _Fehlende Kurse holen_ und _Kurs abrufen_ fragen ebenfalls zur Uhrzeit der Buchung.
 

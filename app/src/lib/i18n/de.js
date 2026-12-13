@@ -150,7 +150,10 @@ export default {
 		valuationLineTime: '{rate} EUR je {asset} · Kurs um {time} UTC, {date} ({source}{detail})',
 		valuationLineDay: '{rate} EUR je {asset} · Tageskurs (Eröffnung) · {source}, {date}',
 		valuationTrade: ', Handel {id}',
-		valuationHour: ', Stundenkerze'
+		valuationLineDayVwap: '{rate} EUR je {asset} · Tageskurs (Durchschnitt) · {source}, {date}',
+		valuationQuarter: ', 15-Minuten-Kerze',
+		valuationVia: ', umgerechnet mit dem EZB-Referenzkurs vom {day}',
+		valuationAsked: '; Zahlung um {time} UTC'
 	},
 	// Storage and factory reset (issue #212).
 	storage: {
