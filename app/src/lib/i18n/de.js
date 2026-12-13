@@ -145,7 +145,12 @@ export default {
 			swap: 'aus dem Tausch abgeleitet (kein Marktkurs)',
 			manual: 'von Hand eingetragen'
 		},
-		valuationLine: '{rate} EUR je {asset} · {source}{when}'
+		valuationLine: '{rate} EUR je {asset} · {source}{when}',
+		// A market rate at the booking's own moment, and the day's rate.
+		valuationLineTime: '{rate} EUR je {asset} · Kurs um {time} UTC, {date} ({source}{detail})',
+		valuationLineDay: '{rate} EUR je {asset} · Tageskurs (Eröffnung) · {source}, {date}',
+		valuationTrade: ', Handel {id}',
+		valuationHour: ', Stundenkerze'
 	},
 	// Storage and factory reset (issue #212).
 	storage: {
@@ -6356,6 +6361,13 @@ export default {
 			retryRatesRunning: 'Kurse: {done} von {total} …',
 			retryRatesDone: 'Kurse abgerufen: {priced} gefunden, {missing} weiterhin ohne Kurs.',
 			retryRatesNone: 'Keine Buchung dieser Wallet ist ohne Kurs.',
+			revalueAtTime: 'Kurse neu bewerten (zur Uhrzeit)',
+			revalueAtTimeHint:
+				'Buchungen dieser Wallet, die mit dem Tageskurs (Eröffnung) bewertet sind, mit dem Kurs zur Uhrzeit der Zahlung neu bewerten. Von Hand eingetragene Kurse bleiben.',
+			revalueAtTimeRunning: 'Neu bewerten: {done} von {total} …',
+			revalueAtTimeDone:
+				'Neu bewertet: {atTime} zum Kurs ihrer Uhrzeit, {day} behalten den Tageskurs.',
+			revalueAtTimeNone: 'Keine Buchung dieser Wallet hat einen Tageskurs zum Neubewerten.',
 			// The chart of the wallets' value per day (#908).
 			chart: {
 				title: 'Wert der Wallets in Euro',

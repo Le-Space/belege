@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **A crypto booking is valued at the price of its own moment, not at the day's opening price** (`@le-space/rates` 0.13.0). A wallet booking is priced at its block's time, a Kraken entry at Kraken's time of it: within Kraken's last 720 hours the open of the nearest hourly candle, older Kraken's first trade at or after the moment (its time and id kept), else CoinGecko's nearest point; where none is within half an hour, the day's rate as before. The bridge's `rates.rate` takes `at`, the answer says `precision: 'time'` or `'day'`, and the rate log counts both. The rate line says _Kurs um 20:05 UTC, … (Kraken, Handel …)_ or _Tageskurs (Eröffnung)_. Existing bookings keep their day rate, also on a new sync, until _Kurse neu bewerten (zur Uhrzeit)_ in a wallet's menu values them anew; a rate entered by hand is never touched. _Fehlende Kurse holen_ asks at the booking's moment too. A bridge without `at` still answers with the day's rate. docs/crypto.md explains day vs time valuation and why one method should be used throughout.
+
 ## [0.73.7] – 2026-12-09
 
 ### Added

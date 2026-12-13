@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The day's rate in a browser: CoinGecko with the caller's key, Kraken's
-// daily open when CoinGecko fails, the ECB, the Bank of Russia's
+// daily open when CoinGecko fails, Kraken's hourly candle and trade at a
+// booking's moment, the ECB, the Bank of Russia's
 // windows-1251 file, and a Uniswap V4 pool id (keccak over hex, no Buffer).
 // browser.test.js runs it in Node and in Chromium and compares. The sources
 // are faked with made-up numbers; nothing goes to the network.
@@ -40,6 +41,13 @@ const answers = {
 			last: DAY_START
 		}
 	},
+	'https://api.kraken.com/0/public/Trades?pair=XBTEUR': {
+		error: [],
+		result: {
+			XXBTZEUR: [['31000.5', '0.1', Date.parse('2026-03-10T20:05:12Z') / 1000, 'b', 'l', '', 77]],
+			last: '0'
+		}
+	},
 	'https://data-api.ecb.europa.eu/service/data/EXR/D.USD': {
 		dataSets: [{ series: { '0:0:0:0:0': { observations: { 0: [1.25], 1: [1.1] } } } }],
 		structure: {
@@ -73,6 +81,9 @@ export default async function scenario() {
 	return {
 		akt: await rates.rate('AKT', '2026-09-01'),
 		btc: await rates.rate('BTC', '2026-09-01'),
+		// At a moment: Kraken's hourly candle (recent), its trade history (older).
+		btcHour: await rates.rate('BTC', '2026-09-01', { at: '2026-09-01T00:10:00Z' }),
+		btcTrade: await rates.rate('BTC', '2026-03-10', { at: '2026-03-10T20:05:00Z' }),
 		usd: await rates.rate('USD', '2026-08-30'),
 		rub: await rates.rate('RUB', '2026-08-31'),
 		usdPerEuro: await rates.perEuro('USD', '2026-08-30'),

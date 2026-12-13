@@ -56,6 +56,11 @@ export const LLM_REFUSALS = new Set([
 	'BRIDGE_LLM_DAY'
 ]);
 /** Why a model's enclave was not reached, as the bridge found it: each with its own message. */
+/** A booking's moment for `rates.rate`: ISO 8601 with Z or an offset, as the catalogue takes it. */
+const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
+/** @param {string} at */
+const isMoment = (at) => MOMENT.test(at) && !Number.isNaN(Date.parse(at));
+
 const ENCLAVE_REACH = new Set(['port', 'host', 'proof']);
 /** The bridge's codes for a Paperless that cannot be used (bridge/src/paperless.js), each with its own message. */
 const PAPERLESS_ERRORS = new Set([
@@ -724,13 +729,15 @@ export function createBridgeClient({
 		 *
 		 * @param {string} asset a symbol from assets/registry.js, e.g. `BTC`
 		 * @param {string} date YYYY-MM-DD
-		 * @param {{ prefer?: 'kraken', contract?: string, chain?: string, block?: number, decimals?: number }} [options] a Kraken
+		 * @param {{ prefer?: 'kraken', contract?: string, chain?: string, block?: number, decimals?: number, at?: string }} [options] a Kraken
 		 *   booking: Kraken's own EUR price first; a token not in the list: by its contract (#115),
-		 *   and with the booking's block and its decimals by its DEX pool there (#163)
+		 *   and with the booking's block and its decimals by its DEX pool there (#163);
+		 *   `at`: the booking's own moment (ISO 8601) – the price at that minute where a source
+		 *   has one (`precision: 'time'`), else the day's rate (`precision: 'day'`)
 		 * @returns {Promise<import('../assets/valuation.js').Rate>}
 		 */
-		rate: (asset, date, { prefer, contract, chain, block, decimals } = {}) =>
-			command('rates.rate', {
+		async rate(asset, date, { prefer, contract, chain, block, decimals, at } = {}) {
+			const args = {
 				asset,
 				date,
 				...(prefer ? { prefer } : {}),
@@ -738,7 +745,19 @@ export function createBridgeClient({
 				...(contract && chain && Number.isSafeInteger(block) && Number.isInteger(decimals)
 					? { block, decimals }
 					: {})
-			}),
+			};
+			const moment = typeof at === 'string' && isMoment(at) ? at : null;
+			if (!moment) return command('rates.rate', args);
+			try {
+				return await command('rates.rate', { ...args, at: moment });
+			} catch (error) {
+				// A bridge older than `at` refuses it over the stream ("at: not expected"): the day's rate.
+				if (!/\bat: not expected/.test(String(/** @type {any} */ (error)?.message ?? ''))) {
+					throw error;
+				}
+				return command('rates.rate', args);
+			}
+		},
 		/**
 		 * What one unit of a listed asset was worth in EUR on each day of a
 		 * period, in one call: for a chart. Only the days with a rate; at most a

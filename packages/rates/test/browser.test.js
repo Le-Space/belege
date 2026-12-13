@@ -11,6 +11,14 @@ test('rates from every kind of source are the same in Chromium and in Node', asy
 		[r.akt.rate, r.akt.source, r.btc.rate, r.btc.source, r.usd.rate, r.rub.rate, r.rub.source],
 		['3.5', 'coingecko', '51000.1', 'kraken', '0.8', '0.01', 'cbr']
 	);
+	assert.deepEqual(
+		[r.btcHour.rate, r.btcHour.at, r.btcHour.precision, r.btcHour.ref],
+		['51000.1', '2026-09-01T00:00:00.000Z', 'time', 'kraken-ohlc:1h']
+	);
+	assert.deepEqual(
+		[r.btcTrade.rate, r.btcTrade.at, r.btcTrade.precision, r.btcTrade.ref],
+		['31000.5', '2026-03-10T20:05:12.000Z', 'time', 'kraken-trade:77']
+	);
 	assert.deepEqual(r.usdPerEuro, {
 		currency: 'USD',
 		perEur: '1.25',

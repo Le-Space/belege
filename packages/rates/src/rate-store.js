@@ -10,12 +10,16 @@
 //     day – `coingecko|BTC|EUR|2026-01-02` → { rate, usdRate, source, at, ref? }.
 //     The fx leg of a rate into another currency is kept the same way, the
 //     euro as the asset: `cbr|EUR|RUB|2026-01-02` → { perEur, source, at }.
+//     A price at a moment is kept under its minute in UTC instead of the
+//     day: `kraken|BTC|EUR|2026-01-02T20:05` → { rate, …, at, ref }, once
+//     the minute is over.
 //   - `ecb`: the ECB's reference rates per currency (units per euro, by the
 //     day of publication) and the spans of days for which the store holds
 //     every rate the ECB published. A day is answered from it only when a
 //     span reaches a week back from the day and up to the day itself, the
 //     same rule the service's own ECB windows follow.
-// Never a failure, never today or a later day: those are not written.
+// Never a failure, never today or a later day, never a minute not yet over:
+// those are not written.
 //
 // Rates are public market data, no secret; nothing about a booking is in it.
 // Its size is bounded: at most `perSource` answers per source (the oldest
@@ -25,7 +29,10 @@
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const DECIMAL = /^\d+(\.\d+)?$/;
 const SOURCE = /^[a-z][a-z-]{1,20}$/;
-const KEY = /^([a-z][a-z-]{1,20})\|([^|]{1,120})\|([A-Z]{3})\|(\d{4}-\d{2}-\d{2})$/;
+const KEY =
+	/^([a-z][a-z-]{1,20})\|([^|]{1,120})\|([A-Z]{3})\|(\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?)$/;
+/** A day, or a minute in UTC (`2026-01-02T20:05`) for a price at a moment. */
+const PERIOD = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/;
 const AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 
 /** The format of the kept data; another version is not read. */
@@ -202,25 +209,27 @@ export function createRateStore({
 	 * @param {string} source
 	 * @param {string} asset a symbol, `<chain>:<contract>`, or EUR for an fx leg
 	 * @param {string} quote EUR, or the currency of an fx leg
-	 * @param {string} day
+	 * @param {string} day YYYY-MM-DD, or YYYY-MM-DDTHH:MM (UTC) for a price at a moment
 	 */
 	function get(source, asset, quote, day) {
 		return rates.get(`${source}|${asset}|${quote}|${day}`);
 	}
 
 	/**
-	 * Keep an answer – only for a day that is over.
+	 * Keep an answer – only for a day, or a minute, that is over.
 	 *
 	 * @param {string} source
 	 * @param {string} asset
 	 * @param {string} quote
-	 * @param {string} day
+	 * @param {string} day YYYY-MM-DD, or YYYY-MM-DDTHH:MM (UTC) for a price at a moment
 	 * @param {StoredRate | StoredFx} value
 	 * @returns {boolean} whether it was kept
 	 */
 	function put(source, asset, quote, day, value) {
 		const key = `${source}|${asset}|${quote}|${day}`;
-		if (!DAY.test(day) || day >= today() || !KEY.test(key) || !validValue(value)) return false;
+		if (!PERIOD.test(day) || !KEY.test(key) || !validValue(value)) return false;
+		const over = day.length === 10 ? day < today() : day < now().toISOString().slice(0, 16);
+		if (!over) return false;
 		const before = rates.get(key);
 		if (before && JSON.stringify(before) === JSON.stringify(pick(value))) return true;
 		set(key, value);

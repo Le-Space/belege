@@ -138,7 +138,12 @@ export default {
 			swap: 'derived from the swap (no market rate)',
 			manual: 'entered by hand'
 		},
-		valuationLine: '{rate} EUR per {asset} · {source}{when}'
+		valuationLine: '{rate} EUR per {asset} · {source}{when}',
+		// A market rate at the booking's own moment, and the day's rate.
+		valuationLineTime: '{rate} EUR per {asset} · rate at {time} UTC, {date} ({source}{detail})',
+		valuationLineDay: '{rate} EUR per {asset} · day rate (open) · {source}, {date}',
+		valuationTrade: ', trade {id}',
+		valuationHour: ', hourly candle'
 	},
 	storage: {
 		title: 'Storage & reset',
@@ -6278,6 +6283,12 @@ export default {
 			retryRatesRunning: 'Rates: {done} of {total} …',
 			retryRatesDone: 'Rates fetched: {priced} found, {missing} still without a rate.',
 			retryRatesNone: 'No booking of this wallet is without a rate.',
+			revalueAtTime: 'Revalue rates (at the time)',
+			revalueAtTimeHint:
+				'Value this wallet’s bookings that carry the day rate (open) anew at the rate at the time of the payment. Rates entered by hand stay.',
+			revalueAtTimeRunning: 'Revaluing: {done} of {total} …',
+			revalueAtTimeDone: 'Revalued: {atTime} at the rate of their time, {day} keep the day rate.',
+			revalueAtTimeNone: 'No booking of this wallet has a day rate to revalue.',
 			// The chart of the wallets' value per day (#908).
 			chart: {
 				title: 'Value of the wallets in euros',

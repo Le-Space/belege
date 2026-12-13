@@ -37,6 +37,23 @@
 //     EUR and USD) – so a period costs two calls (EUR, USD) instead of one per
 //     day, which the public API refuses after about ten. A day without a point
 //     goes to Kraken as above; a day neither has stays without a rate.
+//   - a crypto asset at a moment (`at`, the booking's own time – a block's,
+//     an exchange's trade): the price at that minute, `precision: 'time'`
+//       1. Kraken, within its last 720 hours: the open of the hourly candle
+//          nearest to the moment (at most half an hour away); older, or where
+//          that candle is missing, its first trade at or after the moment
+//          within the hour after it (`/0/public/Trades?since=…&count=1`),
+//          with the trade's own time as `at` and `ref: kraken-trade:<id>`
+//       2. CoinGecko's market_chart/range over the two hours around the
+//          moment (hourly points, 5-minute ones near today; the last 365
+//          days only): the point nearest to it, at most half an hour away
+//       3. neither: the day's rate as above, `precision: 'day'`
+//     Invoices for crypto payments state the price at the time of payment,
+//     and for VAT the consideration is the euro value when the coins arrive;
+//     the day's opening price can be well off that on a volatile day. A
+//     currency has no price at a moment: its day's rate, `precision: 'day'`.
+//     Prices at a moment are kept under their minute once they cannot
+//     change any more (a CoinGecko point an hour after it).
 //   - a currency: the ECB reference rate of that day, or the last one before
 //     it (weekends, holidays), inverted: EUR per unit
 //   - RUB: the Bank of Russia's official rate valid on that day (RUB per EUR,
@@ -303,6 +320,16 @@ const KRAKEN_TRADES_GAP_MS = 1100;
  * the trade history straight away, without loading the series first.
  */
 const KRAKEN_CANDLES = 720;
+/** How many hourly candles Kraken's OHLC endpoint answers with (interval=60): the last 720. */
+const KRAKEN_HOURS = 720;
+/**
+ * How far from a booking's moment a price still counts as the price at that
+ * moment, in seconds: a trade within the hour after it; a candle or a point
+ * within half of it.
+ */
+const TIME_WINDOW_S = 3600;
+/** A booking's moment: ISO 8601 with Z or an offset. */
+const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
 /**
  * How long Kraken's candles of a pair are not asked again after they could
  * not be read (not reached, refused for good), in ms: a burst of bookings
@@ -535,9 +562,16 @@ export function createRateService({
 	/** @type {Map<string, { until: number, error: Unreachable }>} candles that could not be read, until when they are not asked again */
 	const krakenDown = new Map();
 
-	/** Kraken's daily candles of a pair; on "too many requests" it is asked again, a few times, waiting longer each time. @param {string} pair */
-	async function krakenOhlc(pair) {
-		const url = `https://api.kraken.com/0/public/OHLC?pair=${encodeURIComponent(pair)}&interval=1440`;
+	/**
+	 * Kraken's candles of a pair (daily, or hourly with `interval` 60); on "too
+	 * many requests" it is asked again, a few times, waiting longer each time.
+	 *
+	 * @param {string} pair
+	 * @param {1440 | 60} [interval] minutes per candle
+	 */
+	async function krakenOhlc(pair, interval = 1440) {
+		const url = `https://api.kraken.com/0/public/OHLC?pair=${encodeURIComponent(pair)}&interval=${interval}`;
+		const troubleKey = interval === 1440 ? pair : `${pair}@${interval}`;
 		for (let attempt = 0; ; attempt++) {
 			const asked = Date.now();
 			let res;
@@ -586,16 +620,16 @@ export function createRateService({
 				);
 			if (res.status >= 500) throw new Unreachable('api.kraken.com', `HTTP ${res.status}`);
 			if (!body || errors.length) {
-				krakenTrouble.set(pair, errors.join(', ') || `HTTP ${res.status}`);
+				krakenTrouble.set(troubleKey, errors.join(', ') || `HTTP ${res.status}`);
 				return null;
 			}
 			const key = Object.keys(body.result ?? {}).find((k) => k !== 'last');
 			const candles = key ? body.result[key] : null;
 			if (!Array.isArray(candles)) {
-				krakenTrouble.set(pair, 'no candles in the answer');
+				krakenTrouble.set(troubleKey, 'no candles in the answer');
 				return null;
 			}
-			krakenTrouble.delete(pair);
+			krakenTrouble.delete(troubleKey);
 			return /** @type {unknown[][]} */ (candles);
 		}
 	}
@@ -680,10 +714,14 @@ export function createRateService({
 	 * opened with. Before a pair was listed Kraken answers with its first trade
 	 * ever, which is not that day's.
 	 *
+	 * With `end`, the trade must come before it instead (a booking's own
+	 * moment: within the hour after it).
+	 *
 	 * @param {string} pair
 	 * @param {number} time
+	 * @param {number} [end] seconds; by default the end of the day
 	 */
-	function fromKrakenTrades(pair, time) {
+	function fromKrakenTrades(pair, time, end = time + 86400) {
 		const url = `https://api.kraken.com/0/public/Trades?pair=${encodeURIComponent(pair)}&since=${time}&count=1`;
 		const ask = tradesQueue.then(async () => {
 			for (let attempt = 0; ; attempt++) {
@@ -705,7 +743,7 @@ export function createRateService({
 				const trade = key && Array.isArray(body.result[key]) ? body.result[key][0] : null;
 				const price = Array.isArray(trade) ? toDecimal(trade[0]) : null;
 				const at = Array.isArray(trade) ? Number(trade[2]) : NaN;
-				if (!price || !Number.isFinite(at) || at < time || at >= time + 86400) return null;
+				if (!price || !Number.isFinite(at) || at < time || at >= end) return null;
 				return /** @type {const} */ ({
 					rate: price,
 					usdRate: null,
@@ -720,6 +758,140 @@ export function createRateService({
 			() => delay(KRAKEN_TRADES_GAP_MS)
 		);
 		return ask;
+	}
+
+	/**
+	 * Per Kraken pair: the open of each hourly candle, by its start in seconds,
+	 * and the start of the newest one read. Kraken answers with the last 720
+	 * hours; an hour newer than `last` needs a newer series.
+	 *
+	 * @type {Map<string, { last: number, opens: Map<number, string> }>}
+	 */
+	const krakenHours = new Map();
+	/** @type {Map<string, Promise<{ last: number, opens: Map<number, string> } | null>>} one call per pair at a time */
+	const krakenHoursAsking = new Map();
+	/** @type {Map<string, { until: number, error: Unreachable }>} hourly candles that could not be read */
+	const krakenHoursDown = new Map();
+
+	/** @param {string} pair */
+	function loadKrakenHours(pair) {
+		let asking = krakenHoursAsking.get(pair);
+		if (!asking) {
+			asking = (async () => {
+				let candles;
+				try {
+					candles = await krakenOhlc(pair, 60);
+				} catch (error) {
+					if (error instanceof Unreachable) {
+						krakenHoursDown.set(pair, { until: now().getTime() + KRAKEN_DOWN_MS, error });
+					}
+					throw error;
+				}
+				krakenHoursDown.delete(pair);
+				if (!candles) return null;
+				/** @type {Map<number, string>} */
+				const opens = new Map();
+				for (const c of candles) {
+					const time = Array.isArray(c) ? Number(c[0]) : NaN;
+					const open = Array.isArray(c) ? toDecimal(c[1]) : null;
+					if (Number.isSafeInteger(time) && time % 3600 === 0 && open) opens.set(time, open);
+				}
+				if (!opens.size) return null;
+				const series = { last: Math.max(...opens.keys()), opens };
+				krakenHours.set(pair, series);
+				return series;
+			})().finally(() => krakenHoursAsking.delete(pair));
+			krakenHoursAsking.set(pair, asking);
+		}
+		return asking;
+	}
+
+	/**
+	 * Kraken's price at a moment (seconds, a whole minute): within the last 720
+	 * hours the open of the hourly candle nearest to it – the price on the
+	 * hour, at most half an hour away; otherwise, or where that candle is not
+	 * there, the first trade at or after the moment, within the hour after it.
+	 * Null when neither has one.
+	 *
+	 * @param {string} pair
+	 * @param {number} time
+	 * @param {(note: string) => void} [note]
+	 */
+	async function fromKrakenAt(pair, time, note = () => {}) {
+		const nowS = Math.floor(now().getTime() / 1000);
+		const hour = Math.round(time / 3600) * 3600;
+		if (hour <= nowS && hour > nowS - KRAKEN_HOURS * 3600) {
+			const kept = krakenHours.get(pair);
+			const down = kept && hour <= kept.last ? null : krakenHoursDown.get(pair);
+			let series = null;
+			if (kept && hour <= kept.last) series = kept;
+			else if (!down || now().getTime() >= down.until) {
+				// Hourly candles not reached: the trade history may still answer.
+				series = await loadKrakenHours(pair).catch((error) => {
+					if (error instanceof Unreachable) return null;
+					throw error;
+				});
+			}
+			const open = series?.opens.get(hour);
+			if (open) {
+				return {
+					rate: open,
+					usdRate: null,
+					source: /** @type {const} */ ('kraken'),
+					at: new Date(hour * 1000).toISOString(),
+					ref: 'kraken-ohlc:1h'
+				};
+			}
+		}
+		const trade = await fromKrakenTrades(pair, time, time + TIME_WINDOW_S);
+		if (!trade) note('no trade within the hour after the moment');
+		return trade;
+	}
+
+	/**
+	 * CoinGecko's price nearest to a moment (seconds), from its points around
+	 * it (market_chart/range over two hours: hourly points, 5-minute ones near
+	 * today), at most half an hour away. Null beyond the last 365 days, which
+	 * the public and demo API do not answer for.
+	 *
+	 * @param {string} id
+	 * @param {number} time
+	 * @param {(note: string) => void} [note]
+	 */
+	async function fromCoinGeckoAt(id, time, note = () => {}) {
+		const nowS = Math.floor(now().getTime() / 1000);
+		if (time < nowS - COINGECKO_DAYS_BACK * 86400) {
+			note('the moment is older than a year');
+			return null;
+		}
+		const key = await coingeckoKey().catch(() => null);
+		const body = await getJson(
+			`https://api.coingecko.com/api/v3/coins/${encodeURIComponent(id)}/market_chart/range?vs_currency=eur&from=${time - TIME_WINDOW_S}&to=${Math.min(time + TIME_WINDOW_S, nowS)}&precision=full`,
+			key ? { 'x-cg-demo-api-key': key } : {},
+			[],
+			note
+		);
+		/** @type {{ at: number, price: string } | null} */
+		let best = null;
+		for (const point of Array.isArray(body?.prices) ? body.prices : []) {
+			const at = Array.isArray(point) ? point[0] : null;
+			const price = Array.isArray(point) ? toDecimal(point[1]) : null;
+			if (!Number.isSafeInteger(at) || !price) continue;
+			const off = Math.abs(at / 1000 - time);
+			if (off <= TIME_WINDOW_S / 2 && (!best || off < Math.abs(best.at / 1000 - time))) {
+				best = { at, price };
+			}
+		}
+		if (!best) {
+			if (body) note('no point within half an hour of the moment');
+			return null;
+		}
+		return {
+			rate: best.price,
+			usdRate: null,
+			source: /** @type {const} */ ('coingecko'),
+			at: new Date(best.at).toISOString()
+		};
 	}
 
 	/**
@@ -1056,8 +1228,13 @@ export function createRateService({
 	 */
 
 	/**
-	 * @typedef {{ asset: string, date: string, currency: string, rate: string, usdRate: string | null, source: 'coingecko' | 'kraken' | 'ecb' | 'cbr' | 'nbk' | 'cbr-cross' | 'dex' | 'same', at: string, ref?: string, eurRate?: string, fx?: Fx }} Rate
-	 *   `ref` for `dex`: `uniswap-v2:<pool>@<block>`, V4 with its pool id.
+	 * @typedef {{ asset: string, date: string, currency: string, rate: string, usdRate: string | null, source: 'coingecko' | 'kraken' | 'ecb' | 'cbr' | 'nbk' | 'cbr-cross' | 'dex' | 'same', at: string, ref?: string, eurRate?: string, fx?: Fx, precision?: 'time' | 'day' }} Rate
+	 *   `ref` for `dex`: `uniswap-v2:<pool>@<block>`, V4 with its pool id; for a
+	 *   price at a moment `kraken-trade:<id>` (Kraken's trade) or
+	 *   `kraken-ohlc:1h` (the open of Kraken's hourly candle).
+	 *   `precision` only when a moment (`at`) was asked: `time` – `at` is the
+	 *   moment of the price itself (the trade, the hour, CoinGecko's point);
+	 *   `day` – no price near the moment, the day's rate instead.
 	 *   With a `currency` other than EUR: `rate` is in that currency, `source`
 	 *   and `at` are those of the euro rate (`eurRate`), and `fx` is the leg
 	 *   from the euro into the currency (ECB, for RUB the Bank of Russia) –
@@ -1133,29 +1310,178 @@ export function createRateService({
 	 *
 	 * @param {string} asset a symbol from RATE_SOURCES; with prefer 'kraken', any symbol
 	 * @param {string} date YYYY-MM-DD, not in the future
-	 * @param {{ prefer?: 'kraken' | null, contract?: string | null, chain?: string | null, block?: number | null, decimals?: number | null, currency?: string }} [options]
+	 * @param {{ prefer?: 'kraken' | null, contract?: string | null, chain?: string | null, block?: number | null, decimals?: number | null, currency?: string, at?: string | null }} [options]
 	 *   `contract` and `chain`: a token not in the list, by its contract only – its
 	 *   symbol is its own claim and says nothing (issue #115); with `block` and
 	 *   `decimals`, the DEX pool at that block when CoinGecko has no rate (#163);
 	 *   `currency`: one of TARGET_CURRENCIES, the euro rate times that currency's
-	 *   official rate of the day (see the head of this file)
+	 *   official rate of the day (see the head of this file);
+	 *   `at`: the booking's own moment (ISO 8601, on `date` or a day next to it):
+	 *   the price at that minute where a source has one (`precision: 'time'`),
+	 *   else the day's rate (`precision: 'day'`); see the head of this file
 	 * @returns {Promise<Rate>}
 	 */
-	async function rate(
+	async function rate(asset, date, options = {}) {
+		const { at = null, currency = 'EUR', ...rest } = options ?? {};
+		if (currency !== 'EUR') {
+			return rateIn(asset, date, currency, { ...rest, ...(at ? { at } : {}) });
+		}
+		if (at === null || at === undefined || at === '') return dayRate(asset, date, rest);
+		if (typeof at !== 'string' || !MOMENT.test(at) || Number.isNaN(Date.parse(at))) {
+			throw new RateError('at must be an ISO 8601 time', 400);
+		}
+		if (!DAY.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+			throw new RateError('date must be YYYY-MM-DD', 400);
+		}
+		// The minute of the moment: one answer per minute, kept under it.
+		const minute = Math.floor(Date.parse(at) / 60_000) * 60;
+		if (minute * 1000 > now().getTime()) throw new RateError('at lies in the future', 400);
+		// The booking's day may be a local one: a day either side of the moment's own.
+		const gap = Math.abs(minute - startOfDay(date)) / 86400;
+		if (gap >= 2 || (gap >= 1 && minute < startOfDay(date))) {
+			throw new RateError('at must lie on the date or next to it', 400);
+		}
+		const time = await timeRate(asset, date, rest, minute);
+		if (time) return time;
+		const day = await dayRate(asset, date, rest, 'day');
+		return { ...day, precision: 'day' };
+	}
+
+	/**
+	 * The sources of a symbol: the listed ones; with prefer 'kraken' also
+	 * Kraken's `<SYMBOL>EUR` pair for an asset Belege does not list.
+	 *
+	 * @param {string} asset
+	 * @param {'kraken' | null} prefer
+	 * @returns {AssetSources | null}
+	 */
+	function symbolSources(asset, prefer) {
+		const listed = Object.hasOwn(RATE_SOURCES, asset) ? RATE_SOURCES[asset] : null;
+		return prefer === 'kraken' && /^[A-Z0-9]{2,10}$/.test(asset)
+			? {
+					...listed,
+					kraken:
+						listed?.ecb || listed?.cbr || listed?.cbrCross || listed?.nbk
+							? undefined
+							: (listed?.kraken ?? `${asset}EUR`)
+				}
+			: listed;
+	}
+
+	/** @type {Set<string>} moments asked before without a price at them (bounded) */
+	const timeMisses = new Set();
+
+	/**
+	 * The price of a crypto asset at a minute (seconds): Kraken's (hourly
+	 * candle, else its trade history), else CoinGecko's nearest point. Null
+	 * when neither has one near it, or the asset is a currency – then the
+	 * day's rate stands.
+	 *
+	 * @param {string} asset
+	 * @param {string} date
+	 * @param {{ prefer?: 'kraken' | null, contract?: string | null, chain?: string | null }} options
+	 * @param {number} minute
+	 * @returns {Promise<Rate | null>}
+	 */
+	async function timeRate(asset, date, { prefer = null, contract = null, chain = null }, minute) {
+		const platform =
+			contract && chain && Object.hasOwn(COINGECKO_PLATFORMS, chain)
+				? COINGECKO_PLATFORMS[/** @type {keyof typeof COINGECKO_PLATFORMS} */ (chain)]
+				: null;
+		if (contract && (!platform || !/^0x[0-9a-f]{40}$/.test(contract))) return null;
+		const bySymbol = contract ? null : symbolSources(asset, prefer);
+		if (
+			!contract &&
+			(!bySymbol || bySymbol.ecb || bySymbol.cbr || bySymbol.nbk || bySymbol.cbrCross)
+		) {
+			return null;
+		}
+		if (!contract && !bySymbol?.kraken && !bySymbol?.coingecko) return null;
+		const stamp = new Date(minute * 1000).toISOString().slice(0, 16);
+		const key = `${contract ?? asset}@${stamp}@${prefer ?? ''}@time`;
+		const cached = cache.get(key);
+		if (cached) {
+			tell({ asset, date, source: 'cache', from: cached.source, precision: 'time' });
+			return cached;
+		}
+		if (timeMisses.has(key)) return null;
+		const running = finding.get(key);
+		if (running) return running;
+		const kept = contract ? `${chain}:${contract}` : asset;
+		const order = contract ? ['coingecko'] : ['kraken', 'coingecko'];
+		for (const source of order) {
+			const hit = store?.get(source, kept, 'EUR', stamp);
+			if (hit && 'rate' in hit) {
+				/** @type {Rate} */
+				const result = { asset, date, currency: 'EUR', ...hit, precision: 'time' };
+				keep(key, result, true);
+				tell({ asset, date, source: 'cache', from: hit.source, precision: 'time' });
+				return result;
+			}
+		}
+		/** Not reached is not found here: the day's rate is asked next. @template T @param {() => Promise<T>} ask */
+		const softly = async (ask) => {
+			try {
+				return await ask();
+			} catch (error) {
+				if (error instanceof Unreachable) return null;
+				throw error;
+			}
+		};
+		const search = (async () => {
+			const sources = contract
+				? await softly(async () => {
+						const id = await idOfContract(/** @type {string} */ (platform), contract);
+						return id ? { coingecko: id } : null;
+					})
+				: bySymbol;
+			const found =
+				(sources?.kraken ? await softly(() => fromKrakenAt(sources.kraken, minute)) : null) ??
+				(sources?.coingecko
+					? await softly(() => fromCoinGeckoAt(sources.coingecko, minute))
+					: null);
+			if (!found) {
+				if (timeMisses.size >= cacheSize) {
+					timeMisses.delete(/** @type {string} */ (timeMisses.values().next().value));
+				}
+				timeMisses.add(key);
+				return null;
+			}
+			/** @type {Rate} */
+			const result = { asset, date, currency: 'EUR', ...found, precision: 'time' };
+			// A CoinGecko point near now may still move; Kraken's candle open and trades do not.
+			const settled =
+				found.source === 'kraken' || Date.parse(found.at) <= now().getTime() - TIME_WINDOW_S * 1000;
+			if (settled) {
+				keep(key, result, true);
+				store?.put(found.source, kept, 'EUR', stamp, found);
+			}
+			tell({ asset, date, source: result.source, precision: 'time' });
+			return result;
+		})();
+		finding.set(key, search);
+		try {
+			return await search;
+		} finally {
+			finding.delete(key);
+		}
+	}
+
+	/**
+	 * The rate of one unit of `asset` on `date` (its day's rate), in EUR.
+	 *
+	 * @param {string} asset
+	 * @param {string} date
+	 * @param {{ prefer?: 'kraken' | null, contract?: string | null, chain?: string | null, block?: number | null, decimals?: number | null }} [options]
+	 * @param {'day'} [precision] told to the log: a moment was asked, its day answered
+	 * @returns {Promise<Rate>}
+	 */
+	async function dayRate(
 		asset,
 		date,
-		{
-			prefer = null,
-			contract = null,
-			chain = null,
-			block = null,
-			decimals = null,
-			currency = 'EUR'
-		} = {}
+		{ prefer = null, contract = null, chain = null, block = null, decimals = null } = {},
+		precision
 	) {
-		if (currency !== 'EUR') {
-			return rateIn(asset, date, currency, { prefer, contract, chain, block, decimals });
-		}
 		const platform =
 			contract && chain && Object.hasOwn(COINGECKO_PLATFORMS, chain)
 				? COINGECKO_PLATFORMS[/** @type {keyof typeof COINGECKO_PLATFORMS} */ (chain)]
@@ -1163,19 +1489,8 @@ export function createRateService({
 		if (contract && (!platform || !/^0x[0-9a-f]{40}$/.test(contract))) {
 			throw new RateError('a token rate needs a contract and an EVM chain', 400);
 		}
-		const listed = Object.hasOwn(RATE_SOURCES, asset) ? RATE_SOURCES[asset] : null;
 		/** @type {AssetSources | null} the sources by symbol; a token by its contract finds its own */
-		const bySymbol = contract
-			? null
-			: prefer === 'kraken' && /^[A-Z0-9]{2,10}$/.test(asset)
-				? {
-						...listed,
-						kraken:
-							listed?.ecb || listed?.cbr || listed?.cbrCross || listed?.nbk
-								? undefined
-								: (listed?.kraken ?? `${asset}EUR`)
-					}
-				: listed;
+		const bySymbol = contract ? null : symbolSources(asset, prefer);
 		const pool =
 			contract && chain && block && decimals !== null && dex
 				? { contract, chain, block, decimals }
@@ -1190,7 +1505,13 @@ export function createRateService({
 		const key = `${contract ?? asset}@${date}@${prefer ?? ''}@${pool ? block : ''}`;
 		const cached = cache.get(key);
 		if (cached) {
-			tell({ asset, date, source: 'cache', from: cached.source });
+			tell({
+				asset,
+				date,
+				source: 'cache',
+				from: cached.source,
+				...(precision ? { precision } : {})
+			});
 			return cached;
 		}
 		// The same rate asked again while it is being found: one search, one answer.
@@ -1220,7 +1541,13 @@ export function createRateService({
 			/** @type {Rate} */
 			const result = { asset, date, currency: 'EUR', ...stored };
 			keep(key, result);
-			tell({ asset, date, source: 'cache', from: stored.source });
+			tell({
+				asset,
+				date,
+				source: 'cache',
+				from: stored.source,
+				...(precision ? { precision } : {})
+			});
 			return result;
 		}
 
@@ -1297,7 +1624,7 @@ export function createRateService({
 					found
 				);
 			}
-			tell({ asset, date, source: result.source });
+			tell({ asset, date, source: result.source, ...(precision ? { precision } : {}) });
 			return result;
 		})();
 		finding.set(key, search);
@@ -1342,13 +1669,15 @@ export function createRateService({
 	}
 
 	/**
-	 * Today's rate may still change until the day is over; only past days are kept.
+	 * Today's rate may still change until the day is over; only past days are
+	 * kept – and a price at a moment once it cannot change any more (`settled`).
 	 *
 	 * @param {string} key
 	 * @param {Rate} result
+	 * @param {boolean} [settled]
 	 */
-	function keep(key, result) {
-		if (result.date >= now().toISOString().slice(0, 10)) return;
+	function keep(key, result, settled = false) {
+		if (!settled && result.date >= now().toISOString().slice(0, 10)) return;
 		if (cache.size >= cacheSize) cache.delete(/** @type {string} */ (cache.keys().next().value));
 		cache.set(key, result);
 	}

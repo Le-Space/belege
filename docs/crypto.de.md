@@ -63,6 +63,22 @@ Der Kurs ist immer der Wert einer Einheit **um 00:00 UTC des Tages**. Die Bridge
 
 Die Anfrage nennt nur ein Asset und einen Tag, nichts über deine Buchungen. Kurse abgeschlossener Tage behält die Bridge in `~/.config/belege/rates-cache.json` neben ihrer Konfiguration, für jede Quelle, auch über einen Neustart: Eine Quelle wird je Asset und Tag einmal gefragt. Nie der heutige Tag, nie ein Fehler. `pnpm seed:rates` lädt die Geschichte der EZB-Referenzkurse für USD, CHF und GBP hinein, nur wenn du es startest; die Datei zu löschen leert den Cache ([bridge/README.md](../bridge/README.md#the-rate-cache)). Liegt ein CoinGecko-Demo-Schlüssel im Schlüsselbund (Konto `coingecko`), schickt die Bridge ihn als Header mit.
 
+## Tageskurs oder Kurs zur Uhrzeit der Zahlung
+
+Eine Buchung, die ihren eigenen Zeitpunkt kennt, wird mit dem Kurs **dieses Zeitpunkts** bewertet, nicht mit dem Eröffnungskurs des Tages: eine Wallet-Buchung mit der Zeit ihres Blocks, eine Kraken-Buchung mit Krakens Zeit dafür. An einem unruhigen Tag liegen beide 10–15 % auseinander – eine Münze eröffnet bei 310 Euro und steht abends, wenn eine Zahlung eingeht, bei 350 Euro. Rechnungen für Krypto-Zahlungen nennen den Kurs zum Zeitpunkt der Zahlung, und für die Umsatzsteuer ist das Entgelt der Euro-Wert der Münzen, wenn sie eingehen. Mit dem Eröffnungskurs passten Bücher und Rechnungen nicht zusammen.
+
+Die App schickt den Zeitpunkt mit (`GET /rates?asset=BTC&date=2026-09-01&at=2026-09-01T20:05:00Z`), und die Bridge sucht den Kurs dieser Minute:
+
+1. **Kraken**, innerhalb der letzten 720 Stunden: der Eröffnungskurs der **Stundenkerze**, die dem Zeitpunkt am nächsten liegt (zur vollen Stunde, höchstens eine halbe Stunde entfernt). Älter, oder fehlt diese Kerze: Krakens **erster Handel ab dem Zeitpunkt**, innerhalb der Stunde danach. Zeit und Nummer des Handels bleiben erhalten (`kraken-trade:<id>`).
+2. Sonst **CoinGecko**, dessen Punkte in den zwei Stunden um den Zeitpunkt (stündlich, nahe heute alle 5 Minuten; nur die letzten 365 Tage): der Punkt, der am nächsten liegt, höchstens eine halbe Stunde entfernt.
+3. Keiner von beiden: der **Tageskurs** wie oben. Die Antwort sagt, welcher es ist: `precision: 'time'` oder `precision: 'day'`.
+
+Eine Währung (USD, CHF, …) hat keinen Kurs zu einem Zeitpunkt: Es gilt ihr Referenzkurs des Tages. Einen Kurs zu einem Zeitpunkt behält der Kurs-Cache unter seiner Minute, sobald er sich nicht mehr ändern kann.
+
+**Bestehende Buchungen behalten ihren Tageskurs.** Ein neuer Abgleich ändert sie nicht. _Kurse neu bewerten (zur Uhrzeit)_ im Menü einer Wallet bewertet ihre Buchungen einmal neu zu ihrer Uhrzeit, wenn du es anstößt. Eine Buchung, für die es keinen Kurs nahe ihrem Zeitpunkt gibt, behält ihren Tageskurs. Ein von Hand eingetragener Kurs, der Preis eines Handels, ein aus einem Tausch abgeleiteter Kurs und ein Pool-Kurs bleiben immer unberührt. _Fehlende Kurse holen_ und _Kurs abrufen_ fragen ebenfalls zur Uhrzeit der Buchung.
+
+**Ein Verfahren durchgehend anwenden.** Werden in einem Jahr manche Buchungen mit dem Tageskurs und andere zur Uhrzeit bewertet, lassen sich die Zahlen schwer vergleichen und erklären. Kläre mit dem Steuerberater, welches gilt – für die meisten Firmen, die Krypto-Zahlungen in Rechnung stellen, der Zeitpunkt der Zahlung –, und bewerte die früheren Buchungen des Jahres genauso neu.
+
 **Welcher Kurs und welches Bewertungsverfahren gelten, entscheidet der Steuerberater.** Dazu gehören:
 
 - die Konten für Krypto-Bestände, Kursgewinne und Kursverluste,
@@ -883,7 +899,7 @@ Der Export liest das Sachkonto jedes Kontos, wenn er läuft; die Buchungen speic
 
 ## In der App
 
-Die Detailansicht einer Zahlung zeigt **Menge** (`-0,015 BTC`) und **Kurs** (`60.000,00 EUR je BTC · CoinGecko, 01.09.2026 00:00 UTC`).
+Die Detailansicht einer Zahlung zeigt **Menge** (`-0,015 BTC`) und **Kurs**: `60.000,00 EUR je BTC · Kurs um 20:05 UTC, 01.09.2026 (Kraken, Handel 4242)` für einen Kurs zur Uhrzeit der Buchung, `60.000,00 EUR je BTC · Tageskurs (Eröffnung) · CoinGecko, 01.09.2026` für den Tageskurs. Die Bewertung hält den Zeitpunkt des Kurses (`at`), seine Quelle, den Handel (`ref`) und `precision` fest.
 
 **Wer sendet, wer empfängt.** Eine Krypto-Buchung nennt immer beide Seiten, `Von … → An …`, in der Liste und im Detail. Jede Seite heißt nach dem ersten Punkt, der zutrifft:
 

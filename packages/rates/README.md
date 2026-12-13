@@ -3,6 +3,7 @@
 The euro rate of a day, one definition for Le Space's tools – [Belege](https://github.com/Le-Space/belege) and the [Eigenbeleg](https://github.com/Le-Space/eigenbeleg-agent) API and web UI (decided 2026-11-06, [eigenbeleg-agent#6](https://github.com/Le-Space/eigenbeleg-agent/issues/6)):
 
 - **a crypto asset: its price at 00:00 UTC of the day** – CoinGecko's daily snapshot; failing that, Kraken's daily candle, its open; before Kraken's candles, Kraken's first trade at or after midnight. With `prefer: 'kraken'` the order turns. Listed (`RATE_SOURCES`): BTC, ETH, USDC, USDT, ALEPH, NYM, AKT, FIL, XMR, POL, NEAR, HBAR, SOL, EURC, USDFC; another symbol only with `prefer: 'kraken'`, by its EUR pair.
+- **a crypto asset at a booking's moment** (`rate(asset, date, { at })`, `at` an ISO 8601 time on `date` or a day next to it): the price of that minute – within Kraken's last 720 hours the open of the hourly candle nearest to it (`ref: 'kraken-ohlc:1h'`), older Kraken's first trade at or after it within the hour (its time as `at`, `ref: 'kraken-trade:<id>'`), else CoinGecko's nearest point of `/market_chart/range` within half an hour (last 365 days). The answer says `precision: 'time'`; where no source has a price near the moment, the day's rate with `precision: 'day'` (a currency always). Prices at a moment are kept under their minute (`kraken|BTC|EUR|2026-09-01T20:05` in the store) once they cannot change.
 - **a currency:** the ECB reference rate of the day or the last before it, inverted; RUB from the Bank of Russia (for every day, also before 2022-03-01, when the ECB still quoted it), KZT from the National Bank of Kazakhstan, other currencies the Bank of Russia lists as a cross rate through the ruble (marked `cbr-cross`).
 - **Aleph Cloud credits:** priced in USD by Aleph, so no rate of the day: what a credit cost in the last purchase on or before the day (dollars paid / credits that came in; a purchase row's `price` is in the payment token, so a purchase in ALEPH is valued at Aleph's list price for the credits paid for, `alephPurchase`), else Aleph's list price (1 USD per 1,000,000 credits), at that day's ECB rate (`aleph-credits`: `alephCreditPrice`, `alephCreditsInEur`).
 - **an asset nobody quotes (DOI):** a reference value from a dated table the caller hands in, the last line on or before the day; the source says it is a reference value, who set it and since when, and that it is no exchange rate. An asset with a table never reaches a price feed; no table ships with the package (`reference-rate`: `referenceRate`, `withReferenceRates`).
@@ -26,6 +27,7 @@ const rates = createRateService({
 	dex: createDexRates({ fetch, alchemyKey: async () => alchemy ?? null }) // optional
 });
 await rates.rate('AKT', '2026-09-01'); // { rate: '3.5', source: 'coingecko', at: '2026-09-01T00:00:00Z', … }
+await rates.rate('BTC', '2026-09-01', { at: '2026-09-01T20:05:00Z' }); // { …, at: '2026-09-01T20:00:00.000Z', precision: 'time' }
 await rates.rate('AKT', '2026-09-01', { currency: 'CHF' });
 
 // Node: completed days kept across restarts (the bridge: rates-cache.json next to bridge.json)

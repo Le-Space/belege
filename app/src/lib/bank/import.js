@@ -174,6 +174,26 @@ export function movedDifferently(stored, next) {
 }
 
 /**
+ * Whether a stored booking keeps its day's rate against a sync that brings
+ * one asked at the booking's moment: it has a market rate of its day (no
+ * `precision`, from before), and the sync's has one.
+ *
+ * @param {Record<string, any>} stored
+ * @param {Record<string, any>} incoming
+ */
+export function keepsDayRate(stored, incoming) {
+	const before = stored?.valuation;
+	const now = incoming?.valuation;
+	return Boolean(
+		before?.rate &&
+			!stored.rateMissing &&
+			before.precision === undefined &&
+			(before.source === 'coingecko' || before.source === 'kraken') &&
+			(now?.precision === 'time' || now?.precision === 'day')
+	);
+}
+
+/**
  * @param {object} params
  * @param {import('../store/repository.js').Collection} params.transactions
  * @param {{ id: string, source: string, fingerprintAccount: string }} params.account
@@ -313,6 +333,12 @@ export async function importTransactions({
 				: {}),
 			// A rate a person entered stays: the sync may know none, or another (#162).
 			...(match.valuation?.source === 'manual'
+				? { amountCents: match.amountCents, valuation: match.valuation, rateMissing: null }
+				: {}),
+			// A booking valued at its day's rate before rates came at the booking's
+			// moment keeps that rate on a new sync, until the person has the wallet
+			// valued anew ("Kurse neu bewerten (zur Uhrzeit)", wallets/rate-retry.js).
+			...(keepsDayRate(match, fields)
 				? { amountCents: match.amountCents, valuation: match.valuation, rateMissing: null }
 				: {}),
 			// A leg valued from its swap stays so (#1115); its own market rate is kept inside.

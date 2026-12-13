@@ -35,6 +35,7 @@ import { intlLocale, t } from '../i18n/index.js';
  * @property {(w: import('./wallet-sync.js').Wallet) => Promise<void>} sync
  * @property {(w: import('./wallet-sync.js').Wallet, file: File | undefined) => Promise<void>} importHistory
  * @property {(w: import('./wallet-sync.js').Wallet) => Promise<void>} retryRates "Fehlende Kurse holen": the day's rate asked again, booking by booking (rate-retry.js)
+ * @property {(w: import('./wallet-sync.js').Wallet) => Promise<void>} revalueAtTime "Kurse neu bewerten (zur Uhrzeit)": day-rate bookings valued anew at their moment (rate-retry.js)
  * @property {(w: import('./wallet-sync.js').Wallet) => string | null} rateNote what the last "Fehlende Kurse holen" said, or is doing
  * @property {(w: import('./wallet-sync.js').Wallet) => Promise<void>} remove
  * @property {(w: import('./wallet-sync.js').Wallet, meta: { name: string, ledgerAccounts: Record<string, string>, costCentre: string }) => Promise<void>} saveMeta

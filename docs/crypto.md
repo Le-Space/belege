@@ -37,6 +37,22 @@ The bridge answers `GET /rates?asset=BTC&date=2026-09-01` (`packages/rates/src/r
 
 The request names an asset and a day, nothing about the bookings. Rates of days that are over are kept in `~/.config/belege/rates-cache.json` next to the bridge's config, for every source, and survive a restart: a source is asked once per asset and day. Never today, never a failure. `pnpm seed:rates` loads the ECB's history of USD, CHF and GBP into it, only when you run it; deleting the file clears it ([bridge/README.md](../bridge/README.md#the-rate-cache)). With a CoinGecko demo key in the keychain (account `coingecko`), it is sent as a header.
 
+## Day rate or rate at the time of payment
+
+A booking that knows its own moment is valued at the price of **that moment**, not at the day's opening price: a wallet booking at its block's time, a Kraken entry at Kraken's time of it. On a volatile day the two can be 10–15 % apart – a coin opens at 310 EUR and trades at 350 EUR in the evening, when a payment arrives. Invoices for crypto payments state the price at the time of payment, and for VAT the consideration is the euro value of the coins at the time they are received; the day's opening price would make books and invoices disagree.
+
+The app sends the moment along (`GET /rates?asset=BTC&date=2026-09-01&at=2026-09-01T20:05:00Z`), and the bridge looks for the price of that minute:
+
+1. **Kraken**, within its last 720 hours: the open of the **hourly candle** nearest to the moment (on the hour, at most half an hour away). Older, or where that candle is missing: Kraken's **first trade at or after the moment**, within the hour after it; the trade's own time and id are kept (`kraken-trade:<id>`);
+2. failing that, **CoinGecko**'s points over the two hours around the moment (hourly, 5-minute near today; the last 365 days only): the point nearest to it, at most half an hour away;
+3. neither: the **day's rate** as above. The answer says which it is: `precision: 'time'` or `precision: 'day'`.
+
+A currency (USD, CHF, …) has no price at a moment: its reference rate of the day. A price at a moment is kept in the rate cache under its minute once it cannot change any more.
+
+**Existing bookings keep their day's rate.** A new sync does not change them. _Kurse neu bewerten (zur Uhrzeit)_ in a wallet's menu values its bookings anew at their moment, once, when you ask for it; a booking that finds no price near its moment keeps its day's rate. A rate entered by hand, a trade's own price, a swap's and a pool's are never touched. _Fehlende Kurse holen_ and _Kurs abrufen_ ask at the booking's moment too.
+
+**Use one method consistently.** Valuing some bookings at their day's rate and others at their moment within one year makes the figures hard to compare and to explain. Decide with the tax adviser which applies – for most companies that invoice crypto payments, the time of payment – and revalue the year's earlier bookings the same way.
+
 **Which rate and which valuation method apply is the tax adviser's call.** This includes the accounts for crypto holdings, gains and losses on exchange rates, FIFO or average cost, and valuation at the end of the year. Belege records the rate and its source on every booking, so a different decision can be applied later.
 
 ## Kraken
@@ -322,7 +338,7 @@ The export reads each account's ledger account when it runs; bookings do not sto
 
 ## In the app
 
-The detail of a payment shows **Menge** (`-0,015 BTC`) and **Kurs** (`60.000,00 EUR je BTC · CoinGecko, 01.09.2026 00:00 UTC`).
+The detail of a payment shows **Menge** (`-0,015 BTC`) and **Kurs**: `60.000,00 EUR je BTC · Kurs um 20:05 UTC, 01.09.2026 (Kraken, Handel 4242)` for a price at the booking's moment, `60.000,00 EUR je BTC · Tageskurs (Eröffnung) · CoinGecko, 01.09.2026` for the day's rate. The valuation keeps the moment of the price (`at`), its source, the trade (`ref`) and `precision`.
 
 **Who sent, who received.** A crypto booking always names both sides, `Von … → An …`, in the list and in the detail. Each side is named by the first of these that applies:
 

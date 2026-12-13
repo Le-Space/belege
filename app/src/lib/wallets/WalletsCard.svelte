@@ -318,6 +318,56 @@
 		if (done) await runMatchingNow();
 	}
 
+	/**
+	 * "Kurse neu bewerten (zur Uhrzeit)": the wallet's bookings valued at their
+	 * day's market rate before, valued anew at their moment – once, when the
+	 * person asks. A rate entered by hand is never touched.
+	 *
+	 * @param {import('./wallet-sync.js').Wallet} wallet
+	 */
+	async function revalueAtTime(wallet) {
+		const store = currentStore();
+		if (!store) return;
+		walletRun.syncing = wallet.id;
+		walletRun.errors = Object.fromEntries(
+			Object.entries(walletRun.errors).filter(([id]) => id !== wallet.id)
+		);
+		let done = false;
+		try {
+			const { priced, atTime, missing } = await retryMissingRates({
+				client,
+				store,
+				revalue: true,
+				accountIds: accountsOf(wallet).map((a) => String(a.account.id)),
+				onProgress: (n, total) =>
+					(rateNotes = {
+						...rateNotes,
+						[wallet.id]: t('integrationen.wallets.revalueAtTimeRunning', { done: n, total })
+					})
+			});
+			rateNotes = {
+				...rateNotes,
+				[wallet.id]:
+					priced + missing.length === 0
+						? t('integrationen.wallets.revalueAtTimeNone')
+						: t('integrationen.wallets.revalueAtTimeDone', {
+								atTime,
+								day: priced - atTime + missing.length
+							})
+			};
+			await refreshNow();
+			done = atTime > 0;
+		} catch (e) {
+			walletRun.errors = {
+				...walletRun.errors,
+				[wallet.id]: e instanceof Error ? e.message : String(e)
+			};
+		} finally {
+			walletRun.syncing = null;
+		}
+		if (done) await runMatchingNow();
+	}
+
 	/** @param {import('./wallet-sync.js').Wallet} wallet */
 	async function remove(wallet) {
 		const store = currentStore();
@@ -356,6 +406,7 @@
 		sync,
 		importHistory,
 		retryRates,
+		revalueAtTime,
 		rateNote: (w) => rateNotes[w.id] ?? null,
 		remove,
 		saveMeta
