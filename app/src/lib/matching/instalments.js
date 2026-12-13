@@ -10,15 +10,19 @@
 // another (a USD invoice paid from a EUR account, or in Monero, valued in
 // euros) counts by its original amount where the bank gives one (`original`,
 // Wise and CAMT), else by its euro amount at the ECB's rate of its day, kept
-// on the booking (`fx`, matching/fx.js). Where neither is known, nothing is
-// reckoned – euros are never taken for dollars – and the receipt counts as
-// paid by its links, with nothing open.
+// on the booking (`fx`, matching/fx.js). A crypto payment of a USD invoice
+// counts first by the USD rate its own valuation came with (CoinGecko gives
+// one: `valuation.usdRate`), then by its euro value at the ECB's rate. Where
+// nothing is known, nothing is reckoned – euros are never taken for dollars –
+// and the receipt counts as paid by its links, with nothing open.
 //
 // A day's ECB rate is an estimate of what a payment was worth in the invoice's
 // currency: a bank card adds its own margin, a crypto payment its own rate. A
 // difference within FX_TOLERANCE of the total is no amount open or over-paid –
 // else every card payment of a USD invoice would read "überzahlt um 1,26 USD",
 // and an invoice a few cents short would be offered for the next payment.
+
+import { valueCents } from '../assets/quantity.js';
 
 /** @typedef {Record<string, any>} Rec */
 
@@ -57,33 +61,73 @@ function centsOf(amount) {
 export const FX_TOLERANCE = 0.05;
 
 /**
- * What a payment paid in a currency: its own amount when it is booked in it,
- * else the bank's original amount in it, else – with `estimate` – its euro
- * amount at the day's rate kept for that currency (`fx[currency].rate`: EUR
- * per unit), else null (cannot be said).
+ * How a payment's amount in a currency came about:
+ *   `same`      booked in that currency;
+ *   `original`  the bank's original amount in it;
+ *   `usd-rate`  a crypto payment's quantity at the USD rate of its own valuation;
+ *   `fx`        its euro amount at the day's rate kept for that currency (`fx[currency]`).
+ * @typedef {'same' | 'original' | 'usd-rate' | 'fx'} PaidBasis
+ */
+
+/** `"123.45"` → true. @param {unknown} v */
+const isRate = (v) => typeof v === 'string' && /^\d+(?:\.\d+)?$/.test(v) && Number(v) > 0;
+
+/**
+ * What a payment paid in a currency, and how that is known; null when it
+ * cannot be said. Without `estimate`, only what needs no rate.
+ *
+ * @param {Rec} t
+ * @param {string} currency
+ * @param {{ estimate?: boolean }} [options]
+ * @returns {{ cents: number, basis: PaidBasis, source?: string } | null}
+ */
+export function paidWith(t, currency, { estimate = true } = {}) {
+	const own = String(t.currency ?? 'EUR').toUpperCase();
+	if (own === currency) return { cents: Math.abs(Number(t.amountCents ?? 0)), basis: 'same' };
+	const original = t.original;
+	if (original && String(original.currency ?? '').toUpperCase() === currency) {
+		const cents = centsOf(original.amount);
+		return cents === null ? null : { cents, basis: 'original' };
+	}
+	if (!estimate || own !== 'EUR') return null;
+	// A crypto payment valued by a source that also named its USD rate (CoinGecko).
+	const v = t.valuation;
+	if (
+		currency === 'USD' &&
+		typeof t.quantity === 'string' &&
+		Number.isInteger(t.decimals) &&
+		isRate(v?.usdRate)
+	) {
+		try {
+			return {
+				cents: Math.abs(valueCents(t.quantity, t.decimals, v.usdRate)),
+				basis: 'usd-rate',
+				source: String(v.source ?? '')
+			};
+		} catch {
+			// not a quantity: on to the day's rate
+		}
+	}
+	const rate = Number(t.fx?.[currency]?.rate);
+	if (Number.isFinite(rate) && rate > 0) {
+		return {
+			cents: Math.round(Math.abs(Number(t.amountCents ?? 0)) / rate),
+			basis: 'fx',
+			source: String(t.fx[currency].source ?? 'ecb')
+		};
+	}
+	return null;
+}
+
+/**
+ * What a payment paid in a currency, in cents (paidWith), or null.
  *
  * @param {Rec} t
  * @param {string} currency
  * @param {{ estimate?: boolean }} [options]
  */
-export function paidIn(t, currency, { estimate = true } = {}) {
-	if (String(t.currency ?? 'EUR').toUpperCase() === currency) {
-		return Math.abs(Number(t.amountCents ?? 0));
-	}
-	const original = t.original;
-	if (original && String(original.currency ?? '').toUpperCase() === currency) {
-		return centsOf(original.amount);
-	}
-	const rate = Number(t.fx?.[currency]?.rate);
-	if (
-		estimate &&
-		String(t.currency ?? 'EUR').toUpperCase() === 'EUR' &&
-		Number.isFinite(rate) &&
-		rate > 0
-	) {
-		return Math.round(Math.abs(Number(t.amountCents ?? 0)) / rate);
-	}
-	return null;
+export function paidIn(t, currency, options) {
+	return paidWith(t, currency, options)?.cents ?? null;
 }
 
 /**
@@ -97,6 +141,9 @@ export function paidIn(t, currency, { estimate = true } = {}) {
  * @property {boolean} comparable every payment's amount is known in the receipt's currency
  * @property {boolean} [estimated] some amount is reckoned at a day's rate (`fx`): a difference
  *   within FX_TOLERANCE of the total counts as settled
+ * @property {Record<string, { basis: PaidBasis, source?: string }>} [bases] how each payment's
+ *   amount in the receipt's currency is known, by transaction id (paidWith)
+ * @property {string} currency the currency it is reckoned in: the receipt's
  */
 
 /**
@@ -118,9 +165,15 @@ export function settlement(receipt, matches, transactions) {
 	// The way the money goes: the first payment's (the invoice's own direction).
 	const sign = Math.sign(Number(payments[0]?.amountCents ?? 0));
 	const currency = currencyOf(receipt);
-	const amounts = payments
-		.filter((t) => Math.sign(Number(t.amountCents ?? 0)) === sign)
-		.map((t) => paidIn(t, currency));
+	const counted = payments.filter((t) => Math.sign(Number(t.amountCents ?? 0)) === sign);
+	const paid = counted.map((t) => paidWith(t, currency));
+	const amounts = paid.map((p) => p?.cents ?? null);
+	/** @type {Record<string, { basis: PaidBasis, source?: string }>} */
+	const bases = {};
+	counted.forEach((t, i) => {
+		const p = paid[i];
+		if (p) bases[t.id] = { basis: p.basis, ...(p.source ? { source: p.source } : {}) };
+	});
 	const comparable = amounts.every((a) => a !== null);
 	const paidCents = amounts.reduce((/** @type {number} */ n, a) => n + (a ?? 0), 0);
 	const totalCents = receiptTotal(receipt);
@@ -133,13 +186,13 @@ export function settlement(receipt, matches, transactions) {
 			overCents: 0,
 			state: payments.length ? 'paid' : 'open',
 			payments,
-			comparable
+			comparable,
+			bases,
+			currency
 		};
 	}
 	// Some amount only reckoned at a day's rate: a small difference is the rate's.
-	const estimated = payments
-		.filter((t) => Math.sign(Number(t.amountCents ?? 0)) === sign)
-		.some((t) => paidIn(t, currency, { estimate: false }) === null);
+	const estimated = paid.some((p) => p?.basis === 'usd-rate' || p?.basis === 'fx');
 	const settled = estimated && Math.abs(totalCents - paidCents) <= totalCents * FX_TOLERANCE;
 	const openCents = settled ? 0 : Math.max(0, totalCents - paidCents);
 	const overCents = settled ? 0 : Math.max(0, paidCents - totalCents);
@@ -151,7 +204,9 @@ export function settlement(receipt, matches, transactions) {
 		state: !paidCents ? 'open' : overCents ? 'overpaid' : openCents ? 'partial' : 'paid',
 		payments,
 		comparable,
-		estimated
+		estimated,
+		bases,
+		currency
 	};
 }
 
@@ -167,4 +222,25 @@ export function instalmentOf(s, transactionId) {
 	if (index < 0) return null;
 	if (s.payments.length === 1 && s.state !== 'partial') return null;
 	return { index: index + 1, count: s.payments.length };
+}
+
+/**
+ * How a settlement's payments were counted in the receipt's currency, for its
+ * explanation: each way and source once, with how many payments, without
+ * those booked in it. Empty when nothing needed a rate or the bank's word.
+ *
+ * @param {Settlement} s
+ * @returns {{ basis: PaidBasis, source: string, count: number }[]}
+ */
+export function basisSummary(s) {
+	/** @type {Map<string, { basis: PaidBasis, source: string, count: number }>} */
+	const out = new Map();
+	for (const { basis, source = '' } of Object.values(s.bases ?? {})) {
+		if (basis === 'same') continue;
+		const key = `${basis}|${source}`;
+		const entry = out.get(key) ?? { basis, source, count: 0 };
+		entry.count += 1;
+		out.set(key, entry);
+	}
+	return [...out.values()];
 }

@@ -22,7 +22,7 @@
 // (http://127.0.0.1:<port>, asked as `<url>/<network>/v2/<key>`; a key
 // without it is refused), exchange rates come from
 // $BELEGE_BRIDGE_TEST_FIXED_RATES (JSON, EUR per unit by symbol, or
-// { rate, source, at }) when it is
+// { rate, usdRate, source, at }) when it is
 // set, a wallet may name a chain
 // node on http://127.0.0.1, portal browsers never open a window,
 // the portal password dialog never opens either (it answers

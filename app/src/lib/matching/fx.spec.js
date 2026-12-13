@@ -54,6 +54,35 @@ describe('fxGaps', () => {
 	});
 });
 
+describe('fxGaps for crypto payments', () => {
+	const crypto = (/** @type {Record<string, any>} */ valuation) => ({
+		receipts: [{ id: 'R', amountCents: 123_456, currency: 'USD' }],
+		transactions: [
+			{
+				id: 'X',
+				bookedOn: '2099-01-02',
+				amountCents: 40_000,
+				currency: 'EUR',
+				source: 'monero',
+				asset: 'XMR',
+				quantity: '2000000000000',
+				decimals: 12,
+				valuation
+			}
+		],
+		matches: [{ receiptId: 'R', transactionId: 'X', state: 'confirmed' }]
+	});
+	const base = { rate: '200', currency: 'EUR', source: 'coingecko', at: '2099-01-02T00:00:00Z' };
+
+	it('a crypto booking is a euro booking: it gets the day’s ECB rate', () => {
+		expect(fxGaps(crypto(base)).map((g) => [g.tx.id, g.currency])).toEqual([['X', 'USD']]);
+	});
+
+	it('…unless its valuation names its own USD rate', () => {
+		expect(fxGaps(crypto({ ...base, usdRate: '205' }))).toEqual([]);
+	});
+});
+
 describe('fillFx', () => {
 	it('asks each currency and day once, keeps the rate, and leaves the rest of the booking', async () => {
 		const { collection } = memoryCollection('transactions');

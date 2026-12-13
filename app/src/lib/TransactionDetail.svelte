@@ -77,7 +77,12 @@
 	import { acknowledgeImportChange, confirmBooking, setManualRate } from './booking/actions.js';
 	import { canRetryRate, retryMissingRates } from './wallets/rate-retry.js';
 	import { isBookingConfirmed } from './booking/suggest.js';
-	import { quantityText, rateInputPlaceholder, valuationText } from './assets/valuation.js';
+	import {
+		SOURCE_NAMES,
+		quantityText,
+		rateInputPlaceholder,
+		valuationText
+	} from './assets/valuation.js';
 	import {
 		addressExplorerUrl,
 		cosmosChainOf,
@@ -3347,6 +3352,22 @@
 											})
 										: t('zahlungen.detail.instalment.paid')}
 							</p>
+							{@const basis = paidOf.bases?.[txId]}
+							{#if basis && basis.basis !== 'same'}
+								<p
+									class="text-xs text-faint"
+									data-testid="tx-instalment-basis"
+									data-basis={basis.basis}
+								>
+									{t(`zahlungen.detail.instalment.basis.${basis.basis}`, {
+										currency: paidOf.currency,
+										source:
+											basis.source && Object.hasOwn(SOURCE_NAMES, basis.source)
+												? t(`assets.sources.${basis.source}`)
+												: (basis.source ?? '')
+									})}
+								</p>
+							{/if}
 						{/if}
 						<p class="mt-0.5 text-xs text-faint" data-testid="tx-linked-state">
 							{t(`matching.state.${l.match.state}`)}{l.match.score !== null &&

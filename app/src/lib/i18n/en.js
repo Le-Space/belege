@@ -3331,7 +3331,26 @@ export default {
 			partial: 'partly paid · {paid} of {total} ({count}×)',
 			paid: 'paid in {count} instalments',
 			overpaid: 'over-paid by {over} ({count}×)',
-			open: 'open'
+			open: 'open',
+			basis: 'Payments counted in {currency}: {list}',
+			bases: {
+				original: '{count}× amount in {currency} as the bank states it',
+				'usd-rate': '{count}× {source} USD rate of the payment’s day',
+				fx: '{count}× euro value at the day’s {source} (EUR→{currency})'
+			}
+		},
+		correct: {
+			edit: 'Correct amount',
+			amount: 'Amount',
+			currency: 'Currency',
+			save: 'Apply',
+			cancel: 'Cancel',
+			undo: 'Undo correction',
+			byHand: 'corrected by hand (read: {before})',
+			badAmount: 'Please enter an amount, such as 1,234.56.',
+			badCurrency: 'Please enter a three-letter currency code, such as USD.',
+			converted: 'converted on the invoice: {amount}',
+			currencyFixed: 'Currency {currency} from the invoice’s total line (the model read {from})'
 		},
 		title: 'Receipts',
 		empty:
@@ -4531,7 +4550,12 @@ export default {
 				line: 'Instalment {index} of {count} · {number}',
 				open: '{open} open',
 				paid: 'paid',
-				over: 'over-paid by {over}'
+				over: 'over-paid by {over}',
+				basis: {
+					original: 'amount in {currency} as the bank states it',
+					'usd-rate': 'counted in {currency} at the {source} USD rate of the payment’s day',
+					fx: 'counted in {currency}: euro value at the day’s {source} (EUR→{currency})'
+				}
 			},
 			ownIban: {
 				question:

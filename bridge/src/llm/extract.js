@@ -48,6 +48,7 @@ Answer with one JSON object and nothing else, using exactly these keys (null whe
   "net": number | null,
   "vat": [ { "rate": number, "amount": number, "category": "standard" | "reduced" | "zero" | "exempt" | "reverse_charge" | "intra_eu" | "export" | "not_taxable" | null } ],
   "gross": number,                  // the amount that is or was paid; negative for credit notes
+  "converted": { "currency": string, "gross": number } | null,  // a conversion of the total into another currency the document notes, e.g. below the total
   "payment": "direct_debit" | "card" | "paypal" | "bank_transfer" | "paid" | "open" | null,
   "iban_last4": string | null,      // the IBAN's last four, also from a redacted one like [IBAN …1234]
   "reverse_charge": boolean,        // no German VAT because the vendor is abroad (§13b UStG)
@@ -78,6 +79,10 @@ Amounts are numbers with a dot as decimal separator, whatever the receipt writes
 Dates and times in ISO form, whatever the receipt writes: a European "12/03/2026" is 12 March, "14MAR26" is
 2026-03-14. The currency as its ISO code ("руб.", "₽" → RUB; "TL", "₺" → TRY; "zł" → PLN; "Kč" → CZK;
 "грн", "₴" → UAH; "درهم" → AED). Names of vendors, places and stations as printed, in their own script.
+The currency is the document's own: the one its total is labelled with ("Total USD", "Gesamt USD",
+"Amount due (USD)", "$ 1,234.56"), and net, VAT, gross and line items are in it. A conversion into another
+currency noted below the total ("Total EUR …", "equivalent in EUR", an exchange rate) never sets the currency
+or the amounts: it goes into "converted", with the converted total as its gross.
 The summary is German, whatever the receipt's language. Never guess a value that is not in the text.
 A VAT line's category follows what the invoice prints: "Steuerschuldnerschaft des Leistungsempfängers" or
 "Reverse charge" → reverse_charge; "innergemeinschaftliche Lieferung/Leistung", "intra-Community supply",
@@ -299,6 +304,26 @@ export function normalizeTravelFields(data) {
 }
 
 /**
+ * `converted`: a conversion of the total the document notes, `{ currency, gross }`,
+ * or null – an answer that is neither is dropped, never a reason to retry.
+ *
+ * @param {any} data
+ */
+export function normalizeConverted(data) {
+	const c = data.converted;
+	data.converted =
+		c &&
+		typeof c === 'object' &&
+		typeof c.currency === 'string' &&
+		/^[A-Z]{3}$/.test(c.currency) &&
+		c.currency !== data.currency &&
+		typeof c.gross === 'number' &&
+		Number.isFinite(c.gross)
+			? { currency: c.currency, gross: c.gross }
+			: null;
+}
+
+/**
  * Whether an answer can be used. Returns the reasons it cannot; empty = fine.
  * Its tax fields are made exact on the way (normalizeTaxFields).
  *
@@ -311,6 +336,7 @@ export function checkExtraction(data) {
 	if (!data || typeof data !== 'object' || Array.isArray(data)) return ['not an object'];
 	normalizeTaxFields(data);
 	normalizeTravelFields(data);
+	normalizeConverted(data);
 	// "none": no receipt at all, nothing to add up.
 	const none = data.document_type === 'none';
 	if (!none && (typeof data.gross !== 'number' || !Number.isFinite(data.gross)))

@@ -3380,7 +3380,26 @@ export default {
 			partial: 'teilweise bezahlt · {paid} von {total} ({count}×)',
 			paid: 'in {count} Raten bezahlt',
 			overpaid: 'überzahlt um {over} ({count}×)',
-			open: 'offen'
+			open: 'offen',
+			basis: 'Zahlungen in {currency} gerechnet: {list}',
+			bases: {
+				original: '{count}× Betrag in {currency} laut Bank',
+				'usd-rate': '{count}× USD-Kurs von {source} am Tag der Zahlung',
+				fx: '{count}× Eurowert zum {source} des Tages (EUR→{currency})'
+			}
+		},
+		correct: {
+			edit: 'Betrag korrigieren',
+			amount: 'Betrag',
+			currency: 'Währung',
+			save: 'Übernehmen',
+			cancel: 'Abbrechen',
+			undo: 'Korrektur zurücknehmen',
+			byHand: 'von Hand korrigiert (gelesen: {before})',
+			badAmount: 'Bitte einen Betrag eingeben, etwa 1.234,56.',
+			badCurrency: 'Bitte einen Währungscode mit drei Buchstaben eingeben, etwa USD.',
+			converted: 'laut Rechnung umgerechnet: {amount}',
+			currencyFixed: 'Währung {currency} aus der Summenzeile der Rechnung (das Modell las {from})'
 		},
 		title: 'Belege',
 		empty:
@@ -4597,7 +4616,12 @@ export default {
 				line: 'Teilzahlung {index} von {count} · {number}',
 				open: '{open} offen',
 				paid: 'bezahlt',
-				over: 'überzahlt um {over}'
+				over: 'überzahlt um {over}',
+				basis: {
+					original: 'Betrag in {currency} laut Bank',
+					'usd-rate': 'in {currency} gerechnet mit dem USD-Kurs von {source} am Tag der Zahlung',
+					fx: 'in {currency} gerechnet: Eurowert zum {source} des Tages (EUR→{currency})'
+				}
 			},
 			ownIban: {
 				question:

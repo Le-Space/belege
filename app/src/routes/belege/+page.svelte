@@ -10,6 +10,7 @@
 	import FirstSyncHint from '$lib/sync/FirstSyncHint.svelte';
 	import MailText from '$lib/receipts/MailText.svelte';
 	import EInvoiceView from '$lib/receipts/EInvoiceView.svelte';
+	import TotalCorrection from '$lib/receipts/TotalCorrection.svelte';
 	import { cleanMatchingSettings } from '$lib/matching/classify.js';
 	import { cleanDatevSettings } from '$lib/booking/settings.js';
 	import { ownInvoiceTest } from '$lib/vat/own-invoice.js';
@@ -41,7 +42,8 @@
 	} from '$lib/session.svelte.js';
 	import { activeMatchesByReceipt, matchOfReceipt } from '$lib/matching/view.js';
 	import { belegeChoice } from '$lib/receipts/month-choice.svelte.js';
-	import { settlement } from '$lib/matching/instalments.js';
+	import { basisSummary, settlement } from '$lib/matching/instalments.js';
+	import { SOURCE_NAMES } from '$lib/assets/valuation.js';
 	import { matchLine } from '$lib/matching/explain.js';
 	import {
 		ORIGIN_FILTERS,
@@ -283,6 +285,26 @@
 	);
 	let todo = $derived(extractable(receipts));
 	let selectedMatch = $derived(selected ? matchOfReceipt(selected.id, app.matches) : null);
+	/** How the selected receipt's instalments were counted in its currency, where a rate or the bank's word was needed. */
+	let selectedBasis = $derived.by(() => {
+		const s = selected ? paidState(selected) : null;
+		const bases = s ? basisSummary(s) : [];
+		if (!s || !bases.length) return '';
+		return t('belege.instalments.basis', {
+			currency: s.currency,
+			list: bases
+				.map((b) =>
+					t(`belege.instalments.bases.${b.basis}`, {
+						count: b.count,
+						currency: s.currency,
+						source: Object.hasOwn(SOURCE_NAMES, b.source)
+							? t(`assets.sources.${b.source}`)
+							: b.source
+					})
+				)
+				.join(', ')
+		});
+	});
 	// Signs of a scam (receipts/scam.js), from what the books know of each vendor.
 	let scamCtx = $derived(
 		scamContext({ partners: app.partners, transactions: app.transactions, accounts: app.accounts })
@@ -1274,8 +1296,34 @@
 								<dt class="text-faint">{t('belege.fields.vendor')}</dt>
 								<dd class="text-heading" data-testid="field-vendor">{selected.vendor ?? '—'}</dd>
 								<dt class="text-faint">{t('belege.fields.amount')}</dt>
-								<dd class="font-mono text-heading tabular-nums" data-testid="field-amount">
-									{amount(selected) || '—'}
+								<dd class="text-heading">
+									<span class="font-mono tabular-nums" data-testid="field-amount"
+										>{amount(selected) || '—'}</span
+									>
+									<TotalCorrection receipt={selected} />
+									{#if selectedBasis}
+										<span class="block text-xs text-faint" data-testid="field-instalment-basis"
+											>{selectedBasis}</span
+										>
+									{/if}
+									{#if selected.extraction.currencyFixed && !selected.correctedByHand}
+										<span class="block text-xs text-faint" data-testid="field-currency-fixed"
+											>{t('belege.correct.currencyFixed', {
+												currency: selected.currency ?? '',
+												from: selected.extraction.currencyFixed.from ?? '—'
+											})}</span
+										>
+									{/if}
+									{#if selected.extraction.converted && typeof selected.extraction.converted.amountCents === 'number'}
+										<span class="block text-xs text-faint" data-testid="field-converted"
+											>{t('belege.correct.converted', {
+												amount: formatMoney(
+													selected.extraction.converted.amountCents,
+													selected.extraction.converted.currency
+												)
+											})}</span
+										>
+									{/if}
 								</dd>
 								<dt class="text-faint">{t('belege.fields.date')}</dt>
 								<dd class="text-heading" data-testid="field-date">

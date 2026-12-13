@@ -16,6 +16,10 @@
 // another currency gets the rate only when, at it, the amount comes near what
 // is open – so matching can count it (score.js `amount-converted`), and the
 // other bookings of those days stay as they are.
+//
+// A crypto booking is a euro booking too (assets/valuation.js), and gets the
+// rate the same way – unless its valuation already names its USD rate
+// (CoinGecko) and the invoice is in USD: that rate counts (instalments.js).
 
 import { isCrypto } from '../assets/registry.js';
 import { FX_MATCH_TOLERANCE, receiptFacts } from './score.js';
@@ -52,6 +56,7 @@ export function fxGaps({ receipts, matches, transactions }) {
 		if (String(tx.currency ?? 'EUR').toUpperCase() !== 'EUR') continue;
 		if (String(tx.original?.currency ?? '').toUpperCase() === currency) continue;
 		if (tx.fx?.[currency]?.rate) continue;
+		if (currency === 'USD' && tx.valuation?.usdRate && typeof tx.quantity === 'string') continue;
 		const day = String(tx.bookedOn ?? '');
 		if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
 		out.set(`${tx.id}|${currency}`, { tx, currency, day });
