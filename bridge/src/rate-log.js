@@ -3,13 +3,20 @@
 // line once no more come for a few seconds, by asset with its days and
 // sources. A rate not found is not here: its error is logged where the call
 // fails (server.js, stream.js), with every source asked and what it said
-// (@le-space/rates, `tried`). Only assets, days and sources: no key, no URL.
+// (@le-space/rates, `tried`). Only assets, days and sources: no key, no URL –
+// and, where a booking's moment was asked, whether the price is of that
+// moment (`at time`) or the day's rate stood in (`day rate`); never the moment.
 
-/** @typedef {{ asset: string, date: string, source: string, from?: string }} Answer */
+/** @typedef {{ asset: string, date: string, source: string, from?: string, precision?: 'time' | 'day' }} Answer */
+
+/** ` at time`, ` day rate` or '' for a rate asked without a moment. @param {Answer} a */
+const precisionText = (a) =>
+	a.precision === 'time' ? ' at time' : a.precision === 'day' ? ' day rate' : '';
 
 /**
  * One asset's answers: `XMR 12 (2025-09-01 … 2025-09-30; kraken 11, cache 1)`,
- * a single one `XMR 2025-09-12 kraken`.
+ * a single one `XMR 2025-09-12 kraken`; with moments asked
+ * `XMR 12 (…; kraken 11, cache 1; at time 10, day rate 2)`, `XMR 2025-09-12 kraken at time`.
  *
  * @param {string} asset
  * @param {Answer[]} answers
@@ -17,7 +24,7 @@
 function assetLine(asset, answers) {
 	if (answers.length === 1) {
 		const [a] = answers;
-		return `${asset} ${a.date} ${a.source === 'cache' ? `cache (${a.from ?? '?'})` : a.source}`;
+		return `${asset} ${a.date} ${a.source === 'cache' ? `cache (${a.from ?? '?'})` : a.source}${precisionText(a)}`;
 	}
 	const days = answers.map((a) => a.date).sort();
 	/** @type {Map<string, number>} */
@@ -28,7 +35,13 @@ function assetLine(asset, answers) {
 		.map(([source, n]) => `${source} ${n}`)
 		.join(', ');
 	const span = days[0] === days.at(-1) ? days[0] : `${days[0]} … ${days.at(-1)}`;
-	return `${asset} ${answers.length} (${span}; ${sources})`;
+	const atTime = answers.filter((a) => a.precision === 'time').length;
+	const dayRate = answers.filter((a) => a.precision === 'day').length;
+	const precision =
+		atTime || dayRate
+			? `; ${[atTime ? `at time ${atTime}` : '', dayRate ? `day rate ${dayRate}` : ''].filter(Boolean).join(', ')}`
+			: '';
+	return `${asset} ${answers.length} (${span}; ${sources}${precision})`;
 }
 
 /**
@@ -79,7 +92,10 @@ export function createRateLog(
 				asset: String(answer.asset),
 				date: String(answer.date),
 				source: String(answer.source),
-				...(answer.from ? { from: String(answer.from) } : {})
+				...(answer.from ? { from: String(answer.from) } : {}),
+				...(answer.precision === 'time' || answer.precision === 'day'
+					? { precision: answer.precision }
+					: {})
 			});
 			if (pending.length >= most) return flush();
 			if (timer !== null) clearTimer(timer);

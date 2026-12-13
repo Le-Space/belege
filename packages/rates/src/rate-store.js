@@ -10,12 +10,18 @@
 //     day – `coingecko|BTC|EUR|2026-01-02` → { rate, usdRate, source, at, ref? }.
 //     The fx leg of a rate into another currency is kept the same way, the
 //     euro as the asset: `cbr|EUR|RUB|2026-01-02` → { perEur, source, at }.
+//     A price at a moment is kept under its minute in UTC instead of the
+//     day: `kraken|BTC|EUR|2026-01-02T20:05` → { rate, …, at, ref, pair,
+//     via? }, once the minute is over (`via`: a USD price turned into euros
+//     with the ECB's rate of a day). Kraken's daily VWAP is kept as its own
+//     source, `kraken-vwap`.
 //   - `ecb`: the ECB's reference rates per currency (units per euro, by the
 //     day of publication) and the spans of days for which the store holds
 //     every rate the ECB published. A day is answered from it only when a
 //     span reaches a week back from the day and up to the day itself, the
 //     same rule the service's own ECB windows follow.
-// Never a failure, never today or a later day: those are not written.
+// Never a failure, never today or a later day, never a minute not yet over:
+// those are not written.
 //
 // Rates are public market data, no secret; nothing about a booking is in it.
 // Its size is bounded: at most `perSource` answers per source (the oldest
@@ -25,7 +31,10 @@
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const DECIMAL = /^\d+(\.\d+)?$/;
 const SOURCE = /^[a-z][a-z-]{1,20}$/;
-const KEY = /^([a-z][a-z-]{1,20})\|([^|]{1,120})\|([A-Z]{3})\|(\d{4}-\d{2}-\d{2})$/;
+const KEY =
+	/^([a-z][a-z-]{1,20})\|([^|]{1,120})\|([A-Z]{3})\|(\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?)$/;
+/** A day, or a minute in UTC (`2026-01-02T20:05`) for a price at a moment. */
+const PERIOD = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/;
 const AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 
 /** The format of the kept data; another version is not read. */
@@ -41,10 +50,27 @@ const addDays = (day, n) =>
 	new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 
 /**
- * @typedef {{ rate: string, usdRate: string | null, source: string, at: string, ref?: string }} StoredRate
+ * @typedef {{ quote: 'USD', price: string, perEur: string, fxSource: 'ecb', fxDay: string }} StoredVia
+ * @typedef {{ rate: string, usdRate: string | null, source: string, at: string, ref?: string, pair?: string, via?: StoredVia }} StoredRate
  * @typedef {{ perEur: string, source: string, at: string }} StoredFx
  * @typedef {{ days: Map<string, string>, spans: [string, string][] }} EcbSeries
  */
+
+/** A price in USD turned into euros: the way it took. @param {unknown} v */
+function validVia(v) {
+	if (!v || typeof v !== 'object') return false;
+	const o = /** @type {Record<string, unknown>} */ (v);
+	return (
+		o.quote === 'USD' &&
+		typeof o.price === 'string' &&
+		DECIMAL.test(o.price) &&
+		typeof o.perEur === 'string' &&
+		DECIMAL.test(o.perEur) &&
+		o.fxSource === 'ecb' &&
+		typeof o.fxDay === 'string' &&
+		DAY.test(o.fxDay)
+	);
+}
 
 /** @param {unknown} v @returns {v is StoredRate | StoredFx} */
 function validValue(v) {
@@ -53,6 +79,10 @@ function validValue(v) {
 	if (typeof o.source !== 'string' || !SOURCE.test(o.source)) return false;
 	if (typeof o.at !== 'string' || !AT.test(o.at)) return false;
 	if (o.ref !== undefined && (typeof o.ref !== 'string' || o.ref.length > 200)) return false;
+	if (o.pair !== undefined && (typeof o.pair !== 'string' || !/^[A-Z0-9]{3,20}$/.test(o.pair))) {
+		return false;
+	}
+	if (o.via !== undefined && !validVia(o.via)) return false;
 	if (typeof o.perEur === 'string') return DECIMAL.test(o.perEur);
 	if (typeof o.rate !== 'string' || !DECIMAL.test(o.rate)) return false;
 	return o.usdRate === null || (typeof o.usdRate === 'string' && DECIMAL.test(o.usdRate));
@@ -66,7 +96,19 @@ function pick(v) {
 		usdRate: v.usdRate ?? null,
 		source: v.source,
 		at: v.at,
-		...(v.ref ? { ref: v.ref } : {})
+		...(v.ref ? { ref: v.ref } : {}),
+		...(v.pair ? { pair: v.pair } : {}),
+		...(v.via
+			? {
+					via: {
+						quote: v.via.quote,
+						price: v.via.price,
+						perEur: v.via.perEur,
+						fxSource: v.via.fxSource,
+						fxDay: v.via.fxDay
+					}
+				}
+			: {})
 	};
 }
 
@@ -202,25 +244,27 @@ export function createRateStore({
 	 * @param {string} source
 	 * @param {string} asset a symbol, `<chain>:<contract>`, or EUR for an fx leg
 	 * @param {string} quote EUR, or the currency of an fx leg
-	 * @param {string} day
+	 * @param {string} day YYYY-MM-DD, or YYYY-MM-DDTHH:MM (UTC) for a price at a moment
 	 */
 	function get(source, asset, quote, day) {
 		return rates.get(`${source}|${asset}|${quote}|${day}`);
 	}
 
 	/**
-	 * Keep an answer – only for a day that is over.
+	 * Keep an answer – only for a day, or a minute, that is over.
 	 *
 	 * @param {string} source
 	 * @param {string} asset
 	 * @param {string} quote
-	 * @param {string} day
+	 * @param {string} day YYYY-MM-DD, or YYYY-MM-DDTHH:MM (UTC) for a price at a moment
 	 * @param {StoredRate | StoredFx} value
 	 * @returns {boolean} whether it was kept
 	 */
 	function put(source, asset, quote, day, value) {
 		const key = `${source}|${asset}|${quote}|${day}`;
-		if (!DAY.test(day) || day >= today() || !KEY.test(key) || !validValue(value)) return false;
+		if (!PERIOD.test(day) || !KEY.test(key) || !validValue(value)) return false;
+		const over = day.length === 10 ? day < today() : day < now().toISOString().slice(0, 16);
+		if (!over) return false;
 		const before = rates.get(key);
 		if (before && JSON.stringify(before) === JSON.stringify(pick(value))) return true;
 		set(key, value);

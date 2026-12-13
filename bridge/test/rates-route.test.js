@@ -66,6 +66,68 @@ describe('GET /rates', () => {
 		}
 	});
 
+	test('a booking’s moment (`at`) goes through: the price at that minute, with its precision', async () => {
+		const token = 'paired-token-for-the-rates-test';
+		/** @type {string[]} */
+		const asked = [];
+		/** @type {typeof fetch} */
+		const fetch = async (input) => {
+			const url = String(input);
+			asked.push(url);
+			if (url.startsWith('https://api.kraken.com/0/public/Trades?pair=XBTEUR')) {
+				const time = Date.parse('2026-03-10T20:05:12Z') / 1000;
+				return new Response(
+					JSON.stringify({
+						error: [],
+						result: { XXBTZEUR: [['310.75', '0.1', time, 'b', 'l', '', 4242]], last: '0' }
+					}),
+					{ status: 200 }
+				);
+			}
+			return new Response('{}', { status: 404 });
+		};
+		const bridge = createBridgeServer({
+			legacyRoutes: true,
+			config: { ...defaultConfig(), appOrigins: [] },
+			pairing: createPairing({
+				getHashes: () => [{ hash: hashToken(token), createdAt: '2026-09-01T00:00:00Z' }],
+				saveHashes: async () => {}
+			}),
+			hibiscus: null,
+			rates: createRateService({ fetch, now: NOW, delay: async () => {} })
+		});
+		const { port } = await bridge.listen({ port: 0 });
+		try {
+			const auth = { authorization: `Bearer ${token}` };
+			for (const bad of [
+				'yesterday',
+				'2026-03-10',
+				'2026-03-10T20:05:00',
+				'2026-03-14T20:05:00Z'
+			]) {
+				const res = await request(
+					port,
+					`/rates?asset=BTC&date=2026-03-10&at=${encodeURIComponent(bad)}`,
+					{ headers: auth }
+				);
+				assert.equal(res.status, 400, bad);
+			}
+			assert.equal(asked.length, 0);
+			const ok = await request(
+				port,
+				`/rates?asset=BTC&date=2026-03-10&at=${encodeURIComponent('2026-03-10T21:05:30+01:00')}`,
+				{ headers: auth }
+			);
+			assert.equal(ok.status, 200);
+			assert.deepEqual(
+				[ok.json.rate, ok.json.source, ok.json.at, ok.json.ref, ok.json.precision],
+				['310.75', 'kraken', '2026-03-10T20:05:12.000Z', 'kraken-trade:4242', 'time']
+			);
+		} finally {
+			await new Promise((resolve) => bridge.server.close(resolve));
+		}
+	});
+
 	test('a period of days: the token, the checks, one answer for all days', async () => {
 		const token = 'paired-token-for-the-rates-test';
 		const at = (/** @type {string} */ d) => Date.parse(`${d}T00:00:00Z`);

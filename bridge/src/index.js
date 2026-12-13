@@ -102,7 +102,7 @@ export { createPortalManager, buildRecipes, isPdf } from './portals/index.js';
  * @param {typeof fetch} [options.rateFetch] fetch for the exchange-rate sources (tests hand in a fake)
  * @param {string | null} [options.rateCache] the file the rates of completed days are kept in
  *   (#1106); default `rates-cache.json` next to the config, null: in memory only
- * @param {Record<string, string | { rate: string, source?: string, at?: string }> | null} [options.fixedRates] tests only: EUR per unit by asset,
+ * @param {Record<string, string | { rate: string, source?: string, at?: string, timeRate?: string, timeSource?: string, timeRef?: string }> | null} [options.fixedRates] tests only: EUR per unit by asset (`timeRate`: the price at any moment asked),
  *   answered for every day instead of asking CoinGecko, Kraken or the ECB (source `manual`)
  * @param {typeof fetch} [options.walletFetch] fetch for the chain nodes (tests hand in a fake)
  * @param {import('./keychain.js').Keychain} [options.bitcoinKeychain] the Bitcoin zpub (read only)
@@ -383,6 +383,8 @@ export async function startBridge({
 				coingeckoKey: () => coingeckoKeychain.read().catch(() => null),
 				// Which source answered: one line per burst in the log (rate-log.js).
 				report: createRateLog(log).report,
+				// The day's rate from Kraken's daily candle: its open (default) or its VWAP.
+				dayPrice: rateDayPrice(),
 				// A token CoinGecko does not price: its pool at the block, through the Alchemy key (#163).
 				dex: createDexRates({
 					fetch: chainFetch,
@@ -790,10 +792,26 @@ export async function startBridge({
 }
 
 /**
+ * What Kraken's daily candle gives as a day's rate (@le-space/rates
+ * `dayPrice`): `open` (00:00 UTC, the default) or `vwap` (the day's
+ * volume-weighted average), set with BELEGE_RATE_DAY_PRICE. Anything else is
+ * the default, said once in the log.
+ *
+ * @returns {'open' | 'vwap'}
+ */
+function rateDayPrice() {
+	const v = process.env.BELEGE_RATE_DAY_PRICE;
+	if (v === 'vwap') return 'vwap';
+	if (v && v !== 'open')
+		console.error(`BELEGE_RATE_DAY_PRICE=${v.slice(0, 20)}: not open or vwap, open is used`);
+	return 'open';
+}
+
+/**
  * The same answer for every day: for the E2E suite, which must not ask the
  * real rate sources.
  *
- * @param {Record<string, string | { rate: string, source?: string, at?: string }>} rates
+ * @param {Record<string, string | { rate: string, source?: string, at?: string, timeRate?: string, timeSource?: string, timeRef?: string }>} rates
  *   EUR per unit, by symbol; with a source and its moment, to stand for a
  *   reference rate (the ECB's, the Bank of Russia's)
  */
@@ -801,16 +819,31 @@ function fixedRateService(rates) {
 	return {
 		/**
 		 * A token not in the list by its contract only, never by the symbol it claims.
+		 * Asked at a moment (`at`): `timeRate` at that minute where it is given
+		 * (`precision: 'time'`), else the day's (`precision: 'day'`).
 		 *
-		 * @param {string} asset @param {string} date @param {{ contract?: string | null }} [options]
+		 * @param {string} asset @param {string} date @param {{ contract?: string | null, at?: string | null }} [options]
 		 */
-		async rate(asset, date, { contract = null } = {}) {
+		async rate(asset, date, { contract = null, at = null } = {}) {
 			const key = contract ?? asset;
 			const given = Object.hasOwn(rates, key) ? rates[key] : null;
 			if (!given) {
 				throw Object.assign(new Error(`no rate source for ${asset}`), { status: 400 });
 			}
 			const fixed = typeof given === 'string' ? { rate: given } : given;
+			if (at && fixed.timeRate) {
+				return {
+					asset,
+					date,
+					currency: /** @type {const} */ ('EUR'),
+					rate: fixed.timeRate,
+					usdRate: null,
+					source: /** @type {any} */ (fixed.timeSource ?? 'kraken'),
+					at: new Date(Math.floor(Date.parse(at) / 60_000) * 60_000).toISOString(),
+					...(fixed.timeRef ? { ref: fixed.timeRef } : {}),
+					precision: /** @type {const} */ ('time')
+				};
+			}
 			return {
 				asset,
 				date,
@@ -818,7 +851,8 @@ function fixedRateService(rates) {
 				rate: fixed.rate,
 				usdRate: null,
 				source: /** @type {any} */ (fixed.source ?? 'manual'),
-				at: fixed.at ?? `${date}T00:00:00Z`
+				at: fixed.at ?? `${date}T00:00:00Z`,
+				...(at ? { precision: /** @type {const} */ ('day') } : {})
 			};
 		},
 		/**

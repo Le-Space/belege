@@ -33,7 +33,7 @@ import { recordEvent } from '../activity/events.js';
 import { isActive } from '../matching/engine.js';
 import { importTransactions, upsertAccount } from '../bank/import.js';
 import { toUnits } from '../assets/quantity.js';
-import { tradeRate, valuedFields } from '../assets/valuation.js';
+import { bookingMoment, tradeRate, valuedFields } from '../assets/valuation.js';
 import { assetOf } from '../assets/registry.js';
 import { crossSwapOf } from './cross-swap.js';
 import { explorerMonthBalances, historyMonthBalances } from './month-balances.js';
@@ -394,9 +394,10 @@ function unpricedFields(e, units, error) {
  * The bookings for a wallet's entries, by asset.
  *
  * @param {Entry[]} entries oldest first
- * @param {(asset: string, date: string, contract?: string, at?: { block: number, decimals: number }) => Promise<import('../assets/valuation.js').Rate>} getRate
+ * @param {(asset: string, date: string, contract?: string, at?: { block: number, decimals: number }, moment?: string | null) => Promise<import('../assets/valuation.js').Rate>} getRate
  *   `contract`: a token not in the list, priced by its contract (#115); `at`: its
- *   block and decimals, for its DEX pool when CoinGecko has no rate (#163)
+ *   block and decimals, for its DEX pool when CoinGecko has no rate (#163);
+ *   `moment`: the entry's own time (its block's), for the price at that minute
  * @returns {Promise<{ byAsset: Map<string, Incoming[]>, unpriced: { id: string, date: string, asset: string, reason: string }[] }>}
  */
 export async function walletTransactions(entries, getRate) {
@@ -406,11 +407,14 @@ export async function walletTransactions(entries, getRate) {
 		/** @type {string} */ asset,
 		/** @type {string} */ date,
 		/** @type {string | undefined} */ contract,
-		/** @type {{ block: number, decimals: number } | undefined} */ at
+		/** @type {{ block: number, decimals: number } | undefined} */ at,
+		/** @type {string | null} */ moment
 	) => {
-		// A token by its contract may be priced by its pool, which moves from block to block.
-		const key = `${contract ?? asset}@${date}${contract && at ? `@${at.block}` : ''}`;
-		if (!rates.has(key)) rates.set(key, getRate(asset, date, contract, at));
+		// A token by its contract may be priced by its pool, which moves from block to block;
+		// a booking with its moment by the price of that minute.
+		const minute = moment ? new Date(moment).toISOString().slice(0, 16) : '';
+		const key = `${contract ?? asset}@${date}${contract && at ? `@${at.block}` : ''}${minute ? `@${minute}` : ''}`;
+		if (!rates.has(key)) rates.set(key, getRate(asset, date, contract, at, moment));
 		return /** @type {Promise<import('../assets/valuation.js').Rate>} */ (rates.get(key));
 	};
 
@@ -445,7 +449,9 @@ export async function walletTransactions(entries, getRate) {
 						e.contract,
 						e.contract && Number.isSafeInteger(e.height) && e.height > 0
 							? { block: e.height, decimals: e.decimals }
-							: undefined
+							: undefined,
+						// The block's time: the price at that moment, where a source has one.
+						bookingMoment(e.time)
 					)
 				})
 			});
@@ -976,7 +982,8 @@ export async function retireSuperseded({ store, chain, wallet, ids }) {
 /**
  * A wallet's history into the books, wherever it came from: the bridge
  * (`syncWallet`) or the wallet's own export (Monero, monero-import.js). Every
- * entry valued at its day's rate, one account per asset, the known ones
+ * entry valued at the price of its moment (its block's time; the day's rate
+ * where no source has one near it), one account per asset, the known ones
  * skipped.
  *
  * @param {object} params
@@ -992,8 +999,11 @@ export async function bookWalletHistory({ client, store, wallet, result, now = n
 	const today = now.toISOString().slice(0, 10);
 	const { byAsset, unpriced } = await walletTransactions(
 		result.entries,
-		(asset, date, contract, at) =>
-			client.rate(asset, date, contract ? { contract, chain: chain.id, ...(at ?? {}) } : {})
+		(asset, date, contract, at, moment) =>
+			client.rate(asset, date, {
+				...(contract ? { contract, chain: chain.id, ...(at ?? {}) } : {}),
+				...(moment ? { at: moment } : {})
+			})
 	);
 
 	// An account for every asset that moved or is held; a listed token never

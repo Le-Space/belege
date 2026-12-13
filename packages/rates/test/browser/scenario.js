@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The day's rate in a browser: CoinGecko with the caller's key, Kraken's
-// daily open when CoinGecko fails, the ECB, the Bank of Russia's
+// daily open when CoinGecko fails, Kraken's 15-minute candle, trade and USD
+// pair through the ECB at a booking's moment, the ECB, the Bank of Russia's
 // windows-1251 file, and a Uniswap V4 pool id (keccak over hex, no Buffer).
 // browser.test.js runs it in Node and in Chromium and compares. The sources
 // are faked with made-up numbers; nothing goes to the network.
@@ -30,6 +31,16 @@ const answers = {
 		market_data: { current_price: { eur: 3.5, usd: 4 } }
 	},
 	'https://api.coingecko.com/': 429,
+	// 15-minute candles of the last 7.5 days: [time, open, high, low, close, vwap, volume, count].
+	'https://api.kraken.com/0/public/OHLC?pair=XBTEUR&interval=15': {
+		error: [],
+		result: {
+			XXBTZEUR: [
+				[Date.parse('2026-09-25T20:00:00Z') / 1000, '52000.5', '0', '0', '0', '0', '1', 4]
+			],
+			last: 0
+		}
+	},
 	'https://api.kraken.com/0/public/OHLC': {
 		error: [],
 		result: {
@@ -38,6 +49,25 @@ const answers = {
 				[DAY_START, '51000.1', '0', '0', '52000.0', '0', '0', 0]
 			],
 			last: DAY_START
+		}
+	},
+	'https://api.kraken.com/0/public/Trades?pair=XBTEUR': {
+		error: [],
+		result: {
+			XXBTZEUR: [['31000.5', '0.1', Date.parse('2026-03-10T20:05:12Z') / 1000, 'b', 'l', '', 77]],
+			last: '0'
+		}
+	},
+	// XETH/EUR without a trade near the moment, ETH/USD within a minute.
+	'https://api.kraken.com/0/public/Trades?pair=ETHEUR': {
+		error: [],
+		result: { XETHZEUR: [], last: '0' }
+	},
+	'https://api.kraken.com/0/public/Trades?pair=ETHUSD': {
+		error: [],
+		result: {
+			XETHZUSD: [['2200', '1', Date.parse('2026-08-31T12:00:30Z') / 1000, 'b', 'l', '', 88]],
+			last: '0'
 		}
 	},
 	'https://data-api.ecb.europa.eu/service/data/EXR/D.USD': {
@@ -73,6 +103,11 @@ export default async function scenario() {
 	return {
 		akt: await rates.rate('AKT', '2026-09-01'),
 		btc: await rates.rate('BTC', '2026-09-01'),
+		// At a moment: Kraken's hourly candle (recent), its trade history (older).
+		btcQuarter: await rates.rate('BTC', '2026-09-25', { at: '2026-09-25T20:05:00Z' }),
+		btcTrade: await rates.rate('BTC', '2026-03-10', { at: '2026-03-10T20:05:00Z' }),
+		// The USD pair through the ECB's rate of the day, where the EUR pair is too thin.
+		ethUsd: await rates.rate('ETH', '2026-08-31', { at: '2026-08-31T12:00:00Z' }),
 		usd: await rates.rate('USD', '2026-08-30'),
 		rub: await rates.rate('RUB', '2026-08-31'),
 		usdPerEuro: await rates.perEuro('USD', '2026-08-30'),

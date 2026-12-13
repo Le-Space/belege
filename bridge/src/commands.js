@@ -38,6 +38,8 @@ export const MAX_BODY = 4096;
 /** /extract carries a receipt's text: 30 000 characters are sent on, some room for hints. */
 export const MAX_EXTRACT_BODY = 256 * 1024;
 
+/** A booking's moment for `rates.rate`: ISO 8601 with Z or an offset. */
+const RATE_MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
 const DOMAIN = /^(?=.{4,100}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 
 /**
@@ -1097,6 +1099,11 @@ export function createCommands({
 				if (decimalsText !== null && !/^\d{1,2}$/.test(decimalsText)) {
 					return json(400, { error: 'decimals must be 0 to 99' });
 				}
+				// The booking's own moment: the price at that minute where a source has one.
+				const at = query.get('at');
+				if (at !== null && (!RATE_MOMENT.test(at) || Number.isNaN(Date.parse(at)))) {
+					return json(400, { error: 'at must be an ISO 8601 time' });
+				}
 				return json(
 					200,
 					await rates.rate(asset, date, {
@@ -1104,7 +1111,8 @@ export function createCommands({
 						contract,
 						chain,
 						block: blockText === null ? null : Number(blockText),
-						decimals: decimalsText === null ? null : Number(decimalsText)
+						decimals: decimalsText === null ? null : Number(decimalsText),
+						...(at !== null ? { at } : {})
 					})
 				);
 			}

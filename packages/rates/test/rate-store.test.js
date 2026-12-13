@@ -373,6 +373,29 @@ describe('rate store', () => {
 		assert.deepEqual(calls, []);
 	});
 
+	test('asked at a moment, the pool at the booking’s block is that moment’s price: precision block', async () => {
+		const store = createRateStore({ now: NOW });
+		const contract = '0x' + 'cd'.repeat(20);
+		store.put('dex', `ethereum:${contract}@456`, 'EUR', '2026-09-01', {
+			rate: '0.25',
+			usdRate: null,
+			source: 'dex',
+			at: '2026-09-01T00:00:00Z',
+			ref: 'uniswap-v2:0x0000000000000000000000000000000000000002@456'
+		});
+		const { fetch } = fakeFetch();
+		const dex = /** @type {any} */ ({ poolPrice: async () => null });
+		const rate = await service({ fetch, store, dex }).rate('TOKEN', '2026-09-01', {
+			contract,
+			chain: 'ethereum',
+			block: 456,
+			decimals: 18,
+			at: '2026-09-01T20:05:00Z'
+		});
+		assert.equal(rate.source, 'dex');
+		assert.equal(rate.precision, 'block');
+	});
+
 	/**
 	 * A fake ECB: a rate on every weekday of the span asked; the whole
 	 * history at once refused with 503, as the real one does. Answers one
@@ -538,5 +561,33 @@ describe('rate store', () => {
 		// The span now starts at the oldest day kept: the day before it is not known.
 		assert.equal(store.ecbDay('USD', '2026-08-03', 0), undefined);
 		assert.deepEqual(store.ecbDay('USD', '2026-08-05', 0), { date: '2026-08-05', perEur: '1.3' });
+	});
+});
+
+describe('prices at a moment in the store', () => {
+	const value = {
+		rate: '310.75',
+		usdRate: null,
+		source: 'kraken',
+		at: '2026-09-25T20:05:12.000Z',
+		ref: 'kraken-trade:4242'
+	};
+
+	test('kept under the minute once it is over, and read back from JSON', () => {
+		const store = createRateStore({ now: NOW });
+		assert.equal(store.put('kraken', 'BTC', 'EUR', '2026-09-25T20:05', value), true);
+		assert.deepEqual(store.get('kraken', 'BTC', 'EUR', '2026-09-25T20:05'), value);
+		const again = createRateStore({ data: store.toJSON(), now: NOW });
+		assert.equal(again.damaged, false);
+		assert.deepEqual(again.get('kraken', 'BTC', 'EUR', '2026-09-25T20:05'), value);
+	});
+
+	test('a minute not over yet, or not a minute, is not kept', () => {
+		const store = createRateStore({ now: NOW });
+		assert.equal(store.put('kraken', 'BTC', 'EUR', '2026-09-26T10:00', value), false);
+		assert.equal(store.put('kraken', 'BTC', 'EUR', '2026-09-26T10:01', value), false);
+		assert.equal(store.put('kraken', 'BTC', 'EUR', '2026-09-25T20:05:30', value), false);
+		// Today's minutes already over are kept: a trade there no longer changes.
+		assert.equal(store.put('kraken', 'BTC', 'EUR', '2026-09-26T09:59', value), true);
 	});
 });
