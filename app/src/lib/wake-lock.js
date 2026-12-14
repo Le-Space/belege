@@ -14,6 +14,12 @@ let acquiring = null;
 /** How many long runs want the screen on. */
 let holders = 0;
 let listening = false;
+/** @type {Set<() => void>} told when the holders or the lock change */
+const watchers = new Set();
+
+function changed() {
+	for (const w of watchers) w();
+}
 
 /** Whether this browser can hold the screen on. */
 export const canKeepAwake = () =>
@@ -34,13 +40,17 @@ function acquire() {
 			}
 			sentinel = got;
 			got.addEventListener?.('release', () => {
-				if (sentinel === got) sentinel = null;
+				if (sentinel === got) {
+					sentinel = null;
+					changed();
+				}
 			});
 		} catch {
 			// Refused (low battery, a policy): the hint on the card stays.
 			sentinel = null;
 		} finally {
 			acquiring = null;
+			changed();
 		}
 	})();
 	return acquiring;
@@ -62,6 +72,7 @@ export function keepAwake() {
 		document.addEventListener('visibilitychange', onVisible);
 		listening = true;
 	}
+	changed();
 	acquire();
 	let released = false;
 	return () => {
@@ -77,8 +88,24 @@ export function keepAwake() {
 			sentinel = null;
 			held?.release?.().catch?.(() => {});
 		}
+		changed();
 	};
 }
+
+/**
+ * Be told when a holder comes or goes, or the browser grants or drops the
+ * lock: the switch in the header (KeepScreenToggle.svelte) follows it.
+ *
+ * @param {() => void} watcher
+ * @returns {() => void} stop watching
+ */
+export function watchAwake(watcher) {
+	watchers.add(watcher);
+	return () => watchers.delete(watcher);
+}
+
+/** Whether the browser holds the screen on for us right now. */
+export const screenHeld = () => Boolean(sentinel);
 
 /** For tests: how many holders there are. */
 export const awakeHolders = () => holders;

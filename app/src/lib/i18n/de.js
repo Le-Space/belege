@@ -29,6 +29,20 @@ export default {
 		localOnly: 'Nur dieses Gerät',
 		verlauf: 'Verlauf: was die App getan hat und was du entschieden hast',
 		localOnlyTitle: 'Netzwerk aus: kein Peer-to-Peer, kein Relay, kein Server. Mehr dazu …',
+		keepScreen: {
+			label: 'Bildschirm wach halten',
+			on: 'Bildschirm bleibt wach',
+			auto: 'Bildschirm wach (läuft gerade)',
+			suggest: 'Sync läuft – Bildschirm wach halten?',
+			title:
+				'Hält den Bildschirm an, solange Belege im Vordergrund ist – damit Backup und Sync mit deinen Geräten nicht abbrechen, weil das Telefon dunkel wird. Wechselst du die App oder sperrst das Telefon selbst, hält der Browser Belege trotzdem an. Gilt bis zum Ausschalten, Sperren der Bücher oder Schließen der App.',
+			autoTitle:
+				'Ein Backup, eine Wiederherstellung oder ein Umzug der Bücher läuft: Belege hält den Bildschirm dafür selbst wach. Eingeschaltet bleibt er auch danach wach.',
+			refused:
+				'Der Browser lässt den Bildschirm gerade nicht wach halten (etwa im Stromsparmodus).',
+			saidOn:
+				'Der Bildschirm bleibt an, solange Belege im Vordergrund ist. Wechselst du die App oder sperrst das Telefon, hält es Belege trotzdem an.'
+		},
 		network: {
 			both: 'Im Netz: Geräte + Rechnungs-App',
 			only: { devices: 'Im Netz: eigene Geräte', 'invoice-app': 'Im Netz: Rechnungs-App' },
@@ -1610,7 +1624,7 @@ export default {
 		uploadTimedOut:
 			'Der Upload zu Aleph ist nach {minutes} Minuten nicht fertig geworden: Für {size} war die Leitung zu langsam oder unterbrochen. Nichts wurde aufbewahrt und nichts kostet. Erneut versuchen, am besten an einer schnelleren Leitung und mit diesem Tab im Vordergrund.',
 		keepOn:
-			'Auf einem Telefon: Bildschirm anlassen und den Tab im Vordergrund halten. Belege hält den Bildschirm wach, wo der Browser das zulässt; geht der Tab in den Hintergrund, hält der Browser an.',
+			'Auf einem Telefon: Bildschirm anlassen und den Tab im Vordergrund halten. Belege hält den Bildschirm wach, solange das hier läuft, wo der Browser das zulässt; danach hält ihn „Bildschirm wach halten“ oben im Kopf an. Geht der Tab in den Hintergrund oder sperrst du das Telefon, hält der Browser an.',
 		keepWorking:
 			'Du kannst in Belege weiterarbeiten: Das Backup läuft weiter, oben im Kopf siehst du, wie weit es ist. Nur den Tab nicht schließen oder neu laden.',
 		auto: {

@@ -9,6 +9,7 @@
 	import BelegeMark from '$lib/BelegeMark.svelte';
 	import LocalOnlyBadge from '$lib/LocalOnlyBadge.svelte';
 	import BackupBadge from '$lib/backup/BackupBadge.svelte';
+	import KeepScreenToggle from '$lib/KeepScreenToggle.svelte';
 	import PageQr from '$lib/PageQr.svelte';
 	import LanguageSwitch from '$lib/LanguageSwitch.svelte';
 	import SampleBanner from '$lib/sample/SampleBanner.svelte';
@@ -169,7 +170,7 @@
 			</div>
 			<div class="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-2">
 				<LocalOnlyBadge />
-				{#if ready}<BackupBadge />{/if}
+				{#if ready}<BackupBadge /><KeepScreenToggle />{/if}
 				{#if ready && app.did}
 					<span
 						class="max-w-full truncate rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-xs text-text"

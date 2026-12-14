@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **"Bildschirm wach halten" on a phone or tablet**, next to the network and backup chips at the top: switched on, Belege holds the screen on (Screen Wake Lock) until it is switched off, the books are locked or the app is closed, and takes the lock again when the tab comes back – so a sync with another device does not break off because the phone goes dark. Off releases only the switch's own hold; a backup, a restore or a move still keep the screen on by themselves, and the chip says so. While own devices are connected and nothing holds the screen, the chip asks, without switching itself on. It keeps the screen on while Belege is in front; switching apps or locking the phone by hand still pauses Belege – the chip's tooltip, a line after switching it on and docs/backup.md say so. Kept in memory only, never stored; not offered on a desktop or where the browser has no wake lock.
+
 ## [0.74.2] – 2026-12-14
 
 ## [0.74.1] – 2026-12-14
