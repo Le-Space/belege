@@ -25,6 +25,19 @@ export default {
 		localOnly: 'This device only',
 		verlauf: 'History: what the app did and what you decided',
 		localOnlyTitle: 'Network off: no peer-to-peer, no relay, no server. More …',
+		keepScreen: {
+			label: 'Keep screen awake',
+			on: 'Screen stays awake',
+			auto: 'Screen awake (running)',
+			suggest: 'Syncing – keep the screen awake?',
+			title:
+				'Keeps the screen on while Belege is in front – so a backup or the sync with your devices does not break off because the phone goes dark. If you switch apps or lock the phone yourself, the browser still pauses Belege. Holds until you switch it off, lock the books or close the app.',
+			autoTitle:
+				'A backup, a restore or a move of the books is running: Belege keeps the screen awake for it by itself. Switched on, it stays awake afterwards too.',
+			refused: 'The browser does not let the screen stay awake right now (on battery saver, say).',
+			saidOn:
+				'The screen stays on while Belege is in front. If you switch apps or lock the phone, it still pauses Belege.'
+		},
 		network: {
 			both: 'Online: devices + invoice app',
 			only: { devices: 'Online: own devices', 'invoice-app': 'Online: invoice app' },
@@ -1575,7 +1588,7 @@ export default {
 		uploadTimedOut:
 			'The upload to Aleph did not finish within {minutes} minutes: the line was too slow for {size}, or broke off. Nothing was kept and nothing costs. Try again, best on a faster line and with this tab in front.',
 		keepOn:
-			'On a phone: keep the screen on and the tab in front. Belege keeps the screen awake where the browser allows it; a tab in the background is paused by the browser.',
+			'On a phone: keep the screen on and the tab in front. Belege keeps the screen awake while this runs, where the browser allows it; afterwards, “Keep screen awake” in the header keeps it on. A tab in the background or a locked phone is paused by the browser.',
 		keepWorking:
 			'You can go on working in Belege: the backup carries on, and the header shows how far it is. Just do not close or reload the tab.',
 		auto: {
