@@ -4041,6 +4041,8 @@ export default {
 			noLedger: 'Sachkonto fehlt für {list} – unter Einstellungen → Buchhaltung eintragen.',
 			noBankAccount: '{count} Buchungen gehören zu keinem Bankkonto der Bücher.',
 			missingReceiptOk: 'Jede Buchung hat einen Beleg oder einen Grund, warum keiner nötig ist.',
+			openTransit:
+				'{count} eigene Umbuchungen, deren Gegenseite nicht in den Büchern ist – Geldtransit ({account}) bleibt um ihren Betrag offen, bis das andere Konto gebucht ist. Importiere dessen Kontoauszug oder buche seine Seite in der Buchhaltung.',
 			missingReceipt:
 				'{count} Buchungen ohne Beleg und ohne „Kein Beleg nötig“ – der Export geht, prüfe sie aber.',
 			unlinkedOk: 'Kein Beleg dieses Monats ist übrig.',

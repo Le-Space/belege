@@ -6,6 +6,12 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **An own transfer across a month's end is exported in both months, each side against Geldtransit** (#29). Out on the 30th, in on the 1st: until now the side with the lower ledger number was exported once against the other bank, on its own day – the other bank's ledger then showed the money in the wrong month, and when the earlier month was exported before the other account's statement came in, the transfer was booked against 1360 there and once more against the other bank later. Now each side goes in its own month against 1360, which is even once both months are booked. A transfer whose two sides lie in one month is still one line between the two banks.
+- **The DATEV check list says when Geldtransit stays open** (#29): own transfers whose other side is not in the books are listed, as a warning.
+- **SKR 04's Geldtransit (1460) counts as a transfer account in the export** when the chart of accounts read in calls it so: a transfer confirmed on it is exported once like one on 1360. docs/export.md says how own transfers are exported.
+
 ## [0.74.3] – 2026-12-14
 
 ### Added

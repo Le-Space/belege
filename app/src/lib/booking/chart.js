@@ -186,6 +186,21 @@ export function cleanChart(value) {
 }
 
 /**
+ * The Geldtransit accounts: SKR 03's 1360, and every account the person's
+ * chart calls "Geldtransit" (SKR 04: 1460), the chart's first. An own
+ * transfer confirmed on one of them is a transfer to the export (#29).
+ *
+ * @param {{ accounts: ChartAccount[] } | null | undefined} chart
+ * @returns {string[]}
+ */
+export function transitAccounts(chart) {
+	const named = (chart?.accounts ?? [])
+		.filter((a) => /geldtransit/i.test(a.name))
+		.map((a) => a.number);
+	return [...new Set([...named, '1360'])];
+}
+
+/**
  * What an account of the person's chart is, by its SKR 03 class: 3 and 4
  * are costs, 8 revenue, the rest neither. Only for ordering suggestions.
  *

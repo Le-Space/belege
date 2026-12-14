@@ -6,6 +6,7 @@ import { extractText, getDocumentProxy } from 'unpdf';
 
 import { memoryCollection } from '../bank/test-support.js';
 import { defaultDatevSettings } from '../booking/settings.js';
+import { transitAccounts } from '../booking/chart.js';
 import { receipt, tx } from '../matching/fixtures.js';
 import { encodeWindows1252 } from './cp1252.js';
 import {
@@ -502,6 +503,136 @@ describe('planMonth', () => {
 		const alone = b.transactions.filter((/** @type {any} */ t) => t.id !== 'T4');
 		const plan = planMonth({ month: '2026-09', ...b, transactions: alone });
 		expect(plan.lines.find((l) => l.tx.id === 'T3')?.line.contra).toBe('1360');
+	});
+
+	it('a transfer across two months: each side in its own month against 1360, never twice (#29)', () => {
+		const b = books();
+		// Out on the 30th of September, in on the 1st of October.
+		const transactions = b.transactions.map((/** @type {any} */ t) =>
+			t.id === 'T3'
+				? { ...t, bookedOn: '2026-09-30' }
+				: t.id === 'T4'
+					? { ...t, bookedOn: '2026-10-01' }
+					: t
+		);
+		const sep = planMonth({ month: '2026-09', ...b, transactions });
+		const oct = planMonth({ month: '2026-10', ...b, transactions });
+		const side = (/** @type {any} */ plan, /** @type {string} */ id) =>
+			plan.lines.find((/** @type {any} */ l) => l.tx.id === id)?.line;
+		expect(side(sep, 'T3')).toMatchObject({
+			account: '1200',
+			contra: '1360',
+			amountCents: -50000,
+			date: '2026-09-30'
+		});
+		expect(side(oct, 'T4')).toMatchObject({
+			account: '1210',
+			contra: '1360',
+			amountCents: 50000,
+			date: '2026-10-01'
+		});
+		// Neither side is left out, neither is booked against the other bank: 1360 is even.
+		expect(sep.transferSides).toEqual([]);
+		expect(oct.transferSides).toEqual([]);
+		expect(side(sep, 'T3').amountCents + side(oct, 'T4').amountCents).toBe(0);
+		// And neither is "open": the other side is in the books, in the other month.
+		expect(sep.checks.openTransit).toEqual([]);
+		expect(oct.checks.openTransit).toEqual([]);
+		// The same when the higher ledger's side comes first.
+		const swapped = [
+			{ ...ACCOUNTS[0], ledgerAccount: '1810' },
+			{ ...ACCOUNTS[1], ledgerAccount: '1210' }
+		];
+		const sep2 = planMonth({ month: '2026-09', ...b, transactions, accounts: swapped });
+		expect(side(sep2, 'T3')).toMatchObject({ account: '1810', contra: '1360' });
+	});
+
+	it('a month exported before the other side came in stays right once it comes (#29)', () => {
+		const b = books();
+		const transactions = b.transactions.map((/** @type {any} */ t) =>
+			t.id === 'T3'
+				? { ...t, bookedOn: '2026-09-30' }
+				: t.id === 'T4'
+					? { ...t, bookedOn: '2026-10-01' }
+					: t
+		);
+		const classifications = {
+			...b.classifications,
+			T3: { kind: 'own-transfer', via: 'one-sided', counterMissing: true }
+		};
+		// September, exported while October's statement was not in yet.
+		const before = planMonth({
+			month: '2026-09',
+			...b,
+			classifications,
+			transactions: transactions.filter((/** @type {any} */ t) => t.id !== 'T4')
+		});
+		const t3 = before.lines.find((l) => l.tx.id === 'T3')?.line;
+		expect(t3).toMatchObject({ account: '1200', contra: '1360', amountCents: -50000 });
+		expect(before.checks.openTransit.map((t) => t.id)).toEqual(['T3']);
+		// October's statement came: September plans the same line again, October books its side.
+		const after = planMonth({ month: '2026-09', ...b, transactions });
+		expect(after.lines.find((l) => l.tx.id === 'T3')?.line).toEqual(t3);
+		const oct = planMonth({ month: '2026-10', ...b, transactions });
+		expect(oct.lines.find((l) => l.tx.id === 'T4')?.line).toMatchObject({
+			account: '1210',
+			contra: '1360',
+			amountCents: 50000
+		});
+	});
+
+	it('SKR 04: Geldtransit 1460 from the chart is a transfer too, booked once (#29)', () => {
+		const b = books();
+		const skr04 = (/** @type {any} */ t) =>
+			t.id === 'T3' || t.id === 'T4' ? { ...t, booking: confirmed('1460') } : t;
+		const transactions = b.transactions.map(skr04);
+		const accounts = [
+			{ ...ACCOUNTS[0], ledgerAccount: '1800' },
+			{ ...ACCOUNTS[1], ledgerAccount: '1810' }
+		];
+		const plan = planMonth({
+			month: '2026-09',
+			...b,
+			transactions,
+			accounts,
+			transitAccounts: transitAccounts({
+				accounts: [
+					{ number: '1460', name: 'Geldtransit' },
+					{ number: '1800', name: 'Bank' }
+				]
+			})
+		});
+		expect(plan.transferSides.map((x) => x.tx.id)).toEqual(['T4']);
+		expect(plan.lines.find((l) => l.tx.id === 'T3')?.line).toMatchObject({
+			account: '1800',
+			contra: '1810'
+		});
+		// Alone, it stays on 1460 – and the check list says Geldtransit stays open.
+		const alone = planMonth({
+			month: '2026-09',
+			...b,
+			accounts,
+			transactions: transactions.filter((/** @type {any} */ t) => t.id !== 'T4'),
+			transitAccounts: ['1460', '1360']
+		});
+		expect(alone.lines.find((l) => l.tx.id === 'T3')?.line.contra).toBe('1460');
+		expect(alone.checks.openTransit.map((t) => t.id)).toEqual(['T3']);
+	});
+
+	it('transitAccounts: the chart’s Geldtransit accounts first, 1360 always', () => {
+		expect(transitAccounts(null)).toEqual(['1360']);
+		expect(
+			transitAccounts({
+				accounts: [
+					{ number: '1360', name: 'Geldtransit' },
+					{ number: '1200', name: 'Bank' }
+				]
+			})
+		).toEqual(['1360']);
+		expect(transitAccounts({ accounts: [{ number: '1460', name: 'Geldtransit' }] })).toEqual([
+			'1460',
+			'1360'
+		]);
 	});
 
 	it('without statements: none in the ZIP, and a booking without a receipt names none', () => {

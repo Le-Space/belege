@@ -26,6 +26,7 @@
 	} from '$lib/session.svelte.js';
 	import { planMonth } from '$lib/export/plan.js';
 	import { cleanDatevSettings } from '$lib/booking/settings.js';
+	import { transitAccounts } from '$lib/booking/chart.js';
 	import { confirmBookings } from '$lib/booking/actions.js';
 	import { suggestBooking } from '$lib/booking/suggest.js';
 	import { clearingAccountOf } from '$lib/travel/accounts.js';
@@ -166,7 +167,9 @@
 					includeTests,
 					withStatements,
 					collectFees,
-					suspenseAccount
+					suspenseAccount,
+					// Geldtransit: 1360, or what the person's chart calls so (SKR 04 1460, #29).
+					transitAccounts: transitAccounts(app.chart)
 				})
 			: null
 	);
@@ -682,6 +685,22 @@
 					href: txLink(tx.id)
 				}))
 			)}
+			{#if plan.checks.openTransit.length}
+				<!-- An own transfer whose other side is not in the books (#29): Geldtransit stays open. -->
+				{@render item(
+					'open-transit',
+					'warning',
+					t('export.check.openTransit', {
+						count: plan.checks.openTransit.length,
+						account: transitAccounts(app.chart)[0]
+					}),
+					plan.checks.openTransit.map((tx) => ({
+						id: tx.id,
+						text: txText(tx),
+						href: txLink(tx.id)
+					}))
+				)}
+			{/if}
 			{@render item(
 				'unlinked',
 				plan.checks.unlinkedReceipts.length ? 'warning' : 'ok',
