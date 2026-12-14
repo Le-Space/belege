@@ -86,6 +86,32 @@ describe('valuation', () => {
 		expect(() => valuedFields({ asset: 'DOGE', units: '1', rate })).toThrow(/Unknown asset/);
 	});
 
+	it('keeps the source’s USD rate where it named one, for invoices in dollars (instalments.js)', () => {
+		expect(
+			valuedFields({ asset: 'XMR', units: '1000000000000', rate: { ...rate, usdRate: '205.5' } })
+				.valuation
+		).toMatchObject({ rate: '60000', usdRate: '205.5', source: 'coingecko' });
+		expect(
+			valuedFields({ asset: 'XMR', units: '1000000000000', rate: { ...rate, usdRate: null } })
+				.valuation
+		).not.toHaveProperty('usdRate');
+		// A price at the moment from Kraken's USD pair: its USD price is the USD rate.
+		const viaUsd = valuedFields({
+			asset: 'XMR',
+			units: '1000000000000',
+			rate: {
+				rate: '150',
+				usdRate: '200',
+				source: 'kraken',
+				at: '2099-01-02T10:15:00.000Z',
+				precision: 'time',
+				pair: 'XMRUSD',
+				via: { quote: 'USD', price: '200', perEur: '1.3333', fxSource: 'ecb', fxDay: '2099-01-02' }
+			}
+		}).valuation;
+		expect(viaUsd).toMatchObject({ usdRate: '200', precision: 'time', pair: 'XMRUSD' });
+	});
+
 	it('asks for the rate of the movement’s day', async () => {
 		/** @type {string[]} */ const asked = [];
 		const fields = await valueMovement(

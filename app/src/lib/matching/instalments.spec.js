@@ -7,7 +7,7 @@ import { setSetting } from '../store/settings.js';
 import { receipt, tx } from './fixtures.js';
 import { confirmMatch, unlinkMatch } from './actions.js';
 import { runMatching } from './engine.js';
-import { instalmentOf, settlement } from './instalments.js';
+import { basisSummary, instalmentOf, paidWith, settlement } from './instalments.js';
 import { receiptFacts, scorePair, txFacts } from './score.js';
 import { receiptChoices } from './view.js';
 
@@ -157,6 +157,109 @@ describe('another currency', () => {
 		expect(settlement(usd, [link('k')], [third])).toMatchObject({
 			state: 'partial',
 			estimated: true
+		});
+	});
+
+	it('a crypto payment counts first by its own USD rate, else by the ECB rate, else not at all', () => {
+		// 1.234,56 USD, paid in three Monero payments; made-up quantities and rates.
+		const invoice = { id: 'R2', amountCents: 123_456, currency: 'USD' };
+		const links = ['a', 'b', 'c'].map((id) => link(id));
+		/** @param {string} id @param {string} quantity @param {number} cents @param {Record<string, any>} [extra] */
+		const xmr = (id, quantity, cents, extra = {}) => ({
+			id,
+			source: 'monero',
+			amountCents: cents,
+			currency: 'EUR',
+			asset: 'XMR',
+			quantity,
+			decimals: 12,
+			bookedOn: `2099-01-0${links.findIndex((l) => l.transactionId === id) + 1}`,
+			valuation: { rate: '200', currency: 'EUR', source: 'coingecko', at: '2099-01-01T00:00:00Z' },
+			...extra
+		});
+		// 2 XMR at 205 USD: 410,00 USD (worth 400,00 € that day).
+		const one = xmr('a', '2000000000000', 40_000, {
+			valuation: {
+				rate: '200',
+				usdRate: '205',
+				currency: 'EUR',
+				source: 'coingecko',
+				at: '2099-01-01T00:00:00Z'
+			},
+			// The USD rate of its own source counts before the ECB's.
+			fx: { USD: { rate: '0.5', source: 'ecb', at: '2099-01-01T00:00:00Z' } }
+		});
+		// 400,00 € at 0,97 € per USD: 412,37 USD.
+		const two = xmr('b', '2000000000000', 40_000, {
+			fx: { USD: { rate: '0.97', source: 'ecb', at: '2099-01-02T00:00:00Z' } }
+		});
+		// 2,02 XMR at 205,10 USD: 414,30 USD.
+		const three = xmr('c', '2020000000000', 41_000, {
+			valuation: {
+				rate: '203',
+				usdRate: '205.1',
+				currency: 'EUR',
+				source: 'coingecko',
+				at: '2099-01-03T00:00:00Z'
+			}
+		});
+		expect(paidWith(one, 'USD')).toEqual({ cents: 41_000, basis: 'usd-rate', source: 'coingecko' });
+		expect(paidWith(two, 'USD')).toEqual({ cents: 41_237, basis: 'fx', source: 'ecb' });
+		expect(paidWith(one, 'USD', { estimate: false })).toBeNull();
+		// The USD rate is only for dollars.
+		expect(paidWith(one, 'GBP')).toBeNull();
+
+		expect(settlement(invoice, links.slice(0, 2), [one, two])).toMatchObject({
+			state: 'partial',
+			paidCents: 82_237,
+			openCents: 41_219,
+			estimated: true,
+			currency: 'USD'
+		});
+		const all = settlement(invoice, links, [one, two, three]);
+		// 1.237,67 USD for 1.234,56: within the tolerance of the rates, paid.
+		expect(all).toMatchObject({ state: 'paid', openCents: 0, overCents: 0, estimated: true });
+		expect(instalmentOf(all, 'c')).toEqual({ index: 3, count: 3 });
+		expect(all.bases).toEqual({
+			a: { basis: 'usd-rate', source: 'coingecko' },
+			b: { basis: 'fx', source: 'ecb' },
+			c: { basis: 'usd-rate', source: 'coingecko' }
+		});
+		expect(basisSummary(all)).toEqual([
+			{ basis: 'usd-rate', source: 'coingecko', count: 2 },
+			{ basis: 'fx', source: 'ecb', count: 1 }
+		]);
+
+		// Nothing known for one of them: nothing reckoned, nothing shown as open.
+		const unknown = xmr('b', '2000000000000', 40_000);
+		expect(settlement(invoice, links, [one, unknown, three])).toMatchObject({
+			state: 'paid',
+			openCents: 0,
+			comparable: false
+		});
+	});
+
+	it('an invoice read as euros although it is in dollars: corrected, the instalments settle it', () => {
+		// The record as the reading left it before: the dollar figure under the euro's code.
+		const misread = { id: 'R2', amountCents: 123_456, currency: 'EUR' };
+		const pay = (/** @type {string} */ id, /** @type {number} */ cents) => ({
+			id,
+			amountCents: cents,
+			currency: 'EUR',
+			bookedOn: '2099-01-10',
+			asset: 'XMR',
+			quantity: '1000000000000',
+			decimals: 12,
+			fx: { USD: { rate: '0.9', source: 'ecb', at: '2099-01-10T00:00:00Z' } }
+		});
+		const txs = [pay('a', 37_037), pay('b', 37_037), pay('c', 37_037)];
+		const links = ['a', 'b', 'c'].map((id) => link(id));
+		// In "euros": 1.111,11 of 1.234,56 – a tenth seemingly open.
+		expect(settlement(misread, links, txs)).toMatchObject({ state: 'partial', openCents: 12_345 });
+		// In dollars, as corrected: 3 × 411,52 = 1.234,56.
+		expect(settlement({ ...misread, currency: 'USD' }, links, txs)).toMatchObject({
+			state: 'paid',
+			openCents: 0
 		});
 	});
 

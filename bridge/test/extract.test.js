@@ -8,7 +8,12 @@ import { createBridgeServer } from '../src/server.js';
 import { createPairing } from '../src/pairing.js';
 import { defaultConfig, redactionOff, withDefaults } from '../src/config.js';
 import { createMailClient } from '../src/mail/imap.js';
-import { checkExtraction, createExtractor, normalizeTravelFields } from '../src/llm/extract.js';
+import {
+	SYSTEM,
+	checkExtraction,
+	createExtractor,
+	normalizeTravelFields
+} from '../src/llm/extract.js';
 import {
 	FAKE_IMAP_PASSWORD,
 	RECEIPTS,
@@ -844,4 +849,36 @@ test('the model request follows no redirect: the text would go along (#431)', as
 	await extractor.extract({ text: 'Rechnung 2026-1, Beispiel GmbH, 10,00 EUR' }).catch(() => null);
 	assert.ok(inits.length > 0);
 	assert.ok(inits.every((i) => i.redirect === 'error'));
+});
+
+test('a conversion of the total into another currency is kept apart; what is not one is dropped, never a retry', () => {
+	const invoice = (/** @type {any} */ converted) => ({
+		document_type: 'invoice',
+		vendor: 'Wolkenfabrik Hosting GmbH',
+		currency: 'USD',
+		net: 1234.56,
+		vat: [],
+		gross: 1234.56,
+		converted
+	});
+	const kept = invoice({ currency: 'EUR', gross: 1111.11, rate: 'dropped' });
+	assert.deepEqual(checkExtraction(kept), []);
+	assert.deepEqual(kept.converted, { currency: 'EUR', gross: 1111.11 });
+	for (const wrong of [
+		undefined,
+		'EUR 1111.11',
+		{ currency: 'eur', gross: 1 },
+		{ currency: 'USD', gross: 1 },
+		{ currency: 'EUR' }
+	]) {
+		const data = invoice(wrong);
+		assert.deepEqual(checkExtraction(data), []);
+		assert.equal(data.converted, null);
+	}
+});
+
+test('the prompt says the currency is the one the total is labelled with, a conversion below goes into "converted"', () => {
+	assert.match(SYSTEM, /"converted": \{ "currency": string, "gross": number \} \| null/);
+	assert.match(SYSTEM, /labelled with \("Total USD"/);
+	assert.match(SYSTEM, /never sets the currency/);
 });

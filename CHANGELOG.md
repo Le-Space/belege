@@ -6,10 +6,20 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A receipt's total and currency can be corrected by hand** in the receipt view (_Betrag korrigieren_). The receipt says it was corrected and what was read before; a new reading keeps the correction until _Korrektur zurücknehmen_. Matching and instalments run again after a change.
+- **Receipts read before the currency check can be checked once more** (_Währungen prüfen_ on the receipts page). Each receipt's stored reading is held against its own text again, here in the browser without the bridge or a model: a USD invoice read as euros, or whose euro conversion was read as its total, gets the currency of its total line, the conversion kept apart. A correction by hand stays; each receipt is checked once (`currencyChecked`), and matching and instalments run again afterwards.
+- **Crypto instalments of a USD invoice count at the payment's own USD rate** where the rate source named one (CoinGecko does, and Kraken when the price at the moment came from its USD pair): new crypto bookings keep it as `valuation.usdRate`. Otherwise the booking's euro value counts at the ECB rate of its day, as for bank payments; where nothing is known, nothing is reckoned and nothing is shown as open, as before. The receipt and the payment say which rate each instalment was counted at.
+
 ### Changed
 
 - **A crypto booking is valued at the price of its own moment, not at the day's opening price** (`@le-space/rates` 0.13.0). A wallet booking is priced at its block's time, a Kraken entry at Kraken's time of it: Kraken's EUR pair (the open of the 15-minute candle the moment falls in, if it had trades, within the last 7.5 days; else its first trade within 15 minutes after the moment, its time and id kept); unless the EUR pair traded within the minute, also Kraken's deeper USD pair at the moment turned into euros with the ECB reference rate of that day (the pair, the USD price and the ECB day kept), and the trade nearer to the moment counts; else CoinGecko's nearest point within half an hour; where none is near, the day's rate as before. The bridge's `rates.rate` takes `at`, the answer says `precision: 'time'`, `'block'` (a DEX pool at the booking's block) or `'day'` and the minute asked (`askedAt`), and the rate log counts both. The rate line says _Kurs um 20:05 UTC, … (Kraken, Handel …)_ – with the pair, the ECB day and the payment's time where they matter – or _Tageskurs (Eröffnung)_. Existing bookings keep their day rate, also on a new sync, until _Kurse neu bewerten (zur Uhrzeit)_ in a wallet's menu values them anew – every crypto asset with a market rate, those still without a rate included; one without a price near its moment keeps its day rate and is asked again next time; a rate entered by hand is never touched. _Fehlende Kurse holen_ asks at the booking's moment too. A bridge without `at` still answers with the day's rate. docs/crypto.md explains day vs time valuation and why one method should be used throughout.
 - **Kraken's day rate is the day's VWAP, not its open** (`@le-space/rates` `dayPrice`, default `'vwap'`; `BELEGE_RATE_DAY_PRICE=open` for the bridge brings back the open). Kept apart from the opens in the rate cache, so earlier cached opens are not taken for it; the rate line says _Tageskurs (Durchschnitt)_. Bookings already valued keep their rate. CoinGecko's daily snapshot, the first source of a day's rate, is unchanged.
+
+### Fixed
+
+- **An invoice whose total is labelled with a currency is read in that currency.** A USD invoice that notes an EUR conversion below its total ("Total USD …", then "Total EUR …") could be read as the dollar figure with the euro's code, and its instalments then showed a part open "in EUR" although it was paid. The reading is now held against the text: the currency the total is labelled with ("Total USD", "Gesamt USD", "Amount due (USD)", "$") is the invoice's, and a conversion below is kept apart (`extraction.converted`) – it never overrides the invoice's currency. The model is told the same.
 
 ## [0.73.7] – 2026-12-09
 

@@ -20,6 +20,7 @@ import { eInvoiceFields, pdfEInvoice } from './einvoice.js';
 import { t } from '../i18n/index.js';
 import { bridgeRequestLimit, jsonBudget } from '../sync/bridge-limit.js';
 import { fitText } from './text-budget.js';
+import { CURRENCY_CHECK, checkCurrency } from './currency.js';
 
 /** Fewer characters than this: a scan without a text layer. */
 const MIN_TEXT = 20;
@@ -53,6 +54,23 @@ export function summaryFields(x) {
 				? x.invoice_date
 				: null,
 		invoiceNumber: typeof x?.invoice_number === 'string' ? x.invoice_number : null
+	};
+}
+
+/**
+ * A total and currency a person corrected by hand (`correctedByHand`, see
+ * correction.js) stay over what a new reading says.
+ *
+ * @param {Record<string, any>} latest the receipt as it is now
+ * @param {Record<string, any>} fields what the reading would write
+ */
+export function keepCorrection(latest, fields) {
+	const c = latest?.correctedByHand;
+	if (!c || typeof c !== 'object') return fields;
+	return {
+		...fields,
+		...(typeof c.amountCents === 'number' ? { amountCents: c.amountCents } : {}),
+		...(typeof c.currency === 'string' ? { currency: c.currency } : {})
 	};
 }
 
@@ -161,7 +179,7 @@ export async function extractReceipt({
 	async function writeOnLatest(fields) {
 		const latest = (await receipts.get(record.id)) ?? record;
 		if (latest.deleted) return latest;
-		return receipts.put({ ...latest, ...fields(latest) });
+		return receipts.put({ ...latest, ...keepCorrection(latest, fields(latest)) });
 	}
 
 	// An e-invoice is read from its XML, here, without the bridge or a model (#160).
@@ -242,9 +260,12 @@ export async function extractReceipt({
 		throw error;
 	}
 	const info = { ...extractionInfo(result), shortened };
+	// The currency its total is labelled with, a conversion below kept apart (currency.js).
+	const extraction = checkCurrency(result.extraction, text);
 	const updated = await writeOnLatest((latest) => ({
-		...summaryFields(result.extraction),
-		extraction: result.extraction,
+		...summaryFields(extraction),
+		extraction,
+		currencyChecked: CURRENCY_CHECK,
 		extractionModel: result.model,
 		extractionInfo: info,
 		// What left this machine, as the bridge sent it: redacted. Sealed like the rest.

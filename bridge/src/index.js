@@ -102,7 +102,7 @@ export { createPortalManager, buildRecipes, isPdf } from './portals/index.js';
  * @param {typeof fetch} [options.rateFetch] fetch for the exchange-rate sources (tests hand in a fake)
  * @param {string | null} [options.rateCache] the file the rates of completed days are kept in
  *   (#1106); default `rates-cache.json` next to the config, null: in memory only
- * @param {Record<string, string | { rate: string, source?: string, at?: string, timeRate?: string, timeSource?: string, timeRef?: string }> | null} [options.fixedRates] tests only: EUR per unit by asset (`timeRate`: the price at any moment asked),
+ * @param {Record<string, string | { rate: string, usdRate?: string, source?: string, at?: string, timeRate?: string, timeSource?: string, timeRef?: string }> | null} [options.fixedRates] tests only: EUR per unit by asset (`timeRate`: the price at any moment asked),
  *   answered for every day instead of asking CoinGecko, Kraken or the ECB (source `manual`)
  * @param {typeof fetch} [options.walletFetch] fetch for the chain nodes (tests hand in a fake)
  * @param {import('./keychain.js').Keychain} [options.bitcoinKeychain] the Bitcoin zpub (read only)
@@ -811,7 +811,7 @@ function rateDayPrice() {
  * The same answer for every day: for the E2E suite, which must not ask the
  * real rate sources.
  *
- * @param {Record<string, string | { rate: string, source?: string, at?: string, timeRate?: string, timeSource?: string, timeRef?: string }>} rates
+ * @param {Record<string, string | { rate: string, usdRate?: string, source?: string, at?: string, timeRate?: string, timeSource?: string, timeRef?: string }>} rates
  *   EUR per unit, by symbol; with a source and its moment, to stand for a
  *   reference rate (the ECB's, the Bank of Russia's)
  */
@@ -849,7 +849,7 @@ function fixedRateService(rates) {
 				date,
 				currency: /** @type {const} */ ('EUR'),
 				rate: fixed.rate,
-				usdRate: null,
+				usdRate: typeof fixed.usdRate === 'string' ? fixed.usdRate : null,
 				source: /** @type {any} */ (fixed.source ?? 'manual'),
 				at: fixed.at ?? `${date}T00:00:00Z`,
 				...(at ? { precision: /** @type {const} */ ('day') } : {})

@@ -8,13 +8,16 @@
 //   asset      the symbol (registry.js)
 //   quantity   integer of the smallest unit, signed, as a string (quantity.js)
 //   decimals   the asset's decimals, kept so the record explains itself
-//   valuation  { rate, currency: 'EUR', source, at, precision? }: EUR per
+//   valuation  { rate, currency: 'EUR', source, at, precision?, usdRate? }: EUR per
 //              whole unit, from which source, for which moment
 //              (packages/rates/src/rates.js); `precision: 'time'` when the
 //              price is of the booking's own moment (a block's time, the
 //              exchange's trade time; `at` is then the trade's or the hour's
 //              moment), `'day'` when that moment was asked but only the
 //              day's rate was found. Without it: the day's rate, as before.
+//              `usdRate`, USD per whole unit, where the source named one
+//              (CoinGecko, Kraken's USD pair) – what a crypto payment of a
+//              USD invoice paid in dollars (instalments.js)
 
 import { intlLocale, t } from '../i18n/index.js';
 import { formatDate } from '../bank/format.js';
@@ -58,6 +61,7 @@ import { formatQuantity, groupDigits, separators, valueCents } from './quantity.
  * @property {'EUR'} currency
  * @property {Rate['source']} source
  * @property {string} at
+ * @property {string} [usdRate] USD per whole unit, from the same source and moment, where it named one
  * @property {string} [ref] `dex`: the pool and block, `uniswap-v2:<pool>@<block>` (V4: the pool id);
  *   `swap`: the id of the booking that values the swap
  * @property {Valuation} [market] `swap`: the booking's own market valuation, where it had one
@@ -111,7 +115,7 @@ export const SOURCE_NAMES = Object.freeze({
  * more digits (Kraken: 10 for BTC) passes its own, and may then also name an
  * asset Belege does not list.
  *
- * @param {{ asset: string, units: string, rate: Pick<Rate, 'rate' | 'source' | 'at' | 'ref' | 'precision' | 'askedAt' | 'pair' | 'via'>, decimals?: number }} params
+ * @param {{ asset: string, units: string, rate: Pick<Rate, 'rate' | 'source' | 'at' | 'ref' | 'precision' | 'askedAt' | 'pair' | 'via'> & { usdRate?: string | null }, decimals?: number }} params
  */
 export function valuedFields({ asset, units, rate, decimals }) {
 	const known = assetOf(asset);
@@ -131,6 +135,9 @@ export function valuedFields({ asset, units, rate, decimals }) {
 			currency: 'EUR',
 			source: rate.source,
 			at: rate.at,
+			...(typeof rate.usdRate === 'string' && /^\d+(?:\.\d+)?$/.test(rate.usdRate)
+				? { usdRate: rate.usdRate }
+				: {}),
 			...(rate.ref ? { ref: rate.ref } : {}),
 			...(rate.precision === 'time' || rate.precision === 'block' || rate.precision === 'day'
 				? { precision: rate.precision }
