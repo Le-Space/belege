@@ -127,6 +127,9 @@ function convertedOf(c) {
 	return null;
 }
 
+/** The currency check a receipt had (`currencyChecked`, currency-recheck.js); raised when it learns more. */
+export const CURRENCY_CHECK = 1;
+
 /**
  * The model's extraction held against the receipt's text: the currency its
  * total is labelled with, and a conversion into another currency kept as

@@ -20,7 +20,7 @@ import { eInvoiceFields, pdfEInvoice } from './einvoice.js';
 import { t } from '../i18n/index.js';
 import { bridgeRequestLimit, jsonBudget } from '../sync/bridge-limit.js';
 import { fitText } from './text-budget.js';
-import { checkCurrency } from './currency.js';
+import { CURRENCY_CHECK, checkCurrency } from './currency.js';
 
 /** Fewer characters than this: a scan without a text layer. */
 const MIN_TEXT = 20;
@@ -265,6 +265,7 @@ export async function extractReceipt({
 	const updated = await writeOnLatest((latest) => ({
 		...summaryFields(extraction),
 		extraction,
+		currencyChecked: CURRENCY_CHECK,
 		extractionModel: result.model,
 		extractionInfo: info,
 		// What left this machine, as the bridge sent it: redacted. Sealed like the rest.

@@ -11,6 +11,7 @@
 	import MailText from '$lib/receipts/MailText.svelte';
 	import EInvoiceView from '$lib/receipts/EInvoiceView.svelte';
 	import TotalCorrection from '$lib/receipts/TotalCorrection.svelte';
+	import CurrencyRecheck from '$lib/receipts/CurrencyRecheck.svelte';
 	import { cleanMatchingSettings } from '$lib/matching/classify.js';
 	import { cleanDatevSettings } from '$lib/booking/settings.js';
 	import { ownInvoiceTest } from '$lib/vat/own-invoice.js';
@@ -859,6 +860,9 @@
 			{/if}
 		</section>
 	{/if}
+
+	<!-- Over every year: an older reading of any year may be misread. -->
+	<CurrencyRecheck />
 
 	{#if receipts.length === 0}
 		<FirstSyncHint />

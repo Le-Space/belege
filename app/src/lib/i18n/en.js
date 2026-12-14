@@ -3347,6 +3347,13 @@ export default {
 				fx: '{count}× euro value at the day’s {source} (EUR→{currency})'
 			}
 		},
+		recheck: {
+			hint: '{count} receipts were read before the currency check; their currency can be held against the total line. This runs here in the browser, without the bridge and without a model; a correction by hand stays.',
+			run: 'Check currencies ({count})',
+			running: 'Checking … {done}/{count}',
+			done: '{checked} receipts checked, {changed} switched to the currency of their total line.',
+			failed: '{failed} receipts could not be read and stay as they are.'
+		},
 		correct: {
 			edit: 'Correct amount',
 			amount: 'Amount',

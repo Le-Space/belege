@@ -9,6 +9,7 @@ All notable changes to Le Space Belege. The format follows
 ### Added
 
 - **A receipt's total and currency can be corrected by hand** in the receipt view (_Betrag korrigieren_). The receipt says it was corrected and what was read before; a new reading keeps the correction until _Korrektur zurücknehmen_. Matching and instalments run again after a change.
+- **Receipts read before the currency check can be checked once more** (_Währungen prüfen_ on the receipts page). Each receipt's stored reading is held against its own text again, here in the browser without the bridge or a model: a USD invoice read as euros, or whose euro conversion was read as its total, gets the currency of its total line, the conversion kept apart. A correction by hand stays; each receipt is checked once (`currencyChecked`), and matching and instalments run again afterwards.
 - **Crypto instalments of a USD invoice count at the payment's own USD rate** where the rate source named one (CoinGecko does, and Kraken when the price at the moment came from its USD pair): new crypto bookings keep it as `valuation.usdRate`. Otherwise the booking's euro value counts at the ECB rate of its day, as for bank payments; where nothing is known, nothing is reckoned and nothing is shown as open, as before. The receipt and the payment say which rate each instalment was counted at.
 
 ### Changed

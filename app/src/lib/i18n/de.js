@@ -3396,6 +3396,13 @@ export default {
 				fx: '{count}× Eurowert zum {source} des Tages (EUR→{currency})'
 			}
 		},
+		recheck: {
+			hint: 'Bei {count} Belegen, die vor der Währungsprüfung ausgelesen wurden, lässt sich die Währung mit der Summenzeile abgleichen. Das läuft hier im Browser, ohne Bridge und ohne Modell; eine Korrektur von Hand bleibt.',
+			run: 'Währungen prüfen ({count})',
+			running: 'Prüfe … {done}/{count}',
+			done: '{checked} Belege geprüft, {changed} auf die Währung ihrer Summenzeile umgestellt.',
+			failed: '{failed} Belege ließen sich nicht lesen und bleiben, wie sie sind.'
+		},
 		correct: {
 			edit: 'Betrag korrigieren',
 			amount: 'Betrag',
