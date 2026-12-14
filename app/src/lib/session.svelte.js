@@ -48,6 +48,10 @@ import {
 	scheduleRefresh
 } from './session/refresh.js';
 import { bindSession as bindJobs, checkFolderNow } from './session/jobs.js';
+import {
+	bindCurrencyRecheck,
+	checkCurrenciesSoon
+} from './receipts/currency-recheck-run.svelte.js';
 
 /** @typedef {import('./node.js').Session} Session */
 /** @typedef {import('./store/repository.js').StoredRecord} StoredRecord */
@@ -349,7 +353,19 @@ bindRefresh({
 	},
 	app,
 	readOnly: () => readOnly(),
-	pairedClient: () => pairedClient()
+	pairedClient: () => pairedClient(),
+	// Receipts read before the currency check: checked once more, by themselves.
+	afterRead: () => checkCurrenciesSoon()
+});
+bindCurrencyRecheck({
+	receiptsCollection: () => session?.store.receipts ?? null,
+	blobs: () => currentBlobs(),
+	receipts: () => app.receipts,
+	readOnly: () => readOnly(),
+	after: async () => {
+		await refresh();
+		await runMatchingNow();
+	}
 });
 bindJobs({
 	get session() {

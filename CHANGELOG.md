@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Receipts read before the currency check are checked by themselves**, no longer with _Währungen prüfen_. A few seconds after the books open, and when receipts come in, each stored reading is held against the receipt's own text again – in the browser, without the bridge or a model, one receipt after another, only with its file on this device, each tried once per unlock. The receipts page says how many were switched to the currency of their total line; a correction by hand stays, and matching and instalments run again afterwards.
+
 ## [0.74.0] – 2026-12-14
 
 ### Added
