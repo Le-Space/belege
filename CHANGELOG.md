@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.74.0] – 2026-12-14
+
 ### Added
 
 - **A receipt's total and currency can be corrected by hand** in the receipt view (_Betrag korrigieren_). The receipt says it was corrected and what was read before; a new reading keeps the correction until _Korrektur zurücknehmen_. Matching and instalments run again after a change.
