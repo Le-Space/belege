@@ -60,10 +60,15 @@
 	import { searchAccounts } from '$lib/booking/skr03.js';
 	import { createBridgeClient, pairedWith } from '$lib/bridge/client.js';
 	import { readBridgeRecord } from '$lib/bridge-connection/record.js';
+	import { keepView, startView } from '$lib/zahlungen/view.js';
 
 	/** @typedef {{ id: string, bookedOn: string, counterparty?: string, purpose?: string, amountCents?: number, currency?: string, accountId?: string, source?: string, receiptId?: string | null, noReceipt?: any, booking?: any, importChange?: any }} Tx */
 
-	let accountId = $state('');
+	// What the last visit showed, while these books are open (zahlungen/view.js);
+	// a link that says what to show starts from the default.
+	const start = startView(currentStore(), page.url.searchParams);
+	// An account removed since is no choice any more.
+	let accountId = $state(app.accounts.some((a) => a.id === start.accountId) ? start.accountId : '');
 	/** The account's statement of the open month is being drawn. */
 	let statementBusy = $state(false);
 	/** @type {string | null} why there is no statement to hand out */
@@ -110,13 +115,17 @@
 		void month;
 		statementNote = null;
 	});
-	let query = $state('');
-	/** @type {'ohne' | 'alle' | 'konto' | 'geaendert'} */
-	let receiptFilter = $state('ohne');
+	let query = $state(start.query);
+	/** @type {import('$lib/zahlungen/view.js').ReceiptFilter} */
+	let receiptFilter = $state(start.receiptFilter);
 	/** @type {string | null} a sum of Home's income and expenses card, from `?fluss=` */
 	let flow = $state(null);
 	/** @type {string | null} */
-	let chosenMonth = $state(null);
+	let chosenMonth = $state(start.chosenMonth);
+	// Kept as it changes, also when nothing matches: the buttons show the count.
+	$effect(() => {
+		keepView(currentStore(), { receiptFilter, accountId, chosenMonth, query });
+	});
 
 	let transactions = $derived(/** @type {Tx[]} */ (/** @type {unknown} */ (app.transactions)));
 	let accountsById = $derived(new Map(app.accounts.map((a) => [a.id, a])));
