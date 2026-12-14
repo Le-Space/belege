@@ -134,7 +134,7 @@ async function seedMonth() {
 		sageJul: await add(
 			'receipts',
 			receipt({
-				document_type: 'direct_debit_notice',
+				document_type: 'invoice',
 				vendor: 'Abosoft Test GmbH',
 				invoice_number: 'AS-2026-071501',
 				invoice_date: '2026-07-15',

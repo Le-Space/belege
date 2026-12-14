@@ -46,6 +46,7 @@ What Le Space Belege does today, by category. The app shows the same list, short
   - refunds, paired with their charge;
   - dust;
   - your own rules.
+- **The invoice number in the purpose decides** before vendor and date; a payment says when it names an invoice that is not in the books. Advices (direct debit advice, reminder, order confirmation, pro-forma) never take a payment and hang on the invoice they name.
 - **Vendor accounts** for prepaid and collective billing: a timeline with a running balance that names what does not add up.
 - **Learning:** from your links, which counterparty is which vendor, and which fees are fees.
 
