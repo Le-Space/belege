@@ -9,7 +9,7 @@ test('rates from every kind of source are the same in Chromium and in Node', asy
 	if (!r) return;
 	assert.deepEqual(
 		[r.akt.rate, r.akt.source, r.btc.rate, r.btc.source, r.usd.rate, r.rub.rate, r.rub.source],
-		['3.5', 'coingecko', '51000.1', 'kraken', '0.8', '0.01', 'cbr']
+		['3.5', 'coingecko', '51400.7', 'kraken', '0.8', '0.01', 'cbr']
 	);
 	assert.deepEqual(
 		[r.btcQuarter.rate, r.btcQuarter.at, r.btcQuarter.precision, r.btcQuarter.ref],

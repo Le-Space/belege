@@ -28,7 +28,7 @@ Belege books in EUR cents, as it does for the bank accounts: `amountCents` is wh
 The bridge answers `GET /rates?asset=BTC&date=2026-09-01` (`packages/rates/src/rates.js`). The browser cannot ask the sources itself (CORS), and an optional CoinGecko key stays in the keychain. The rate is always the value of one unit **at 00:00 UTC of that day**:
 
 1. **CoinGecko**, its daily snapshot (`/coins/{id}/history`);
-2. failing that, **Kraken**, the open price of the day's daily candle. CoinGecko answers for the last 365 days only, and Kraken's daily candles cover the last 720. For an older day the bridge asks Kraken's trade history for the first trade of that day after 00:00 UTC: the price the candle would have opened with. A day before Kraken listed the pair has no rate;
+2. failing that, **Kraken**, the day's volume-weighted average price (VWAP) from its daily candle. CoinGecko answers for the last 365 days only, and Kraken's daily candles cover the last 720. For an older day the bridge asks Kraken's trade history for the first trade of that day after 00:00 UTC. A day before Kraken listed the pair has no rate;
 
    for a booking **on Kraken** (`prefer=kraken`) the order turns: Kraken's own EUR price first, CoinGecko as the fallback. Kraken then also prices assets Belege does not list yet, by their `<SYMBOL>EUR` pair;
 
@@ -50,7 +50,7 @@ The app sends the moment along (`GET /rates?asset=BTC&date=2026-09-01&at=2026-09
 
 The price's own moment (`at`) is kept beside the booking's (`askedAt`): where they differ, the rate line says when the payment was, instead of passing the price off as more precise than it is. A currency (USD, CHF, …) has no price at a moment: its reference rate of the day. A price at a moment is kept in the rate cache under its minute once it cannot change any more.
 
-**The day's rate from Kraken: open or average.** Kraken's daily candle gives its open (00:00 UTC) by default. `BELEGE_RATE_DAY_PRICE=vwap` for the bridge makes it the day's volume-weighted average price instead (_Tageskurs (Durchschnitt)_); the two are kept apart in the cache. A day older than Kraken's candles stays its first trade, and CoinGecko's daily snapshot (the first source of a day's rate) is unchanged.
+**The day's rate from Kraken: average or open.** Kraken's daily candle gives the day's volume-weighted average price by default (_Tageskurs (Durchschnitt)_): closer to a payment during the day than the price at 00:00 UTC. `BELEGE_RATE_DAY_PRICE=open` for the bridge makes it the open instead (_Tageskurs (Eröffnung)_); the two are kept apart in the cache. A day older than Kraken's candles stays its first trade, and CoinGecko's daily snapshot (the first source of a day's rate) is unchanged.
 
 **Existing bookings keep their day's rate.** A new sync does not change them. _Kurse neu bewerten (zur Uhrzeit)_ in a wallet's menu values its bookings – every crypto asset with a market rate, also those still without a rate – at their moment when you ask for it; a booking that finds no price near its moment keeps its day's rate and is asked again next time. A token priced by its DEX pool at the booking's block has its moment's price already (`precision: 'block'`). A rate entered by hand, a trade's own price, a swap's and a pool's are never touched. _Fehlende Kurse holen_ and _Kurs abrufen_ ask at the booking's moment too.
 

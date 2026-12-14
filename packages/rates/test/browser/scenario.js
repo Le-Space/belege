@@ -45,8 +45,9 @@ const answers = {
 		error: [],
 		result: {
 			XXBTZEUR: [
-				[DAY_START - 86400, '50000.0', '0', '0', '51000.0', '0', '0', 0],
-				[DAY_START, '51000.1', '0', '0', '52000.0', '0', '0', 0]
+				// [time, open, high, low, close, vwap, volume, count]: the day's VWAP is the default.
+				[DAY_START - 86400, '50000.0', '0', '0', '51000.0', '50500.0', '0', 0],
+				[DAY_START, '51000.1', '0', '0', '52000.0', '51400.7', '0', 0]
 			],
 			last: DAY_START
 		}

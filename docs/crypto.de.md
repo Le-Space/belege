@@ -49,7 +49,7 @@ Den Kurs fragt die App bei der Bridge ab (`GET /rates?asset=BTC&date=2026-09-01`
 Der Kurs ist immer der Wert einer Einheit **um 00:00 UTC des Tages**. Die Bridge fragt in dieser Reihenfolge:
 
 1. **CoinGecko**, dessen Tagesstand (`/coins/{id}/history`).
-2. Sonst **Kraken**, den Eröffnungskurs der Tageskerze.
+2. Sonst **Kraken**, den volumengewichteten Durchschnittskurs (VWAP) der Tageskerze.
    - CoinGecko antwortet nur für die letzten 365 Tage. Krakens Tageskerzen reichen 720 Tage zurück.
    - Für einen älteren Tag fragt die Bridge Krakens Handelshistorie. Sie nimmt den ersten Handel dieses Tages nach 00:00 UTC. Das ist der Kurs, mit dem die Kerze eröffnet hätte.
    - Vor dem Tag, an dem Kraken das Paar aufnahm, gibt es keinen Kurs.
@@ -76,7 +76,7 @@ Die App schickt den Zeitpunkt mit (`GET /rates?asset=BTC&date=2026-09-01&at=2026
 
 Der Zeitpunkt des Kurses selbst (`at`) steht neben dem der Buchung (`askedAt`): Weichen sie ab, nennt die Kurszeile die Uhrzeit der Zahlung, statt den Kurs genauer erscheinen zu lassen, als er ist. Eine Währung (USD, CHF, …) hat keinen Kurs zu einem Zeitpunkt: Es gilt ihr Referenzkurs des Tages. Einen Kurs zu einem Zeitpunkt behält der Kurs-Cache unter seiner Minute, sobald er sich nicht mehr ändern kann.
 
-**Der Tageskurs von Kraken: Eröffnung oder Durchschnitt.** Krakens Tageskerze liefert standardmäßig ihren Eröffnungskurs (00:00 UTC). Mit `BELEGE_RATE_DAY_PRICE=vwap` für die Bridge ist es stattdessen der volumengewichtete Durchschnittskurs des Tages (_Tageskurs (Durchschnitt)_); beide liegen getrennt im Cache. Ein Tag vor Krakens Kerzen bleibt sein erster Handel, und CoinGeckos Tagesstand (die erste Quelle des Tageskurses) bleibt unverändert.
+**Der Tageskurs von Kraken: Durchschnitt oder Eröffnung.** Krakens Tageskerze liefert standardmäßig den volumengewichteten Durchschnittskurs des Tages (_Tageskurs (Durchschnitt)_): näher an einer Zahlung im Laufe des Tages als der Kurs um 00:00 UTC. Mit `BELEGE_RATE_DAY_PRICE=open` für die Bridge ist es stattdessen der Eröffnungskurs (_Tageskurs (Eröffnung)_); beide liegen getrennt im Cache. Ein Tag vor Krakens Kerzen bleibt sein erster Handel, und CoinGeckos Tagesstand (die erste Quelle des Tageskurses) bleibt unverändert.
 
 **Bestehende Buchungen behalten ihren Tageskurs.** Ein neuer Abgleich ändert sie nicht. _Kurse neu bewerten (zur Uhrzeit)_ im Menü einer Wallet bewertet ihre Buchungen – jede Krypto-Währung mit Marktkurs, auch die noch ohne Kurs – zu ihrer Uhrzeit, wenn du es anstößt. Eine Buchung, für die es keinen Kurs nahe ihrem Zeitpunkt gibt, behält ihren Tageskurs und wird beim nächsten Mal wieder gefragt. Ein Token, den sein DEX-Pool am Block der Buchung bewertet, hat den Kurs seines Zeitpunkts schon (`precision: 'block'`). Ein von Hand eingetragener Kurs, der Preis eines Handels, ein aus einem Tausch abgeleiteter Kurs und ein Pool-Kurs bleiben immer unberührt. _Fehlende Kurse holen_ und _Kurs abrufen_ fragen ebenfalls zur Uhrzeit der Buchung.
 

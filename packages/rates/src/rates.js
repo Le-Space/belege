@@ -12,7 +12,8 @@
 // What "the rate of a day" means, the same for every source:
 //   - a crypto asset: its price at 00:00 UTC of that day
 //       1. CoinGecko /coins/{id}/history (its daily snapshot at 00:00 UTC)
-//       2. failing that, Kraken's daily candle of that day, its open price
+//       2. failing that, Kraken's daily candle of that day: its volume-weighted
+//          average price (VWAP; `dayPrice: 'open'` for its open instead)
 //       3. a day before Kraken's daily candles: Kraken's first trade of the pair
 //          at or after 00:00 UTC of that day – the price the candle would have
 //          opened with; none on that day, no rate
@@ -406,9 +407,9 @@ export const COINGECKO_PLATFORMS = Object.freeze({
  *   for every source that answers (rate-store.js, #1106); in a file with
  *   rate-store-file.js, so they outlive a restart
  * @param {'open' | 'vwap'} [options.dayPrice] what Kraken's daily candle gives as
- *   the day's rate: its open (00:00 UTC, the default) or its volume-weighted
- *   average price of the day (`ref: 'kraken-ohlc:vwap'`, kept apart in the
- *   store as `kraken-vwap`). A day older than the candles stays the day's
+ *   the day's rate: its volume-weighted average price of the day (the
+ *   default; `ref: 'kraken-ohlc:vwap'`, kept in the store as `kraken-vwap`)
+ *   or its open (00:00 UTC; kept as `kraken`, apart from the VWAP). A day older than the candles stays the day's
  *   first trade either way; CoinGecko's daily snapshot is not changed.
  */
 export function createRateService({
@@ -420,7 +421,7 @@ export function createRateService({
 	store = null,
 	delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 	report = () => {},
-	dayPrice = 'open'
+	dayPrice = 'vwap'
 } = {}) {
 	if (dayPrice !== 'open' && dayPrice !== 'vwap') throw new Error('dayPrice must be open or vwap');
 	/** Kraken's daily candle gives its VWAP instead of its open. */
