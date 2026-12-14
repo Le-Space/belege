@@ -61,7 +61,8 @@ const ecb = (days) => {
 };
 
 const service = (/** @type {object} */ options) =>
-	createRateService({ now: NOW, delay: async () => {}, ...options });
+	// Kraken's daily candle read as its open; the VWAP default is tested in rates-at.test.js.
+	createRateService({ now: NOW, delay: async () => {}, dayPrice: 'open', ...options });
 
 describe('rate store', () => {
 	test('a kept day is answered without any request', async () => {

@@ -364,19 +364,19 @@ describe('a rate at the booking’s moment', () => {
 describe('the day’s rate: Kraken’s open or its VWAP', () => {
 	const day = { [KRAKEN_DAYS]: candles([['2026-09-01T00:00:00Z', '100', 50, '105.5']]) };
 
-	test('by default the open; with dayPrice "vwap" the day’s volume-weighted price, kept apart', async () => {
+	test('by default the day’s volume-weighted price; with dayPrice "open" the open, kept apart', async () => {
 		const store = createRateStore({ now: NOW });
-		const open = createRateService({ fetch: fakeFetch(day).fetch, now: NOW, store });
+		const open = createRateService({
+			fetch: fakeFetch(day).fetch,
+			now: NOW,
+			store,
+			dayPrice: 'open'
+		});
 		const o = await open.rate('BTC', '2026-09-01', { prefer: 'kraken' });
 		assert.equal(o.rate, '100');
 		assert.equal(o.ref, undefined);
 
-		const averaged = createRateService({
-			fetch: fakeFetch(day).fetch,
-			now: NOW,
-			store,
-			dayPrice: 'vwap'
-		});
+		const averaged = createRateService({ fetch: fakeFetch(day).fetch, now: NOW, store });
 		const v = await averaged.rate('BTC', '2026-09-01', { prefer: 'kraken' });
 		assert.equal(v.rate, '105.5');
 		assert.equal(v.ref, 'kraken-ohlc:vwap');

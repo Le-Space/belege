@@ -5,12 +5,20 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-	createRateService,
+	createRateService as createService,
 	invert,
 	toDecimal,
 	RateError,
 	TARGET_CURRENCIES
 } from '../src/rates.js';
+
+/**
+ * The service as these tests read Kraken's daily candle: its open. The
+ * default, the day's VWAP, has its own tests (rates-at.test.js).
+ *
+ * @param {Parameters<typeof createService>[0]} [options]
+ */
+const createRateService = (options) => createService({ dayPrice: 'open', ...options });
 
 const NOW = () => new Date('2026-09-26T10:00:00Z');
 const DAY_START = Date.parse('2026-09-01T00:00:00Z') / 1000;
