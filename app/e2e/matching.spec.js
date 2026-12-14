@@ -213,7 +213,8 @@ test('matches, asks, covers, links by hand, finds the missing receipt in the pri
 	await tab('Home').click();
 	await expect(page.getByTestId('agent-open')).toHaveText('2 offene Rückfragen');
 	await expect(page.getByTestId('agent-progress')).toHaveText('0 von 2 erledigt');
-	await expect(page.getByTestId('coverage-percent')).toHaveText('50 %');
+	// The transfer to our company has no other side in the books (#29): not covered by itself.
+	await expect(page.getByTestId('coverage-percent')).toHaveText('33 %');
 	await tab('Zahlungen').click();
 	await page.getByTestId('filter-all').click();
 	// A booking without a counterparty is named from its purpose, never "—".
@@ -246,14 +247,14 @@ test('matches, asks, covers, links by hand, finds the missing receipt in the pri
 	await expect(page.getByTestId('stats-workers')).toHaveValue('2');
 	await page.getByTestId('stats-workers').selectOption('1');
 	await tab('Home').click();
-	await expect(page.getByTestId('agent-open')).toHaveText('4 offene Rückfragen');
-	await expect(page.getByTestId('agent-progress')).toHaveText('0 von 4 erledigt');
-	await expect(page.getByTestId('coverage-percent')).toHaveText('50 %');
+	await expect(page.getByTestId('agent-open')).toHaveText('5 offene Rückfragen');
+	await expect(page.getByTestId('agent-progress')).toHaveText('0 von 5 erledigt');
+	await expect(page.getByTestId('coverage-percent')).toHaveText('33 %');
 
 	// Rückfragen: the Stromwerk receipt fits one booking, but only at 70 points.
 	await page.getByTestId('agent-answer').click();
 	const questions = page.getByTestId('question');
-	await expect(questions).toHaveCount(4);
+	await expect(questions).toHaveCount(5);
 	await page.screenshot({ path: test.info().outputPath('rueckfragen.png'), fullPage: true });
 	// ✦ KI-Vorschläge for every open question about a missing receipt: asked after a
 	// confirmation, kept as suggestions, nothing linked; set aside by "Verwerfen".
@@ -302,7 +303,7 @@ test('matches, asks, covers, links by hand, finds the missing receipt in the pri
 	// of the spec is counted exactly.
 	await expect.poll(() => llm.requests.length - llm.arrived()).toBe(0);
 	const ofTheRun = llm.requests.length - requestsBefore;
-	await expect(questions).toHaveCount(4);
+	await expect(questions).toHaveCount(5);
 	await expect(page.getByTestId('ai-all-open')).toHaveCount(0);
 	// One at a time: a second click right after the first can land on the one
 	// still leaving the list, and is lost.
@@ -311,6 +312,14 @@ test('matches, asks, covers, links by hand, finds the missing receipt in the pri
 		await expect(suggestions).toHaveCount(left - 1);
 	}
 	delete llm.answers.respond;
+	// "Umbuchung vermutet – Gegenkonto nicht importiert" (#29): confirmed, it needs no receipt.
+	const unpaired = page.locator('[data-testid="question"][data-kind="transfer-unpaired"]');
+	await expect(unpaired).toContainText('Umbuchung vermutet – Gegenkonto nicht importiert');
+	await expect(unpaired.getByTestId('transfer-unpaired')).toContainText(
+		`Die Gegenpartei ist deine Firma „${COMPANY}“`
+	);
+	await unpaired.getByTestId('answer-own-transfer').click();
+	await expect(questions).toHaveCount(4);
 	const unsure = page.locator('[data-testid="question"][data-kind="unsure-match"]');
 	await expect(unsure).toHaveCount(1);
 	await expect(unsure.getByTestId('question-receipt')).toHaveText(NAMES.strom);
@@ -327,7 +336,7 @@ test('matches, asks, covers, links by hand, finds the missing receipt in the pri
 	await expect(questions).toHaveCount(2);
 	await expect(page.locator('[data-testid="question"][data-kind="unknown-sender"]')).toHaveCount(1);
 	await tab('Home').click();
-	await expect(page.getByTestId('agent-progress')).toHaveText('2 von 4 erledigt');
+	await expect(page.getByTestId('agent-progress')).toHaveText('3 von 5 erledigt');
 	await expect(page.getByTestId('coverage-percent')).toHaveText('83 %');
 
 	// Zahlungen: coverage and badges are real.
@@ -430,7 +439,7 @@ test('matches, asks, covers, links by hand, finds the missing receipt in the pri
 	// No receipt needed, and the rule that says so.
 	await row(NAMES.own).click();
 	await expect(detail.getByTestId('tx-why-rule-line')).toHaveText(
-		`Eigene Umbuchung: Die Gegenpartei ist deine Firma „${COMPANY}“`
+		`Eigene Umbuchung, von dir bestätigt: Die Gegenpartei ist deine Firma „${COMPANY}“, das Gegenkonto ist nicht in den Büchern. Kein Beleg nötig (Konto 1360); 1360 bleibt um diesen Betrag offen, bis die Gegenbuchung kommt.`
 	);
 	await detail.getByTestId('tx-detail-close').click();
 	await row('Abschluss per Quartalsende').click();
@@ -526,7 +535,7 @@ test('matches, asks, covers, links by hand, finds the missing receipt in the pri
 	// Home: one question left (the unverified sender); a new run changes nothing.
 	await tab('Home').click();
 	await expect(page.getByTestId('agent-open')).toHaveText('1 offene Rückfrage');
-	await expect(page.getByTestId('agent-progress')).toHaveText('3 von 4 erledigt');
+	await expect(page.getByTestId('agent-progress')).toHaveText('4 von 5 erledigt');
 	await expect(page.getByTestId('coverage-percent')).toHaveText('100 %');
 	await page.screenshot({ path: test.info().outputPath('home.png'), fullPage: true });
 	await page.getByTestId('match-run').click();
@@ -534,7 +543,7 @@ test('matches, asks, covers, links by hand, finds the missing receipt in the pri
 	await expect(page.getByTestId('match-result')).toHaveText(
 		'0 zugeordnet · 2 Rückfragen · 3 ohne Beleg-Pflicht'
 	);
-	await expect(page.getByTestId('agent-progress')).toHaveText('3 von 4 erledigt');
+	await expect(page.getByTestId('agent-progress')).toHaveText('4 von 5 erledigt');
 
 	// The year switch: the pages show one year. Last year's booking and its
 	// question show only when that year is chosen.
@@ -599,7 +608,7 @@ test('matches, asks, covers, links by hand, finds the missing receipt in the pri
 	await expect(page.getByTestId('year-switch')).toHaveValue(priorYear);
 	await page.getByTestId('year-switch').selectOption(thisYear);
 	await expect(page.getByTestId('coverage-percent')).toHaveText('100 %');
-	await expect(page.getByTestId('agent-progress')).toHaveText('3 von 4 erledigt');
+	await expect(page.getByTestId('agent-progress')).toHaveText('4 von 5 erledigt');
 
 	// At rest: matches, questions, rules and reasons are sealed like everything else.
 	const { inventory, text } = await everythingStoredAsText(page);

@@ -234,7 +234,9 @@ export async function markBankFee(store, transactionId) {
 
 /**
  * "Ja, das ist meine Firma": the name joins the company names (Eigene
- * Anweisungen); payments to or from it are own transfers from now on.
+ * Anweisungen); payments to or from it are own transfers from now on – paired
+ * with their other side, or asked about once where that is not in the books
+ * (#29, classify.js).
  *
  * @param {MatchingStore} store
  * @param {string} name
@@ -331,6 +333,44 @@ export async function linkTransfer(store, transactionId, counterBookingId) {
 		ownSwaps: current.ownSwaps.filter((k) => !mine(k))
 	});
 	await decided(store, 'own-transfer-link', { transactionId, counterBookingId });
+}
+
+/**
+ * "Ja, Umbuchung" (#29): an own transfer whose other account is not in the
+ * books; it needs no receipt (1360). Once the other side comes, the
+ * counter-booking pairs it as usual. Undoes a "Keine Umbuchung".
+ *
+ * @param {MatchingStore} store
+ * @param {string} transactionId
+ */
+export async function confirmOneSided(store, transactionId) {
+	const current = cleanMatchingSettings(await getSetting(store.settings, 'matching'));
+	await setSetting(store.settings, 'matching', {
+		...current,
+		oneSidedTransfers: [
+			...current.oneSidedTransfers.filter((id) => id !== transactionId),
+			transactionId
+		],
+		notOneSided: current.notOneSided.filter((id) => id !== transactionId)
+	});
+	await decided(store, 'one-sided-transfer', { transactionId });
+}
+
+/**
+ * "Keine Umbuchung" for a booking that only looked like one (#29): it needs
+ * a receipt like any other, and is not asked about as a transfer again.
+ *
+ * @param {MatchingStore} store
+ * @param {string} transactionId
+ */
+export async function rejectOneSided(store, transactionId) {
+	const current = cleanMatchingSettings(await getSetting(store.settings, 'matching'));
+	await setSetting(store.settings, 'matching', {
+		...current,
+		notOneSided: [...current.notOneSided.filter((id) => id !== transactionId), transactionId],
+		oneSidedTransfers: current.oneSidedTransfers.filter((id) => id !== transactionId)
+	});
+	await decided(store, 'not-one-sided', { transactionId });
 }
 
 /**
@@ -722,7 +762,9 @@ export async function clearScam(store, receiptId, { log = true } = {}) {
  *   | { choice: 'none' }
  *   | { choice: 'no-receipt', reason?: string }
  *   | { choice: 'ignore' }
- *   | { choice: 'confirm-sender' }} Answer
+ *   | { choice: 'confirm-sender' }
+ *   | { choice: 'own-transfer' }
+ *   | { choice: 'not-transfer' }} Answer
  */
 
 /**
@@ -737,7 +779,26 @@ export async function answerQuestion(store, questionId, answer) {
 	if (!q) throw new Error(`No question ${questionId}`);
 	const candidates = Array.isArray(q.candidates) ? q.candidates : [];
 
-	if (answer.choice === 'candidate') {
+	if (q.kind === 'transfer-candidates' && answer.choice === 'candidate') {
+		// Which of the counter-bookings it is (#29): the two are one own transfer.
+		const other = 'transactionId' in answer ? answer.transactionId : undefined;
+		if (!q.transactionId || !other || !candidates.some((c) => c.transactionId === other)) {
+			throw new Error('A counter-booking needs one of the candidates.');
+		}
+		await linkTransfer(store, q.transactionId, other);
+	} else if (q.kind === 'transfer-candidates' && answer.choice === 'none') {
+		for (const c of candidates) {
+			if (q.transactionId && c.transactionId) {
+				await rejectTransfer(store, q.transactionId, c.transactionId);
+			}
+		}
+	} else if (answer.choice === 'own-transfer') {
+		if (!q.transactionId) throw new Error('Only a booking can be an own transfer.');
+		await confirmOneSided(store, q.transactionId);
+	} else if (answer.choice === 'not-transfer') {
+		if (!q.transactionId) throw new Error('Only a booking can be no own transfer.');
+		await rejectOneSided(store, q.transactionId);
+	} else if (answer.choice === 'candidate') {
 		const receiptId = q.receiptId ?? answer.receiptId;
 		const transactionId = q.transactionId ?? answer.transactionId;
 		if (!receiptId || !transactionId) throw new Error('A candidate needs a receipt and a booking.');

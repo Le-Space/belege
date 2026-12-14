@@ -224,10 +224,12 @@ describe('runMatching', () => {
 		expect(byKind('unsure-match')[0].candidates).toEqual([
 			{ transactionId: t.strom.id, score: 70, reasons: ['amount', 'vendor', 'date'] }
 		]);
-		// The coffee has no receipt; the strom booking is already asked about; fee and own transfer need none.
+		// The coffee has no receipt; the strom booking is already asked about; the fee needs none.
 		expect(byKind('missing-receipt').map((q) => q.transactionId)).toEqual([t.coffee.id]);
+		// The transfer to our company has no other side in the books (#29): asked, not covered.
+		expect(byKind('transfer-unpaired').map((q) => q.transactionId)).toEqual([t.own.id]);
 		expect(byKind('unknown-sender').map((q) => q.receiptId)).toEqual([r.phish.id]);
-		expect(result.open).toBe(3);
+		expect(result.open).toBe(4);
 
 		// Links in step: the booking knows its receipt, the receipt is "zugeordnet".
 		expect((await store.transactions.get(t.sageSep.id))?.receiptId).toBe(r.sageAug.id);
@@ -502,6 +504,10 @@ describe('runMatching', () => {
 			status: 'neu'
 		});
 
+		// "Ja, Umbuchung" (#29): the other account is not in the books.
+		const unpaired = /** @type {any} */ (qs.find((x) => x.kind === 'transfer-unpaired'));
+		await answerQuestion(store, unpaired.id, { choice: 'own-transfer' });
+
 		const result = await runMatching({ store });
 		expect(result.open).toBe(0);
 		const all = await store.questions.list();
@@ -568,5 +574,126 @@ describe('runMatching', () => {
 		});
 		await runMatching({ store });
 		expect((await open()).find((q) => q.transactionId === t.coffee.id)).toBeUndefined();
+	});
+});
+
+describe('own transfers the rules cannot pair (#29)', () => {
+	/** @param {Record<string, any>} t */
+	const transfer = (t) =>
+		add('transactions', tx({ purpose: 'Umbuchung', counterparty: 'Konto B', ...t }));
+
+	it('two equal transfers in one window: a question with the candidates, then the rest pairs itself', async () => {
+		const out1 = await transfer({
+			accountId: 'ACC-GLS',
+			bookedOn: '2026-09-17',
+			amountCents: -20000
+		});
+		const out2 = await transfer({
+			accountId: 'ACC-GLS',
+			bookedOn: '2026-09-19',
+			amountCents: -20000
+		});
+		const in1 = await transfer({
+			accountId: 'ACC-REV',
+			bookedOn: '2026-09-18',
+			amountCents: 20000
+		});
+		const in2 = await transfer({
+			accountId: 'ACC-REV',
+			bookedOn: '2026-09-20',
+			amountCents: 20000
+		});
+		await runMatching({ store });
+		const qs = await open();
+		expect(qs.every((q) => q.kind === 'transfer-candidates')).toBe(true);
+		const q = /** @type {any} */ (qs.find((x) => x.transactionId === in1.id));
+		expect(q.candidates).toHaveLength(2);
+		expect(q.candidates).toEqual(
+			expect.arrayContaining([{ transactionId: out1.id }, { transactionId: out2.id }])
+		);
+		// No guess, and no missing-receipt question beside it.
+		expect(qs.some((x) => x.kind === 'missing-receipt')).toBe(false);
+
+		await answerQuestion(store, q.id, { choice: 'candidate', transactionId: out1.id });
+		const result = await runMatching({ store });
+		// The pair is linked; the other two have only each other left: paired, nothing open.
+		expect(result.open).toBe(0);
+		expect(await open()).toEqual([]);
+		void in2;
+	});
+
+	it('"none of these" keeps the pairs apart: the booking needs a receipt again', async () => {
+		const out1 = await transfer({
+			accountId: 'ACC-GLS',
+			bookedOn: '2026-09-17',
+			amountCents: -20000
+		});
+		const out2 = await transfer({
+			accountId: 'ACC-GLS',
+			bookedOn: '2026-09-19',
+			amountCents: -20000
+		});
+		const in1 = await transfer({
+			accountId: 'ACC-REV',
+			bookedOn: '2026-09-18',
+			amountCents: 20000,
+			purpose: 'Eingang',
+			counterparty: 'Kundin Test AG'
+		});
+		await runMatching({ store });
+		const q = /** @type {any} */ ((await open()).find((x) => x.transactionId === in1.id));
+		expect(q.kind).toBe('transfer-candidates');
+		await answerQuestion(store, q.id, { choice: 'none' });
+		await runMatching({ store });
+		const after = (await open()).filter((x) => x.transactionId === in1.id);
+		expect(after.map((x) => x.kind)).toEqual(['missing-receipt']);
+		void out1;
+		void out2;
+	});
+
+	it('inside the grace days the question waits: a counter-booking may still come', async () => {
+		await transfer({ accountId: 'ACC-GLS', bookedOn: '2026-09-17', amountCents: -20000 });
+		await transfer({ accountId: 'ACC-GLS', bookedOn: '2026-09-19', amountCents: -20000 });
+		await transfer({ accountId: 'ACC-REV', bookedOn: '2026-09-18', amountCents: 20000 });
+		const result = await runMatching({ store, now: new Date('2026-09-20T12:00:00') });
+		expect(result.open).toBe(0);
+		expect(result.waiting).toBeGreaterThan(0);
+	});
+
+	it('only one side in the books: "Umbuchung vermutet", resolved when the other side arrives', async () => {
+		const into = await transfer({
+			accountId: 'ACC-REV',
+			bookedOn: '2026-09-18',
+			amountCents: 20000
+		});
+		await runMatching({ store });
+		const [q] = await open();
+		expect(q).toMatchObject({
+			kind: 'transfer-unpaired',
+			transactionId: into.id,
+			sign: 'Umbuchung'
+		});
+
+		await transfer({ accountId: 'ACC-GLS', bookedOn: '2026-09-17', amountCents: -20000 });
+		const result = await runMatching({ store });
+		expect(result.open).toBe(0);
+		expect((await store.questions.get(/** @type {any} */ (q).id))?.answer).toMatchObject({
+			choice: 'auto'
+		});
+	});
+
+	it('"Keine Umbuchung": a booking like any other, asked about for its receipt', async () => {
+		const into = await transfer({
+			accountId: 'ACC-REV',
+			bookedOn: '2026-09-18',
+			amountCents: 20000
+		});
+		await runMatching({ store });
+		const [q] = await open();
+		await answerQuestion(store, /** @type {any} */ (q).id, { choice: 'not-transfer' });
+		await runMatching({ store });
+		expect((await open()).map((x) => [x.kind, x.transactionId])).toEqual([
+			['missing-receipt', into.id]
+		]);
 	});
 });

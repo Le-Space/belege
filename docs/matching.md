@@ -18,6 +18,17 @@ A charge and its refund pair when all of this holds:
 
 A full refund needs no receipt on either side; after a partial one the charge still needs its receipt. _Als Erstattung verknüpfen …_ in the payment links a pair by hand, _Keine Erstattung_ keeps one apart ([`app/src/lib/matching/refunds.js`](../app/src/lib/matching/refunds.js)).
 
+## Own transfers between accounts (#29)
+
+Money that moves between two of our accounts needs no receipt (SKR 03 1360, Geldtransit). It is recognised by our IBAN on the other side, or by its **counter-booking**: the same amount the other way on another of our accounts within four days, with a sign besides the amount – our company as counterparty, a transfer word in the purpose (_Umbuchung, Übertrag, Transfer, Top-up, Einzahlung_ …), or the other side naming this account. A vendor's refund to another account has no such sign and is not taken for a transfer. Two equal transfers each way are told apart by purpose, then date, when both sides pick each other ([`classify.js`](../app/src/lib/matching/classify.js), [`twins.js`](../app/src/lib/matching/twins.js)).
+
+Where that is not enough, Belege asks instead of guessing:
+
+- **Several counter-bookings fit**, and nothing tells them apart: the question _Umbuchung: Welche Buchung ist die Gegenbuchung?_ lists them. _Das ist die Gegenbuchung_ links the pair (as _Als Gegenbuchung verknüpfen_ does); a booking linked so is no candidate for any other. _Keine davon_ keeps the pairs apart, and the booking needs a receipt like any other. Our company name does not cover such a booking either.
+- **Only one side is in the books**: our company as counterparty, or _Umbuchung_ (_Übertrag, eigenes Konto_) in the purpose, and no counter-booking on any account – the other account's statement is not imported yet. The question is _Umbuchung vermutet – Gegenkonto nicht importiert_. The payment is **not covered silently**: it counts as covered once a person answers _Ja, Umbuchung_ (no receipt, 1360, which stays open by this amount until the other side is booked), or once the other side arrives – then the counter-booking pairs it and the question settles itself. _Keine Umbuchung_ makes it a payment that needs a receipt. "Transfer", "Top-up" or "Einzahlung" alone, without a counter-booking, are no reason to ask: they are as often a vendor's top-up or a customer's payment.
+
+Both questions wait for the grace days like a missing receipt: the other side often arrives a day later.
+
 ## Instalments (issue #258)
 
 An invoice can be paid in parts: a customer pays our 10.000 € invoice as 3.500 + 3.500 + 3.000, or we pay a supplier in rates. The invoice stays the receipt for every part, and each payment is linked to it.
