@@ -151,8 +151,8 @@ test('a USD invoice read as euros: corrected by hand, its Monero instalments cou
 });
 
 // A receipt read before the currency check: the dollar total taken with the
-// euro's code. "Währungen prüfen" holds it against the PDF's own total line,
-// here in the browser, and the receipt says USD, with the euro conversion
+// euro's code. After unlock it is held against the PDF's own total line by
+// itself, here in the browser, and the receipt says USD, with the euro conversion
 // below it kept apart.
 const OLD_PDF = makePdf([
 	'Wolkenfabrik Hosting GmbH',
@@ -162,9 +162,7 @@ const OLD_PDF = makePdf([
 	'Total EUR 1,111.11'
 ]);
 
-test('a receipt read before the currency check is put right by "Währungen prüfen"', async ({
-	page
-}) => {
+test('a receipt read before the currency check is put right by itself', async ({ page }) => {
 	await addVirtualAuthenticator(page);
 	await page.goto('/');
 	await acceptConsent(page);
@@ -198,13 +196,10 @@ test('a receipt read before the currency check is put right by "Währungen prüf
 	}, Array.from(OLD_PDF));
 
 	await page.getByRole('navigation').getByRole('link', { name: 'Belege' }).click();
-	const recheck = page.getByTestId('currency-recheck');
-	await expect(recheck).toContainText('ohne Bridge und ohne Modell');
-	await recheck.getByTestId('currency-recheck-run').click();
+	// By itself, a few seconds after the lists were read: no click.
 	await expect(page.getByTestId('currency-recheck-done')).toHaveText(
-		'1 Belege geprüft, 1 auf die Währung ihrer Summenzeile umgestellt.'
+		/1 von 1 Belegen, die vor der Währungsprüfung ausgelesen wurden, auf die Währung ihrer Summenzeile umgestellt/
 	);
-	await expect(recheck).toHaveCount(0);
 
 	await page.getByTestId('year-switch').selectOption('2025');
 	await page.getByTestId('receipt').filter({ hasText: 'Wolkenfabrik Hosting GmbH' }).click();

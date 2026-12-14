@@ -12,6 +12,7 @@ import { cleanChart } from '$lib/booking/chart.js';
  * @property {typeof import('$lib/session.svelte.js').app} app
  * @property {() => boolean} readOnly
  * @property {typeof import('$lib/session.svelte.js').pairedClient} pairedClient
+ * @property {() => void} [afterRead] after the lists were read (the currency check of older readings)
  */
 
 /** @type {SessionContext} */
@@ -104,6 +105,7 @@ async function readAll() {
 	host.app.matchingSettings = matchingSettings;
 	host.app.datevSettings = datevSettings;
 	host.app.chart = cleanChart(chart);
+	host.afterRead?.();
 }
 
 /** @type {Promise<unknown>} */

@@ -3348,10 +3348,9 @@ export default {
 			}
 		},
 		recheck: {
-			hint: '{count} receipts were read before the currency check; their currency can be held against the total line. This runs here in the browser, without the bridge and without a model; a correction by hand stays.',
-			run: 'Check currencies ({count})',
-			running: 'Checking … {done}/{count}',
-			done: '{checked} receipts checked, {changed} switched to the currency of their total line.',
+			running:
+				'Holding older readings against the total line … {done}/{count} (here in the browser, without the bridge or a model)',
+			done: '{changed} of {checked} receipts read before the currency check switched to the currency of their total line; a correction by hand stays.',
 			failed: '{failed} receipts could not be read and stay as they are.'
 		},
 		correct: {
