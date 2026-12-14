@@ -302,6 +302,18 @@
 						}}
 						data-testid="wallet-retry-rates">{t('integrationen.wallets.retryRates')}</button
 					>
+					<button
+						type="button"
+						role="menuitem"
+						class={item}
+						disabled={ctx.busy}
+						title={t('integrationen.wallets.revalueAtTimeHint')}
+						onclick={() => {
+							menuOpen = false;
+							void ctx.revalueAtTime(wallet);
+						}}
+						data-testid="wallet-revalue-at-time">{t('integrationen.wallets.revalueAtTime')}</button
+					>
 					<hr class="my-1 border-border" />
 					<button
 						type="button"

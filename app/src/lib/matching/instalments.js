@@ -11,8 +11,8 @@
 // euros) counts by its original amount where the bank gives one (`original`,
 // Wise and CAMT), else by its euro amount at the ECB's rate of its day, kept
 // on the booking (`fx`, matching/fx.js). A crypto payment of a USD invoice
-// counts first by the USD rate its own valuation came with (CoinGecko gives
-// one: `valuation.usdRate`), then by its euro value at the ECB's rate. Where
+// counts first by the USD rate its own valuation came with (CoinGecko and
+// Kraken's USD pair give one: `valuation.usdRate`), then by its euro value at the ECB's rate. Where
 // nothing is known, nothing is reckoned – euros are never taken for dollars –
 // and the receipt counts as paid by its links, with nothing open.
 //
@@ -90,7 +90,7 @@ export function paidWith(t, currency, { estimate = true } = {}) {
 		return cents === null ? null : { cents, basis: 'original' };
 	}
 	if (!estimate || own !== 'EUR') return null;
-	// A crypto payment valued by a source that also named its USD rate (CoinGecko).
+	// A crypto payment valued by a source that also named its USD rate (CoinGecko, Kraken's USD pair).
 	const v = t.valuation;
 	if (
 		currency === 'USD' &&

@@ -44,6 +44,8 @@
 export const PROTOCOL_VERSION = 2;
 
 const DAY = '^\\d{4}-\\d{2}-\\d{2}$';
+/** ISO 8601 with Z or an offset: a booking's moment. */
+const MOMENT = '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})$';
 const MAIL_ID = '^[A-Za-z0-9_-]{8,700}$';
 const AMOUNT = '^-?[\\d.,]{1,15}$';
 const ACCOUNT_NUMBER = '^\\d{4,8}$';
@@ -683,12 +685,15 @@ export const COMMANDS = [
 				contract: { type: 'string', pattern: '^0x[0-9a-fA-F]{40}$' },
 				chain: text(30),
 				block: { type: 'integer', minimum: 1 },
-				decimals: { type: 'integer', minimum: 0, maximum: 99 }
+				decimals: { type: 'integer', minimum: 0, maximum: 99 },
+				// The booking's own moment: the price at that minute where a source has one.
+				at: { type: 'string', maxLength: 40, pattern: MOMENT }
 			},
 			['asset', 'date']
 		),
 		response: answerWith(['rate']),
-		description: 'The euro rate of an asset on a day, with its source'
+		description:
+			'The euro rate of an asset on a day, or at a booking’s moment (`at`), with its source and precision'
 	},
 	{
 		name: 'rates.range',

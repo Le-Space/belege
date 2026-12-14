@@ -145,7 +145,15 @@ export default {
 			swap: 'aus dem Tausch abgeleitet (kein Marktkurs)',
 			manual: 'von Hand eingetragen'
 		},
-		valuationLine: '{rate} EUR je {asset} · {source}{when}'
+		valuationLine: '{rate} EUR je {asset} · {source}{when}',
+		// A market rate at the booking's own moment, and the day's rate.
+		valuationLineTime: '{rate} EUR je {asset} · Kurs um {time} UTC, {date} ({source}{detail})',
+		valuationLineDay: '{rate} EUR je {asset} · Tageskurs (Eröffnung) · {source}, {date}',
+		valuationTrade: ', Handel {id}',
+		valuationLineDayVwap: '{rate} EUR je {asset} · Tageskurs (Durchschnitt) · {source}, {date}',
+		valuationQuarter: ', 15-Minuten-Kerze',
+		valuationVia: ', umgerechnet mit dem EZB-Referenzkurs vom {day}',
+		valuationAsked: '; Zahlung um {time} UTC'
 	},
 	// Storage and factory reset (issue #212).
 	storage: {
@@ -6380,6 +6388,13 @@ export default {
 			retryRatesRunning: 'Kurse: {done} von {total} …',
 			retryRatesDone: 'Kurse abgerufen: {priced} gefunden, {missing} weiterhin ohne Kurs.',
 			retryRatesNone: 'Keine Buchung dieser Wallet ist ohne Kurs.',
+			revalueAtTime: 'Kurse neu bewerten (zur Uhrzeit)',
+			revalueAtTimeHint:
+				'Buchungen dieser Wallet, die mit dem Tageskurs bewertet sind oder noch keinen Kurs haben, mit dem Kurs zur Uhrzeit der Zahlung bewerten – jede Krypto-Währung mit Marktkurs. Findet sich keiner nahe der Uhrzeit, bleibt der Tageskurs und wird beim nächsten Mal wieder gefragt. Von Hand eingetragene Kurse bleiben.',
+			revalueAtTimeRunning: 'Neu bewerten: {done} von {total} …',
+			revalueAtTimeDone:
+				'Neu bewertet: {atTime} zum Kurs ihrer Uhrzeit, {day} behalten den Tageskurs.',
+			revalueAtTimeNone: 'Keine Buchung dieser Wallet hat einen Tageskurs zum Neubewerten.',
 			// The chart of the wallets' value per day (#908).
 			chart: {
 				title: 'Wert der Wallets in Euro',

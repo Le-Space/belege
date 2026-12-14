@@ -124,6 +124,23 @@ test('checkArgs: the calls the app makes fit, bad ones do not', () => {
 		}),
 		[]
 	);
+	// A booking’s moment: an ISO time, nothing else.
+	assert.deepEqual(
+		checkArgs('rates.rate', { asset: 'BTC', date: '2026-09-01', at: '2026-09-01T20:05:00Z' }),
+		[]
+	);
+	assert.deepEqual(
+		checkArgs('rates.rate', {
+			asset: 'BTC',
+			date: '2026-09-01',
+			at: '2026-09-01T22:05:00.123+02:00'
+		}),
+		[]
+	);
+	assert.equal(
+		checkArgs('rates.rate', { asset: 'BTC', date: '2026-09-01', at: '2026-09-01' }).length,
+		1
+	);
 	assert.deepEqual(
 		checkArgs('rates.range', { asset: 'AKT', from: '2026-09-01', to: '2026-10-31' }),
 		[]

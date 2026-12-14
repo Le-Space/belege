@@ -26,7 +26,7 @@
 import { recordEvent } from '../activity/events.js';
 import { importTransactions, upsertAccount } from '../bank/import.js';
 import { toUnits, valueCents } from '../assets/quantity.js';
-import { tradeRate, valuedFields } from '../assets/valuation.js';
+import { bookingMoment, tradeRate, valuedFields } from '../assets/valuation.js';
 
 /** A sync starts this many days before the last one, for late entries. */
 export const OVERLAP_DAYS = 7;
@@ -118,24 +118,30 @@ function atTradePrice(e, units, cents) {
  * The bookings for Kraken's ledger entries, by account key.
  *
  * @param {Entry[]} entries oldest first
- * @param {(asset: string, date: string) => Promise<import('../assets/valuation.js').Rate>} getRate
+ * @param {(asset: string, date: string, moment?: string | null) => Promise<import('../assets/valuation.js').Rate>} getRate
+ *   `moment`: the entry's time at Kraken, for the price at that minute
  * @returns {Promise<{ byAccount: Map<string, Incoming[]>, unpriced: { refid: string, date: string, asset: string, reason: string }[] }>}
  */
 export async function krakenTransactions(entries, getRate) {
 	/** @type {Map<string, Promise<import('../assets/valuation.js').Rate>>} */
 	const rates = new Map();
-	const rateOf = (/** @type {string} */ asset, /** @type {string} */ date) => {
-		const key = `${asset}@${date}`;
-		if (!rates.has(key)) rates.set(key, getRate(asset, date));
+	const rateOf = (
+		/** @type {string} */ asset,
+		/** @type {string} */ date,
+		/** @type {string | null} */ moment
+	) => {
+		const minute = moment ? new Date(moment).toISOString().slice(0, 16) : '';
+		const key = `${asset}@${date}${minute ? `@${minute}` : ''}`;
+		if (!rates.has(key)) rates.set(key, getRate(asset, date, moment));
 		return /** @type {Promise<import('../assets/valuation.js').Rate>} */ (rates.get(key));
 	};
-	/** @param {Entry} e @param {string} units */
+	/** At the market price of the entry's own moment (Kraken's time of it). @param {Entry} e @param {string} units */
 	const atMarket = async (e, units) =>
 		valuedFields({
 			asset: e.asset,
 			units,
 			decimals: e.decimals,
-			rate: await rateOf(e.asset, e.date)
+			rate: await rateOf(e.asset, e.date, bookingMoment(e.time))
 		});
 
 	/** @type {Map<string, Entry[]>} */
@@ -226,7 +232,8 @@ export async function krakenTransactions(entries, getRate) {
 									asset: leg.asset,
 									units: negative,
 									decimals: leg.decimals,
-									rate: value.valuation ?? (await rateOf(leg.asset, leg.date))
+									rate:
+										value.valuation ?? (await rateOf(leg.asset, leg.date, bookingMoment(leg.time)))
 								});
 					out.push([
 						accountKey(leg.asset, leg.wallet),
@@ -358,8 +365,8 @@ export async function syncKraken({ client, store, now = new Date(), from }) {
 		client.krakenBalances(),
 		client.krakenLedgers(since)
 	]);
-	const { byAccount, unpriced } = await krakenTransactions(entries, (asset, date) =>
-		client.rate(asset, date, { prefer: 'kraken' })
+	const { byAccount, unpriced } = await krakenTransactions(entries, (asset, date, moment) =>
+		client.rate(asset, date, { prefer: 'kraken', ...(moment ? { at: moment } : {}) })
 	);
 	const fromLedger = monthBalances(entries, since);
 

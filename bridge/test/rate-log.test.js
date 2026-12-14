@@ -55,6 +55,29 @@ describe('the rate log', () => {
 		]);
 	});
 
+	test('a moment asked: whether the price is of that moment or the day’s rate stood in', () => {
+		/** @type {string[]} */
+		const lines = [];
+		const timer = handTimer();
+		const rateLog = createRateLog((l) => void lines.push(l), timer);
+		rateLog.report({ asset: 'BTC', date: '2025-08-01', source: 'kraken', precision: 'time' });
+		timer.fire();
+		rateLog.report({ asset: 'ETH', date: '2025-08-01', source: 'kraken', precision: 'time' });
+		rateLog.report({
+			asset: 'ETH',
+			date: '2025-08-02',
+			source: 'cache',
+			from: 'kraken',
+			precision: 'time'
+		});
+		rateLog.report({ asset: 'ETH', date: '2025-08-03', source: 'coingecko', precision: 'day' });
+		timer.fire();
+		assert.deepEqual(lines, [
+			'rates: 1 rate answered – BTC 2025-08-01 kraken at time',
+			'rates: 3 rates answered – ETH 3 (2025-08-01 … 2025-08-03; cache 1, coingecko 1, kraken 1; at time 2, day rate 1)'
+		]);
+	});
+
 	test('a period: how many of its days had a rate, and from where', () => {
 		assert.equal(
 			rangeLine('FIL', '2025-06-01', '2025-06-10', [

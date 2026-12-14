@@ -95,6 +95,21 @@ describe('valuation', () => {
 			valuedFields({ asset: 'XMR', units: '1000000000000', rate: { ...rate, usdRate: null } })
 				.valuation
 		).not.toHaveProperty('usdRate');
+		// A price at the moment from Kraken's USD pair: its USD price is the USD rate.
+		const viaUsd = valuedFields({
+			asset: 'XMR',
+			units: '1000000000000',
+			rate: {
+				rate: '150',
+				usdRate: '200',
+				source: 'kraken',
+				at: '2099-01-02T10:15:00.000Z',
+				precision: 'time',
+				pair: 'XMRUSD',
+				via: { quote: 'USD', price: '200', perEur: '1.3333', fxSource: 'ecb', fxDay: '2099-01-02' }
+			}
+		}).valuation;
+		expect(viaUsd).toMatchObject({ usdRate: '200', precision: 'time', pair: 'XMRUSD' });
 	});
 
 	it('asks for the rate of the movement’s day', async () => {
@@ -122,7 +137,9 @@ describe('valuation', () => {
 	it('is described for people', () => {
 		const tx = valuedFields({ asset: 'BTC', units: '1500000', rate: { ...rate, rate: '60123.4' } });
 		expect(nb(quantityText(tx))).toBe('0,015 BTC');
-		expect(valuationText(tx)).toBe('60.123,40 EUR je BTC · CoinGecko, 01.09.2026 00:00 UTC');
+		expect(valuationText(tx)).toBe(
+			'60.123,40 EUR je BTC · Tageskurs (Eröffnung) · CoinGecko, 01.09.2026'
+		);
 		expect(quantityText({ amountCents: 100 })).toBe('');
 		expect(valuationText({ amountCents: 100 })).toBe('');
 		expect(formatRate('0.000012')).toBe('0,000012');
