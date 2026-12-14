@@ -3,7 +3,7 @@
 // Requests, #1100): `/.well-known/webauthn` of belege.le-space.de.
 //
 //   node scripts/check-related-origins.mjs build app/build
-//   node scripts/check-related-origins.mjs served https://belege.le-space.de [tries]
+//   node scripts/check-related-origins.mjs served https://belege.le-space.de[,<another>…] [tries]
 //
 // `build` reads the file in the built site: it is there, and it names exactly
 // the expected origins – no more, because every origin listed may use the
@@ -14,7 +14,10 @@
 // application/json. Aleph's gateway gives a file without an extension its
 // type by reading it, not by a setting of ours; this is where a change of that
 // shows. A domain just linked to a new CID may serve the old one for a while,
-// so it is asked again, `tries` times, 30 s apart.
+// so it is asked again, `tries` times, 30 s apart. Several sites, comma-
+// separated, are the same content by different gateways (a CID by subdomain and
+// by path): one that serves it right is enough, so one gateway that is down
+// does not stop a release.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,12 +74,13 @@ export function problemWithBuild(dir) {
 /**
  * The file as a site serves it.
  *
- * @param {string} site e.g. https://belege.le-space.de
+ * @param {string} site e.g. https://belege.le-space.de, or a path gateway's
+ *   https://ipfs.example/ipfs/<cid> (the file is looked up under its path)
  * @param {typeof fetch} [fetcher]
  * @returns {Promise<string | null>} what is wrong, or null
  */
 export async function problemWithServed(site, fetcher = fetch) {
-	const url = new URL(`/${WELL_KNOWN_PATH}`, site);
+	const url = new URL(WELL_KNOWN_PATH, site.endsWith('/') ? site : `${site}/`);
 	let response;
 	try {
 		response = await fetcher(url, { redirect: 'manual', credentials: 'omit' });
@@ -100,20 +104,26 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		console.log(`${target}: ${WELL_KNOWN_PATH} names ${EXPECTED_ORIGINS.join(', ')}.`);
 	} else if (mode === 'served' && target) {
 		const tries = Math.max(1, Number(triesArg) || 1);
-		let problem = null;
-		for (let i = 1; i <= tries; i++) {
-			problem = await problemWithServed(target);
-			if (!problem) break;
-			console.error(`${target} (try ${i} of ${tries}): ${problem}`);
-			if (i < tries) await new Promise((r) => setTimeout(r, 30_000));
+		const sites = target.split(',').filter(Boolean);
+		let served = null;
+		for (let i = 1; i <= tries && !served; i++) {
+			for (const site of sites) {
+				const problem = await problemWithServed(site);
+				if (!problem) {
+					served = site;
+					break;
+				}
+				console.error(`${site} (try ${i} of ${tries}): ${problem}`);
+			}
+			if (!served && i < tries) await new Promise((r) => setTimeout(r, 30_000));
 		}
-		if (problem) process.exit(1);
+		if (!served) process.exit(1);
 		console.log(
-			`${target}/${WELL_KNOWN_PATH}: 200, application/json, ${EXPECTED_ORIGINS.join(', ')}.`
+			`${served}: ${WELL_KNOWN_PATH} 200, application/json, ${EXPECTED_ORIGINS.join(', ')}.`
 		);
 	} else {
 		console.error(
-			'usage: node scripts/check-related-origins.mjs build <dir> | served <https://site> [tries]'
+			'usage: node scripts/check-related-origins.mjs build <dir> | served <https://site>[,<site>…] [tries]'
 		);
 		process.exit(2);
 	}

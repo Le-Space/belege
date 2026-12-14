@@ -211,11 +211,13 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-workspace --ignore-scripts
       # Before the domain moves: the new CID serves /.well-known/webauthn as a
       # browser accepts it (200, application/json, no redirect, #1100). Aleph's
-      # gateway types the file by reading it; a change there stops here.
+      # gateway types the file by reading it; a change there stops here. Asked by
+      # subdomain and by path: the two are served by different hosts, and one of
+      # them being down is no reason to stop a release.
       - name: Related origins served by the CID
         env:
           CID: ${{ needs.publish.outputs.cid }}
-        run: node scripts/check-related-origins.mjs served "https://${CID}.ipfs.aleph.sh" 5
+        run: node scripts/check-related-origins.mjs served "https://${CID}.ipfs.aleph.sh,https://ipfs.aleph.sh/ipfs/${CID}" 5
       - name: Link the custom domain
         env:
           DEPLOY_TOOL: ${{ github.workspace }}/deploy/node_modules/@le-space/node/index.js

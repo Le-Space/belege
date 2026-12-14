@@ -77,3 +77,14 @@ test('served: 200 and application/json pass; what a browser refuses fails', asyn
 		/offline/
 	);
 });
+
+test('served: a path gateway is asked under its path', async () => {
+	/** @type {string[]} */
+	const asked = [];
+	const ok = await problemWithServed('https://ipfs.example.com/ipfs/bafyexample', async (url) => {
+		asked.push(String(url));
+		return answer(200, 'application/json', GOOD)();
+	});
+	assert.equal(ok, null);
+	assert.deepEqual(asked, ['https://ipfs.example.com/ipfs/bafyexample/.well-known/webauthn']);
+});
