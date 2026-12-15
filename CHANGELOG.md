@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.74.4] – 2026-12-15
+
 ### Added
 
 - **Own transfers: a question with the candidates, not a guess** (#29). When several bookings on our other accounts fit as a payment's counter-booking and nothing tells them apart, the question _Umbuchung: Welche Buchung ist die Gegenbuchung?_ lists them; _Das ist die Gegenbuchung_ links the pair, _Keine davon_ keeps them apart. A booking linked by hand is no longer a candidate for any other, so the remaining pairs link themselves. Before, such a booking was asked about as a missing receipt – or, with our company as counterparty, covered by the name without its other side.
