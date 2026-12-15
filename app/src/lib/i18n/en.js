@@ -4110,6 +4110,21 @@ export default {
 				noBridge: 'Creating it needs the connected bridge.'
 			}
 		},
+		openItems: {
+			title: 'Open items',
+			intro:
+				'Invoices without a payment and payments without their invoice, on the day chosen and by month. An invoice counts from its date until a payment up to that day is linked to it. An advice is no invoice. Nothing is booked here.',
+			asOf: 'As of',
+			none: 'Nothing is open on {day}.',
+			summary:
+				'{invoices} invoices without a payment (we owe {payable}, customers owe us {receivable}) · {payments} payments without an invoice',
+			monthLine: '{invoices} invoices without a payment, {payments} payments without an invoice',
+			payable: 'liability',
+			receivable: 'receivable (own invoice)',
+			noInvoice: 'no invoice linked',
+			adviceOnly: 'only an advice linked, not the invoice',
+			invoiceLater: 'invoice dated {day} only'
+		},
 		crypto: {
 			title: 'Crypto movements',
 			intro:

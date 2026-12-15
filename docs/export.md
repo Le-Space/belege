@@ -65,6 +65,15 @@ Each confirmation is kept in the books' sealed settings with the version of the 
 
 **Report an error**: _Fehler melden_ beside the button opens your mail program with a mail to belege@le-space.de. Filled in are only the month, the app's release and how many bookings and receipts each check counted. No amount, name or purpose goes in by itself; what you add is up to you.
 
+## Open items (#934)
+
+Below the export, _Offene Posten_ lists what is open on a day – the end of the chosen month unless you pick another – grouped by month:
+
+- **invoices without a payment**: dated on or before the day, and no payment booked on or before it is linked. Our own invoices are receivables, the others liabilities. An advice (a direct debit advice, a reminder, an order confirmation, a pro-forma) is no invoice and is not counted; nor is a receipt set aside, one not yet confirmed, the copy of another one, or a document that asks for no payment;
+- **payments without their invoice**: booked on or before the day, with no invoice dated on or before it – none linked, only an advice, or an invoice dated later (paid in advance). A booking that needs no receipt (an own transfer, a fee, _Kein Beleg nötig_) is never open.
+
+The list books nothing and changes no export. Sums count euro amounts only.
+
 ## Import into your bookkeeping
 
 Bookkeeping programs and DATEV import a Buchungsstapel through their DATEV import (the menus are named differently from program to program; their help has it under "DATEV"). Import `DATEV/EXTF_Buchungsstapel_<month>.csv`, check the bookings in the import preview, then attach the receipts from `Belege/` by their number (the number is in _Belegfeld 1_ and at the start of the file name). The first import is a test: do it in a copy of the company, or check every line before you post.
