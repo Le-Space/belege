@@ -3053,6 +3053,10 @@ export default {
 		intro:
 			'What matching needs to know about you: your company name, your own accounts and payments that need no receipt.',
 		companyNames: 'Company name(s)',
+		holderOffer:
+			'Reported by your banks: “{name}” holds {accounts}. Adopt it as a company name? Matching then knows payments between your accounts by this name, without your typing it.',
+		holderTake: 'Adopt as company name',
+		holderRefuse: 'Not my company',
 		companyHint:
 			'One name per line, e.g. “le space UG”. Payments to or from this name count as an own transfer (account 1360) once their counter-booking is on another of your accounts; without one you are asked once (“Own transfer suspected”). Invoices from it are your outgoing invoices.',
 		issuerLogo: {
@@ -3804,6 +3808,7 @@ export default {
 			'not-refund': 'Marked as “not a refund”',
 			'transfer-receipt-kept': 'Receipt of a transfer confirmed',
 			'company-name': 'Company name adopted',
+			'not-company-name': 'Account holder not adopted as a company name',
 			'own-iban': 'IBAN adopted as an own account',
 			'not-own-iban': 'IBAN marked as not ours',
 			'receipt-duplicate': 'Receipt set aside as duplicate',

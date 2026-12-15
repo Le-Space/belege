@@ -20,6 +20,10 @@ If a bank's statement names no IBAN, enter the account's IBAN under _Einstellung
 
 **Wise in particular:** its statements never name the account's own IBAN. Without it, a payment from your bank account to Wise asks for a receipt; the bank often calls the payee "Wise Europe SA". The way back is recognised, because Wise sends it under your company's name. Belege uses that: an IBAN that sends money under your company's name is offered on Home as "Ist das ein eigenes Konto?", together with the open payments it would explain. "Ja, eigenes Konto" saves it as an own IBAN, and every payment to it is an own transfer from then on (account 1360). "Nein, nicht unseres" stops the offer, for example for a customer whose name only looks like yours. Nothing is saved without the click.
 
+## The account holder the banks name (#29)
+
+Each bank names who holds an account: the CAMT statement in `Acct/Ownr/Nm`, Enable Banking as the account's name, Hibiscus as the account holder (`name`). Belege keeps it on the account (sealed, like everything) and, under _Einstellungen → Firma_, offers it as a company name – spelled as the banks write it into the other side's statement, such as `BEISPIEL GMBH`: _Von deinen Banken gemeldet: „…“ ist Inhaber von Konto A, Konto B._ _Als Firmenname übernehmen_ adds it to the company names at once, so a transfer between two of your accounts is recognised without typing the name; _Nicht meine Firma_ keeps it from being offered again (a sole trader's own name, say). Nothing is taken without the click, and a name already among the company names or the own names is not offered.
+
 ## Company credit cards
 
 A company credit card is an account of its own ([#382](https://github.com/Le-Space/belege/issues/382)). Under _Integrationen → Bank → Firmenkreditkarten_ add it with a name and the card number's last four digits, then read its statement: the card issuer's **CSV** export, read in the browser and never uploaded.

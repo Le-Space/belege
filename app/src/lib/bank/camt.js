@@ -7,6 +7,7 @@ import { parseXml } from '../trusted-xml.js';
 // .001.08 alike by matching local element names, whatever the namespace:
 //
 //   Stmt/Acct/Id/IBAN, Acct/Ccy, Acct/Nm           → the account
+//   Stmt/Acct/Ownr/Nm                              → its holder (#29)
 //   Ntry/BookgDt, ValDt (Dt or DtTm)                → dates
 //   Ntry/Amt + CdtDbtInd, or TxDtls/Amt             → signed cents
 //   TxDtls/RltdPties/{Dbtr,Cdtr}[/Pty]/Nm, …Acct/Id/IBAN → counterparty
@@ -174,7 +175,9 @@ export function parseCamt053(xml, { DOMParser: Parser = globalThis.DOMParser } =
 			name: text(acct, 'Nm') || (iban ? servicer : [servicer, currency].filter(Boolean).join(' ')),
 			// The bank that keeps the account, as the statement names it: the
 			// account's own name ("Main", "Kontokorrent") often says nothing of it.
-			bank: servicer
+			bank: servicer,
+			// Who holds it (Acct/Ownr/Nm): offered as a company name (#29).
+			holder: text(acct, 'Ownr', 'Nm')
 		};
 		if (!iban && !otherId) throw new Error(t('messages.camt.noIban'));
 		const wise = isWise(servicer);

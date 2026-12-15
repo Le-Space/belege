@@ -18,7 +18,8 @@
 	// under `datev` (booking/settings.js).
 	import { onMount } from 'svelte';
 	import { app, currentStore, refreshNow, runMatchingNow } from './session.svelte.js';
-	import { forgetBankFee } from './matching/actions.js';
+	import { addCompanyName, forgetBankFee, rejectHolderName } from './matching/actions.js';
+	import { holderNameOffers } from './matching/holder-names.js';
 	import { cleanChart, decodeChartBytes, parseChart } from './booking/chart.js';
 	import {
 		chartCandidates,
@@ -96,6 +97,44 @@
 	let saving = $state(false);
 	/** @type {string | null} */
 	let saved = $state(null);
+
+	// "Von deinen Banken gemeldet" (#29): the account holders the banks name,
+	// not yet among the company names typed here, nor refused.
+	let holderOffers = $derived(
+		holderNameOffers({
+			accounts: app.accounts,
+			companyNames: lines(companyText),
+			ownNames: lines(ownNamesText),
+			notCompanyNames: cleanMatchingSettings(app.matchingSettings).notCompanyNames
+		})
+	);
+	let holderBusy = $state(false);
+	/** "Als Firmenname übernehmen": kept at once, and the matching runs again. @param {string} name */
+	async function takeHolder(name) {
+		const store = currentStore();
+		if (!store) return;
+		holderBusy = true;
+		try {
+			await addCompanyName(/** @type {any} */ (store), name);
+			companyText = [...lines(companyText), name].join('\n');
+			await refreshNow();
+			await runMatchingNow();
+		} finally {
+			holderBusy = false;
+		}
+	}
+	/** "Nicht meine Firma": not offered again. @param {string} name */
+	async function refuseHolder(name) {
+		const store = currentStore();
+		if (!store) return;
+		holderBusy = true;
+		try {
+			await rejectHolderName(/** @type {any} */ (store), name);
+			await refreshNow();
+		} finally {
+			holderBusy = false;
+		}
+	}
 
 	onMount(() => {
 		const current = cleanMatchingSettings(app.matchingSettings);
@@ -326,11 +365,12 @@
 	);
 
 	/** @param {string} text */
-	const lines = (text) =>
-		text
+	function lines(text) {
+		return text
 			.split('\n')
 			.map((s) => s.trim())
 			.filter(Boolean);
+	}
 
 	function addRule() {
 		if (contains.trim().length < 2) return;
@@ -516,6 +556,35 @@
 				></textarea>
 				<span class="mt-1 text-xs text-faint">{t('anweisungen.companyHint')}</span>
 			</label>
+			{#each holderOffers as offer (offer.name)}
+				<div
+					class="-mt-2 rounded-md border border-border bg-surface-2 px-3 py-2 text-sm"
+					data-testid="holder-name-offer"
+				>
+					<p class="text-text">
+						{t('anweisungen.holderOffer', {
+							name: offer.name,
+							accounts: offer.accounts.map((a) => accountLabel(a)).join(', ')
+						})}
+					</p>
+					<div class="mt-1.5 flex flex-wrap gap-3">
+						<button
+							type="button"
+							class="rounded-md bg-coral-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-coral-800 disabled:opacity-50"
+							disabled={holderBusy}
+							onclick={() => takeHolder(offer.name)}
+							data-testid="holder-name-take">{t('anweisungen.holderTake')}</button
+						>
+						<button
+							type="button"
+							class="text-sm text-faint underline hover:text-heading"
+							disabled={holderBusy}
+							onclick={() => refuseHolder(offer.name)}
+							data-testid="holder-name-refuse">{t('anweisungen.holderRefuse')}</button
+						>
+					</div>
+				</div>
+			{/each}
 			<IssuerLogoSetting />
 			<label class="flex flex-col text-sm">
 				<span class="font-medium text-heading">{t('anweisungen.ownNames')}</span>

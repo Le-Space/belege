@@ -391,6 +391,7 @@ describe('cleanMatchingSettings', () => {
 			employees: [],
 			ownIbans: ['DE00111122223333444455'],
 			notOwnIbans: [],
+			notCompanyNames: [],
 			rules: [
 				{ id: 'ok', field: 'counterparty', contains: 'Miete', action: 'private', reason: '' }
 			],
@@ -423,6 +424,7 @@ describe('cleanMatchingSettings', () => {
 			employees: [],
 			ownIbans: [],
 			notOwnIbans: [],
+			notCompanyNames: [],
 			rules: [],
 			graceDays: 7,
 			feeKeys: [],
