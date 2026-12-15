@@ -58,7 +58,7 @@ Was Le Space Belege heute kann, nach Themen geordnet. Eine kürzere Fassung dies
 
 - **Eine Punktzahl** aus Betrag, Rechnungs- und Kundennummer, IBAN, Lieferant und Datum. Sichere Paare werden verknüpft. Der Rest wird eine Frage auf der Startseite.
 - **Keinen Beleg brauchen:**
-  - Umbuchungen zwischen eigenen Konten, erkannt an Gegenbuchung, Referenz oder IBAN, auch Zwillinge, über Chains hinweg (IBC, Bridges, Swaps über Chains) und von Hand verknüpft;
+  - Umbuchungen zwischen eigenen Konten, erkannt an Gegenbuchung, Referenz oder IBAN, auch Zwillinge, über Chains hinweg (IBC, Bridges, Swaps über Chains) und von Hand verknüpft; eine Rückfrage mit den Kandidaten, wo mehrere Gegenbuchungen passen, und _Umbuchung vermutet – Gegenkonto nicht importiert_, wo nur eine Seite in den Büchern ist ([matching.de.md](matching.de.md#umbuchungen-zwischen-eigenen-konten-29));
   - Bankgebühren;
   - Erstattungen, gepaart mit ihrer Belastung;
   - Staub;

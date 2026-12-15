@@ -6,6 +6,15 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Own transfers: a question with the candidates, not a guess** (#29). When several bookings on our other accounts fit as a payment's counter-booking and nothing tells them apart, the question _Umbuchung: Welche Buchung ist die Gegenbuchung?_ lists them; _Das ist die Gegenbuchung_ links the pair, _Keine davon_ keeps them apart. A booking linked by hand is no longer a candidate for any other, so the remaining pairs link themselves. Before, such a booking was asked about as a missing receipt – or, with our company as counterparty, covered by the name without its other side.
+- **"Umbuchung vermutet – Gegenkonto nicht importiert"** (#29): a payment to or from our company, or with _Umbuchung_ in its purpose, whose other side is on no account in the books is asked about instead of covered silently. _Ja, Umbuchung_ covers it (1360, no receipt, the other side missing); the counter-booking covers it by itself once the other account's statement arrives; _Keine Umbuchung_ makes it a payment that needs a receipt. Both questions wait for the grace days. docs/matching.md says how own transfers are recognised.
+
+### Changed
+
+- **Our company name alone no longer covers a payment** (#29): with its counter-booking in the books it is an own transfer as before; without one, it is asked about once (above). Payments covered by the name until now show up as questions after the next matching run.
+
 ## [0.74.3] – 2026-12-14
 
 ### Added

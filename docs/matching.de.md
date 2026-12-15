@@ -18,6 +18,17 @@ Eine Belastung und ihre Erstattung werden gepaart, wenn all das gilt:
 
 Eine volle Erstattung braucht auf keiner Seite einen Beleg; nach einer Teilerstattung braucht die Belastung weiter ihren. _Als Erstattung verknüpfen …_ in der Zahlung verknüpft ein Paar von Hand, _Keine Erstattung_ hält eines auseinander ([`app/src/lib/matching/refunds.js`](../app/src/lib/matching/refunds.js)).
 
+## Umbuchungen zwischen eigenen Konten (#29)
+
+Geld, das zwischen zwei eigenen Konten wandert, braucht keinen Beleg (SKR 03 1360, Geldtransit). Belege erkennt es an der eigenen IBAN auf der anderen Seite oder an der **Gegenbuchung**: derselbe Betrag in die andere Richtung auf einem anderen eigenen Konto innerhalb von vier Tagen, mit einem Zeichen außer dem Betrag – die eigene Firma als Gegenpartei, ein Umbuchungswort im Zweck (_Umbuchung, Übertrag, Transfer, Top-up, Einzahlung_ …) oder die andere Seite nennt dieses Konto. Die Erstattung eines Händlers auf ein anderes Konto hat kein solches Zeichen und gilt nicht als Umbuchung. Zwei gleiche Umbuchungen in jede Richtung werden nach Zweck, dann Datum auseinandergehalten, wenn beide Seiten einander wählen ([`classify.js`](../app/src/lib/matching/classify.js), [`twins.js`](../app/src/lib/matching/twins.js)).
+
+Wo das nicht reicht, fragt Belege, statt zu raten:
+
+- **Mehrere Gegenbuchungen passen**, und nichts unterscheidet sie: Die Rückfrage _Umbuchung: Welche Buchung ist die Gegenbuchung?_ zeigt sie. _Das ist die Gegenbuchung_ verknüpft das Paar (wie _Als Gegenbuchung verknüpfen_); eine so verknüpfte Buchung ist für keine andere mehr Kandidat. _Keine davon_ hält die Paare auseinander, und die Buchung braucht einen Beleg wie jede andere. Auch der eigene Firmenname deckt eine solche Buchung nicht ab.
+- **Nur eine Seite ist in den Büchern**: die eigene Firma als Gegenpartei oder _Umbuchung_ (_Übertrag, eigenes Konto_) im Zweck, und auf keinem Konto eine Gegenbuchung – der Kontoauszug des anderen Kontos ist noch nicht importiert. Die Rückfrage heißt _Umbuchung vermutet – Gegenkonto nicht importiert_. Die Zahlung gilt **nicht stillschweigend als erledigt**: erst wenn jemand _Ja, Umbuchung_ antwortet (kein Beleg, 1360, das um diesen Betrag offen bleibt, bis die andere Seite gebucht ist), oder wenn die andere Seite kommt – dann verknüpft die Gegenbuchung sie, und die Rückfrage erledigt sich. _Keine Umbuchung_ macht daraus eine Zahlung, die einen Beleg braucht. „Transfer“, „Top-up“ oder „Einzahlung“ allein, ohne Gegenbuchung, sind kein Grund zu fragen: Das ist genauso oft eine Aufladung bei einem Anbieter oder die Zahlung eines Kunden.
+
+Beide Rückfragen warten die Karenztage ab wie ein fehlender Beleg: Die andere Seite kommt oft einen Tag später.
+
 ## Ratenzahlungen (Issue #258)
 
 Eine Rechnung kann in Teilen bezahlt werden: Ein Kunde zahlt unsere Rechnung über 10.000 € als 3.500 + 3.500 + 3.000, oder wir zahlen einen Lieferanten in Raten. Die Rechnung bleibt der Beleg für jeden Teil, und jede Zahlung wird mit ihr verknüpft.

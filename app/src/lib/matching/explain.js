@@ -287,6 +287,12 @@ export function classificationLine(c, { accounts = [], noReceipt = null } = {}) 
 			if (c.via === 'company') {
 				return t('explain.rule.ownCompany', { company: c.company ?? '' });
 			}
+			// Confirmed by a person, the other account not in the books (#29).
+			if (c.via === 'one-sided') {
+				return c.company
+					? t('explain.rule.ownOneSidedCompany', { company: c.company })
+					: t('explain.rule.ownOneSided', { sign: c.sign ?? '' });
+			}
 			if (c.via === 'payment-contract') {
 				return t('explain.rule.ownPaymentContract', {
 					account: c.account ?? '1360',

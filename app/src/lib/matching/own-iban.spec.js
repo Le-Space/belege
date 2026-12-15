@@ -39,14 +39,16 @@ const transactions = [
 	out('o3', 8000, OTHER, 'Lieferant AG'),
 	back('b3', 500, OTHER, 'Nordwind GmbH')
 ];
+const companyNames = ['Musterfirma UG'];
 /** The rules' context, as the engine builds it. @param {string[]} [ownIbans] */
 const ctx = (ownIbans = []) => ({
-	companyNames: ['Musterfirma UG'],
+	companyNames,
 	ownIbans: new Set(ownIbans),
 	ownLast4: new Map(),
 	rules: []
 });
-// What the rules make of them today: the way back by the company's name, the way there not at all.
+// What the rules make of them today: neither way is covered – the way back under the
+// company's name is asked about as "Umbuchung vermutet" (#29), the way there not at all.
 const classifications = /** @type {Record<string, any>} */ (
 	Object.fromEntries(
 		transactions.map((t) => [t.id, classifyTransaction(t, ctx())]).filter(([, c]) => c)
@@ -55,8 +57,8 @@ const classifications = /** @type {Record<string, any>} */ (
 
 describe('own IBAN suggestions', () => {
 	it('offer the IBAN that sends under our name, with the open payments to it', () => {
-		expect(classifications.b1).toMatchObject({ kind: 'own-transfer', via: 'company' });
-		const [s, ...rest] = ownIbanSuggestions({ transactions, classifications });
+		expect(classifications.b1).toBeUndefined();
+		const [s, ...rest] = ownIbanSuggestions({ transactions, classifications, companyNames });
 		expect(rest).toEqual([]);
 		expect(s.iban).toBe(WISE);
 		expect(s.sender).toBe('Musterfirma UG');
@@ -68,9 +70,16 @@ describe('own IBAN suggestions', () => {
 	});
 
 	it('offer nothing for an IBAN already own, or one a person refused', () => {
-		expect(ownIbanSuggestions({ transactions, classifications, ownIbans: [WISE] })).toEqual([]);
 		expect(
-			ownIbanSuggestions({ transactions, classifications, notOwnIbans: ['be00 9999 0000 1111'] })
+			ownIbanSuggestions({ transactions, classifications, companyNames, ownIbans: [WISE] })
+		).toEqual([]);
+		expect(
+			ownIbanSuggestions({
+				transactions,
+				classifications,
+				companyNames,
+				notOwnIbans: ['be00 9999 0000 1111']
+			})
 		).toEqual([]);
 	});
 
@@ -81,7 +90,11 @@ describe('own IBAN suggestions', () => {
 				similar.map((t) => [t.id, classifyTransaction(t, ctx())]).filter(([, c]) => c)
 			)
 		);
-		const offered = ownIbanSuggestions({ transactions: similar, classifications: classified });
+		const offered = ownIbanSuggestions({
+			transactions: similar,
+			classifications: classified,
+			companyNames
+		});
 		expect(offered.map((x) => x.iban)).toEqual([WISE, OTHER]);
 		// Offered, and nothing more: the payment to that IBAN is still no own transfer.
 		expect(classifyTransaction(similar[4], ctx())).toBeNull();
@@ -89,8 +102,24 @@ describe('own IBAN suggestions', () => {
 
 	it('count only payments still open: one with a receipt is explained already', () => {
 		const withReceipt = transactions.map((t) => (t.id === 'o1' ? { ...t, receiptId: 'r1' } : t));
-		const [s] = ownIbanSuggestions({ transactions: withReceipt, classifications });
+		const [s] = ownIbanSuggestions({ transactions: withReceipt, classifications, companyNames });
 		expect(s.outgoing.map((t) => t.id)).toEqual(['o2']);
+	});
+
+	it('a transfer under our name confirmed without its other side still names the IBAN (#29)', () => {
+		const confirmed = { b1: { kind: 'own-transfer', via: 'one-sided', company: 'Musterfirma UG' } };
+		const [s] = ownIbanSuggestions({ transactions, classifications: confirmed });
+		expect(s.incoming.map((t) => t.id)).toEqual(['b1']);
+	});
+
+	it('not from a booking a person said is no own transfer (#29)', () => {
+		const offered = ownIbanSuggestions({
+			transactions,
+			classifications,
+			companyNames,
+			notOneSided: ['b1', 'b2']
+		});
+		expect(offered).toEqual([]);
 	});
 });
 
