@@ -146,6 +146,9 @@ launcherServer(launcher, { origins }).listen(port, host, () =>
 	)
 );
 
+// The bridges' VMs still on Phala from before a restart: counted and stopped as theirs.
+await launcher.recover().catch((e) => console.error(`[launcher] recover: ${e.message}`));
+
 const tick = () =>
 	launcher
 		.tick()

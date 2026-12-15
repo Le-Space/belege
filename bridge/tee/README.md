@@ -159,4 +159,4 @@ On mainnet a start costs the books' Credits. Until the launcher reads them, it s
 ## Open points
 
 - Phala offered this account US-WEST-1 only: test data only until there is an EU host.
-- The launcher keeps its state in memory: after a restart it provisions open starts again, but it does not yet find running VMs.
+- The launcher keeps its state in memory. After a restart it provisions open starts again and finds the bridges' VMs still on Phala by name (`GET /cvms/paginated`): they count for the limits from their creation, are deleted after their run time, and go on the books' next stop or start. It cannot hand such a VM its secrets again: one that was still waiting for them stays useless until then.

@@ -77,6 +77,7 @@ function world(options = {}) {
 		books,
 		open,
 		calls,
+		phala,
 		launcher,
 		/** @param {number} ms */
 		advance: (ms) => (t += ms)
@@ -468,4 +469,47 @@ test('without limits (mainnet, gated by mayStart) nothing is capped', async () =
 	await w.launcher.tick();
 	assert.equal(w.calls.filter((c) => c[0] === 'provision').length, 1);
 	assert.equal(w.launcher.state().usedTodayMs, undefined);
+});
+
+test('after a restart the bridges’ VMs on Phala are found: counted, capped, stopped as the books’', async () => {
+	const hour = 3_600_000;
+	const w = world({ limits: { maxVms: 1, maxDayMs: 3 * hour, maxRunMs: hour } });
+	const nameA = `belege-bridge-${'books-a.testnet'.length}`;
+	const nameB = `belege-bridge-${'books-bb.testnet'.length}`;
+	w.phala.list = async () => [
+		{ id: 'cvm_old_a', name: nameA, createdMs: 1_000_000 - 10 * 60_000 },
+		{ id: 'cvm_old_b', name: nameB, createdMs: null }
+	];
+	assert.equal(await w.launcher.recover(), 2);
+	assert.deepEqual(w.launcher.state().found, { [nameA]: 'cvm_old_a', [nameB]: 'cvm_old_b' });
+	assert.equal(w.launcher.state().usedTodayMs, 10 * 60_000, 'counted from its creation');
+
+	// Another books over the cap: the found VMs are bridges at once.
+	w.open.push({
+		books: 'books-ccc.testnet',
+		request: { kind: 'Start', by: 'books-ccc.testnet', at_ms: '2100' }
+	});
+	await w.launcher.tick();
+	assert.deepEqual(
+		w.calls.filter((c) => c[0] === 'ack').map((c) => c[1].outcome),
+		['testnet limit: at most 1 bridges at once']
+	);
+
+	// The books' stop deletes its VM from before the restart.
+	w.open.push({ ...start, request: { ...start.request, kind: 'Stop', at_ms: '2200' } });
+	await w.launcher.tick();
+	assert.deepEqual(
+		w.calls.filter((c) => c[0] === 'remove').map((c) => c[1]),
+		['cvm_old_a']
+	);
+	assert.equal(w.calls.filter((c) => c[0] === 'ack').at(-1)[1].outcome, 'stopped');
+
+	// The other is deleted after its run time (counted from the restart, its creation unknown).
+	w.advance(hour + 1);
+	await w.launcher.tick();
+	assert.deepEqual(
+		w.calls.filter((c) => c[0] === 'remove').map((c) => c[1]),
+		['cvm_old_a', 'cvm_old_b']
+	);
+	assert.equal(w.launcher.state().found, undefined);
 });
