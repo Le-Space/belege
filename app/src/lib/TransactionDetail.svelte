@@ -110,6 +110,7 @@
 	import { swapSuggestions, takenIds } from './wallets/swap-suggest.js';
 	import { scamContext, scamSigns } from './receipts/scam.js';
 	import { receiptDate, receiptVendor } from './receipts/view.js';
+	import { purposeFindings } from './matching/invoice-refs.js';
 	import { importMailMessages, needsConfirmation } from './receipts/import.js';
 	import { extractReceipt } from './receipts/extract.js';
 	import {
@@ -463,6 +464,10 @@
 			const receipt = app.receipts.find((r) => r.id === m.receiptId);
 			return receipt ? [{ match: m, receipt }] : [];
 		})
+	);
+	// What the purpose says about invoices, against the books (#934).
+	let invoiceFindings = $derived(
+		tx && !parties ? purposeFindings(tx, app.receipts, linked[0]?.receipt ?? null) : null
 	);
 	// A swap's receipt (#1115): the service's mail for both legs, and what it says of them.
 	let swapReceipt = $derived.by(() => {
@@ -2736,6 +2741,29 @@
 					>
 						{tx.purpose}
 					</p>
+				{/if}
+				{#if invoiceFindings && (invoiceFindings.missing.length || invoiceFindings.other || invoiceFindings.advice)}
+					<ul
+						class="mt-1 rounded-r-md border-l-4 border-amber-400 bg-amber-50 px-3 py-1.5 text-sm text-heading dark:border-amber-500 dark:bg-amber-950/30"
+						data-testid="tx-invoice-findings"
+					>
+						{#each invoiceFindings.missing as number (number)}
+							<li data-testid="tx-invoice-missing">
+								{t('zahlungen.detail.invoice.missing', { number })}
+							</li>
+						{/each}
+						{#if invoiceFindings.other}
+							<li data-testid="tx-invoice-other">
+								{t('zahlungen.detail.invoice.other', {
+									named: invoiceFindings.named.join(', '),
+									number: String(linked[0]?.receipt?.invoiceNumber ?? '')
+								})}
+							</li>
+						{/if}
+						{#if invoiceFindings.advice}
+							<li data-testid="tx-invoice-advice">{t('zahlungen.detail.invoice.advice')}</li>
+						{/if}
+					</ul>
 				{/if}
 			</div>
 			{#if related.length || linked.length}

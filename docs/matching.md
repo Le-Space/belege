@@ -37,6 +37,17 @@ An invoice can be paid in parts: a customer pays our 10.000 € invoice as 3.500
   - Belege shows "teilweise bezahlt · 7.000 von 10.000 (2×)", then "in 3 Raten bezahlt".
 - **Export:** every instalment carries the invoice's number in Belegfeld 1, and its file goes into the package once. The paired invoice app is told each payment and works out "teilweise bezahlt" itself.
 
+## An invoice before its payment (issue #934)
+
+Many invoices come weeks before their money: a subscription invoiced in one month and collected by direct debit in the next, with an advice of the debit in between. The payment of a month then belongs to the invoice of the month before, and the vendor's next invoice is already in the books when it arrives.
+
+- **The invoice number in the purpose decides.** Belege reads the numbers a purpose names ("Rechnung RE-1001", "Rechnungsnr.", "RG-Nr", "Invoice no.", "Inv #" …; a date or a word is no number). When a purpose names one, an invoice with another number gets −50 points (_andere Rechnung im Zweck_): the vendor, a vendor learned from earlier links and a close date no longer take the debit for the next invoice. A bank that drops a prefix ("1001" for "RE-1001") still names it.
+- **An amount that differs** while the number is the invoice's is shown, not counted: _Betrag weicht ab: 12,34 € gezahlt, Rechnung über 12,84 €_ (a price change, a fee, a discount, a partial payment). Such a pair is not sure by itself; it becomes a question.
+- **Advices are no receipts.** A direct debit advice, a payment reminder, an order confirmation and a pro-forma (`document_type` `direct_debit_notice`, `payment_reminder`, `order_confirmation`, `pro_forma`) never take a payment and are no rival for the invoice; they can still be linked by hand. The receipt view says which invoice an advice belongs to (same number, same vendor), or that it names an invoice not in the books; an invoice lists its advices. A document that is the invoice and also announces the debit stays an invoice.
+- **What the payment says:** _Der Verwendungszweck nennt Rechnung RE-1001 – die ist nicht in den Büchern_, instead of taking the nearest invoice; and, for a link made before, that the purpose names another invoice than the linked one, or that the linked receipt is an advice.
+
+The code: [`app/src/lib/matching/invoice-refs.js`](../app/src/lib/matching/invoice-refs.js), with the points in `score.js`. The export is unchanged: an invoice is still booked on its payment's day (two bookings, invoice and payment, are the next steps of #934).
+
 ## Wages, wage tax, contributions, tax payments (issue #233)
 
 These payments get no receipt of their own: the payroll run is the receipt for a wage (payslip, payroll journal), the wage-tax return for the wage tax, the contribution statement for social security, the advance return or the assessment for a tax payment. Belege recognises them and asks for no receipt; the payment's "Warum?" names the document that stands for it (`app/src/lib/matching/payroll.js`):

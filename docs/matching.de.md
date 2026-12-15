@@ -37,6 +37,17 @@ Eine Rechnung kann in Teilen bezahlt werden: Ein Kunde zahlt unsere Rechnung üb
   - in Belege „teilweise bezahlt · 7.000 von 10.000 (2×)“, dann „in 3 Raten bezahlt“.
 - **Export:** Jede Rate trägt die Nummer der Rechnung in Belegfeld 1, und ihre Datei kommt einmal ins Paket. Die gekoppelte Rechnungs-App erfährt jede Zahlung und erkennt „teilweise bezahlt“ selbst.
 
+## Eine Rechnung vor ihrer Zahlung (Issue #934)
+
+Viele Rechnungen kommen Wochen vor ihrem Geld: ein Abo, in einem Monat berechnet und im nächsten per Lastschrift eingezogen, dazwischen eine Ankündigung der Lastschrift. Die Zahlung eines Monats gehört dann zur Rechnung des Vormonats, und die nächste Rechnung des Anbieters ist schon in den Büchern, wenn sie kommt.
+
+- **Die Rechnungsnummer im Verwendungszweck entscheidet.** Belege liest die Nummern, die ein Verwendungszweck nennt („Rechnung RE-1001“, „Rechnungsnr.“, „RG-Nr“, „Invoice no.“, „Inv #“ …; ein Datum oder ein Wort ist keine Nummer). Nennt er eine, bekommt eine Rechnung mit anderer Nummer −50 Punkte (_andere Rechnung im Zweck_): Lieferant, ein aus früheren Verknüpfungen gelernter Lieferant und ein nahes Datum nehmen die Lastschrift nicht mehr für die nächste Rechnung. Lässt die Bank ein Präfix weg („1001“ für „RE-1001“), ist es dieselbe Nummer.
+- **Ein abweichender Betrag** bei passender Nummer wird gezeigt, nicht gezählt: _Betrag weicht ab: 12,34 € gezahlt, Rechnung über 12,84 €_ (eine Preisänderung, eine Gebühr, ein Skonto, eine Teilzahlung). So ein Paar ist nicht von selbst sicher; es wird eine Frage.
+- **Avise sind keine Belege.** Lastschriftankündigung, Mahnung, Auftragsbestätigung und Proforma (`document_type` `direct_debit_notice`, `payment_reminder`, `order_confirmation`, `pro_forma`) nehmen nie eine Zahlung und sind kein Rivale der Rechnung; von Hand zuordnen geht weiter. Die Belegansicht sagt, zu welcher Rechnung ein Avis gehört (gleiche Nummer, gleicher Lieferant), oder dass es eine Rechnung nennt, die nicht in den Büchern ist; eine Rechnung zeigt ihre Avise. Ein Dokument, das die Rechnung ist und zugleich die Lastschrift ankündigt, bleibt eine Rechnung.
+- **Was die Zahlung sagt:** _Der Verwendungszweck nennt Rechnung RE-1001 – die ist nicht in den Büchern_, statt die nächstbeste Rechnung zu nehmen; und bei einer früher gemachten Verknüpfung, dass der Zweck eine andere Rechnung nennt als die zugeordnete oder dass der zugeordnete Beleg ein Avis ist.
+
+Der Code: [`app/src/lib/matching/invoice-refs.js`](../app/src/lib/matching/invoice-refs.js), die Punkte in `score.js`. Der Export bleibt, wie er ist: Eine Rechnung wird weiter am Tag ihrer Zahlung gebucht (zwei Buchungen, Rechnung und Zahlung, sind die nächsten Schritte von #934).
+
 ## Löhne, Lohnsteuer, Abgaben, Steuerzahlungen (Issue #233)
 
 Diese Zahlungen bekommen keinen eigenen Beleg: Für einen Lohn ist der Lohnlauf der Beleg (Lohnabrechnung, Lohnjournal), für die Lohnsteuer die Lohnsteuer-Anmeldung, für Sozialabgaben der Beitragsnachweis, für eine Steuerzahlung die Voranmeldung oder der Bescheid. Belege erkennt sie und fragt nach keinem Beleg; „Warum?“ an der Zahlung nennt das Dokument, das für sie steht (`app/src/lib/matching/payroll.js`):

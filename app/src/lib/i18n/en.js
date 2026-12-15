@@ -2437,6 +2437,8 @@ export default {
 			date: 'Date',
 			'far-date': 'Date far off',
 			'wrong-direction': 'Wrong direction',
+			'other-invoice': 'Other invoice in purpose',
+			'amount-differs': 'Amount differs',
 			manual: 'by hand',
 			eigenbeleg: 'Eigenbeleg',
 			'crypto-hash': 'Tx hash in receipt',
@@ -2523,6 +2525,10 @@ export default {
 			date: 'Date matches',
 			'far-date': 'Date is far off',
 			'wrong-direction': 'Direction does not match (incoming instead of outgoing or vice versa)',
+			'other-invoice': 'the purpose names another invoice',
+			otherInvoiceValue: 'the purpose names invoice {named}, not {number}',
+			'amount-differs': 'amount differs from the invoice',
+			amountDiffersValue: 'amount differs: {paid} paid, invoice for {invoice}',
 			'crypto-hash': 'the transaction hash is on the receipt',
 			'crypto-address': 'the counterparty address is on the receipt',
 			'crypto-amount': 'the quantity with asset is on the receipt'
@@ -3617,8 +3623,15 @@ export default {
 			'The email points to the vendor’s site. Record once how you get to the invoices there – the bridge then fetches them itself. Only the site’s address is used as the start page, never the link from the email.',
 		linkedTo: 'Linked to',
 		openTx: 'Open payment',
-		reminderNote:
-			'Payment reminder – does not link a payment by itself. If needed, link it by hand under Payments.',
+		advice: {
+			note: 'Advice (direct debit advice, reminder, order confirmation or pro-forma) – not the receipt of a payment, and links none by itself. It belongs to the invoice it names.',
+			of: 'Belongs to invoice {number} of {date}',
+			open: 'Open invoice',
+			missing: 'Names invoice {number} – which is not in the books.',
+			linked:
+				'This advice is linked to a payment as its receipt. The payment needs the invoice the advice names.',
+			list: 'Advices of this invoice'
+		},
 		how: {
 			line: 'Extracted with {model} · {seconds} s · {tokens} tokens · {redactions} spots redacted',
 			lineOld: 'Extracted with {model}',
@@ -4565,6 +4578,12 @@ export default {
 		tradeOpen: 'open the other side',
 		time: '{time}',
 		detail: {
+			invoice: {
+				missing: 'The purpose names invoice {number} – which is not in the books.',
+				other: 'The purpose names invoice {named}; linked is invoice {number}.',
+				advice:
+					'Linked is an advice, not an invoice. The payment needs the invoice the advice names.'
+			},
 			feeRule: {
 				forget: 'Forget this rule',
 				forgetTitle:

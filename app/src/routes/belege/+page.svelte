@@ -46,6 +46,7 @@
 	import { basisSummary, settlement } from '$lib/matching/instalments.js';
 	import { SOURCE_NAMES } from '$lib/assets/valuation.js';
 	import { matchLine } from '$lib/matching/explain.js';
+	import { adviceInvoice, advicesOf, isAdvice } from '$lib/matching/invoice-refs.js';
 	import {
 		ORIGIN_FILTERS,
 		foundByAi,
@@ -313,6 +314,14 @@
 	/** @param {Receipt} r */
 	const scamOf = (r) => scamSigns(r, scamCtx);
 	let selectedScam = $derived(selected ? scamOf(selected) : null);
+	// An advice hangs on the invoice it names; an invoice lists its advices (#934).
+	let selectedAdvice = $derived(selected ? isAdvice(selected) : false);
+	let adviceOfInvoice = $derived(
+		selected && selectedAdvice ? adviceInvoice(selected, app.receipts) : null
+	);
+	let invoiceAdvices = $derived(
+		selected && !selectedAdvice ? advicesOf(selected, app.receipts) : []
+	);
 	let selectedTx = $derived(
 		selectedMatch
 			? (app.transactions.find((x) => x.id === selectedMatch.transactionId) ?? null)
@@ -1510,10 +1519,59 @@
 									data-testid="receipt-open-tx">{t('belege.openTx')}</a
 								>
 							</div>
-						{:else if selected.extraction?.document_type === 'payment_reminder'}
-							<p class="mt-3 text-xs text-faint" data-testid="receipt-reminder">
-								{t('belege.reminderNote')}
-							</p>
+						{/if}
+						{#if selectedAdvice}
+							<div
+								class="mt-3 rounded-md border border-border bg-surface-2 px-3 py-2 text-sm"
+								data-testid="receipt-advice"
+							>
+								<p class="text-xs text-faint">{t('belege.advice.note')}</p>
+								{#if adviceOfInvoice}
+									<p class="mt-1 text-heading" data-testid="receipt-advice-of">
+										{t('belege.advice.of', {
+											number: adviceOfInvoice.invoiceNumber ?? '',
+											date: formatDate(receiptDate(adviceOfInvoice) ?? '') || '?'
+										})}
+									</p>
+									{#if receipts.some((r) => r.id === adviceOfInvoice?.id)}
+										<button
+											type="button"
+											class="text-sm text-text underline"
+											onclick={() => adviceOfInvoice && select(adviceOfInvoice.id)}
+											data-testid="receipt-advice-open">{t('belege.advice.open')}</button
+										>
+									{/if}
+								{:else if selected.invoiceNumber}
+									<p class="mt-1 text-heading" data-testid="receipt-advice-missing">
+										{t('belege.advice.missing', { number: selected.invoiceNumber })}
+									</p>
+								{/if}
+								{#if selectedTx}
+									<p class="mt-1 text-heading" data-testid="receipt-advice-linked">
+										{t('belege.advice.linked')}
+									</p>
+								{/if}
+							</div>
+						{:else if invoiceAdvices.length}
+							<div class="mt-3 text-sm" data-testid="receipt-advices">
+								<p class="text-xs font-semibold text-faint">{t('belege.advice.list')}</p>
+								<ul class="mt-1">
+									{#each invoiceAdvices as a (a.id)}
+										<li>
+											<button
+												type="button"
+												class="text-left text-text underline"
+												onclick={() => select(a.id)}
+												data-testid="receipt-advice-item"
+												>{formatDate(receiptDate(a) ?? '') || '?'} · {formatMoney(
+													a.amountCents ?? 0,
+													a.currency ?? 'EUR'
+												)}</button
+											>
+										</li>
+									{/each}
+								</ul>
+							</div>
 						{/if}
 						{#if selectedDuplicate && duplicateKeeper}
 							<div

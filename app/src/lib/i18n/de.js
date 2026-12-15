@@ -2481,6 +2481,8 @@ export default {
 			date: 'Datum',
 			'far-date': 'Datum weit weg',
 			'wrong-direction': 'Richtung falsch',
+			'other-invoice': 'Andere Rechnung im Zweck',
+			'amount-differs': 'Betrag weicht ab',
 			manual: 'von Hand',
 			eigenbeleg: 'Eigenbeleg',
 			'crypto-hash': 'Tx-Hash im Beleg',
@@ -2566,6 +2568,10 @@ export default {
 			date: 'Datum passt',
 			'far-date': 'Datum liegt weit weg',
 			'wrong-direction': 'Richtung passt nicht (Eingang statt Ausgang oder umgekehrt)',
+			'other-invoice': 'der Verwendungszweck nennt eine andere Rechnung',
+			otherInvoiceValue: 'der Verwendungszweck nennt Rechnung {named}, nicht {number}',
+			'amount-differs': 'Betrag weicht von der Rechnung ab',
+			amountDiffersValue: 'Betrag weicht ab: {paid} gezahlt, Rechnung über {invoice}',
 			'crypto-hash': 'der Transaktions-Hash steht im Beleg',
 			'crypto-address': 'die Gegenadresse steht im Beleg',
 			'crypto-amount': 'die Menge mit Asset steht im Beleg'
@@ -3673,8 +3679,15 @@ export default {
 			'Die E-Mail verweist auf die Seite des Anbieters. Zeichne einmal auf, wie du dort zu den Rechnungen kommst – die Bridge holt sie danach selbst. Als Startseite dient nur die Adresse der Seite, nie der Link aus der E-Mail.',
 		linkedTo: 'Zugeordnet zu',
 		openTx: 'Zahlung öffnen',
-		reminderNote:
-			'Mahnung – ordnet keine Zahlung selbst zu. Bei Bedarf unter Zahlungen von Hand zuordnen.',
+		advice: {
+			note: 'Avis (Lastschriftankündigung, Mahnung, Auftragsbestätigung oder Proforma) – kein Beleg einer Zahlung und ordnet keine selbst zu. Es gehört zur Rechnung, die es nennt.',
+			of: 'Gehört zu Rechnung {number} vom {date}',
+			open: 'Rechnung öffnen',
+			missing: 'Nennt Rechnung {number} – die ist nicht in den Büchern.',
+			linked:
+				'Dieses Avis ist einer Zahlung als Beleg zugeordnet. Die Zahlung braucht die Rechnung, die es nennt.',
+			list: 'Avise zu dieser Rechnung'
+		},
 		how: {
 			line: 'Ausgelesen mit {model} · {seconds} s · {tokens} Tokens · {redactions} Stellen geschwärzt',
 			lineOld: 'Ausgelesen mit {model}',
@@ -4632,6 +4645,12 @@ export default {
 		tradeOpen: 'andere Seite öffnen',
 		time: '{time} Uhr',
 		detail: {
+			invoice: {
+				missing: 'Der Verwendungszweck nennt Rechnung {number} – die ist nicht in den Büchern.',
+				other: 'Der Verwendungszweck nennt Rechnung {named}, zugeordnet ist Rechnung {number}.',
+				advice:
+					'Zugeordnet ist ein Avis, keine Rechnung. Die Zahlung braucht die Rechnung, die es nennt.'
+			},
 			feeRule: {
 				forget: 'Diese Regel vergessen',
 				forgetTitle:
