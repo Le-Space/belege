@@ -2,7 +2,7 @@
 // into the sealed store.
 
 import { recordEvent } from '../activity/events.js';
-import { importTransactions, upsertAccount } from './import.js';
+import { holderOf, importTransactions, upsertAccount } from './import.js';
 
 export const DEFAULT_DAYS = 90;
 /** A sync starts this many days before the last one, for late bookings. */
@@ -36,7 +36,8 @@ export async function syncHibiscus({ client, store, accounts, now = new Date(), 
 			ibanLast4: bridgeAccount.ibanLast4,
 			// eslint-disable-next-line belege/no-german -- stored in the books, see the follow-up on #192
 			name: bridgeAccount.name || `Konto ···${bridgeAccount.ibanLast4}`,
-			currency: bridgeAccount.currency || 'EUR'
+			currency: bridgeAccount.currency || 'EUR',
+			...(holderOf(bridgeAccount.holder) ? { holder: holderOf(bridgeAccount.holder) } : {})
 		});
 		const since = from
 			? from

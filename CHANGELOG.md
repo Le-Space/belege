@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The account holder the banks name is offered as a company name** (#29). CAMT statements (`Acct/Ownr/Nm`), Enable Banking (the account's name) and Hibiscus (the account holder; the bridge's `bank.accounts` now says `holder`) name who holds an account; Belege keeps it on the account and offers it under _Einstellungen → Firma_ – _Von deinen Banken gemeldet: „…“ ist Inhaber von …_ – with _Als Firmenname übernehmen_ and _Nicht meine Firma_ (not offered again). Nothing is taken without the click; a name already among the company or own names is not offered. docs/banking.md says so.
+
 ## [0.74.3] – 2026-12-14
 
 ### Added

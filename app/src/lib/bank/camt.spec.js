@@ -194,7 +194,9 @@ describe('CAMT.053 from Wise: no IBAN, no transaction details (#218)', () => {
 			scheme: 'Wise balance id',
 			currency: 'EUR',
 			name: 'Wise Example SA EUR',
-			bank: 'Wise Example SA'
+			bank: 'Wise Example SA',
+			// Who holds it (#29): offered as a company name.
+			holder: 'Beispiel GmbH'
 		});
 		expect(statement.transactions).toHaveLength(5);
 		expect(statement.skipped).toBe(1);

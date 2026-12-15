@@ -145,6 +145,7 @@ function failed(message, status, body, kind = wayOutKind(status, body)) {
  * @property {string} ibanMasked
  * @property {string} ibanLast4
  * @property {string} name
+ * @property {string} [holder] the account holder the bank names (#29)
  * @property {string} currency
  * @property {number | null} balanceCents
  * @property {string | null} balanceDate

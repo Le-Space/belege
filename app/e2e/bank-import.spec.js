@@ -358,6 +358,13 @@ test('pair, sync from Hibiscus, see Zahlungen, re-sync adds nothing, import CAMT
 	await detail.getByTestId('tx-detail-close').click();
 	// Saving "Eigene Anweisungen" keeps what was linked by hand.
 	await openSettings(page, 'firma');
+	// The holder Hibiscus names for the account is offered as a company name (#29);
+	// "Nicht meine Firma" keeps it from being offered again.
+	const holder = page.getByTestId('holder-name-offer');
+	await expect(holder).toHaveCount(1);
+	await expect(holder).toContainText('„Test GmbH“ ist Inhaber von');
+	await holder.getByTestId('holder-name-refuse').click();
+	await expect(holder).toHaveCount(0);
 	await page.getByTestId('matching-save').click();
 	await expect(page.getByTestId('matching-saved')).toBeVisible();
 	await page.getByRole('link', { name: 'Zahlungen' }).click();

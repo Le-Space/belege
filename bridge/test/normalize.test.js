@@ -99,6 +99,8 @@ test('account and transaction normalisation', () => {
 		ibanMasked: 'DE00 **** 4711',
 		ibanLast4: '4711',
 		name: 'Geschäftskonto Test',
+		// The account holder as Hibiscus keeps it (#29).
+		holder: 'Test GmbH',
 		currency: 'EUR',
 		balanceCents: 123456,
 		balanceDate: '2026-09-22'

@@ -42,6 +42,10 @@ Das nutzt Belege. Schickt eine IBAN Geld unter eurem Firmennamen, fragt Home: �
 - „Nein, nicht unseres“ beendet die Frage. Das passt etwa bei einem Kunden, dessen Name eurem nur ähnelt.
 - Ohne deinen Klick wird nichts gespeichert.
 
+## Der Kontoinhaber, den die Banken nennen (#29)
+
+Jede Bank nennt, wem ein Konto gehört: der CAMT-Auszug in `Acct/Ownr/Nm`, Enable Banking als Namen des Kontos, Hibiscus als Kontoinhaber (`name`). Belege merkt ihn am Konto (verschlüsselt, wie alles) und bietet ihn unter _Einstellungen → Firma_ als Firmennamen an – so geschrieben, wie die Banken ihn in den Auszug der Gegenseite schreiben, etwa `BEISPIEL GMBH`: _Von deinen Banken gemeldet: „…“ ist Inhaber von Konto A, Konto B._ _Als Firmenname übernehmen_ nimmt ihn sofort in die Firmennamen auf; dann erkennt der Abgleich eine Umbuchung zwischen zwei deiner Konten, ohne dass du den Namen eintippst. _Nicht meine Firma_ beendet das Angebot (etwa der eigene Name eines Einzelunternehmers). Ohne deinen Klick wird nichts übernommen, und ein Name, der schon unter den Firmennamen oder den eigenen Namen steht, wird nicht angeboten.
+
 ## Firmenkreditkarten
 
 Eine Firmenkreditkarte ist ein eigenes Konto ([#382](https://github.com/Le-Space/belege/issues/382)).

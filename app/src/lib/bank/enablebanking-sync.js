@@ -14,7 +14,7 @@
 // when a person clicks.
 
 import { recordEvent } from '../activity/events.js';
-import { bankName, importTransactions, upsertAccount, valuedInEuros } from './import.js';
+import { bankName, holderOf, importTransactions, upsertAccount, valuedInEuros } from './import.js';
 import { DEFAULT_DAYS, OVERLAP_DAYS } from './hibiscus-sync.js';
 
 /** @param {string} day YYYY-MM-DD @param {number} days */
@@ -38,10 +38,16 @@ export async function accountFor(accounts, account) {
 	});
 	const found =
 		known.find((a) => a.source === 'enablebanking') ?? known.find((a) => a.source === 'camt');
+	// Enable Banking's account name is the holder's (#29): offered as a company name.
+	const holder = holderOf(account.name);
 	if (found) {
-		// An account from before the bank's name was kept learns it now.
+		// An account from before the bank's name was kept learns it now, and its holder.
 		const bank = bankName(account.bank);
-		return bank && found.bank !== bank ? accounts.put({ ...found, bank }) : found;
+		const learn = {
+			...(bank && found.bank !== bank ? { bank } : {}),
+			...(holder && found.holder !== holder ? { holder } : {})
+		};
+		return Object.keys(learn).length ? accounts.put({ ...found, ...learn }) : found;
 	}
 	return upsertAccount(accounts, {
 		source: 'enablebanking',
@@ -49,7 +55,8 @@ export async function accountFor(accounts, account) {
 		ibanLast4: account.ibanLast4,
 		name: account.name || `${account.bank} ···${account.ibanLast4}`,
 		currency: account.currency || 'EUR',
-		...(bankName(account.bank) ? { bank: bankName(account.bank) } : {})
+		...(bankName(account.bank) ? { bank: bankName(account.bank) } : {}),
+		...(holder ? { holder } : {})
 	});
 }
 

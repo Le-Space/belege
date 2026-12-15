@@ -251,6 +251,24 @@ export async function addCompanyName(store, name) {
 }
 
 /**
+ * "Nicht meine Firma" (#29): an account holder the banks name is not offered
+ * as a company name again.
+ *
+ * @param {MatchingStore} store
+ * @param {string} name
+ */
+export async function rejectHolderName(store, name) {
+	const current = cleanMatchingSettings(await getSetting(store.settings, 'matching'));
+	const clean = String(name ?? '').trim();
+	if (!clean || current.notCompanyNames.includes(clean)) return;
+	await setSetting(store.settings, 'matching', {
+		...current,
+		notCompanyNames: [...current.notCompanyNames, clean]
+	});
+	await decided(store, 'not-company-name', {});
+}
+
+/**
  * "Ja, eigenes Konto" (issue #256): the IBAN joins the own IBANs (Eigene
  * Anweisungen); every payment to or from it is an own transfer from now on.
  *

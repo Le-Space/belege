@@ -3077,6 +3077,10 @@ export default {
 		intro:
 			'Was der Abgleich über dich wissen muss: dein Firmenname, deine eigenen Konten und Zahlungen, die keinen Beleg brauchen.',
 		companyNames: 'Firmenname(n)',
+		holderOffer:
+			'Von deinen Banken gemeldet: „{name}“ ist Inhaber von {accounts}. Als Firmenname übernehmen? Dann erkennt der Abgleich Zahlungen zwischen deinen Konten an diesem Namen, ohne dass du ihn eintippst.',
+		holderTake: 'Als Firmenname übernehmen',
+		holderRefuse: 'Nicht meine Firma',
 		companyHint:
 			'Ein Name je Zeile, z. B. „le space UG“. Zahlungen an diesen Namen gelten als eigene Umbuchung (Konto 1360), Rechnungen von ihm als deine Ausgangsrechnungen.',
 		issuerLogo: {
@@ -3828,6 +3832,7 @@ export default {
 			'not-refund': 'Als „keine Erstattung“ markiert',
 			'transfer-receipt-kept': 'Beleg einer Umbuchung bestätigt',
 			'company-name': 'Firmennamen übernommen',
+			'not-company-name': 'Kontoinhaber nicht als Firmennamen übernommen',
 			'own-iban': 'IBAN als eigenes Konto übernommen',
 			'not-own-iban': 'IBAN als „nicht unseres“ markiert',
 			'receipt-duplicate': 'Beleg als Duplikat aussortiert',

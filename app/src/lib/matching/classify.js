@@ -98,6 +98,7 @@ export function isOwnName(name, company) {
  * @property {string[]} employees people the company pays wages to (#233): a payment to one is a wage
  * @property {string[]} ownIbans full IBANs the person typed in
  * @property {string[]} notOwnIbans IBANs a person said are not an own account (own-iban.js, #256): not offered again
+ * @property {string[]} notCompanyNames account holders a person said are not their company (holder-names.js, #29): not offered again
  * @property {Rule[]} rules
  * @property {number} graceDays a booking without a receipt is asked about only once it is older than this (0: at once)
  * @property {string[]} feeKeys bookings a person called a bank fee (`feeKey`)
@@ -155,6 +156,8 @@ export function cleanMatchingSettings(value) {
 					.filter(Boolean)
 			)
 		].slice(-200),
+		// Account holders a person said are not their company (#29): not offered again.
+		notCompanyNames: [...new Set(strings(value?.notCompanyNames))].slice(-200),
 		rules: rules
 			.filter(
 				(/** @type {any} */ r) =>

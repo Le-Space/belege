@@ -435,9 +435,25 @@ export async function upsertAccount(accounts, input) {
 		'asset',
 		'decimals',
 		// Only a source that names the bank sets it; another one leaves it as it is.
-		...('bank' in input ? /** @type {const} */ (['bank']) : [])
+		...('bank' in input ? /** @type {const} */ (['bank']) : []),
+		// The same for the account holder the bank names (#29).
+		...('holder' in input ? /** @type {const} */ (['holder']) : [])
 	]).some((f) => !same(found[f], /** @type {any} */ (input)[f]));
 	return changed ? accounts.put({ ...found, ...input }) : found;
+}
+
+/**
+ * The account holder a bank names (CAMT `Acct/Ownr/Nm`, Enable Banking's
+ * account name, Hibiscus' `name`), cleaned; '' for none. Kept on the account
+ * record as `holder` and offered as a company name (#29, holder-names.js).
+ *
+ * @param {unknown} name
+ */
+export function holderOf(name) {
+	return String(name ?? '')
+		.replace(/\s+/g, ' ')
+		.trim()
+		.slice(0, 140);
 }
 
 /**
@@ -445,7 +461,7 @@ export async function upsertAccount(accounts, input) {
  * bank names none (issue #218), of its other id with issuer and scheme – so
  * the number is not kept in full even inside the sealed store.
  *
- * @param {{ iban: string, otherId?: string, issuer?: string, scheme?: string, currency: string, name: string, bank?: string }} account
+ * @param {{ iban: string, otherId?: string, issuer?: string, scheme?: string, currency: string, name: string, bank?: string, holder?: string }} account
  */
 export async function camtAccountInput(account) {
 	const number = account.iban || account.otherId || '';
@@ -462,6 +478,7 @@ export async function camtAccountInput(account) {
 		name: account.name || `Konto ···${last4}`,
 		currency,
 		...(bankName(account.bank) ? { bank: bankName(account.bank) } : {}),
+		...(holderOf(account.holder) ? { holder: holderOf(account.holder) } : {}),
 		// An account in another currency keeps each booking's amount in it, valued in euros.
 		...(currency !== 'EUR' ? { asset: currency, decimals: 2 } : {})
 	};

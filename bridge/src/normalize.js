@@ -166,6 +166,11 @@ export function normalizeAccount(account) {
 		ibanMasked: maskIban(iban),
 		ibanLast4: iban.slice(-4),
 		name: String(account.bezeichnung || account.name || '').trim(),
+		// The account holder as the bank keeps it (Hibiscus `name`): offered as a
+		// company name in Eigene Anweisungen (#29), never used by itself.
+		holder: String(account.name ?? '')
+			.trim()
+			.slice(0, 140),
 		currency: String(account.waehrung || 'EUR').trim() || 'EUR',
 		balanceCents:
 			account.saldo === undefined || account.saldo === '' ? null : parseAmountCents(account.saldo),
