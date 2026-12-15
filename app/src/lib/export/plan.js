@@ -17,6 +17,14 @@
 //     the books is exported once, from the account with the lower ledger
 //     number, against the other bank's ledger account (not 1360, which
 //     would then stay open); the other side is left out of the stack
+//   - when its two sides fall in two months (out on the 31st, in on the
+//     2nd), each side goes in its own month against Geldtransit (1360, or
+//     the chart's Geldtransit account, SKR 04 1460): each bank's ledger then
+//     shows what its statement shows that month, and a month exported before
+//     the other side came in needs no change (#29). 1360 is even once both
+//     months are booked
+//   - an own transfer whose other side is not in the books goes against
+//     Geldtransit, which stays open by its amount: the check list says so
 //   - receipt numbers YYYY-MM-NNN in booking order, kept on the receipt
 //     (`exportNumber`) once exported, so a second export gives the same ones
 //   - every account with a booking in the month gets a statement in the ZIP
@@ -84,12 +92,13 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  * @property {{ receiptId: string, number: string }[]} newNumbers numbers given in this export
  * @property {Rec[]} receipts the receipts that go into the ZIP (with a file, released)
  * @property {import('./statement.js').Statement[]} statements one per account with a booking in the month
- * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], suspense: Rec[] }} checks
+ * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], suspense: Rec[], openTransit: Rec[] }} checks
  *   unpriced: crypto bookings whose rate is missing – no euro amount to export (#162);
  *   unlinkedReceipts: the month's receipts linked to no payment – not in this ZIP;
  *   copies: the month's receipts that copy one already linked (receipts/duplicates.js) – not counted
  *   as unlinked, to be sorted out as duplicates;
- *   suspense: bookings that go onto the suspense account (#323) – no blocker, to be re-booked
+ *   suspense: bookings that go onto the suspense account (#323) – no blocker, to be re-booked;
+ *   openTransit: own transfers whose other side is not in the books – Geldtransit stays open by their amount
  * @property {number} tests test bookings in the month, exported or not
  * @property {boolean} testsIncluded whether they are in this package
  * @property {'none' | 'all' | 'mixed'} sample sample bookings in the month (issue #200): none, only such, or
@@ -110,17 +119,22 @@ export const isMailText = (r) =>
 const byDate = (a, b) =>
 	a.bookedOn === b.bookedOn ? (a.id < b.id ? -1 : 1) : a.bookedOn < b.bookedOn ? -1 : 1;
 
+/** Geldtransit in SKR 03; the person's chart may name another (chart.js `transitAccounts`). */
+const DEFAULT_TRANSIT = new Set([TRANSFER_ACCOUNT]);
+
 /**
- * Whether a booking is an own transfer: confirmed on 1360, or – not yet
- * confirmed – classified as one. A person who confirmed another account
- * (say 1800, a private withdrawal) decided otherwise.
+ * Whether a booking is an own transfer: confirmed on Geldtransit (1360, or
+ * the chart's Geldtransit account), or – not yet confirmed – classified as
+ * one. A person who confirmed another account (say 1800, a private
+ * withdrawal) decided otherwise.
  *
  * @param {Rec} tx
  * @param {Record<string, Classification>} classifications
+ * @param {Set<string>} [transit]
  */
-function isTransfer(tx, classifications) {
+function isTransfer(tx, classifications, transit = DEFAULT_TRANSIT) {
 	return isBookingConfirmed(tx)
-		? String(tx.booking.account) === TRANSFER_ACCOUNT
+		? transit.has(String(tx.booking.account))
 		: classifications[tx.id]?.kind === 'own-transfer';
 }
 
@@ -132,10 +146,11 @@ function isTransfer(tx, classifications) {
  * @param {Rec} tx
  * @param {Rec[]} transactions all of them, every month
  * @param {Record<string, Classification>} classifications
+ * @param {Set<string>} [transit] the Geldtransit accounts (chart.js `transitAccounts`)
  * @returns {Rec | null}
  */
-export function transferCounterpart(tx, transactions, classifications) {
-	if (!isTransfer(tx, classifications)) return null;
+export function transferCounterpart(tx, transactions, classifications, transit = DEFAULT_TRANSIT) {
+	if (!isTransfer(tx, classifications, transit)) return null;
 	const named = classifications[tx.id]?.counterBookingId;
 	if (named) {
 		const found = transactions.find((o) => o.id === named && !o.deleted);
@@ -153,7 +168,7 @@ export function transferCounterpart(tx, transactions, classifications) {
 			(o.currency ?? 'EUR') === (tx.currency ?? 'EUR') &&
 			d !== null &&
 			Math.abs(d - day) <= MIRROR_DAYS &&
-			isTransfer(o, classifications)
+			isTransfer(o, classifications, transit)
 		);
 	});
 	return candidates.length === 1 ? candidates[0] : null;
@@ -298,6 +313,8 @@ export function collectNetworkFees(lines, month) {
  * @param {boolean} [params.collectFees] network fees a usage statement covers as one booking (#305); on by default
  * @param {string} [params.suspenseAccount] bookings without a confirmed account onto this account
  *   instead of blocking (#323); '' (the default) keeps them blocking
+ * @param {string[]} [params.transitAccounts] the Geldtransit accounts (chart.js `transitAccounts`):
+ *   the first is where an unconfirmed transfer goes; 1360 (SKR 03) without
  * @returns {MonthPlan}
  */
 export function planMonth({
@@ -310,9 +327,13 @@ export function planMonth({
 	includeTests = false,
 	withStatements = true,
 	collectFees = true,
-	suspenseAccount = ''
+	suspenseAccount = '',
+	transitAccounts = [TRANSFER_ACCOUNT]
 }) {
 	const suspense = /^\d{4,8}$/.test(suspenseAccount) ? suspenseAccount : '';
+	const transitList = transitAccounts.filter((a) => /^\d{4,8}$/.test(String(a)));
+	const transit = transitList.length ? new Set(transitList) : DEFAULT_TRANSIT;
+	const transitDefault = transitList[0] ?? TRANSFER_ACCOUNT;
 	const live = transactions.filter((t) => !t.deleted);
 	const ofMonth = live.filter((t) => String(t.bookedOn ?? '').slice(0, 7) === month);
 	// Test bookings (sample/test-bookings.js) only on request.
@@ -366,6 +387,8 @@ export function planMonth({
 	let lines = [];
 	/** @type {{ tx: Rec, other: Rec }[]} */
 	const transferSides = [];
+	/** @type {Rec[]} own transfers whose other side is not in the books: Geldtransit stays open */
+	const openTransit = [];
 	for (const tx of bookings) {
 		const confirmed = isBookingConfirmed(tx);
 		if (!confirmed && !suspense) continue;
@@ -374,11 +397,22 @@ export function planMonth({
 		if (!ledger) continue;
 		const linked = linkedOf(tx);
 		const first = linked[0] ?? null;
-		const found = transferCounterpart(tx, live, classifications);
+		const found = transferCounterpart(tx, live, classifications, transit);
+		if (
+			!found &&
+			isTransfer(tx, classifications, transit) &&
+			classifications[tx.id]?.kind !== 'crypto-swap'
+		) {
+			openTransit.push(tx);
+		}
+		// The other side in another month (#29): each side in its own month
+		// against Geldtransit, never once on the other side's day.
+		const crossMonth = Boolean(found) && String(found?.bookedOn ?? '').slice(0, 7) !== month;
 		// Once, against the other account, only when both sides carry the same
 		// euro amount; sides valued apart (an exchange and a wallet, on different
 		// days) go each against 1360, so the difference stays visible there.
-		const other = found && Number(found.amountCents) === -Number(tx.amountCents) ? found : null;
+		const other =
+			found && !crossMonth && Number(found.amountCents) === -Number(tx.amountCents) ? found : null;
 		const otherLedger = other ? ledgerOf(accountOf(other)) : null;
 		if (other && otherLedger && otherLedger !== ledger) {
 			if (!exportsSide({ tx, ledger }, { tx: other, ledger: otherLedger })) {
@@ -388,11 +422,13 @@ export function planMonth({
 		}
 		const transferLine = Boolean(other && otherLedger && otherLedger !== ledger);
 		// No account and no transfer to pair it with: onto the suspense account (#323).
-		const unclear = !confirmed && !transferLine;
+		// A side of a transfer across months is clear: it goes on Geldtransit.
+		const unclear = !confirmed && !transferLine && !crossMonth;
 		// A part of the payment is private use (booking/private-share.js): two
 		// lines that add up to it, the business part with the key, the private
 		// part on its account without one.
-		const share = transferLine || unclear ? null : cleanPrivateShare(tx.booking?.privateShare);
+		const share =
+			transferLine || unclear || !confirmed ? null : cleanPrivateShare(tx.booking?.privateShare);
 		const parts = share ? splitCents(Number(tx.amountCents ?? 0), share.percent) : null;
 		const planned = /** @type {PlannedLine} */ ({
 			tx,
@@ -409,8 +445,10 @@ export function planMonth({
 					? /** @type {string} */ (otherLedger)
 					: unclear
 						? suspense
-						: String(tx.booking.account),
-				taxKey: transferLine || unclear ? '' : String(tx.booking.taxKey ?? ''),
+						: confirmed
+							? String(tx.booking.account)
+							: transitDefault,
+				taxKey: transferLine || unclear || !confirmed ? '' : String(tx.booking.taxKey ?? ''),
 				date: String(tx.bookedOn),
 				receiptNumber: first
 					? (numbers.get(first.receipt.id) ?? '')
@@ -498,7 +536,8 @@ export function planMonth({
 			(r) => !activeLinked.has(r.id) && r.status !== 'ignoriert' && copiesLinked(r)
 		),
 		unverified: monthReceipts.filter((r) => needsConfirmation(r) && r.status !== 'ignoriert'),
-		suspense: lines.filter((l) => l.suspense).map((l) => l.tx)
+		suspense: lines.filter((l) => l.suspense).map((l) => l.tx),
+		openTransit
 	};
 	const zipReceipts = [...new Map(ordered.map((r) => [r.id, r])).values()].filter(
 		(r) => (r.fileCid || isMailText(r)) && !needsConfirmation(r)

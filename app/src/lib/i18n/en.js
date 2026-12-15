@@ -4013,6 +4013,8 @@ export default {
 			noLedger: 'Ledger account missing for {list} – enter it under Settings → Bookkeeping.',
 			noBankAccount: '{count} bookings belong to no bank account in the books.',
 			missingReceiptOk: 'Every booking has a receipt or a reason why none is needed.',
+			openTransit:
+				'{count} own transfers whose other side is not in the books – Geldtransit ({account}) stays open by their amount until the other account is booked. Import that account’s statement, or book its side in the bookkeeping.',
 			missingReceipt:
 				'{count} bookings without a receipt and without “No receipt needed” – the export works, but check them.',
 			unlinkedOk: 'No receipt from this month is left over.',

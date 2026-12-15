@@ -265,7 +265,9 @@ Eine Umbuchung zwischen zwei deiner Konten hat zwei Seiten: Geld geht von einem 
 - Exportiert wird die Seite des Bankkontos mit dem kleineren Sachkonto. Sie geht gegen das Sachkonto der anderen Bank, also zum Beispiel 1200 → 1210.
 - Sie geht nicht über 1360. Mit nur einer Zeile bliebe 1360 sonst offen.
 - Die andere Seite steht in der Übersicht als „nicht im Buchungsstapel“.
-- Fehlt die Gegenbuchung in den Büchern, behält die Umbuchung 1360.
+- Liegen die beiden Seiten in **zwei Monaten** (ab am 30., an am 1.), geht jede Seite in ihrem eigenen Monat gegen 1360 (#29). So zeigt das Sachkonto jeder Bank in jedem Monat, was ihr Kontoauszug zeigt, und ein Monat, der exportiert wurde, bevor die andere Seite da war, bleibt richtig. Sind beide Monate gebucht, steht 1360 auf null.
+- Fehlt die Gegenbuchung in den Büchern, behält die Umbuchung 1360, und 1360 bleibt um ihren Betrag offen. Die Prüfliste sagt das: _eigene Umbuchungen, deren Gegenseite nicht in den Büchern ist_. Importiere den Kontoauszug des anderen Kontos – oder bucht seine Seite in der Buchhaltung. Kommt die andere Seite später im selben Monat, exportiere den Monat neu.
+- **SKR 04:** Geldtransit ist dort 1460. Hast du deinen Kontenplan eingelesen, gilt jedes Konto, das er „Geldtransit“ nennt, für den Export als Umbuchungskonto wie 1360: Eine Umbuchung, die auf 1460 übernommen ist, wird genauso einmal exportiert, und eine Seite über die Monatsgrenze geht gegen 1460. Der Vorschlag beim Übernehmen bleibt 1360 – ändere ihn auf 1460.
 - Haben beide Seiten verschiedene Euro-Beträge, geht auch jede Seite gegen 1360. Das passiert etwa zwischen einer Börse und einer Wallet, die an verschiedenen Tagen bewertet wurden. Die Differenz bleibt dann auf 1360 sichtbar.
 
 ### Netzwerkgebühren als Sammelbuchung (#305)
