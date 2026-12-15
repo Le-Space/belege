@@ -58,11 +58,12 @@ Was Le Space Belege heute kann, nach Themen geordnet. Eine kürzere Fassung dies
 
 - **Eine Punktzahl** aus Betrag, Rechnungs- und Kundennummer, IBAN, Lieferant und Datum. Sichere Paare werden verknüpft. Der Rest wird eine Frage auf der Startseite.
 - **Keinen Beleg brauchen:**
-  - Umbuchungen zwischen eigenen Konten, erkannt an Gegenbuchung, Referenz oder IBAN, auch Zwillinge, über Chains hinweg (IBC, Bridges, Swaps über Chains) und von Hand verknüpft;
+  - Umbuchungen zwischen eigenen Konten, erkannt an Gegenbuchung, Referenz oder IBAN, auch Zwillinge, über Chains hinweg (IBC, Bridges, Swaps über Chains) und von Hand verknüpft; eine Rückfrage mit den Kandidaten, wo mehrere Gegenbuchungen passen, und _Umbuchung vermutet – Gegenkonto nicht importiert_, wo nur eine Seite in den Büchern ist ([matching.de.md](matching.de.md#umbuchungen-zwischen-eigenen-konten-29));
   - Bankgebühren;
   - Erstattungen, gepaart mit ihrer Belastung;
   - Staub;
   - deine eigenen Regeln.
+- **Die Rechnungsnummer im Verwendungszweck entscheidet** vor Lieferant und Datum. Eine Zahlung sagt, wenn sie eine Rechnung nennt, die nicht in den Büchern ist. Avise (Lastschriftankündigung, Mahnung, Auftragsbestätigung, Proforma) nehmen nie eine Zahlung und hängen an der Rechnung, die sie nennen.
 - **Lieferantenkonten** für Guthaben- und Sammelabrechnungen: eine Zeitleiste mit laufendem Saldo. Sie nennt, was nicht aufgeht.
 - **Lernen** aus deinen Verknüpfungen: welche Gegenpartei welcher Lieferant ist und welche Gebühren Gebühren sind.
 

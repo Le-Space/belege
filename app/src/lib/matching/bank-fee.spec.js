@@ -8,6 +8,7 @@ import { tx } from './fixtures.js';
 import {
 	addCompanyName,
 	confirmMatch,
+	confirmOneSided,
 	forgetBankFee,
 	markBankFee,
 	rejectTransfer,
@@ -128,7 +129,10 @@ describe('addCompanyName', () => {
 		const settings = await getSetting(store.settings, 'matching');
 		expect(settings.companyNames).toEqual(['le space UG', 'NORDLICHT WERKSTATT GMBH']);
 		expect(settings.rules).toHaveLength(1);
-		expect((await classify(into))?.kind).toBe('own-transfer');
+		// No other side in the books: "Umbuchung vermutet", until confirmed (#29).
+		expect(await classify(into)).toBeNull();
+		await confirmOneSided(store, into.id);
+		expect(await classify(into)).toMatchObject({ kind: 'own-transfer', via: 'one-sided' });
 	});
 });
 

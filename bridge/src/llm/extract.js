@@ -33,7 +33,7 @@ export const SYSTEM = `You extract bookkeeping data from receipts in any languag
 Polish, Czech, Turkish, Arabic, Spanish, Italian, French or any other) for a German company (UG).
 Answer with one JSON object and nothing else, using exactly these keys (null when not present):
 {
-  "document_type": "invoice" | "receipt" | "direct_debit_notice" | "payment_reminder" | "credit_card_statement" | "ticket" | "other" | "none",
+  "document_type": "invoice" | "receipt" | "direct_debit_notice" | "payment_reminder" | "order_confirmation" | "pro_forma" | "credit_card_statement" | "ticket" | "other" | "none",
   "vendor": string,                 // the company that issued the document
   "vendor_vat_id": string | null,
   "vendor_country": string | null,  // ISO 3166 alpha-2 of the vendor's address, e.g. "DE", "AT", "US"
@@ -93,6 +93,10 @@ line with amount 0: keep it, with its category.
 "travel" is null for anything else; times are local times as printed, never made up. A country is the one
 of that station, airport, town or address, only where it is certain (a known city, an address, an airport
 code); else null.
+A document that announces or chases a payment and is no invoice itself is "direct_debit_notice" (an advice
+of a coming direct debit), "payment_reminder", "order_confirmation" or "pro_forma"; its "invoice_number" is the
+number of the invoice it names, null when it names none. A document that is the invoice and also says it will
+be collected by direct debit stays "invoice".
 Use "none" when the text is no bookkeeping document at all (a sign-in link, a newsletter, a
 shipping or account notice without an amount to pay); then gross and currency are null and the
 summary says what it is.`;

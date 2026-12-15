@@ -9,6 +9,7 @@ import {
 	cleanMatchingSettings,
 	feeKey,
 	isOwnName,
+	transferQuestionOf,
 	transferPairKey
 } from './classify.js';
 
@@ -177,13 +178,45 @@ describe('classifyTransaction', () => {
 			});
 		});
 
-		it('only one side imported: no counter-booking, no guess', async () => {
-			expect(classifyTransaction(into, await context([into]))).toBeNull();
+		it('only one side imported: no counter-booking, no guess – "Umbuchung vermutet"', async () => {
+			const c = await context([into]);
+			expect(classifyTransaction(into, c)).toBeNull();
+			expect(transferQuestionOf(into, c)).toEqual({ kind: 'transfer-unpaired', sign: 'Umbuchung' });
+			// Once the other side arrives, the counter-booking pairs it: nothing to ask.
+			const both = await context([out, into]);
+			expect(classifyTransaction(into, both)?.via).toBe('counter-booking');
 		});
 
-		it('two equal transfers in the window: no guess', async () => {
+		it('two equal transfers in the window: no guess, a question with both', async () => {
 			const twin = { ...out, id: 'T-GLS-OUT-2', bookedOn: '2026-09-19' };
-			expect(classifyTransaction(into, await context([out, twin, into]))).toBeNull();
+			const c = await context([out, twin, into]);
+			expect(classifyTransaction(into, c)).toBeNull();
+			expect(transferQuestionOf(into, c)).toMatchObject({ kind: 'transfer-candidates' });
+			expect(
+				/** @type {any} */ (transferQuestionOf(into, c)).candidates.map(
+					(/** @type {any} */ o) => o.id
+				)
+			).toEqual(['T-GLS-OUT', 'T-GLS-OUT-2']);
+		});
+
+		it('two candidates and our company as counterparty: still a question, not covered by the name (#29)', async () => {
+			const twin = { ...out, id: 'T-GLS-OUT-2', bookedOn: '2026-09-19' };
+			const c = await context([out, twin, into], { companyNames: ['le space UG'] });
+			expect(classifyTransaction(into, c)).toBeNull();
+			expect(transferQuestionOf(into, c)?.kind).toBe('transfer-candidates');
+			// One refused: the other is the counter-booking.
+			const left = await context([out, twin, into], {
+				companyNames: ['le space UG'],
+				notTransfers: [transferPairKey('T-REV-IN', 'T-GLS-OUT-2')]
+			});
+			expect(classifyTransaction(into, left)?.counterBookingId).toBe('T-GLS-OUT');
+		});
+
+		it('"Transfer" or "Top-up" alone, without a counter-booking, is asked about as a missing receipt', async () => {
+			const topUp = { ...into, purpose: 'Top-up', counterparty: 'Prepaid Test Ltd' };
+			const c = await context([topUp]);
+			expect(classifyTransaction(topUp, c)).toBeNull();
+			expect(transferQuestionOf(topUp, c)).toBeNull();
 		});
 
 		it('a vendor refund of the same amount on another account is no transfer (no sign)', async () => {
@@ -229,13 +262,29 @@ describe('classifyTransaction', () => {
 			bookingType: 'Überweisungsauftrag',
 			purpose: 'Umbuchung Revolut'
 		});
-		expect(classifyTransaction(t, ctx())).toEqual({
-			kind: 'own-transfer',
-			account: '1360',
-			via: 'company',
+		// No other side in the books (#29): asked about, not covered by itself.
+		expect(classifyTransaction(t, ctx())).toBeNull();
+		expect(transferQuestionOf(t, ctx())).toEqual({
+			kind: 'transfer-unpaired',
+			sign: 'le space UG',
 			company: 'le space UG'
 		});
-		expect(classifyTransaction(t, ctx({ companyNames: [] }))).toBeNull();
+		// Confirmed by a person: no receipt, 1360, the other side missing.
+		expect(classifyTransaction(t, ctx({ oneSided: new Set([t.id]) }))).toEqual({
+			kind: 'own-transfer',
+			account: '1360',
+			via: 'one-sided',
+			counterMissing: true,
+			sign: 'le space UG',
+			company: 'le space UG'
+		});
+		// "Umbuchung" alone says it too; refused, it is a booking like any other.
+		expect(transferQuestionOf(t, ctx({ companyNames: [] }))).toEqual({
+			kind: 'transfer-unpaired',
+			sign: 'Umbuchung'
+		});
+		expect(transferQuestionOf(t, ctx({ notOneSided: new Set([t.id]) }))).toBeNull();
+		expect(classifyTransaction(t, ctx({ notOneSided: new Set([t.id]) }))).toBeNull();
 	});
 
 	it('own transfer by one of our full IBANs', () => {
@@ -354,6 +403,8 @@ describe('cleanMatchingSettings', () => {
 			notSwaps: [],
 			migrations: [],
 			ownTransfers: [],
+			oneSidedTransfers: [],
+			notOneSided: [],
 			refundPairs: [],
 			notRefunds: [],
 			prepaidVendors: [],
@@ -379,6 +430,8 @@ describe('cleanMatchingSettings', () => {
 			feeKeys: [],
 			notTransfers: [],
 			ownTransfers: [],
+			oneSidedTransfers: [],
+			notOneSided: [],
 			ownSwaps: [],
 			swapValueFrom: {},
 			notSwaps: [],

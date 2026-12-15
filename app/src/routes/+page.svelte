@@ -217,7 +217,9 @@
 			transactions: app.transactions,
 			classifications: app.classifications,
 			ownIbans: settings.ownIbans,
-			notOwnIbans: settings.notOwnIbans
+			notOwnIbans: settings.notOwnIbans,
+			companyNames: settings.companyNames,
+			notOneSided: settings.notOneSided
 		});
 	});
 	let checkBusy = $state(false);

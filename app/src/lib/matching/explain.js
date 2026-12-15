@@ -6,6 +6,7 @@
 import { accountLabel, formatDate, formatMoney } from '../bank/format.js';
 import { intlLocale, t } from '../i18n/index.js';
 import { POINTS, SURE, LEAD } from './score.js';
+import { namedInvoices } from './invoice-refs.js';
 
 /** @typedef {Record<string, any>} Rec */
 
@@ -22,7 +23,8 @@ const POINT_KEY = /** @type {Record<string, keyof typeof POINTS>} */ ({
 	'vendor-learned': 'vendorLearned',
 	date: 'date',
 	'far-date': 'farDate',
-	'wrong-direction': 'wrongDirection'
+	'wrong-direction': 'wrongDirection',
+	'other-invoice': 'otherInvoice'
 });
 
 /**
@@ -113,6 +115,27 @@ export function reasonPhrase(code, { tx = null, receipt = null } = {}) {
 			return vendor
 				? t('explain.reason.vendorInPurposeValue', { vendor })
 				: t('explain.reason.vendorInPurpose');
+		case 'other-invoice': {
+			const named = namedInvoices(tx?.purpose).map((n) => n.text);
+			return named.length && invoice
+				? t('explain.reason.otherInvoiceValue', { named: named.join(', '), number: invoice })
+				: t('explain.reason.other-invoice');
+		}
+		case 'amount-differs': {
+			const gross = receipt?.extraction?.gross;
+			const cents =
+				typeof receipt?.amountCents === 'number'
+					? receipt.amountCents
+					: typeof gross === 'number'
+						? Math.round(gross * 100)
+						: null;
+			return cents !== null && typeof tx?.amountCents === 'number'
+				? t('explain.reason.amountDiffersValue', {
+						paid: formatMoney(Math.abs(tx.amountCents), tx.currency ?? 'EUR'),
+						invoice: formatMoney(Math.abs(cents), receipt?.currency ?? tx.currency ?? 'EUR')
+					})
+				: t('explain.reason.amount-differs');
+		}
 		case 'iban':
 		case 'instalment':
 		case 'remaining-amount':
@@ -263,6 +286,12 @@ export function classificationLine(c, { accounts = [], noReceipt = null } = {}) 
 			}
 			if (c.via === 'company') {
 				return t('explain.rule.ownCompany', { company: c.company ?? '' });
+			}
+			// Confirmed by a person, the other account not in the books (#29).
+			if (c.via === 'one-sided') {
+				return c.company
+					? t('explain.rule.ownOneSidedCompany', { company: c.company })
+					: t('explain.rule.ownOneSided', { sign: c.sign ?? '' });
 			}
 			if (c.via === 'payment-contract') {
 				return t('explain.rule.ownPaymentContract', {

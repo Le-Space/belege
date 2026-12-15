@@ -23,6 +23,17 @@
 //   far-off date     −30  more than 60 days outside that window
 //   wrong direction  −40  money came in for an expense, or went out for an
 //                         income (our own invoice, a credit note)
+//   other invoice    −50  the purpose names an invoice number, and not this
+//                         receipt's (#934): the number decides before vendor
+//                         and date, so the vendor's next invoice does not
+//                         take the debit of the one before
+//   amount differs     0  a finding, no points: the purpose names this
+//                         receipt's number and the amount is another (a
+//                         price change, a fee, a discount, a partial payment)
+//
+// An advice (a direct debit advice, a reminder, an order confirmation, a
+// pro-forma; invoice-refs.js) is scored for its questions but neither takes a
+// booking nor counts as a rival: the invoice it names should.
 //
 // A pair is "sicher" at 90 or more and 30 ahead of every rival, on both
 // sides: the receipt's second-best transaction and the transaction's
@@ -33,6 +44,7 @@ import { compactIban, dayNumber, normalizeRef, sameVendor } from './normalize.js
 import { txAlias } from './partners.js';
 import { isOwnName } from './classify.js';
 import { INSTALMENT_WORDS } from './instalments.js';
+import { ADVICE_KINDS, MIN_NAMED_REF, namesInvoice, purposeInvoiceRefs } from './invoice-refs.js';
 
 export const POINTS = Object.freeze({
 	amount: 40,
@@ -46,6 +58,7 @@ export const POINTS = Object.freeze({
 	date: 10,
 	farDate: -30,
 	wrongDirection: -40,
+	otherInvoice: -50,
 	// A part of an invoice (issue #258): below what is open, and the invoice
 	// partly paid already or the purpose saying so (instalments.js).
 	instalment: 30
@@ -80,7 +93,7 @@ export const FX_MATCH_TOLERANCE = 0.03;
  * @property {number | null} to last day of the date window
  * @property {string} documentType
  * @property {'expense' | 'income'} direction what the bank should show
- * @property {boolean} reminder a payment reminder: never takes a booking itself
+ * @property {boolean} reminder an advice (invoice-refs.js ADVICE_KINDS): never takes a booking itself
  * @property {boolean} ours the invoice is our own (vendor = our company)
  * @property {string} customer who our own invoice is to, when known ('' otherwise)
  * @property {number} openCents what is still open of it (absCents unless partly paid, issue #258)
@@ -94,6 +107,7 @@ export const FX_MATCH_TOLERANCE = 0.03;
  * @property {string} currency
  * @property {string} text purpose + end-to-end id, normalised
  * @property {string} purpose as booked
+ * @property {string[]} [invoiceRefs] the invoice numbers the purpose names, normalised (invoice-refs.js)
  * @property {string} counterparty
  * @property {string} counterpartyIban compact, or ''
  * @property {number | null} day
@@ -151,7 +165,7 @@ export function receiptFacts(r, ctx = {}, paidCents = 0) {
 		documentType,
 		// Our own invoice is paid to us; a vendor's credit note is refunded to us.
 		direction: ours !== creditNote ? 'income' : 'expense',
-		reminder: documentType === 'payment_reminder',
+		reminder: ADVICE_KINDS.has(documentType),
 		ours,
 		customer: ours ? String(r.customer ?? '') : '',
 		openCents: Math.max(0, Math.abs(cents) - paidCents),
@@ -178,6 +192,7 @@ export function txFacts(t, ctx = {}) {
 		currency: String(t.currency ?? 'EUR'),
 		text: normalizeRef(`${purpose} ${t.endToEndId ?? ''}`),
 		purpose,
+		invoiceRefs: purposeInvoiceRefs(purpose),
 		counterparty: String(t.counterparty ?? ''),
 		counterpartyIban: compactIban(t.counterpartyIban) || compactIban(tagged),
 		day: dayNumber(t.bookedOn),
@@ -258,8 +273,19 @@ export function scorePair(r, t) {
 		const named = r.invoiceNumber.length >= MIN_REF && t.text.includes(r.invoiceNumber);
 		if (r.partial || (named && INSTALMENT_WORDS.test(t.purpose))) add('instalment', 'instalment');
 	}
-	if (r.invoiceNumber.length >= MIN_REF && t.text.includes(r.invoiceNumber)) {
+	const refs = t.invoiceRefs ?? [];
+	const named =
+		(r.invoiceNumber.length >= MIN_REF && t.text.includes(r.invoiceNumber)) ||
+		namesInvoice(r.invoiceNumber, refs);
+	if (named) {
 		add('invoiceNumber', 'invoice-number');
+		// The number is this receipt's, the amount another: shown, not counted.
+		if (sameCurrency && cents > 0 && cents !== open && !reasons.includes('instalment')) {
+			reasons.push('amount-differs');
+		}
+	} else if (refs.length > 0 && r.invoiceNumber.length >= MIN_NAMED_REF) {
+		// The purpose names another invoice: the number decides (#934).
+		add('otherInvoice', 'other-invoice');
 	}
 	if (
 		r.customerNumber.length >= MIN_REF &&
@@ -347,8 +373,9 @@ export function verdict(ranked) {
  * Every open receipt against every open transaction, then the sure pairs,
  * best first, each taking its receipt and its transaction out of the running.
  *
- * Payment reminders are scored for their questions but neither take a
- * booking nor count as a rival: the invoice they remind of should.
+ * Advices (a reminder, a direct debit advice, invoice-refs.js) are scored
+ * for their questions but neither take a booking nor count as a rival: the
+ * invoice they name should.
  *
  * @param {object} params
  * @param {ReceiptFacts[]} params.receipts open ones: no active match

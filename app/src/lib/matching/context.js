@@ -459,6 +459,8 @@ export async function buildMatchingContext({
 			return [...found.values()];
 		},
 		notTransfers: new Set(clean.notTransfers),
+		oneSided: new Set(clean.oneSidedTransfers),
+		notOneSided: new Set(clean.notOneSided),
 		refundOf: refundIndex(transactions, clean).refundOf,
 		prepaidVendorOf(tx) {
 			return clean.prepaidVendors.find((v) => isVendorPayment(v.name, tx))?.name ?? null;

@@ -2437,6 +2437,8 @@ export default {
 			date: 'Date',
 			'far-date': 'Date far off',
 			'wrong-direction': 'Wrong direction',
+			'other-invoice': 'Other invoice in purpose',
+			'amount-differs': 'Amount differs',
 			manual: 'by hand',
 			eigenbeleg: 'Eigenbeleg',
 			'crypto-hash': 'Tx hash in receipt',
@@ -2523,6 +2525,10 @@ export default {
 			date: 'Date matches',
 			'far-date': 'Date is far off',
 			'wrong-direction': 'Direction does not match (incoming instead of outgoing or vice versa)',
+			'other-invoice': 'the purpose names another invoice',
+			otherInvoiceValue: 'the purpose names invoice {named}, not {number}',
+			'amount-differs': 'amount differs from the invoice',
+			amountDiffersValue: 'amount differs: {paid} paid, invoice for {invoice}',
 			'crypto-hash': 'the transaction hash is on the receipt',
 			'crypto-address': 'the counterparty address is on the receipt',
 			'crypto-amount': 'the quantity with asset is on the receipt'
@@ -2544,6 +2550,10 @@ export default {
 			noReceipt: 'Decided by you: No receipt needed – {reason}',
 			noReason: 'no reason given',
 			ownCompany: 'Own transfer: the counterparty is your company “{company}”',
+			ownOneSided:
+				'Own transfer, confirmed by you: “{sign}” says transfer, the other account is not in the books. No receipt needed (account 1360); 1360 stays open by this amount until the counter-booking arrives.',
+			ownOneSidedCompany:
+				'Own transfer, confirmed by you: the counterparty is your company “{company}”, the other account is not in the books. No receipt needed (account 1360); 1360 stays open by this amount until the counter-booking arrives.',
 			ownPaymentContract:
 				'Paid into your own balance in the payment contract “{name}” ({address}): the money stays yours and can be taken out again until services are settled from it – an own transfer, no receipt needed (account {account}). What the contract pays providers out of it is not in the wallet and needs a document of its own.',
 			ownCustodian:
@@ -2759,12 +2769,25 @@ export default {
 		kind: {
 			'unsure-match': 'Which payment belongs to this receipt?',
 			'missing-receipt': 'This payment is missing a receipt',
+			'transfer-candidates': 'Own transfer: which booking is the counter-booking?',
+			'transfer-unpaired': 'Own transfer suspected – other account not imported',
 			'missing-income': 'This incoming payment is missing its outgoing invoice',
 			'unknown-sender': 'Sender not verified'
 		},
 		unknownSender:
 			'This email failed the sender check (DKIM/SPF). Approve it first, then it will be extracted and matched.',
 		candidates: 'Suggestions',
+		transferCandidates:
+			'Your other accounts have several bookings of exactly this amount in the opposite direction, in the days around it – and nothing says which is the counter-booking. Belege does not guess: pick the right one.',
+		transferCandidatesList: 'Possible counter-bookings',
+		transferChoose: 'This is the counter-booking',
+		transferNone: 'None of these',
+		transferUnpaired:
+			'“{sign}” says this is a transfer between your own accounts, but no account in the books has the counter-booking. Is the other account’s statement not imported yet? Until you confirm it or the counter-booking arrives, the payment counts as open.',
+		transferUnpairedCompany:
+			'The counterparty is your company “{company}” – that speaks for a transfer between your own accounts, but no account in the books has the counter-booking. Is the other account’s statement not imported yet? Until you confirm it or the counter-booking arrives, the payment counts as open.',
+		transferYes: 'Yes, own transfer',
+		transferNo: 'Not a transfer',
 		receiptCandidates: 'Matching receipts',
 		noCandidates: 'No matching receipt found.',
 		choose: 'This is it',
@@ -2781,6 +2804,8 @@ export default {
 			'no-receipt': 'no receipt needed',
 			ignore: 'ignored',
 			'confirm-sender': 'approved',
+			'own-transfer': 'confirmed as own transfer',
+			'not-transfer': 'not a transfer',
 			auto: 'resolved itself'
 		}
 	},
@@ -3033,7 +3058,7 @@ export default {
 		holderTake: 'Adopt as company name',
 		holderRefuse: 'Not my company',
 		companyHint:
-			'One name per line, e.g. “le space UG”. Payments to this name count as an own transfer (account 1360), invoices from it as your outgoing invoices.',
+			'One name per line, e.g. “le space UG”. Payments to or from this name count as an own transfer (account 1360) once their counter-booking is on another of your accounts; without one you are asked once (“Own transfer suspected”). Invoices from it are your outgoing invoices.',
 		issuerLogo: {
 			label: 'Company logo on your own receipts',
 			hint: 'PNG or JPEG, at most 512 kB. Printed large at the top right, as in a letterhead, on every Eigenbeleg and usage statement Belege makes for these books; receipts made before stay as they are. Stored encrypted and synced with your devices like the other settings.',
@@ -3621,8 +3646,15 @@ export default {
 			'The email points to the vendor’s site. Record once how you get to the invoices there – the bridge then fetches them itself. Only the site’s address is used as the start page, never the link from the email.',
 		linkedTo: 'Linked to',
 		openTx: 'Open payment',
-		reminderNote:
-			'Payment reminder – does not link a payment by itself. If needed, link it by hand under Payments.',
+		advice: {
+			note: 'Advice (direct debit advice, reminder, order confirmation or pro-forma) – not the receipt of a payment, and links none by itself. It belongs to the invoice it names.',
+			of: 'Belongs to invoice {number} of {date}',
+			open: 'Open invoice',
+			missing: 'Names invoice {number} – which is not in the books.',
+			linked:
+				'This advice is linked to a payment as its receipt. The payment needs the invoice the advice names.',
+			list: 'Advices of this invoice'
+		},
 		how: {
 			line: 'Extracted with {model} · {seconds} s · {tokens} tokens · {redactions} spots redacted',
 			lineOld: 'Extracted with {model}',
@@ -3757,6 +3789,8 @@ export default {
 			'bank-fee': 'Classed as bank fee',
 			'bank-fee-forget': 'Bank fee forgotten',
 			'not-transfer': 'Marked as “not a transfer”',
+			'one-sided-transfer': 'Confirmed as own transfer (other account not in the books)',
+			'not-one-sided': 'Suspected own transfer declined',
 			'own-transfer-link': 'Linked as counter-booking (own transfer)',
 			'swap-link': 'Linked as swap',
 			'migration-link': 'Linked as token migration',
@@ -4570,6 +4604,12 @@ export default {
 		tradeOpen: 'open the other side',
 		time: '{time}',
 		detail: {
+			invoice: {
+				missing: 'The purpose names invoice {number} – which is not in the books.',
+				other: 'The purpose names invoice {named}; linked is invoice {number}.',
+				advice:
+					'Linked is an advice, not an invoice. The payment needs the invoice the advice names.'
+			},
 			feeRule: {
 				forget: 'Forget this rule',
 				forgetTitle:

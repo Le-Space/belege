@@ -104,6 +104,8 @@ export function isOwnName(name, company) {
  * @property {string[]} feeKeys bookings a person called a bank fee (`feeKey`)
  * @property {string[]} notTransfers pairs of booking ids a person said are no transfer (`transferPairKey`)
  * @property {string[]} ownTransfers pairs a person linked as the two sides of an own transfer (`transferPairKey`)
+ * @property {string[]} oneSidedTransfers bookings a person confirmed as an own transfer whose other side is not in the books (#29)
+ * @property {string[]} notOneSided bookings a person said are no own transfer, though their counterparty or purpose says so (#29)
  * @property {string[]} ownSwaps pairs a person linked as the two sides of a swap (`transferPairKey`, issue #170)
  * @property {Record<string, string>} swapValueFrom pair key (`ownSwaps`) → the leg a person chose to value the swap (issue #1115)
  * @property {string[]} notSwaps pairs a person said are no swap: not suggested again (swap-suggest.js, issue #1115)
@@ -181,6 +183,10 @@ export function cleanMatchingSettings(value) {
 		// Two bookings a person linked as one own transfer (issue #98): kept
 		// through every run, whatever the rules find.
 		ownTransfers: [...new Set(strings(value?.ownTransfers))].slice(-500),
+		// An own transfer whose other account is not in the books, confirmed by a
+		// person – or refused (#29): "Umbuchung vermutet" is not asked again.
+		oneSidedTransfers: [...new Set(strings(value?.oneSidedTransfers))].slice(-2000),
+		notOneSided: [...new Set(strings(value?.notOneSided))].slice(-2000),
 		ownSwaps: [...new Set(strings(value?.ownSwaps))].slice(-500),
 		// Which leg values a linked swap, where a person chose (swap-value.js, #1115).
 		swapValueFrom: Object.fromEntries(
@@ -296,6 +302,8 @@ export function feeKey(tx) {
  *   a bank debit that settles one of our credit cards (#382): the card's account, and its settlement line where it has one
  * @property {(tx: Record<string, any>) => Record<string, any>[]} [sameReference] bookings on our other accounts with the same reference or transaction hash, the other way (context.js)
  * @property {Set<string>} [notTransfers] pairs a person said are no transfer (transferPairKey)
+ * @property {Set<string>} [oneSided] bookings a person confirmed as an own transfer whose other side is not in the books (#29)
+ * @property {Set<string>} [notOneSided] bookings a person said are no own transfer (#29)
  * @property {(tx: Record<string, any>) => { other: Record<string, any>, role: 'charge' | 'refund', full: boolean, manual: boolean } | null} [refundOf] a charge's refund or a refund's charge (refunds.js)
  * @property {(r: Record<string, any>) => boolean} [prepaidReceipt] a statement of a confirmed prepaid vendor: covered by its account
  * @property {(tx: Record<string, any>) => { address: string, credits: number } | null} [alephPurchaseOf] the purchase of Aleph credits this booking paid, by its transaction (aleph/aleph.js)
@@ -329,7 +337,7 @@ export function feeKey(tx) {
  * @property {string} [ruleContains] the rule's text
  * @property {'swap' | 'transfer' | 'receipt' | 'own'} [storage] a wallet's network fee that is a NEAR storage
  *   deposit: what it was for (the explanation says so)
- * @property {'iban' | 'mirrored' | 'company' | 'counter-booking' | 'reference' | 'own-address' | 'address' | 'custodian' | 'payment-contract' | 'aleph-purchase' | 'bridge' | 'cross-chain' | 'manual' | 'card' | 'card-settlement' | 'booking-type' | 'bank-code' | 'fee-words' | 'learned' | 'exchange-fee' | 'network-fee' | 'employee' | 'wage-words' | 'tax-office' | 'tax-number' | 'municipality' | 'insurer'} [via] how an own transfer or a bank fee was recognised
+ * @property {'iban' | 'mirrored' | 'company' | 'one-sided' | 'counter-booking' | 'reference' | 'own-address' | 'address' | 'custodian' | 'payment-contract' | 'aleph-purchase' | 'bridge' | 'cross-chain' | 'manual' | 'card' | 'card-settlement' | 'booking-type' | 'bank-code' | 'fee-words' | 'learned' | 'exchange-fee' | 'network-fee' | 'employee' | 'wage-words' | 'tax-office' | 'tax-number' | 'municipality' | 'insurer'} [via] how an own transfer or a bank fee was recognised
  * @property {string} [address] our own wallet's address, for via 'own-address'
  * @property {string} [vendor] the prepaid vendor, for kind 'prepaid-topup'
  * @property {number} [credits] the Aleph credits bought, for a 'prepaid-topup' via 'aleph-purchase'
@@ -427,17 +435,92 @@ function pairSign(tx, other, ctx) {
  * @returns {{ o: Record<string, any>, sign: string }[]}
  */
 function signedCounterBookings(tx, ctx) {
-	return (ctx.counterBookings?.(tx) ?? [])
-		.filter((o) => !ctx.notTransfers?.has(transferPairKey(String(tx.id), String(o.id))))
-		.map((o) => ({
-			o,
-			sign:
-				transferSign(tx, ctx.companyNames) ??
-				transferSign(o, ctx.companyNames) ??
-				pairSign(tx, o, ctx)
-		}))
-		.filter((x) => Boolean(x.sign))
-		.map((x) => /** @type {{ o: Record<string, any>, sign: string }} */ (x));
+	return (
+		(ctx.counterBookings?.(tx) ?? [])
+			.filter((o) => !ctx.notTransfers?.has(transferPairKey(String(tx.id), String(o.id))))
+			// A booking has one other side: one linked by hand to another is taken (#29).
+			.filter((o) => {
+				const linked = ctx.linkedTransfer?.(o);
+				return !linked || String(linked.id) === String(tx.id);
+			})
+			.map((o) => ({
+				o,
+				sign:
+					transferSign(tx, ctx.companyNames) ??
+					transferSign(o, ctx.companyNames) ??
+					pairSign(tx, o, ctx)
+			}))
+			.filter((x) => Boolean(x.sign))
+			.map((x) => /** @type {{ o: Record<string, any>, sign: string }} */ (x))
+	);
+}
+
+/**
+ * The counter-bookings with a sign, and the one twin both sides pick where
+ * several fit (issue #176: told apart by purpose, then date).
+ *
+ * @param {Record<string, any>} tx
+ * @param {ClassifyContext} ctx
+ * @returns {{ signed: { o: Record<string, any>, sign: string }[], twin: Record<string, any> | null }}
+ */
+function counterBookingsOf(tx, ctx) {
+	const signed = signedCounterBookings(tx, ctx);
+	const twin =
+		signed.length > 1
+			? mutualTwin(
+					tx,
+					signed.map((x) => x.o),
+					(o) => signedCounterBookings(o, ctx).map((x) => x.o)
+				)
+			: null;
+	return { signed, twin };
+}
+
+/**
+ * Words that say a booking moves money between one's own accounts and
+ * nothing else. "Transfer", "Top-up", "Einzahlung" pair a counter-booking,
+ * but alone they are as often a vendor's top-up or a customer's payment.
+ */
+const OWN_TRANSFER_WORDS = /umbuchung|übertrag|uebertrag|eigenes konto|own account/i;
+
+/**
+ * What says a booking with no counter-booking is an own transfer (#29): our
+ * company as its counterparty, or "Umbuchung" in its purpose; null when a
+ * person said it is none.
+ *
+ * @param {Record<string, any>} tx
+ * @param {ClassifyContext} ctx
+ * @returns {{ sign: string, company?: string } | null}
+ */
+function oneSidedSign(tx, ctx) {
+	if (ctx.notOneSided?.has(String(tx.id))) return null;
+	const company = ctx.companyNames.find((c) => isOwnName(String(tx.counterparty ?? ''), c));
+	if (company) return { sign: company, company };
+	const word = OWN_TRANSFER_WORDS.exec(`${tx.purpose ?? ''} ${tx.counterparty ?? ''}`)?.[0];
+	return word ? { sign: word } : null;
+}
+
+/**
+ * What the engine asks about a booking no rule covers, where it looks like
+ * an own transfer (#29):
+ *   - `transfer-candidates`: several bookings on our other accounts fit as its
+ *     other side, and nothing tells them apart – which one is it?
+ *   - `transfer-unpaired`: our company or "Umbuchung", but no other side in the
+ *     books – "Umbuchung vermutet – Gegenkonto nicht importiert".
+ * Only for a booking `classifyTransaction` left uncovered; null for one that
+ * does not look like a transfer.
+ *
+ * @param {Record<string, any>} tx
+ * @param {ClassifyContext} ctx
+ * @returns {{ kind: 'transfer-candidates', candidates: Record<string, any>[] } | { kind: 'transfer-unpaired', sign: string, company?: string } | null}
+ */
+export function transferQuestionOf(tx, ctx) {
+	const { signed, twin } = counterBookingsOf(tx, ctx);
+	if (signed.length > 1 && !twin)
+		return { kind: 'transfer-candidates', candidates: signed.map((x) => x.o) };
+	if (signed.length) return null;
+	const suspected = oneSidedSign(tx, ctx);
+	return suspected ? { kind: 'transfer-unpaired', ...suspected } : null;
 }
 
 /** The zero address and the usual "dead" one, where tokens are destroyed. @param {unknown} a */
@@ -716,17 +799,7 @@ export function classifyTransaction(tx, ctx) {
 		const lookalike = ctx.lookalikeOf?.(tx);
 		return { kind: 'crypto-dust', ...(lookalike ? { lookalike } : {}) };
 	}
-	const signed = signedCounterBookings(tx, ctx);
-	// Twins (issue #176): two of the same amount each way – told apart by
-	// purpose, then date, when both sides pick each other.
-	const twin =
-		signed.length > 1
-			? mutualTwin(
-					tx,
-					signed.map((x) => x.o),
-					(o) => signedCounterBookings(o, ctx).map((x) => x.o)
-				)
-			: null;
+	const { signed, twin } = counterBookingsOf(tx, ctx);
 	if (signed.length === 1 || twin) {
 		const { o, sign } = twin
 			? /** @type {{ o: Record<string, any>, sign: string }} */ (
@@ -763,8 +836,25 @@ export function classifyTransaction(tx, ctx) {
 	if (tx.bookingType === 'Kartenausgleich' && Number(tx.amountCents ?? 0) > 0) {
 		return { kind: 'own-transfer', account: '1360', via: 'card-settlement' };
 	}
-	const company = ctx.companyNames.find((c) => isOwnName(counterparty, c));
-	if (company) return { kind: 'own-transfer', account: '1360', via: 'company', company };
+	// Several counter-bookings fit and nothing tells them apart (#29): no
+	// guess, and no other rule covers it – the engine asks which one it is.
+	if (signed.length > 1) return null;
+	// Our company or "Umbuchung", but no other side on any of our accounts
+	// (#29): an own transfer is likely, the other account's statement is not in
+	// the books. Not covered silently: once a person confirms it, or once its
+	// other side arrives (then the counter-booking above takes it).
+	const suspected = oneSidedSign(tx, ctx);
+	if (suspected) {
+		if (!ctx.oneSided?.has(String(tx.id))) return null;
+		return {
+			kind: 'own-transfer',
+			account: '1360',
+			via: 'one-sided',
+			counterMissing: true,
+			sign: suspected.sign,
+			...(suspected.company ? { company: suspected.company } : {})
+		};
+	}
 	// Wages, payroll taxes, contributions, tax payments (#233): the payroll's
 	// or the tax office's documents are their receipts (payroll.js).
 	const payroll = payrollKind(tx, { employees: ctx.employees ?? [] });

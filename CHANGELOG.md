@@ -8,11 +8,20 @@ All notable changes to Le Space Belege. The format follows
 
 ### Added
 
+- **Own transfers: a question with the candidates, not a guess** (#29). When several bookings on our other accounts fit as a payment's counter-booking and nothing tells them apart, the question _Umbuchung: Welche Buchung ist die Gegenbuchung?_ lists them; _Das ist die Gegenbuchung_ links the pair, _Keine davon_ keeps them apart. A booking linked by hand is no longer a candidate for any other, so the remaining pairs link themselves. Before, such a booking was asked about as a missing receipt – or, with our company as counterparty, covered by the name without its other side.
+- **"Umbuchung vermutet – Gegenkonto nicht importiert"** (#29): a payment to or from our company, or with _Umbuchung_ in its purpose, whose other side is on no account in the books is asked about instead of covered silently. _Ja, Umbuchung_ covers it (1360, no receipt, the other side missing); the counter-booking covers it by itself once the other account's statement arrives; _Keine Umbuchung_ makes it a payment that needs a receipt. Both questions wait for the grace days. docs/matching.md says how own transfers are recognised.
 - **The account holder the banks name is offered as a company name** (#29). CAMT statements (`Acct/Ownr/Nm`), Enable Banking (the account's name) and Hibiscus (the account holder; the bridge's `bank.accounts` now says `holder`) name who holds an account; Belege keeps it on the account and offers it under _Einstellungen → Firma_ – _Von deinen Banken gemeldet: „…“ ist Inhaber von …_ – with _Als Firmenname übernehmen_ and _Nicht meine Firma_ (not offered again). Nothing is taken without the click; a name already among the company or own names is not offered. docs/banking.md says so.
+
+### Changed
+
+- **Our company name alone no longer covers a payment** (#29): with its counter-booking in the books it is an own transfer as before; without one, it is asked about once (above). Payments covered by the name until now show up as questions after the next matching run.
 
 ## [0.74.3] – 2026-12-14
 
 ### Added
+
+- **The invoice number in a payment's purpose decides before vendor and date** (#934). When the purpose names an invoice ("Rechnung RE-1001", "RG-Nr", "Invoice no." …), an invoice with another number gets −50 points, so a monthly direct debit no longer goes to the vendor's next invoice because it is near in time. The payment says when it names an invoice that is not in the books, or – for an earlier link – that it names another invoice than the linked one, or that its receipt is an advice. A number that matches with another amount is shown (_Betrag weicht ab: … gezahlt, Rechnung über …_) and asked about, not linked by itself.
+- **Advices are a document kind of their own** (#934): a direct debit advice, a payment reminder, an order confirmation or a pro-forma never takes a payment by itself and is no rival for the invoice. The receipt view says which invoice it belongs to, or that it names one not in the books; an invoice lists its advices. The bridge's reading knows order confirmations and pro-formas, and takes the invoice an advice names as its number. The DATEV export is unchanged.
 
 - **"Bildschirm wach halten" on a phone or tablet**, next to the network and backup chips at the top: switched on, Belege holds the screen on (Screen Wake Lock) until it is switched off, the books are locked or the app is closed, and takes the lock again when the tab comes back – so a sync with another device does not break off because the phone goes dark. Off releases only the switch's own hold; a backup, a restore or a move still keep the screen on by themselves, and the chip says so. While own devices are connected and nothing holds the screen, the chip asks, without switching itself on. It keeps the screen on while Belege is in front; switching apps or locking the phone by hand still pauses Belege – the chip's tooltip, a line after switching it on and docs/backup.md say so. Kept in memory only, never stored; not offered on a desktop or where the browser has no wake lock.
 

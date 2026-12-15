@@ -2481,6 +2481,8 @@ export default {
 			date: 'Datum',
 			'far-date': 'Datum weit weg',
 			'wrong-direction': 'Richtung falsch',
+			'other-invoice': 'Andere Rechnung im Zweck',
+			'amount-differs': 'Betrag weicht ab',
 			manual: 'von Hand',
 			eigenbeleg: 'Eigenbeleg',
 			'crypto-hash': 'Tx-Hash im Beleg',
@@ -2566,6 +2568,10 @@ export default {
 			date: 'Datum passt',
 			'far-date': 'Datum liegt weit weg',
 			'wrong-direction': 'Richtung passt nicht (Eingang statt Ausgang oder umgekehrt)',
+			'other-invoice': 'der Verwendungszweck nennt eine andere Rechnung',
+			otherInvoiceValue: 'der Verwendungszweck nennt Rechnung {named}, nicht {number}',
+			'amount-differs': 'Betrag weicht von der Rechnung ab',
+			amountDiffersValue: 'Betrag weicht ab: {paid} gezahlt, Rechnung über {invoice}',
 			'crypto-hash': 'der Transaktions-Hash steht im Beleg',
 			'crypto-address': 'die Gegenadresse steht im Beleg',
 			'crypto-amount': 'die Menge mit Asset steht im Beleg'
@@ -2587,6 +2593,10 @@ export default {
 			noReceipt: 'Von dir entschieden: Kein Beleg nötig – {reason}',
 			noReason: 'ohne Grund',
 			ownCompany: 'Eigene Umbuchung: Die Gegenpartei ist deine Firma „{company}“',
+			ownOneSided:
+				'Eigene Umbuchung, von dir bestätigt: „{sign}“ sagt Umbuchung, das Gegenkonto ist nicht in den Büchern. Kein Beleg nötig (Konto 1360); 1360 bleibt um diesen Betrag offen, bis die Gegenbuchung kommt.',
+			ownOneSidedCompany:
+				'Eigene Umbuchung, von dir bestätigt: Die Gegenpartei ist deine Firma „{company}“, das Gegenkonto ist nicht in den Büchern. Kein Beleg nötig (Konto 1360); 1360 bleibt um diesen Betrag offen, bis die Gegenbuchung kommt.',
 			ownPaymentContract:
 				'Einzahlung auf dein eigenes Guthaben im Zahlungsvertrag „{name}“ ({address}): Das Geld bleibt deins und lässt sich wieder auszahlen, bis daraus Leistungen abgerechnet werden – eine eigene Umbuchung, kein Beleg nötig (Konto {account}). Was der Vertrag davon an Anbieter zahlt, steht nicht in der Wallet und braucht einen eigenen Nachweis.',
 			ownCustodian:
@@ -2803,12 +2813,25 @@ export default {
 		kind: {
 			'unsure-match': 'Welche Zahlung gehört zu diesem Beleg?',
 			'missing-receipt': 'Für diese Zahlung fehlt ein Beleg',
+			'transfer-candidates': 'Umbuchung: Welche Buchung ist die Gegenbuchung?',
+			'transfer-unpaired': 'Umbuchung vermutet – Gegenkonto nicht importiert',
 			'missing-income': 'Zu diesem Zahlungseingang fehlt die Ausgangsrechnung',
 			'unknown-sender': 'Absender nicht bestätigt'
 		},
 		unknownSender:
 			'Diese E-Mail hat die Absenderprüfung (DKIM/SPF) nicht bestanden. Erst freigeben, dann wird sie ausgelesen und abgeglichen.',
 		candidates: 'Vorschläge',
+		transferCandidates:
+			'Auf deinen anderen Konten stehen mehrere Buchungen mit genau diesem Betrag in die andere Richtung, in den Tagen darum – und nichts sagt, welche die Gegenbuchung ist. Belege rät nicht: Wähle die richtige.',
+		transferCandidatesList: 'Mögliche Gegenbuchungen',
+		transferChoose: 'Das ist die Gegenbuchung',
+		transferNone: 'Keine davon',
+		transferUnpaired:
+			'„{sign}“ sagt Umbuchung zwischen deinen eigenen Konten, aber auf keinem Konto in den Büchern steht die Gegenbuchung. Ist der Kontoauszug des anderen Kontos noch nicht importiert? Bis du es bestätigst oder die Gegenbuchung kommt, gilt die Zahlung als offen.',
+		transferUnpairedCompany:
+			'Die Gegenpartei ist deine Firma „{company}“ – das spricht für eine Umbuchung zwischen deinen eigenen Konten, aber auf keinem Konto in den Büchern steht die Gegenbuchung. Ist der Kontoauszug des anderen Kontos noch nicht importiert? Bis du es bestätigst oder die Gegenbuchung kommt, gilt die Zahlung als offen.',
+		transferYes: 'Ja, Umbuchung',
+		transferNo: 'Keine Umbuchung',
 		receiptCandidates: 'Passende Belege',
 		noCandidates: 'Kein passender Beleg gefunden.',
 		choose: 'Das ist es',
@@ -2825,6 +2848,8 @@ export default {
 			'no-receipt': 'kein Beleg nötig',
 			ignore: 'ignoriert',
 			'confirm-sender': 'freigegeben',
+			'own-transfer': 'als Umbuchung bestätigt',
+			'not-transfer': 'keine Umbuchung',
 			auto: 'hat sich erledigt'
 		}
 	},
@@ -3082,7 +3107,7 @@ export default {
 		holderTake: 'Als Firmenname übernehmen',
 		holderRefuse: 'Nicht meine Firma',
 		companyHint:
-			'Ein Name je Zeile, z. B. „le space UG“. Zahlungen an diesen Namen gelten als eigene Umbuchung (Konto 1360), Rechnungen von ihm als deine Ausgangsrechnungen.',
+			'Ein Name je Zeile, z. B. „le space UG“. Zahlungen an oder von diesem Namen gelten als eigene Umbuchung (Konto 1360), sobald ihre Gegenbuchung auf einem deiner anderen Konten steht; ohne sie fragt Belege einmal nach („Umbuchung vermutet“). Rechnungen von ihm sind deine Ausgangsrechnungen.',
 		issuerLogo: {
 			label: 'Firmenlogo auf den eigenen Belegen',
 			hint: 'PNG oder JPEG, höchstens 512 kB. Steht groß oben rechts wie im Briefkopf auf jedem Eigenbeleg und Verbrauchsnachweis, den Belege für diese Bücher erstellt; schon erstellte Belege bleiben, wie sie sind. Verschlüsselt gespeichert und mit deinen Geräten abgeglichen wie die übrigen Einstellungen.',
@@ -3677,8 +3702,15 @@ export default {
 			'Die E-Mail verweist auf die Seite des Anbieters. Zeichne einmal auf, wie du dort zu den Rechnungen kommst – die Bridge holt sie danach selbst. Als Startseite dient nur die Adresse der Seite, nie der Link aus der E-Mail.',
 		linkedTo: 'Zugeordnet zu',
 		openTx: 'Zahlung öffnen',
-		reminderNote:
-			'Mahnung – ordnet keine Zahlung selbst zu. Bei Bedarf unter Zahlungen von Hand zuordnen.',
+		advice: {
+			note: 'Avis (Lastschriftankündigung, Mahnung, Auftragsbestätigung oder Proforma) – kein Beleg einer Zahlung und ordnet keine selbst zu. Es gehört zur Rechnung, die es nennt.',
+			of: 'Gehört zu Rechnung {number} vom {date}',
+			open: 'Rechnung öffnen',
+			missing: 'Nennt Rechnung {number} – die ist nicht in den Büchern.',
+			linked:
+				'Dieses Avis ist einer Zahlung als Beleg zugeordnet. Die Zahlung braucht die Rechnung, die es nennt.',
+			list: 'Avise zu dieser Rechnung'
+		},
 		how: {
 			line: 'Ausgelesen mit {model} · {seconds} s · {tokens} Tokens · {redactions} Stellen geschwärzt',
 			lineOld: 'Ausgelesen mit {model}',
@@ -3815,6 +3847,8 @@ export default {
 			'bank-fee': 'Als Bankgebühr eingeordnet',
 			'bank-fee-forget': 'Bankgebühr vergessen',
 			'not-transfer': 'Als „keine Umbuchung“ markiert',
+			'one-sided-transfer': 'Als Umbuchung bestätigt (Gegenkonto nicht in den Büchern)',
+			'not-one-sided': 'Vermutete Umbuchung verneint',
 			'own-transfer-link': 'Als Gegenbuchung verknüpft (eigene Umbuchung)',
 			'swap-link': 'Als Tausch verknüpft',
 			'migration-link': 'Als Token-Migration verknüpft',
@@ -4637,6 +4671,12 @@ export default {
 		tradeOpen: 'andere Seite öffnen',
 		time: '{time} Uhr',
 		detail: {
+			invoice: {
+				missing: 'Der Verwendungszweck nennt Rechnung {number} – die ist nicht in den Büchern.',
+				other: 'Der Verwendungszweck nennt Rechnung {named}, zugeordnet ist Rechnung {number}.',
+				advice:
+					'Zugeordnet ist ein Avis, keine Rechnung. Die Zahlung braucht die Rechnung, die es nennt.'
+			},
 			feeRule: {
 				forget: 'Diese Regel vergessen',
 				forgetTitle:
