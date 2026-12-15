@@ -388,3 +388,84 @@ test('the HTTP API: CORS for the app only, a body limit, accounts checked', asyn
 		server.close();
 	}
 });
+
+/** Brings the books' start to a registered VM (cvm_1). @param {ReturnType<typeof world>} w @param {string} atMs */
+async function registered(w, atMs) {
+	const env = 'ab'.repeat(40);
+	await w.launcher.uploadEnv('books-a.testnet', {
+		at_ms: atMs,
+		encrypted_env: env,
+		public_key: w.books.publicKey,
+		signature: w.books.sign(envMessage('books-a.testnet', atMs, env))
+	});
+	const q = await w.launcher.quote({
+		books: 'books-a.testnet',
+		start_at_ms: atMs,
+		intake_key: INTAKE,
+		fetch_key_hash: FETCH_KEY_HASH,
+		quote: '0x0102',
+		tcb_info: '{}'
+	});
+	assert.equal(q.status, 200);
+	const sealed = 'cd'.repeat(40);
+	const r = await w.launcher.uploadSecrets('books-a.testnet', {
+		at_ms: atMs,
+		sealed,
+		public_key: w.books.publicKey,
+		signature: w.books.sign(secretsMessage('books-a.testnet', atMs, sealed))
+	});
+	assert.equal(r.status, 202);
+}
+
+test('testnet limits: VMs at once, a VM’s run time, the VM hours of a day', async () => {
+	const hour = 3_600_000;
+	const w = world({ limits: { maxVms: 1, maxDayMs: hour, maxRunMs: hour } });
+	const acks = () => w.calls.filter((c) => c[0] === 'ack').map((c) => c[1].outcome);
+	w.open.push(start);
+	await w.launcher.tick();
+	// A second books while the first runs: refused on chain, with the reason.
+	w.open.push({
+		books: 'books-b.testnet',
+		request: { kind: 'Start', by: 'books-b.testnet', at_ms: '2100' }
+	});
+	await w.launcher.tick();
+	assert.deepEqual(acks(), ['testnet limit: at most 1 bridges at once']);
+	assert.equal(w.calls.filter((c) => c[0] === 'provision').length, 1);
+
+	await registered(w, '2000');
+	w.advance(hour - 1000);
+	await w.launcher.tick();
+	assert.ok(!w.calls.some((c) => c[0] === 'remove'), 'within its run time');
+	w.advance(2000);
+	await w.launcher.tick();
+	assert.deepEqual(
+		w.calls.filter((c) => c[0] === 'remove').map((c) => c[1]),
+		['cvm_1'],
+		'deleted after its run time'
+	);
+	assert.deepEqual(w.launcher.state().running, {});
+	assert.equal(w.launcher.state().usedTodayMs, hour + 1000);
+
+	// The day's hours are used: the next start is refused, without a VM.
+	w.open.push({ ...start, request: { ...start.request, at_ms: '3000' } });
+	await w.launcher.tick();
+	assert.equal(acks().at(-1), "testnet limit: today's 1 VM hours are used");
+	assert.equal(w.calls.filter((c) => c[0] === 'provision').length, 1);
+});
+
+test('without limits (mainnet, gated by mayStart) nothing is capped', async () => {
+	const w = world({ mayStart: async (/** @type {string} */ b) => b === 'books-a.testnet' });
+	w.open.push({
+		books: 'books-b.testnet',
+		request: { kind: 'Start', by: 'books-b.testnet', at_ms: '2100' }
+	});
+	await w.launcher.tick();
+	assert.deepEqual(
+		w.calls.filter((c) => c[0] === 'ack').map((c) => c[1].outcome),
+		['no credits']
+	);
+	w.open.push(start);
+	await w.launcher.tick();
+	assert.equal(w.calls.filter((c) => c[0] === 'provision').length, 1);
+	assert.equal(w.launcher.state().usedTodayMs, undefined);
+});

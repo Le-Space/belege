@@ -5900,7 +5900,7 @@ export default {
 			title: 'Gehostete Bridge auf Phala, über NEAR',
 			intro:
 				'Die Bridge in einer vertraulichen VM (Intel TDX) bei Phala, gestartet und gestoppt über einen Vertrag auf NEAR. Der Vertrag prüft die Attestierung der VM – die Signatur der Hardware, das gemessene Image und die Maschine –, und erst dann versiegelt dieser Browser, womit die Bridge startet, an den eigenen Schlüssel der VM: ihren Schlüssel dieser Bücher, ihren eigenen Peer-Schlüssel, die Relays und deine Geräte. Im selben Schritt ist sie mit diesen Büchern gekoppelt. Le Space startet die VM und sieht keinen Schlüssel.',
-			testnet: 'NEAR-Testnet, ein Prototyp für den NEAR-Hackathon: nur Testdaten.',
+			testnet: 'NEAR-Testnet, ein Prototyp für den NEAR-Hackathon: nur Testdaten. Eine Test-VM läuft höchstens eine Stunde, und es laufen nur wenige zugleich; ist das Kontingent des Tages verbraucht, sagt der Start es.',
 			account: 'NEAR-Konto der Bücher',
 			balance: 'Guthaben',
 			paused:

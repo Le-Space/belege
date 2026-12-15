@@ -18,6 +18,15 @@
 //   LAUNCHER_QUOTE_DIR         a test run: keep each quote the VMs hand in (public data), to
 //                              read the measurements the contract is to approve from it
 //
+//   Limits. On testnet Le Space pays every VM and anyone with a little testnet NEAR can ask,
+//   so these are on there by default:
+//   LAUNCHER_MAX_VMS           VMs at once (testnet default 2)
+//   LAUNCHER_MAX_VM_HOURS_DAY  VM hours per UTC day, all books together (testnet default 6)
+//   LAUNCHER_MAX_RUN_MINUTES   a VM is deleted after this long (testnet default 60)
+//   On mainnet a start costs the books' Credits. Until the launcher reads them, it starts only
+//   for the books in LAUNCHER_ALLOW_BOOKS (NEAR accounts, comma-separated) and refuses every
+//   other start ("no credits"); the limits apply there too where they are set.
+//
 // Secrets are read, never printed.
 
 import { execFileSync } from 'node:child_process';
@@ -62,11 +71,46 @@ if (!phalaKey) {
 	}
 }
 
+/** @param {string} name @param {number | undefined} fallback */
+const number = (name, fallback) => {
+	if (!env[name]) return fallback;
+	const n = Number(env[name]);
+	if (!(n > 0)) {
+		console.error(`[launcher] ${name} is a positive number`);
+		process.exit(2);
+	}
+	return n;
+};
+const testnet = network === 'testnet';
+const maxVms = number('LAUNCHER_MAX_VMS', testnet ? 2 : undefined);
+const maxHours = number('LAUNCHER_MAX_VM_HOURS_DAY', testnet ? 6 : undefined);
+const maxMinutes = number('LAUNCHER_MAX_RUN_MINUTES', testnet ? 60 : undefined);
+const limits =
+	maxVms || maxHours || maxMinutes
+		? {
+				maxVms: maxVms ?? Infinity,
+				maxDayMs: (maxHours ?? Infinity) * 3_600_000,
+				maxRunMs: (maxMinutes ?? Infinity) * 60_000
+			}
+		: undefined;
+const allowed = new Set(
+	(env.LAUNCHER_ALLOW_BOOKS ?? '')
+		.split(',')
+		.map((b) => b.trim())
+		.filter(Boolean)
+);
+/** Testnet: every books (within the limits). Mainnet: only the allowed ones, until Credits are read. */
+const mayStart = testnet
+	? async () => true
+	: async (/** @type {string} */ books) => allowed.has(books);
+
 const near = nearClient({ rpcUrl, contractId, accountId, secretKey });
 const phala = phalaClient({ apiKey: phalaKey });
 const launcher = createLauncher({
 	near,
 	phala,
+	mayStart,
+	limits,
 	// Only while an image from before the fetch key is still released.
 	legacyFetch: env.LAUNCHER_LEGACY_SECRETS_FETCH === '1',
 	// One VM name per books, without the account in it: Phala sees a hash, not the books' name.
@@ -93,7 +137,13 @@ const origins = (env.LAUNCHER_ORIGINS || 'https://belege.le-space.de,http://loca
 const port = Number(env.LAUNCHER_PORT || 8790);
 const host = env.LAUNCHER_HOST || '127.0.0.1';
 launcherServer(launcher, { origins }).listen(port, host, () =>
-	console.error(`[launcher] on ${host}:${port}, contract ${contractId}, as ${accountId}`)
+	console.error(
+		`[launcher] on ${host}:${port}, ${network}, contract ${contractId}, as ${accountId}` +
+			(limits
+				? `, limits ${maxVms ?? '∞'} VMs, ${maxHours ?? '∞'} h a day, ${maxMinutes ?? '∞'} min each`
+				: '') +
+			(testnet ? '' : `, ${allowed.size} books allowed`)
+	)
 );
 
 const tick = () =>
