@@ -25,6 +25,11 @@
 //
 // State is in memory: after a restart, open starts are provisioned again and
 // running VMs are found by name (belege-bridge-<books>).
+//
+// Limits (`limits`, set on testnet, where Le Space pays every VM and anyone
+// with a little testnet NEAR can ask): at most `maxVms` VMs at once, at most
+// `maxDayMs` VM time per UTC day in all, and each VM deleted after `maxRunMs`.
+// A start over a limit is answered on chain with its reason.
 
 import { createHash, createPublicKey, timingSafeEqual, verify } from 'node:crypto';
 import { base58 } from '@scure/base';
@@ -85,6 +90,7 @@ export function verifyEd25519(publicKey, message, signature) {
  * @param {ReturnType<typeof import('./phala.js').phalaClient>} o.phala
  * @param {(books: string) => any} o.provisionBody the compose for the released image (provision.mjs)
  * @param {(books: string) => Promise<boolean>} [o.mayStart] the books' Credits; true for the hackathon
+ * @param {{ maxVms: number, maxDayMs: number, maxRunMs: number }} [o.limits] caps on VMs, VM time a day and a VM's run time
  * @param {boolean} [o.legacyFetch] also serve an image from before the fetch key (its quote names none): its sealed secrets are handed out without one
  * @param {() => number} [o.now]
  * @param {(line: string) => void} [o.log]
@@ -94,6 +100,7 @@ export function createLauncher({
 	phala,
 	provisionBody,
 	mayStart = async () => true,
+	limits,
 	legacyFetch = false,
 	now = Date.now,
 	log = (l) => console.error(`[launcher] ${l}`)
@@ -102,6 +109,40 @@ export function createLauncher({
 	const starts = new Map();
 	/** @type {Map<string, { vmId: string, atMs: string, intakeKey: string, fetchKeyHash: Buffer | null, since: number, sealed: string | null }>} books → a registered VM */
 	const running = new Map();
+	/** books → when its VM was created, for the limits. @type {Map<string, number>} */
+	const vmSince = new Map();
+	/** VM time of VMs already deleted, on the UTC day `day`. */
+	let used = { day: '', ms: 0 };
+	const today = () => new Date(now()).toISOString().slice(0, 10);
+	/** VM time of today: deleted VMs plus the ones running now (from midnight, if they started before). */
+	function usedToday() {
+		if (used.day !== today()) used = { day: today(), ms: 0 };
+		const midnight = Date.parse(`${today()}T00:00:00Z`);
+		let ms = used.ms;
+		for (const since of vmSince.values()) ms += now() - Math.max(since, midnight);
+		return ms;
+	}
+	/** Deletes a books' VM and counts its time. @param {string} books @param {string} vmId */
+	function drop(books, vmId) {
+		const since = vmSince.get(books);
+		if (since !== undefined) {
+			usedToday();
+			used.ms += now() - Math.max(since, Date.parse(`${today()}T00:00:00Z`));
+			vmSince.delete(books);
+		}
+		return phala.remove(vmId);
+	}
+	/** Why a start is over a limit, or null. @param {string} books */
+	function overLimit(books) {
+		if (!limits) return null;
+		const active = new Set([...starts.keys(), ...running.keys()]);
+		active.delete(books);
+		if (active.size >= limits.maxVms)
+			return `testnet limit: at most ${limits.maxVms} bridges at once`;
+		if (usedToday() >= limits.maxDayMs)
+			return `testnet limit: today's ${limits.maxDayMs / 3_600_000} VM hours are used`;
+		return null;
+	}
 
 	/** Checks the books' signature and that the key is theirs on chain. @param {string} books @param {string} message @param {any} body */
 	async function signedByBooks(books, message, body) {
@@ -115,7 +156,7 @@ export function createLauncher({
 	/** @param {string} books @param {string} atMs @param {string} outcome */
 	async function giveUp(books, atMs, outcome) {
 		const s = starts.get(books);
-		if (s?.vmId) await phala.remove(s.vmId).catch((e) => log(`delete failed: ${e.message}`));
+		if (s?.vmId) await drop(books, s.vmId).catch((e) => log(`delete failed: ${e.message}`));
 		starts.delete(books);
 		await near.ack({ books, atMs, outcome }).catch((e) => log(`ack failed: ${e.message}`));
 		log(`${books}: start ${atMs} given up (${outcome})`);
@@ -124,6 +165,7 @@ export function createLauncher({
 	return {
 		/** For tests and the status page. */
 		state: () => ({
+			...(limits ? { usedTodayMs: usedToday() } : {}),
 			starts: Object.fromEntries(starts),
 			running: Object.fromEntries([...running].map(([b, r]) => [b, r.vmId]))
 		}),
@@ -137,7 +179,7 @@ export function createLauncher({
 				const atMs = String(request.at_ms);
 				if (request.kind === 'Stop') {
 					const vm = running.get(books)?.vmId ?? starts.get(books)?.vmId;
-					if (vm) await phala.remove(vm);
+					if (vm) await drop(books, vm);
 					running.delete(books);
 					starts.delete(books);
 					await near.ack({ books, atMs, outcome: vm ? 'stopped' : 'nothing ran' });
@@ -151,11 +193,17 @@ export function createLauncher({
 					continue;
 				}
 				// A new start (or a newer one): the old VM goes.
-				if (s?.vmId) await phala.remove(s.vmId).catch(() => {});
+				if (s?.vmId) await drop(books, s.vmId).catch(() => {});
 				const old = running.get(books);
 				if (old) {
-					await phala.remove(old.vmId).catch(() => {});
+					await drop(books, old.vmId).catch(() => {});
 					running.delete(books);
+				}
+				const limited = overLimit(books);
+				if (limited) {
+					await near.ack({ books, atMs, outcome: limited });
+					log(`${books}: start ${atMs} refused (${limited})`);
+					continue;
 				}
 				if (!(await mayStart(books))) {
 					await near.ack({ books, atMs, outcome: 'no credits' });
@@ -167,10 +215,18 @@ export function createLauncher({
 			}
 			// Starts the contract no longer lists were answered (registered) or replaced.
 			for (const books of starts.keys()) if (!seen.has(books)) starts.delete(books);
+			// A VM past its run time is deleted; the contract forgets it when its attestation expires.
+			if (limits)
+				for (const [books, r] of running)
+					if (now() - (vmSince.get(books) ?? r.since) > limits.maxRunMs) {
+						await drop(books, r.vmId).catch((e) => log(`delete failed: ${e.message}`));
+						running.delete(books);
+						log(`${books}: run time over, VM deleted`);
+					}
 			// A VM whose secrets never came is given up like a start.
 			for (const [books, r] of running)
 				if (!r.sealed && now() - r.since > START_TIMEOUT_MS) {
-					await phala.remove(r.vmId).catch((e) => log(`delete failed: ${e.message}`));
+					await drop(books, r.vmId).catch((e) => log(`delete failed: ${e.message}`));
 					running.delete(books);
 					log(`${books}: no secrets in time, VM deleted`);
 				}
@@ -218,6 +274,7 @@ export function createLauncher({
 			});
 			s.vmId = vm.id;
 			s.since = now();
+			vmSince.set(books, now());
 			s.phase = 'booting';
 			log(`${books}: VM created`);
 			return { status: 202, body: { phase: s.phase } };
