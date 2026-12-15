@@ -41,11 +41,12 @@ What Le Space Belege does today, by category. The app shows the same list, short
 
 - **A score** from amount, invoice and customer number, IBAN, vendor and date. Sure pairs are linked; the rest become questions on Home.
 - **No receipt needed for:**
-  - own transfers between accounts, recognised by counter-booking, reference or IBAN, including twins, across chains (IBC, bridges, swaps across chains) and by hand;
+  - own transfers between accounts, recognised by counter-booking, reference or IBAN, including twins, across chains (IBC, bridges, swaps across chains) and by hand; a question with the candidates where several counter-bookings fit, and _Umbuchung vermutet – Gegenkonto nicht importiert_ where only one side is in the books ([matching.md](matching.md#own-transfers-between-accounts-29));
   - bank fees;
   - refunds, paired with their charge;
   - dust;
   - your own rules.
+- **The invoice number in the purpose decides** before vendor and date; a payment says when it names an invoice that is not in the books. Advices (direct debit advice, reminder, order confirmation, pro-forma) never take a payment and hang on the invoice they name.
 - **Vendor accounts** for prepaid and collective billing: a timeline with a running balance that names what does not add up.
 - **Learning:** from your links, which counterparty is which vendor, and which fees are fees.
 

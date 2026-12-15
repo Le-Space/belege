@@ -1,7 +1,8 @@
 // "Ist das ein eigenes Konto?" (issue #256): an IBAN that sends money under the
 // company's own name is very likely the company's own account – a Wise
 // account, say, whose statements never name its IBAN. The payments coming
-// back from it are own transfers already (classify.js, `via: 'company'`); the
+// back from it look like own transfers already (classify.js: under our
+// company's name, confirmed or asked about as "Umbuchung vermutet", #29); the
 // ones going to it are not, as long as the IBAN is unknown. So such an IBAN is
 // offered: saved as an own IBAN, it explains every payment to it at once.
 //
@@ -9,6 +10,7 @@
 // of their own – and an IBAN a person said is not theirs is not offered again.
 // Pure; the page saves (matching/actions.js `addOwnIban`, `rejectOwnIban`).
 
+import { isOwnName } from './classify.js';
 import { compactIban } from './normalize.js';
 
 /** @typedef {Record<string, any>} Rec */
@@ -27,13 +29,17 @@ import { compactIban } from './normalize.js';
  * @param {Record<string, Rec>} books.classifications
  * @param {string[]} [books.ownIbans] already own (Einstellungen)
  * @param {string[]} [books.notOwnIbans] a person said: not ours
+ * @param {string[]} [books.companyNames] our company names (Eigene Anweisungen)
+ * @param {string[]} [books.notOneSided] bookings a person said are no own transfer (#29)
  * @returns {OwnIbanSuggestion[]} the one explaining most first
  */
 export function ownIbanSuggestions({
 	transactions,
 	classifications,
 	ownIbans = [],
-	notOwnIbans = []
+	notOwnIbans = [],
+	companyNames = [],
+	notOneSided = []
 }) {
 	const known = new Set([...ownIbans, ...notOwnIbans].map(compactIban).filter(Boolean));
 	/** @type {Map<string, OwnIbanSuggestion>} */
@@ -41,7 +47,13 @@ export function ownIbanSuggestions({
 	for (const tx of transactions) {
 		if (tx.deleted || Number(tx.amountCents ?? 0) <= 0) continue;
 		const c = classifications[tx.id];
-		if (c?.kind !== 'own-transfer' || c.via !== 'company') continue;
+		// Under our name: a transfer confirmed without its other side, or one
+		// still asked about (no rule covers it, #29) – not one a person refused.
+		const ours = c
+			? c.kind === 'own-transfer' && (c.via === 'company' || (c.via === 'one-sided' && c.company))
+			: !notOneSided.includes(String(tx.id)) &&
+				companyNames.some((n) => isOwnName(String(tx.counterparty ?? ''), n));
+		if (!ours) continue;
 		const iban = compactIban(tx.counterpartyIban);
 		if (!iban || known.has(iban)) continue;
 		const s = found.get(iban) ?? {

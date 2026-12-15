@@ -18,6 +18,17 @@ Eine Belastung und ihre Erstattung werden gepaart, wenn all das gilt:
 
 Eine volle Erstattung braucht auf keiner Seite einen Beleg; nach einer Teilerstattung braucht die Belastung weiter ihren. _Als Erstattung verknüpfen …_ in der Zahlung verknüpft ein Paar von Hand, _Keine Erstattung_ hält eines auseinander ([`app/src/lib/matching/refunds.js`](../app/src/lib/matching/refunds.js)).
 
+## Umbuchungen zwischen eigenen Konten (#29)
+
+Geld, das zwischen zwei eigenen Konten wandert, braucht keinen Beleg (SKR 03 1360, Geldtransit). Belege erkennt es an der eigenen IBAN auf der anderen Seite oder an der **Gegenbuchung**: derselbe Betrag in die andere Richtung auf einem anderen eigenen Konto innerhalb von vier Tagen, mit einem Zeichen außer dem Betrag – die eigene Firma als Gegenpartei, ein Umbuchungswort im Zweck (_Umbuchung, Übertrag, Transfer, Top-up, Einzahlung_ …) oder die andere Seite nennt dieses Konto. Die Erstattung eines Händlers auf ein anderes Konto hat kein solches Zeichen und gilt nicht als Umbuchung. Zwei gleiche Umbuchungen in jede Richtung werden nach Zweck, dann Datum auseinandergehalten, wenn beide Seiten einander wählen ([`classify.js`](../app/src/lib/matching/classify.js), [`twins.js`](../app/src/lib/matching/twins.js)).
+
+Wo das nicht reicht, fragt Belege, statt zu raten:
+
+- **Mehrere Gegenbuchungen passen**, und nichts unterscheidet sie: Die Rückfrage _Umbuchung: Welche Buchung ist die Gegenbuchung?_ zeigt sie. _Das ist die Gegenbuchung_ verknüpft das Paar (wie _Als Gegenbuchung verknüpfen_); eine so verknüpfte Buchung ist für keine andere mehr Kandidat. _Keine davon_ hält die Paare auseinander, und die Buchung braucht einen Beleg wie jede andere. Auch der eigene Firmenname deckt eine solche Buchung nicht ab.
+- **Nur eine Seite ist in den Büchern**: die eigene Firma als Gegenpartei oder _Umbuchung_ (_Übertrag, eigenes Konto_) im Zweck, und auf keinem Konto eine Gegenbuchung – der Kontoauszug des anderen Kontos ist noch nicht importiert. Die Rückfrage heißt _Umbuchung vermutet – Gegenkonto nicht importiert_. Die Zahlung gilt **nicht stillschweigend als erledigt**: erst wenn jemand _Ja, Umbuchung_ antwortet (kein Beleg, 1360, das um diesen Betrag offen bleibt, bis die andere Seite gebucht ist), oder wenn die andere Seite kommt – dann verknüpft die Gegenbuchung sie, und die Rückfrage erledigt sich. _Keine Umbuchung_ macht daraus eine Zahlung, die einen Beleg braucht. „Transfer“, „Top-up“ oder „Einzahlung“ allein, ohne Gegenbuchung, sind kein Grund zu fragen: Das ist genauso oft eine Aufladung bei einem Anbieter oder die Zahlung eines Kunden.
+
+Beide Rückfragen warten die Karenztage ab wie ein fehlender Beleg: Die andere Seite kommt oft einen Tag später.
+
 ## Ratenzahlungen (Issue #258)
 
 Eine Rechnung kann in Teilen bezahlt werden: Ein Kunde zahlt unsere Rechnung über 10.000 € als 3.500 + 3.500 + 3.000, oder wir zahlen einen Lieferanten in Raten. Die Rechnung bleibt der Beleg für jeden Teil, und jede Zahlung wird mit ihr verknüpft.
@@ -36,6 +47,17 @@ Eine Rechnung kann in Teilen bezahlt werden: Ein Kunde zahlt unsere Rechnung üb
   - in der Zahlung „Teilzahlung 2 von 3 · 2025-017 · 3.000,00 € offen“, dann „bezahlt“ (oder „überzahlt um …“);
   - in Belege „teilweise bezahlt · 7.000 von 10.000 (2×)“, dann „in 3 Raten bezahlt“.
 - **Export:** Jede Rate trägt die Nummer der Rechnung in Belegfeld 1, und ihre Datei kommt einmal ins Paket. Die gekoppelte Rechnungs-App erfährt jede Zahlung und erkennt „teilweise bezahlt“ selbst.
+
+## Eine Rechnung vor ihrer Zahlung (Issue #934)
+
+Viele Rechnungen kommen Wochen vor ihrem Geld: ein Abo, in einem Monat berechnet und im nächsten per Lastschrift eingezogen, dazwischen eine Ankündigung der Lastschrift. Die Zahlung eines Monats gehört dann zur Rechnung des Vormonats, und die nächste Rechnung des Anbieters ist schon in den Büchern, wenn sie kommt.
+
+- **Die Rechnungsnummer im Verwendungszweck entscheidet.** Belege liest die Nummern, die ein Verwendungszweck nennt („Rechnung RE-1001“, „Rechnungsnr.“, „RG-Nr“, „Invoice no.“, „Inv #“ …; ein Datum oder ein Wort ist keine Nummer). Nennt er eine, bekommt eine Rechnung mit anderer Nummer −50 Punkte (_andere Rechnung im Zweck_): Lieferant, ein aus früheren Verknüpfungen gelernter Lieferant und ein nahes Datum nehmen die Lastschrift nicht mehr für die nächste Rechnung. Lässt die Bank ein Präfix weg („1001“ für „RE-1001“), ist es dieselbe Nummer.
+- **Ein abweichender Betrag** bei passender Nummer wird gezeigt, nicht gezählt: _Betrag weicht ab: 12,34 € gezahlt, Rechnung über 12,84 €_ (eine Preisänderung, eine Gebühr, ein Skonto, eine Teilzahlung). So ein Paar ist nicht von selbst sicher; es wird eine Frage.
+- **Avise sind keine Belege.** Lastschriftankündigung, Mahnung, Auftragsbestätigung und Proforma (`document_type` `direct_debit_notice`, `payment_reminder`, `order_confirmation`, `pro_forma`) nehmen nie eine Zahlung und sind kein Rivale der Rechnung; von Hand zuordnen geht weiter. Die Belegansicht sagt, zu welcher Rechnung ein Avis gehört (gleiche Nummer, gleicher Lieferant), oder dass es eine Rechnung nennt, die nicht in den Büchern ist; eine Rechnung zeigt ihre Avise. Ein Dokument, das die Rechnung ist und zugleich die Lastschrift ankündigt, bleibt eine Rechnung.
+- **Was die Zahlung sagt:** _Der Verwendungszweck nennt Rechnung RE-1001 – die ist nicht in den Büchern_, statt die nächstbeste Rechnung zu nehmen; und bei einer früher gemachten Verknüpfung, dass der Zweck eine andere Rechnung nennt als die zugeordnete oder dass der zugeordnete Beleg ein Avis ist.
+
+Der Code: [`app/src/lib/matching/invoice-refs.js`](../app/src/lib/matching/invoice-refs.js), die Punkte in `score.js`. Der Export bleibt, wie er ist: Eine Rechnung wird weiter am Tag ihrer Zahlung gebucht (zwei Buchungen, Rechnung und Zahlung, sind die nächsten Schritte von #934).
 
 ## Löhne, Lohnsteuer, Abgaben, Steuerzahlungen (Issue #233)
 

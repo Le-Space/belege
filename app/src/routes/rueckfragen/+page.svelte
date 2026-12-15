@@ -7,7 +7,7 @@
 	import { app, currentStore, runMatchingNow } from '$lib/session.svelte.js';
 	import { answerQuestion, linkTransfer } from '$lib/matching/actions.js';
 	import { loadTransferFirst, saveTransferFirst } from '$lib/jobs/workers.js';
-	import { displayPurpose, formatDate, formatMoney } from '$lib/bank/format.js';
+	import { accountLabel, displayPurpose, formatDate, formatMoney } from '$lib/bank/format.js';
 	import { receiptDate, receiptVendor } from '$lib/receipts/view.js';
 	import { intlLocale, t } from '$lib/i18n/index.js';
 	import { onMount } from 'svelte';
@@ -41,6 +41,7 @@
 	);
 	let txById = $derived(new Map(app.transactions.map((x) => [x.id, x])));
 	let receiptById = $derived(new Map(app.receipts.map((r) => [r.id, r])));
+	let accountById = $derived(new Map(app.accounts.map((a) => [a.id, a])));
 	// Travel asks on its own page (#213), worked out from the books, not stored.
 	let travelOpen = $derived(openTravelQuestions(app).length);
 	// A payment's name, never a bare dash (bank/payee.js).
@@ -440,7 +441,81 @@
 					data-testid="answer-ignore">{t('rueckfragen.ignore')}</button
 				>
 			</div>
+		{:else if q.kind === 'transfer-candidates'}
+			<!-- Several counter-bookings fit (#29): the person picks, Belege does not guess. -->
+			<p class="mt-2 text-sm text-text">{t('rueckfragen.transferCandidates')}</p>
+			<h3 class="mt-3 text-xs font-semibold tracking-wide text-faint uppercase">
+				{t('rueckfragen.transferCandidatesList')}
+			</h3>
+			<ul class="mt-1 divide-y divide-border">
+				{#each q.candidates ?? [] as c (c.transactionId)}
+					{@const ct = txById.get(c.transactionId)}
+					{@const acc = ct ? accountById.get(ct.accountId) : undefined}
+					<li class="flex flex-wrap items-center gap-3 py-2" data-testid="transfer-candidate">
+						<span class="min-w-0 flex-1">
+							<span class="block truncate text-sm font-medium text-heading"
+								>{acc ? accountLabel(acc) : '—'}</span
+							>
+							<span class="block truncate text-xs text-faint"
+								>{txLine(ct)}{ct?.purpose ? ` · ${displayPurpose(ct.purpose)}` : ''}</span
+							>
+						</span>
+						<button
+							type="button"
+							class={primary}
+							disabled={busy !== null || !ct}
+							onclick={() => answer(q.id, { choice: 'candidate', transactionId: c.transactionId })}
+							data-testid="answer-transfer-candidate">{t('rueckfragen.transferChoose')}</button
+						>
+					</li>
+				{/each}
+			</ul>
+			<div class="mt-3 flex flex-wrap gap-2">
+				<button
+					type="button"
+					class={button}
+					disabled={busy !== null}
+					onclick={() => answer(q.id, { choice: 'none' })}
+					data-testid="answer-transfer-none">{t('rueckfragen.transferNone')}</button
+				>
+				<a
+					class="{button} no-underline"
+					href={`${resolve('/zahlungen')}?tx=${encodeURIComponent(q.transactionId)}`}
+					data-testid="answer-open-tx">{t('rueckfragen.openTx')}</a
+				>
+				<button
+					type="button"
+					class={button}
+					disabled={busy !== null}
+					onclick={() => answer(q.id, { choice: 'ignore' })}
+					data-testid="answer-ignore">{t('rueckfragen.ignore')}</button
+				>
+			</div>
 		{:else}
+			{#if q.kind === 'transfer-unpaired'}
+				<!-- Our company or "Umbuchung", the other side not in the books (#29). -->
+				<p class="mt-2 text-sm text-text" data-testid="transfer-unpaired">
+					{q.company
+						? t('rueckfragen.transferUnpairedCompany', { company: q.company })
+						: t('rueckfragen.transferUnpaired', { sign: q.sign ?? '' })}
+				</p>
+				<div class="mt-2 flex flex-wrap gap-2">
+					<button
+						type="button"
+						class={primary}
+						disabled={busy !== null}
+						onclick={() => answer(q.id, { choice: 'own-transfer' })}
+						data-testid="answer-own-transfer">{t('rueckfragen.transferYes')}</button
+					>
+					<button
+						type="button"
+						class={button}
+						disabled={busy !== null}
+						onclick={() => answer(q.id, { choice: 'not-transfer' })}
+						data-testid="answer-not-transfer">{t('rueckfragen.transferNo')}</button
+					>
+				</div>
+			{/if}
 			<h3 class="mt-3 text-xs font-semibold tracking-wide text-faint uppercase">
 				{q.kind === 'unsure-match'
 					? t('rueckfragen.candidates')

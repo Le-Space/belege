@@ -110,11 +110,13 @@
 	import { swapSuggestions, takenIds } from './wallets/swap-suggest.js';
 	import { scamContext, scamSigns } from './receipts/scam.js';
 	import { receiptDate, receiptVendor } from './receipts/view.js';
+	import { purposeFindings } from './matching/invoice-refs.js';
 	import { importMailMessages, needsConfirmation } from './receipts/import.js';
 	import { extractReceipt } from './receipts/extract.js';
 	import {
 		addCompanyName,
 		addOwnIban,
+		answerQuestion,
 		rejectOwnIban,
 		confirmMatch,
 		markBankFee,
@@ -464,6 +466,10 @@
 			return receipt ? [{ match: m, receipt }] : [];
 		})
 	);
+	// What the purpose says about invoices, against the books (#934).
+	let invoiceFindings = $derived(
+		tx && !parties ? purposeFindings(tx, app.receipts, linked[0]?.receipt ?? null) : null
+	);
 	// A swap's receipt (#1115): the service's mail for both legs, and what it says of them.
 	let swapReceipt = $derived.by(() => {
 		if (!tx || classification?.kind !== 'crypto-swap' || !classification.counterBookingId) {
@@ -566,7 +572,9 @@
 				transactions: app.transactions,
 				classifications: app.classifications,
 				ownIbans: settings.ownIbans,
-				notOwnIbans: settings.notOwnIbans
+				notOwnIbans: settings.notOwnIbans,
+				companyNames: settings.companyNames,
+				notOneSided: settings.notOneSided
 			}),
 			tx
 		);
@@ -597,7 +605,8 @@
 	let openQuestions = $derived(
 		tx
 			? app.questions
-					.filter((q) => q.state === 'open' && !q.deleted)
+					// Which counter-booking it is (#29): the twins hint below says it, with "Link by hand".
+					.filter((q) => q.state === 'open' && !q.deleted && q.kind !== 'transfer-candidates')
 					.map((q) => {
 						const candidates = Array.isArray(q.candidates) ? q.candidates : [];
 						const items =
@@ -1159,6 +1168,12 @@
 		);
 	});
 	let ownNameDismissed = $state(false);
+	/** "Ja, Umbuchung" / "Keine Umbuchung" (#29), then the matching runs again. @param {string} questionId @param {'own-transfer' | 'not-transfer'} choice */
+	const answerTransfer = (questionId, choice) =>
+		act(async () => {
+			await answerQuestion(/** @type {any} */ (currentStore()), questionId, { choice });
+			await runMatchingNow();
+		});
 	const acceptOwnName = () =>
 		act(async () => {
 			if (!ownName) return;
@@ -2737,6 +2752,29 @@
 						{tx.purpose}
 					</p>
 				{/if}
+				{#if invoiceFindings && (invoiceFindings.missing.length || invoiceFindings.other || invoiceFindings.advice)}
+					<ul
+						class="mt-1 rounded-r-md border-l-4 border-amber-400 bg-amber-50 px-3 py-1.5 text-sm text-heading dark:border-amber-500 dark:bg-amber-950/30"
+						data-testid="tx-invoice-findings"
+					>
+						{#each invoiceFindings.missing as number (number)}
+							<li data-testid="tx-invoice-missing">
+								{t('zahlungen.detail.invoice.missing', { number })}
+							</li>
+						{/each}
+						{#if invoiceFindings.other}
+							<li data-testid="tx-invoice-other">
+								{t('zahlungen.detail.invoice.other', {
+									named: invoiceFindings.named.join(', '),
+									number: String(linked[0]?.receipt?.invoiceNumber ?? '')
+								})}
+							</li>
+						{/if}
+						{#if invoiceFindings.advice}
+							<li data-testid="tx-invoice-advice">{t('zahlungen.detail.invoice.advice')}</li>
+						{/if}
+					</ul>
+				{/if}
 			</div>
 			{#if related.length || linked.length}
 				<div class="mt-3" data-testid="tx-related">
@@ -3055,6 +3093,33 @@
 						data-testid="tx-why-question"
 					>
 						<p class="text-xs font-semibold text-heading">{t('explain.question')}</p>
+						{#if q.kind === 'transfer-unpaired'}
+							<!-- Our company or "Umbuchung", the other side not in the books (#29). -->
+							<p class="mt-0.5 text-sm font-medium text-heading" data-testid="tx-transfer-unpaired">
+								{t('rueckfragen.kind.transfer-unpaired')}
+							</p>
+							<p class="mt-0.5 text-sm text-text">
+								{q.company
+									? t('rueckfragen.transferUnpairedCompany', { company: q.company })
+									: t('rueckfragen.transferUnpaired', { sign: q.sign ?? '' })}
+							</p>
+							<div class="mt-1.5 flex flex-wrap gap-3">
+								<button
+									type="button"
+									class={primary}
+									disabled={busy}
+									onclick={() => answerTransfer(q.id, 'own-transfer')}
+									data-testid="tx-transfer-yes">{t('rueckfragen.transferYes')}</button
+								>
+								<button
+									type="button"
+									class="text-sm text-faint underline hover:text-heading"
+									disabled={busy}
+									onclick={() => answerTransfer(q.id, 'not-transfer')}
+									data-testid="tx-transfer-no">{t('rueckfragen.transferNo')}</button
+								>
+							</div>
+						{/if}
 						{#if items.length === 0}
 							<p class="mt-0.5 text-sm text-text">{t('explain.noCandidates')}</p>
 						{:else}

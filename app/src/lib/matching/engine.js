@@ -11,8 +11,10 @@
 // Records:
 //   matches    transactionId, receiptId, score, reasons, state 'auto' |
 //              'confirmed' | 'rejected'
-//   questions  kind 'unsure-match' | 'missing-receipt' | 'unknown-sender',
-//              receiptId?, transactionId?, candidates, state 'open' |
+//   questions  kind 'unsure-match' | 'missing-receipt' | 'unknown-sender' |
+//              'transfer-candidates' (several counter-bookings fit: which?) |
+//              'transfer-unpaired' (an own transfer whose other side is not in
+//              the books, #29), receiptId?, transactionId?, candidates, state 'open' |
 //              'answered', answer
 // and it keeps `transactions.receiptId` and `receipts.status` in step with
 // the active matches.
@@ -22,7 +24,12 @@ import { scamContext, scamSigns } from '../receipts/scam.js';
 import { recordEvent } from '../activity/events.js';
 import { needsConfirmation } from '../receipts/import.js';
 import { getSetting } from '../store/settings.js';
-import { classifyTransaction, cleanMatchingSettings, DEFAULT_GRACE_DAYS } from './classify.js';
+import {
+	classifyTransaction,
+	cleanMatchingSettings,
+	DEFAULT_GRACE_DAYS,
+	transferQuestionOf
+} from './classify.js';
 import { buildMatchingContext } from './context.js';
 import { forgetSelfReceiptPartners } from './partners.js';
 import { graceWait, localDay } from './grace.js';
@@ -61,6 +68,9 @@ export const isActive = (m) => !m.deleted && ACTIVE.has(String(m.state));
 
 /** @param {string} receiptId @param {string} transactionId */
 export const pairKey = (receiptId, transactionId) => `${receiptId}|${transactionId}`;
+
+/** What is asked about one booking, and waits for the grace days (grace.js). */
+const BOOKING_ASKS = new Set(['missing-receipt', 'transfer-unpaired', 'transfer-candidates']);
 
 /** @param {Record<string, any>} q kind, receiptId, transactionId */
 export const questionKey = (q) => `${q.kind}:${q.receiptId ?? ''}:${q.transactionId ?? ''}`;
@@ -237,12 +247,20 @@ export async function runMatching({
 	const matchedReceipt = new Set(active.map((m) => m.receiptId));
 
 	let classified = 0;
+	// What looks like an own transfer, though no rule could pair it (#29): two
+	// counter-bookings fit, or the other side is not in the books.
+	/** @type {Map<string, NonNullable<ReturnType<typeof transferQuestionOf>>>} */
+	const transferAsk = new Map();
 	const openTx = txs.filter((t) => {
 		if (t.noReceipt || privateKind(t) || classifyTransaction(t, ctx)) {
 			if (!t.receiptId) classified++;
 			return false;
 		}
-		return !matchedTx.has(t.id);
+		if (matchedTx.has(t.id)) return false;
+		const ask = transferQuestionOf(t, ctx);
+		if (ask) transferAsk.set(t.id, ask);
+		// Which counter-booking it is comes first: a receipt is no answer to that.
+		return ask?.kind !== 'transfer-candidates';
 	});
 	// What a linked receipt still has open (instalments.js, issue #258): an
 	// invoice paid in part stays in play for its next instalment.
@@ -304,7 +322,7 @@ export async function runMatching({
 	const reminders = new Set(
 		receiptFactsList.filter((f) => f?.reminder).map((f) => /** @type {any} */ (f).id)
 	);
-	/** @type {Map<string, { kind: string, receiptId: string | null, transactionId: string | null, candidates: any[] }>} */
+	/** @type {Map<string, { kind: string, receiptId: string | null, transactionId: string | null, candidates: any[], sign?: string, company?: string }>} */
 	const wanted = new Map();
 	const offered = new Set();
 	for (const u of result.unsure) {
@@ -325,15 +343,43 @@ export async function runMatching({
 		const t = txById.get(u.transactionId);
 		if (t && graceWait(t, graceDays, today) !== null) waiting.add(u.transactionId);
 	}
+	for (const [id, ask] of transferAsk) {
+		const t = txById.get(id);
+		if (ask.kind !== 'transfer-candidates' || !t) continue;
+		if (graceWait(t, graceDays, today) !== null) {
+			waiting.add(id);
+			continue;
+		}
+		const q = {
+			kind: 'transfer-candidates',
+			receiptId: null,
+			transactionId: id,
+			candidates: ask.candidates.map((o) => ({ transactionId: String(o.id) }))
+		};
+		wanted.set(questionKey(q), q);
+	}
 	for (const u of result.unmatched) {
 		if (offered.has(u.transactionId) || waiting.has(u.transactionId)) continue;
 		const candidates = u.candidates.filter((c) => !reminders.has(c.receiptId));
-		const q = {
-			kind: 'missing-receipt',
-			receiptId: null,
-			transactionId: u.transactionId,
-			candidates
-		};
+		// "Umbuchung vermutet – Gegenkonto nicht importiert" (#29): with the
+		// receipts that come close, as for a missing receipt, and what says transfer.
+		const ask = transferAsk.get(u.transactionId);
+		const q =
+			ask?.kind === 'transfer-unpaired'
+				? {
+						kind: 'transfer-unpaired',
+						receiptId: null,
+						transactionId: u.transactionId,
+						candidates,
+						sign: ask.sign,
+						...(ask.company ? { company: ask.company } : {})
+					}
+				: {
+						kind: 'missing-receipt',
+						receiptId: null,
+						transactionId: u.transactionId,
+						candidates
+					};
 		wanted.set(questionKey(q), q);
 	}
 	for (const r of receipts) {
@@ -374,7 +420,7 @@ export async function runMatching({
 	}
 	for (const [key, found] of existing) {
 		const keep =
-			found.kind === 'missing-receipt' &&
+			BOOKING_ASKS.has(found.kind) &&
 			found.transactionId &&
 			waiting.has(found.transactionId) &&
 			!offered.has(found.transactionId);
