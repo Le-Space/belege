@@ -76,7 +76,7 @@
 		"@le-space/ucep": "0.2.0-draft.7",
 		"@libp2p/circuit-relay-v2": "4.2.9",
 		"@libp2p/crypto": "5.1.23",
-		"@libp2p/gossipsub": "16.1.0",
+		"@libp2p/gossipsub": "17.0.0",
 		"@libp2p/identify": "4.1.10",
 		"@libp2p/interface": "3.3.0",
 		"@libp2p/peer-id": "6.0.15",
