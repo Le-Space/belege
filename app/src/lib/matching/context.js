@@ -34,7 +34,9 @@ export const BRIDGE_KEEPS_PERCENT = 3;
 
 /**
  * A reference as compared: case does not matter, a leading `0x` neither
- * (`0xAB…` from one explorer is `ab…` from another).
+ * (`0xAB…` from one explorer is `ab…` from another). A Hedera transaction id
+ * in the Mirror Node's form (`0.0.<payer>-<s>-<ns>`) is the explorers' form
+ * (`0.0.<payer>@<s>.<ns>`), the one an own Hedera wallet's booking carries.
  *
  * @param {unknown} ref
  */
@@ -42,7 +44,11 @@ export const normalizeTxRef = (ref) =>
 	String(ref ?? '')
 		.trim()
 		.toLowerCase()
-		.replace(/^0x/, '');
+		.replace(/^0x/, '')
+		.replace(
+			/^(0\.0\.\d{1,18})[@-](\d{1,12})[.-](\d{1,9})$/,
+			(_, payer, s, ns) => `${payer}@${s}.${ns.padStart(9, '0')}`
+		);
 
 /**
  * What a booking can be paired by: its reference (an exchange's refid, a

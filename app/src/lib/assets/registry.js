@@ -128,6 +128,15 @@ export const ASSETS = Object.freeze({
 		chain: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
 		caip19:
 			'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr'
+	},
+	// Hedera's own coin; its rate comes from @le-space/rates (CoinGecko, Kraken).
+	HBAR: {
+		symbol: 'HBAR',
+		name: 'Hedera',
+		decimals: 8,
+		kind: 'crypto',
+		chain: 'hedera:mainnet',
+		caip19: 'hedera:mainnet/slip44:3030'
 	}
 });
 

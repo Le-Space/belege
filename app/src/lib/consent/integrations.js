@@ -93,6 +93,7 @@ export const INTEGRATION_GROUPS = [
 			{ id: 'akash', name: 'Akash', initials: 'Ak' },
 			{ id: 'near', name: 'NEAR', initials: 'Ne' },
 			{ id: 'solana', name: 'Solana', initials: 'So' },
+			{ id: 'hedera', name: 'Hedera', initials: 'He' },
 			{ id: 'monero', name: 'Monero', initials: 'XM' }
 		]
 	},
@@ -105,6 +106,7 @@ export const INTEGRATION_GROUPS = [
 			{ id: 'mempool', name: 'mempool.space / Blockstream (Bitcoin)', initials: 'Mp' },
 			{ id: 'nearblocks', name: 'NearBlocks / FastNEAR (NEAR)', initials: 'Nb' },
 			{ id: 'solana-rpc', name: 'Solana RPC / Helius (Solana)', initials: 'Sr' },
+			{ id: 'hedera-mirror', name: 'Hedera Mirror Node (Hedera)', initials: 'Hm' },
 			{
 				id: 'cosmos-nodes',
 				name: 'Nym, Nodes Guru, PublicNode, Polkachu',

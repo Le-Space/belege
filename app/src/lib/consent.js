@@ -169,7 +169,11 @@ export const CONSENT_STORAGE_KEY = 'belege.consent';
 // 66: the invoicing app at rechnung.le-space.de may use the passkeys of
 //     belege.le-space.de (WebAuthn related origins, #1100), with keys of its
 //     own; what it serves is then trusted with that passkey too.
-export const CONSENT_VERSION = '66';
+// 67: an own Hedera account is read through the network's public Mirror Node
+//     (mainnet.mirrornode.hedera.com), which sees the account id (or its EVM
+//     address) and the IP address; the testnet's (testnet.mirrornode.hedera.com)
+//     is not asked (#1088).
+export const CONSENT_VERSION = '67';
 
 /** @typedef {Pick<Storage, 'getItem' | 'setItem'>} FlagStorage */
 

@@ -275,6 +275,22 @@ Per transaction: the SOL it moved, without the fee, a booking sent or received w
 
 **Limits**: a token account closed before the read is not found through the wallet any more; what moved through it is missing. The balance comes from the node, not from the bookings, so such a gap shows as a difference. A swap through a program is read only by the balances it changed; it is not recognised as a swap yet.
 
+### Hedera
+
+An own Hedera account is added by its account id (`0.0.<number>`) or by its EVM address (`0x…`, kept in lower case); the Mirror Node resolves the address to the account. The bridge reads it through the network's public Mirror Node (`mainnet.mirrornode.hedera.com`; `packages/chains/src/hedera-wallet.js`, on the reader `hedera.js`, which Eigenbeleg uses too), without a key:
+
+- `/api/v1/accounts/<account>` for the account's id and its HBAR now, `…/tokens` for its token balances.
+- `/api/v1/transactions?account.id=<id>&order=asc` for the whole history, following `links.next` on the same host only. The Mirror Node walks the time in windows of 60 days, so a page can be empty and still have a next one.
+- `/api/v1/tokens/<id>` for the decimals of a token the account moved but no longer holds.
+
+An own endpoint on the wallet (`api`) is asked instead. The Mirror Node sees the account id (or the EVM address it was entered by) and this Mac's IP address. The testnet's Mirror Node (`testnet.mirrornode.hedera.com`) is not asked: Belege reads mainnet accounts only.
+
+Per transaction: the HBAR it moved, without the fee, a booking sent or received with the account that took or gave the most; the fee of a transaction the account paid (its id starts the transaction id) a fee of its own (`<timestamp>:fee`), also for a failed one and for one that moves nothing else (a topic message); a staking reward a booking `reward`. The hash is the transaction id as HashScan and exchanges write it (`0.0.<payer>@<seconds>.<nanoseconds>`); an exchange's id in the Mirror Node's form (`0.0.<payer>-<seconds>-<nanoseconds>`) pairs with it too. Links go to HashScan, by the consensus timestamp.
+
+**Booked**: HBAR and **USDC** by Circle's token id (`0.0.456858`). Any other HTS token is counted and left out: its symbol is its own claim. Rates: HBAR from CoinGecko (`hedera-hashgraph`), else Kraken (`HBAREUR`).
+
+**Limits**: NFTs and the inside of a contract call are not read.
+
 ### Monero
 
 Monero hides amounts, senders and receivers on its chain, so nothing can be read by an address. Instead Belege imports the history your wallet exports, and reads it only in the browser. No view key and no file leaves the computer.
@@ -311,6 +327,7 @@ Both formats were taken from the wallets' own source (monero-gui `TransactionHis
 - **Checked by trying**: Nym's RPC answers `tx_search` for `transfer.sender` and `transfer.recipient` in well under a second (an earlier project found sender queries hanging; not reproduced). It is **pruned** (its oldest block is from 2025); Nodes Guru's RPC goes back to the first block. Akash (checked 2026-09-27): every public node is pruned. PublicNode's keeps the most (from 2026-05-25); Polkachu's and Ecostake's keep only a few weeks, and Polkachu's `/status` says 0 all the same. Blockscout refuses page × offset above 10 000. Blockscout's `tokentx` gives no log index, so a token transfer's id is built from contract, sender, receiver and value (stable, but not a log index).
 - NEAR's endpoints are the ones Eigenbeleg reads (`api.nearblocks.io`, `archival-rpc.mainnet.fastnear.com`); USDC's contract is Circle's.
 - Solana (checked 2026-12-08 against the public node): EURC's and USDC's mints are owned by the Token program with 6 decimals and match CoinGecko's `euro-coin` and `usd-coin` for the platform `solana`; the Token-2022 program id is the owner of a Token-2022 mint; the public node refuses version-1 transactions unless asked for that version.
+- Hedera (checked 2026-12-05 by the reader, #1087): USDC's token id per network against Circle's list and the Mirror Node's own answer (symbol USDC, 6 decimals); the Mirror Node's paging (100 a page, windows of 60 days).
 - Filecoin and Monero were not part of this check. Filecoin is read through `filfox.info/api/v1` and links to Filfox; Monero has no endpoint, its explorer is xmrchain.net.
 - **Not checked**: Base's chain id through its API (rate-limited at the time; 8453 is the well-known id); that the explorers' pages render (they are single-page apps and answer 200 for anything); Akash's history depth on Polkachu's node.
 

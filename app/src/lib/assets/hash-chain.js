@@ -15,6 +15,9 @@
 //                                           Akash for AKT
 //        base58, 87–88 characters         → Solana
 //        base58, 43–44 characters         → NEAR for NEAR (a 32-byte hash)
+//        `0.0.<payer>@<s>.<ns>` or
+//        `0.0.<payer>-<s>-<ns>`           → Hedera (a transaction id: Hedera
+//                                           knows a transaction by it)
 //   Anything else: not clear, and no link.
 
 /**
@@ -77,7 +80,13 @@ export const HASH_CHAINS = Object.freeze({
 		tx: 'https://www.mintscan.io/akash/transactions/{tx}'
 	},
 	near: { id: 'near', name: 'NEAR', explorer: 'NearBlocks', tx: 'https://nearblocks.io/txns/{tx}' },
-	solana: { id: 'solana', name: 'Solana', explorer: 'Solscan', tx: 'https://solscan.io/tx/{tx}' }
+	solana: { id: 'solana', name: 'Solana', explorer: 'Solscan', tx: 'https://solscan.io/tx/{tx}' },
+	hedera: {
+		id: 'hedera',
+		name: 'Hedera',
+		explorer: 'HashScan',
+		tx: 'https://hashscan.io/mainnet/transaction/{tx}'
+	}
 });
 
 const EVM = ['ethereum', 'base', 'arbitrum', 'optimism', 'polygon'];
@@ -90,6 +99,7 @@ const METHOD_WORDS = /** @type {const} */ ([
 	[/polygon|\bmatic\b/i, 'polygon'],
 	[/filecoin|\bfil\b/i, 'filecoin'],
 	[/solana|\bspl\b/i, 'solana'],
+	[/hedera|\bhbar\b/i, 'hedera'],
 	[/akash/i, 'akash'],
 	[/\bnear\b/i, 'near'],
 	[/\bnym\b|\bnyx\b/i, 'nyx'],
@@ -105,6 +115,7 @@ const HOME = /** @type {Record<string, string>} */ ({
 	AKT: 'akash',
 	POL: 'polygon',
 	SOL: 'solana',
+	HBAR: 'hedera',
 	NEAR: 'near'
 });
 
@@ -138,6 +149,7 @@ export function chainOfHash({ hash, asset = '', method = '', walletChain = null 
 	const home = HOME[String(asset).toUpperCase()];
 	if (form === 'cid') return answer(['filecoin'], 'hash-form');
 	if (form === 'solana') return answer(['solana'], 'hash-form');
+	if (form === 'hedera') return answer(['hedera'], 'hash-form');
 	if (form === 'base58-32')
 		return home === 'near' ? answer(['near'], 'hash-form') : answer([], null);
 	if (form === 'evm') {
@@ -165,8 +177,9 @@ export function chainNamed({ method = '', asset = '' }) {
 	return id ? HASH_CHAINS[id] : null;
 }
 
-/** @param {string} h @returns {'cid' | 'evm' | 'hex64' | 'solana' | 'base58-32' | null} */
+/** @param {string} h @returns {'cid' | 'evm' | 'hex64' | 'solana' | 'base58-32' | 'hedera' | null} */
 function formOf(h) {
+	if (HEDERA_TX.test(h)) return 'hedera';
 	if (/^bafy2bzace[a-z2-7]{40,}$/.test(h)) return 'cid';
 	if (/^0x[0-9a-fA-F]{64}$/.test(h)) return 'evm';
 	if (/^[0-9a-fA-F]{64}$/.test(h)) return 'hex64';
@@ -179,11 +192,24 @@ function formOf(h) {
 function fits(chain, form) {
 	if (chain === 'filecoin') return form === 'cid';
 	if (chain === 'solana') return form === 'solana';
+	if (chain === 'hedera') return form === 'hedera';
 	if (chain === 'near') return form === 'base58-32';
 	if (EVM.includes(chain)) return form === 'evm';
 	return form === 'hex64';
 }
 
-/** The explorer link for a hash on a chain. @param {HashChain} chain @param {string} hash */
-export const hashUrl = (chain, hash) =>
-	chain.tx.replace('{tx}', encodeURIComponent(String(hash).trim()));
+/** A Hedera transaction id, as explorers (`@`, `.`) or the Mirror Node (`-`) write it. */
+const HEDERA_TX = /^0\.0\.(\d{1,18})[@-](\d{1,12})[.-](\d{1,9})$/;
+
+/**
+ * The explorer link for a hash on a chain. A Hedera transaction id goes to
+ * HashScan in the Mirror Node's form, `0.0.<payer>-<s>-<ns>`.
+ *
+ * @param {HashChain} chain @param {string} hash
+ */
+export function hashUrl(chain, hash) {
+	const h = String(hash).trim();
+	const hedera = chain.id === 'hedera' ? HEDERA_TX.exec(h) : null;
+	const tx = hedera ? `0.0.${hedera[1]}-${hedera[2]}-${hedera[3].padStart(9, '0')}` : h;
+	return chain.tx.replace('{tx}', encodeURIComponent(tx));
+}

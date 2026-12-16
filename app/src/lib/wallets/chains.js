@@ -11,15 +11,15 @@ import { isEthStyle, toFilecoinAddress } from './filecoin-address.js';
 /**
  * @typedef {object} WalletChain
  * @property {string} id
- * @property {'cosmos' | 'evm' | 'bitcoin' | 'filecoin' | 'near' | 'solana' | 'monero'} kind
+ * @property {'cosmos' | 'evm' | 'bitcoin' | 'filecoin' | 'near' | 'solana' | 'hedera' | 'monero'} kind
  * @property {string} name
  * @property {string} shortName
  * @property {string} nativeSymbol
  * @property {string} caip2 the chain as CAIP-2, as the bridge's registry names it
  * @property {number | null} nativeSlip44 the native asset's SLIP-44 coin type, for its CAIP-19 id
  *   (`<caip2>/slip44:<n>`); null where no such id is established (Cosmos denoms, Monero)
- * @property {Readonly<Record<string, string>>} [tokens] evm, filecoin (FEVM), near (NEP-141) and solana (SPL): symbol → contract,
- *   lower case except a Solana mint (base58 is case-sensitive)
+ * @property {Readonly<Record<string, string>>} [tokens] evm, filecoin (FEVM), near (NEP-141), solana (SPL) and
+ *   hedera (HTS, `0.0.<number>`): symbol → contract, lower case except a Solana mint (base58 is case-sensitive)
  *   of the tokens the bridge books there (registry.js `tokens`)
  * @property {string} [evmCaip2] filecoin only: the FEVM's CAIP-2, for its tokens' CAIP-19
  * @property {string} [bech32Prefix] cosmos only
@@ -159,6 +159,20 @@ export const WALLET_CHAINS = Object.freeze({
 			USDC: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 		}
 	},
+	// Read by the account id (`0.0.<number>`) or its EVM address through the
+	// network's Mirror Node; a transaction is known by its id,
+	// `0.0.<payer>@<seconds>.<nanoseconds>` (packages/chains/src/hedera-wallet.js).
+	hedera: {
+		id: 'hedera',
+		kind: 'hedera',
+		name: 'Hedera',
+		shortName: 'Hedera',
+		nativeSymbol: 'HBAR',
+		caip2: 'hedera:mainnet',
+		nativeSlip44: 3030,
+		// Circle's USDC on Hedera, by its token id.
+		tokens: { USDC: '0.0.456858' }
+	},
 	// Not read by address: Monero hides amounts and parties on its chain. The
 	// wallet's own export is imported in the browser (monero-import.js); the
 	// address names the account.
@@ -199,6 +213,7 @@ export const isWalletSource = (source) => walletChain(source) !== null;
 export function normalizeAddress(chain, address) {
 	const a = String(address ?? '').trim();
 	if (chain.kind === 'filecoin') return toFilecoinAddress(a);
+	if (chain.kind === 'hedera') return /^0x/i.test(a) ? a.toLowerCase() : a;
 	return chain.kind === 'evm' || chain.kind === 'near' ? a.toLowerCase() : a;
 }
 
@@ -220,6 +235,9 @@ export function looksLikeAddress(chain, address) {
 	if (chain.kind === 'near') return isNearAccountId(a.toLowerCase());
 	// base58 of 32 bytes; the bridge decodes it before it asks a node.
 	if (chain.kind === 'solana') return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a);
+	// An account id `0.0.<number>`, or the account's EVM address.
+	if (chain.kind === 'hedera')
+		return /^0\.0\.[1-9]\d{0,17}$/.test(a) || /^0x[0-9a-fA-F]{40}$/.test(a);
 	// A primary address (4…) or a subaddress (8…), base58, 95 characters.
 	if (chain.kind === 'monero') return /^[48][1-9A-HJ-NP-Za-km-z]{94}$/.test(a);
 	const prefix = chain.bech32Prefix ?? '';
@@ -265,6 +283,8 @@ export function walletAccountName(chain, asset, address) {
 	const where = chain.kind === 'evm' ? ` (${chain.shortName})` : '';
 	const a = String(address ?? '');
 	if (chain.kind === 'near' && a.length <= 32) return `Wallet ${asset} ${a}`;
+	// An account id is short and is how Hedera names an account: `Wallet HBAR 0.0.1234567`.
+	if (chain.kind === 'hedera' && a.startsWith('0.0.')) return `Wallet ${asset} ${a}`;
 	return `Wallet ${asset}${where} ···${addressTail(address)}`;
 }
 
@@ -272,7 +292,8 @@ export function walletAccountName(chain, asset, address) {
  * The explorer's page of an address, from the booking's link to its
  * transaction: the same explorer, `/address/<address>` where the link has
  * `/tx/<hash>`, `/message/<hash>` (Filfox) or `/txns/<hash>` (NearBlocks); on
- * Solscan `/account/<address>`.
+ * Solscan `/account/<address>`. HashScan links a transaction by its consensus
+ * timestamp, not its hash: its account page is `/<network>/account/<address>`.
  * Null when the link has none of them.
  *
  * @param {unknown} explorerUrl
@@ -285,6 +306,8 @@ export function addressExplorerUrl(explorerUrl, hash, address) {
 	const a = String(address ?? '').trim();
 	// Letters and digits; a NEAR account id also has `.`, `-` and `_`.
 	if (!url || !h || !a || !/^[A-Za-z0-9]+([._-][A-Za-z0-9]+)*$/.test(a)) return null;
+	const hashscan = /^(https:\/\/hashscan\.io\/(mainnet|testnet))\/transaction\//.exec(url);
+	if (hashscan) return `${hashscan[1]}/account/${a}`;
 	for (const kind of ['tx', 'message', 'txns']) {
 		const at = url.indexOf(`/${kind}/${h}`);
 		// Solscan names an address's page `/account/`.

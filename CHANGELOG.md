@@ -6,6 +6,11 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **An own Hedera account** (#1088): added by its account id (`0.0.<number>`) or its EVM address, read through the bridge from Hedera's public Mirror Node. Booked are HBAR and Circle's USDC, the fee of each transaction the account paid as a booking of its own, and staking rewards; other tokens are counted and left out. Links go to HashScan. A withdrawal from an exchange pairs by the transaction id, in either of its two forms.
+- The consent text names the Mirror Node (mainnet.mirrornode.hedera.com) and what it sees: the account id and the IP address. The testnet's Mirror Node is named as not asked (consent version 67).
+
 ## [0.74.6] – 2026-12-16
 
 ## [0.74.5] – 2026-12-16

@@ -750,6 +750,24 @@ Voreingestellt ist der öffentliche Knoten (`api.mainnet-beta.solana.com`). Er e
 
 **Grenzen:** Ein Token-Konto, das vor dem Abruf geschlossen wurde, findet die Bridge über die Wallet nicht mehr; was darüber lief, fehlt. Der Bestand kommt vom Knoten, nicht aus den Buchungen, so zeigt sich eine solche Lücke als Differenz. Was in einem Tausch über ein Programm geschieht, liest die Bridge nur an den Beständen, die er änderte; einen Tausch als solchen erkennt sie noch nicht.
 
+### Hedera
+
+**Anlegen:** Ein eigenes Hedera-Konto legst du mit seiner Konto-ID an (`0.0.<Zahl>`) oder mit seiner EVM-Adresse (`0x…`, in Kleinbuchstaben gehalten); der Mirror Node löst die Adresse zum Konto auf.
+
+**Abrufen:** Die Bridge liest über den öffentlichen Mirror Node des Netzes (`mainnet.mirrornode.hedera.com`; `packages/chains/src/hedera-wallet.js`, auf dem Leser `hedera.js`, den auch Eigenbeleg nutzt), ohne Schlüssel:
+
+- `/api/v1/accounts/<Konto>` für die ID des Kontos und sein HBAR jetzt, `…/tokens` für seine Token-Bestände.
+- `/api/v1/transactions?account.id=<ID>&order=asc` für die ganze Geschichte; `links.next` folgt sie nur auf demselben Host. Der Mirror Node geht die Zeit in Fenstern von 60 Tagen durch: Eine Seite kann leer sein und trotzdem eine nächste haben.
+- `/api/v1/tokens/<ID>` für die Nachkommastellen eines Tokens, das das Konto bewegt hat, aber nicht mehr hält.
+
+Ein eigener Endpunkt an der Wallet (`api`) wird stattdessen gefragt. Der Mirror Node sieht die Konto-ID (oder die EVM-Adresse, unter der das Konto eingetragen ist) und die IP-Adresse dieses Macs. Den Mirror Node des Testnetzes (`testnet.mirrornode.hedera.com`) fragt die Bridge nicht: Belege liest nur Konten im Hauptnetz.
+
+**Gebucht:** je Transaktion das bewegte HBAR ohne die Gebühr, gesendet oder empfangen, mit dem Konto, das am meisten nahm oder gab; die Gebühr einer Transaktion, die das Konto bezahlt hat, als eigene Buchung (`<Zeitstempel>:fee`), auch bei einer gescheiterten und bei einer, die sonst nichts bewegt (eine Topic-Nachricht); ein Staking-Reward als Buchung `reward`. Der Hash ist die Transaktions-ID, wie HashScan und Börsen sie schreiben (`0.0.<Zahler>@<Sekunden>.<Nanosekunden>`); die Form des Mirror Nodes (`0.0.<Zahler>-<Sekunden>-<Nanosekunden>`) paart ebenso. Links gehen zu HashScan, über den Konsens-Zeitstempel.
+
+HBAR und **USDC** über Circles Token-ID (`0.0.456858`). Andere HTS-Token werden gezählt und ausgelassen: Ihr Symbol ist ihre eigene Behauptung. Kurse: HBAR von CoinGecko (`hedera-hashgraph`), sonst Kraken (`HBAREUR`).
+
+**Grenzen:** NFTs und das Innere eines Vertragsaufrufs liest die Bridge nicht.
+
 ### Monero
 
 Monero verbirgt Beträge, Absender und Empfänger auf seiner Chain. Über eine Adresse lässt sich nichts lesen. Belege importiert stattdessen den Verlauf, den deine Wallet exportiert. Es liest ihn nur im Browser. Weder ein View-Key noch die Datei verlassen den Rechner.

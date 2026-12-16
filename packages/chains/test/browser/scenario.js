@@ -28,6 +28,8 @@ import { evmReader } from '../../src/evm.js';
 import { CHAINS } from '../../src/registry.js';
 import { TOKENS_WALLET, fakeAlchemyFetch } from '../support/fake-alchemy-fetch.js';
 import { statementMonero } from '../../src/monero.js';
+import { createWalletService } from '../../src/wallets.js';
+import { fakeMirror, hederaTx } from '../support/fake-hedera.js';
 import { MONERO_ADDRESS, SAMPLE_TRANSFERS, cliExport } from '../support/monero-export.js';
 
 /** A fetch that answers NearBlocks' two lists from the fixture, one page each. */
@@ -121,7 +123,30 @@ export default async function scenario() {
 		from: '2025-05-01',
 		to: '2025-05-31'
 	});
+	// An own Hedera account through the wallet service (hedera-wallet.js).
+	const mirror = fakeMirror({
+		txs: [
+			hederaTx({
+				day: '2026-10-01',
+				payer: '0.0.1234568',
+				transfers: [
+					['0.0.1234568', -500_000_000],
+					['0.0.1234567', 500_000_000]
+				]
+			})
+		],
+		accounts: { '0.0.1234567': { hbar: 500_000_000 } }
+	});
+	const hedera = await createWalletService({ fetch: mirror.fetch, sleep: async () => {} }).sync({
+		chain: 'hedera',
+		address: '0.0.1234567',
+		endpoints: { api: mirror.url }
+	});
 	return {
+		hedera: {
+			entries: hedera.entries.map((e) => `${e.type} ${e.amount} ${e.asset}`),
+			balance: hedera.balances[0]
+		},
 		monero: { closing: monero.closing.XMR, method: monero.method, entries: monero.entries.length },
 		evm: { closing: evm.closing, entries: evm.entries.length },
 		aleph: { statement: aleph, entries: alephEntries(aleph) },
