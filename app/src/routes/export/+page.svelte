@@ -35,6 +35,7 @@
 	import { intlLocale, list, t } from '$lib/i18n/index.js';
 	import { releaseName } from '$lib/build-info.js';
 	import ConsumptionEigenbelege from '$lib/export/ConsumptionEigenbelege.svelte';
+	import OpenItems from '$lib/export/OpenItems.svelte';
 	import { ownInvoiceTest } from '$lib/vat/own-invoice.js';
 	import { cleanMatchingSettings } from '$lib/matching/classify.js';
 	import { invoiceBookingsOf } from '$lib/export/invoice-bookings.js';
@@ -840,6 +841,17 @@
 		{/if}
 		<TechnicalNote class="mt-3" testid="export-technical" lines={list('export.technical')} />
 	</section>
+{/if}
+
+{#if month}
+	<OpenItems
+		{month}
+		receipts={app.receipts}
+		transactions={app.transactions}
+		matches={app.matches}
+		classifications={app.classifications}
+		{isOwn}
+	/>
 {/if}
 
 {#if currentStore()}

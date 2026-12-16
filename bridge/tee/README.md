@@ -144,13 +144,19 @@ The first quote of a new release is refused until the owner approves its measure
 
 A test launcher at another URL sets `LAUNCHER_PUBLIC_URL`: the URL is part of the measured compose, so it is another compose hash to approve. `LAUNCHER_QUOTE_DIR` keeps the quotes it receives. The sealed secrets are handed only to the VM that was attested: its quote names the hash of a fetch key, and the fetch shows the key. `LAUNCHER_LEGACY_SECRETS_FETCH=1` also serves an image from before that (its quote names none); set it only while such an image is still released.
 
-The compose is the same for every books: the VM's name, which is per books, is not in it. So one release and one launcher URL make one compose hash to approve.
+The compose is the same for every books: the VM's name, which is per books, is not in it. So one release and one launcher URL make one compose hash to approve. The name is `belege-bridge-<16 hex of the books' hash>` on testnet and `belege-bridge-m-<16 hex>` on mainnet, so one Phala key may serve both launchers: each lists, counts and deletes the VMs of its own network only.
 
 ## Hosting the launcher
 
 At Le Space the launcher runs as a container (`launcher/Dockerfile`, `launcher/deploy/compose.yaml`) behind the host's reverse proxy, at `https://bridge-launcher.le-space.de`. The image holds no secret: the Phala key and the launcher's NEAR key are mounted at run time, readable by the launcher only. It runs read-only, without capabilities and as its own user; no port is published on the host. The start page (Le-Space/belege-bridge-near) is served from the same origin by a second, static container in that compose; the proxy sends `/v1/*` and `/healthz` to the launcher and everything else to the page. Neither key opens a books' secret: the env is encrypted to the VM and the secrets are sealed to the VM's intake key.
 
+## Limits
+
+On testnet Le Space pays every VM, and anyone with a little testnet NEAR can ask the contract for a start. So the launcher caps them there (`launcher/src/cli.js`, on by default on testnet): at most 2 VMs at once, at most 6 VM hours per UTC day for all books together, and each VM is deleted after 60 minutes (`LAUNCHER_MAX_VMS`, `LAUNCHER_MAX_VM_HOURS_DAY`, `LAUNCHER_MAX_RUN_MINUTES`). A start over a limit is answered on chain with its reason (`ack_request`), so the app shows it. A VM deleted for its run time stays registered on the contract until its attestation expires; set the contract's `attestation_ttl_ms` to the same hour so both end together.
+
+On mainnet a start costs the books' Credits. Until the launcher reads them, it starts only for the books in `LAUNCHER_ALLOW_BOOKS` and answers every other start with `no credits`; the limits apply there too where they are set.
+
 ## Open points
 
 - Phala offered this account US-WEST-1 only: test data only until there is an EU host.
-- The launcher keeps its state in memory: after a restart it provisions open starts again, but it does not yet find running VMs.
+- The launcher keeps its state in memory. After a restart it provisions open starts again and finds the bridges' VMs still on Phala by name (`GET /cvms/paginated`): they count for the limits from their creation, are deleted after their run time, and go on the books' next stop or start. It cannot hand such a VM its secrets again: one that was still waiting for them stays useless until then.

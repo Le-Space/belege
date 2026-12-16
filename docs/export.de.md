@@ -222,6 +222,15 @@ Standardmäßig aus: eine Zeile je Zahlung, wie oben beschrieben. Unter _Einstel
 
 Ausgeschaltet ist der Export Byte für Byte, was er vor der Einstellung war (`app/src/lib/export/invoice-bookings.spec.js`).
 
+## Offene Posten (#934)
+
+Unter dem Export zeigt _Offene Posten_, was an einem Tag offen ist – am Ende des gewählten Monats, wenn du keinen anderen Tag wählst –, nach Monaten:
+
+- **Rechnungen ohne Zahlung**: datiert am Tag oder davor, und keine bis zu diesem Tag gebuchte Zahlung ist mit ihnen verbunden. Eigene Rechnungen sind Forderungen, die anderen Verbindlichkeiten. Ein Avis (Lastschriftankündigung, Mahnung, Auftragsbestätigung, Proforma) ist keine Rechnung und zählt nicht mit; ebenso wenig ein beiseitegelegter Beleg, einer, der noch bestätigt werden muss, die Kopie eines anderen oder ein Dokument, das keine Zahlung verlangt.
+- **Zahlungen ohne ihre Rechnung**: gebucht am Tag oder davor, ohne eine Rechnung, die am Tag oder davor datiert ist – keine verbunden, nur ein Avis, oder eine später datierte Rechnung (Vorkasse). Eine Buchung, die keinen Beleg braucht (eigene Umbuchung, Gebühr, _Kein Beleg nötig_), ist nie offen.
+
+Die Liste bucht nichts und ändert keinen Export. Die Summen zählen nur Euro-Beträge.
+
 ## Import in deine Buchhaltung
 
 Buchhaltungsprogramme und DATEV lesen einen Buchungsstapel über ihren DATEV-Import ein. Das Menü heißt in jedem Programm anders. In der Hilfe findest du es unter „DATEV“.

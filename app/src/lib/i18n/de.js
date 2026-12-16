@@ -4184,6 +4184,21 @@ export default {
 				noBridge: 'Zum Erstellen braucht es die verbundene Bridge.'
 			}
 		},
+		openItems: {
+			title: 'Offene Posten',
+			intro:
+				'Rechnungen ohne Zahlung und Zahlungen ohne ihre Rechnung, am gewählten Tag und nach Monaten. Eine Rechnung zählt ab ihrem Datum, bis eine Zahlung bis zu diesem Tag mit ihr verbunden ist. Ein Avis ist keine Rechnung. Hier wird nichts gebucht.',
+			asOf: 'Stand am',
+			none: 'Am {day} ist nichts offen.',
+			summary:
+				'{invoices} Rechnungen ohne Zahlung (wir schulden {payable}, Kunden schulden uns {receivable}) · {payments} Zahlungen ohne Rechnung',
+			monthLine: '{invoices} Rechnungen ohne Zahlung, {payments} Zahlungen ohne Rechnung',
+			payable: 'Verbindlichkeit',
+			receivable: 'Forderung (eigene Rechnung)',
+			noInvoice: 'keine Rechnung zugeordnet',
+			adviceOnly: 'nur ein Avis zugeordnet, nicht die Rechnung',
+			invoiceLater: 'Rechnung erst vom {day}'
+		},
 		crypto: {
 			title: 'Kryptobewegungen',
 			intro:
@@ -5913,7 +5928,8 @@ export default {
 			title: 'Gehostete Bridge auf Phala, über NEAR',
 			intro:
 				'Die Bridge in einer vertraulichen VM (Intel TDX) bei Phala, gestartet und gestoppt über einen Vertrag auf NEAR. Der Vertrag prüft die Attestierung der VM – die Signatur der Hardware, das gemessene Image und die Maschine –, und erst dann versiegelt dieser Browser, womit die Bridge startet, an den eigenen Schlüssel der VM: ihren Schlüssel dieser Bücher, ihren eigenen Peer-Schlüssel, die Relays und deine Geräte. Im selben Schritt ist sie mit diesen Büchern gekoppelt. Le Space startet die VM und sieht keinen Schlüssel.',
-			testnet: 'NEAR-Testnet, ein Prototyp für den NEAR-Hackathon: nur Testdaten.',
+			testnet:
+				'NEAR-Testnet, ein Prototyp für den NEAR-Hackathon: nur Testdaten. Eine Test-VM läuft höchstens eine Stunde, und es laufen nur wenige zugleich; ist das Kontingent des Tages verbraucht, sagt der Start es.',
 			account: 'NEAR-Konto der Bücher',
 			balance: 'Guthaben',
 			paused:
