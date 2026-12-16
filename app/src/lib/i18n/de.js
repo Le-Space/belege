@@ -482,6 +482,8 @@ export default {
 				'Die Anfrage ist zu groß für den Knoten der Bridge und wurde nicht gesendet. Neu koppeln ist nicht nötig.',
 			nodeUnreachable:
 				'Der Knoten der Bridge ist über das Netz gerade nicht erreichbar. Neu koppeln ist nicht nötig: Sieh im Menü „Netzwerk“ oben nach, ob ein Le-Space-Relay erreichbar ist, und lade sonst die Seite neu.',
+			notOverStream:
+				'Das nimmt der Knoten der Bridge nicht an, nur die Bridge auf diesem Computer mit ihrem Token – dieses Gerät ist per Einladung gekoppelt und hat keinen.',
 			nodeNotConnected:
 				'Der Knoten der Bridge ist gerade nicht mit diesem Gerät verbunden, und ohne ihn erreicht kein Befehl die Bridge. Neu koppeln hilft nicht: Die App wählt ihn von selbst neu an – einen Moment warten und noch einmal versuchen, sonst die Seite neu laden. Unter Integrationen → Bridge steht, ob er verbunden ist.',
 			streamFailed:
