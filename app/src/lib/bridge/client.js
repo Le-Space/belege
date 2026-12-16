@@ -466,6 +466,12 @@ export function createBridgeClient({
 			if (res.status === 503 && body?.code === 'BRIDGE_STREAM_FAILED') {
 				throw await silent('streamFailed', 503, body, body.cause);
 			}
+			// The node was there and refused the call itself (bytes do not go over the
+			// stream), and HTTP wants a token: a 401 the caller takes its other way on
+			// (backup/keeper.js) – not "the node is not connected" (#916).
+			if (res.status === 401 && body?.code === 'BRIDGE_NOT_OVER_STREAM') {
+				throw failed(t('messages.bridge.notOverStream'), 401, body, null);
+			}
 			// No token, and the books know the bridge's node: the call went to HTTP only
 			// because no stream to that node was set up for it. Pairing again would not help.
 			if (res.status === 401 && !token && (await knowsNode())) {

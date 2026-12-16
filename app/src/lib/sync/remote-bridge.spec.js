@@ -9,6 +9,7 @@ import {
 	allowed,
 	askPeer,
 	NODE_UNREACHABLE,
+	NOT_OVER_STREAM,
 	STREAM_FAILED,
 	STREAM_TOO_LARGE,
 	StreamTooLarge,
@@ -626,6 +627,24 @@ describe('a call when the bridge’s node is not connected', () => {
 		});
 		const res = await f('http://127.0.0.1:8765/backup/put?name=b', { method: 'POST' });
 		expect(res.status).toBe(401);
+		// Marked, so the client does not read it as "the node is not connected" (#916).
+		expect((await res.json()).code).toBe(NOT_OVER_STREAM);
+	});
+
+	it('the same with another device that serves a bridge: still the caller’s other way (#916)', async () => {
+		const f = bridgeFetch({
+			local: async () => json({ error: 'unauthorized' }, 401),
+			stream: () => async () => {
+				throw new UcepError('INVALID_ARGUMENTS', 'backup.put takes bytes: not over the stream');
+			},
+			remote: () => async () => {
+				throw new TypeError('no own device serves a bridge');
+			},
+			waitMs: 0
+		});
+		const res = await f('http://127.0.0.1:8765/backup/aleph?name=b', { method: 'POST' });
+		expect(res.status).toBe(401);
+		expect((await res.json()).code).toBe(NOT_OVER_STREAM);
 	});
 
 	it('no node known at all: HTTP’s answer stands', async () => {

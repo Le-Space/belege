@@ -149,6 +149,25 @@ const nodeUnreachable = () =>
  */
 export const STREAM_FAILED = 'BRIDGE_STREAM_FAILED';
 
+/**
+ * What a call says when the bridge's node refused it itself – it takes bytes,
+ * which do not go over the stream (`backup.put`) – and HTTP answered 401 for
+ * want of a token (a device paired by invitation): a 401 still, so the caller
+ * takes its other way (backup/keeper.js), but one the client does not read as
+ * "the node is not connected" (bridge/client.js). It was connected.
+ */
+export const NOT_OVER_STREAM = 'BRIDGE_NOT_OVER_STREAM';
+
+/** @returns {Response} */
+const notOverStream = () =>
+	new Response(
+		JSON.stringify({
+			error: 'not over the bridge’s node, and no token for HTTP',
+			code: NOT_OVER_STREAM
+		}),
+		{ status: 401, headers: { 'content-type': 'application/json' } }
+	);
+
 /** @param {unknown} cause @returns {Response} */
 const streamFailed = (cause) =>
 	new Response(
@@ -1082,6 +1101,11 @@ export function bridgeFetch({
 			let gone = null;
 			try {
 				const res = await local(input, init);
+				// The node refused it and HTTP wants a token: the caller's other way.
+				if (res.status === 401 && !hasToken && refusedByNode(streamError)) {
+					onRoute('local');
+					return notOverStream();
+				}
 				// Not this device the bridge here refuses, but a call without its token:
 				// another device's bridge may still answer, else the node is missing.
 				if (nodeMissing && res.status === 401 && !remote()) return missing();

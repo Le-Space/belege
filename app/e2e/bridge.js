@@ -7,7 +7,8 @@
 //                      request from the page to the bridge is refused except
 //                      `/pair`, and the device pairs by the invitation the
 //                      bridge printed. From then on every call has to go over
-//                      the stream – which is what this mode proves.
+//                      the stream – which is what this mode proves. The one
+//                      exception is the backup's upload (see pairBridge).
 //
 // `npm run test:e2e:stream` runs the bridge specs this way (BRIDGE_SPECS);
 // CI runs them both ways. A spec that tests HTTP's own pairing (the code,
@@ -87,7 +88,11 @@ export async function pairBridge(page, { code, out, port = Number(process.env.E2
 	const refused = [];
 	await page.context().route(`http://127.0.0.1:${port}/**`, (route) => {
 		const path = new URL(route.request().url()).pathname;
-		if (path === '/pair') return route.fallback();
+		// The backup's bytes do not go over the stream (`backup.put`): the app asks
+		// HTTP too, and the bridge answers this device, which has no token, 401 –
+		// as it does for a person with the bridge on this computer. The app must
+		// take its other way then, not say the node is not connected (#916).
+		if (path === '/pair' || path === '/backup/aleph') return route.fallback();
 		refused.push(path);
 		return route.abort('connectionrefused');
 	});

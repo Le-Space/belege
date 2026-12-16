@@ -42,6 +42,15 @@ describe('HTTP’s 401 without a token', () => {
 		expect(wayOutOf(error.message)?.kind).not.toBe('unknown-device');
 	});
 
+	it('the node refused it itself (bytes, not over the stream): a 401 the caller takes its other way on (#916)', async () => {
+		answers(401, { error: 'not over the bridge’s node', code: 'BRIDGE_NOT_OVER_STREAM' });
+		setBridgeNodeKnown(async () => true);
+		const error = await failure();
+		expect(error.status).toBe(401);
+		expect(error.message).toBe(t('messages.bridge.notOverStream'));
+		expect(wayOutOf(error.message)).toBeNull();
+	});
+
 	it('the books know no node: this device is not paired here, as before', async () => {
 		answers(401, { error: 'unauthorized' });
 		expect((await failure()).message).toBe(t('messages.bridge.notPairedHere'));

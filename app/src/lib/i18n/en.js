@@ -463,6 +463,8 @@ export default {
 				'The request is too large for the bridge’s node and was not sent. No need to pair again.',
 			nodeUnreachable:
 				'The bridge’s node cannot be reached over the network right now. No need to pair again: check in the “Network” menu at the top whether a Le Space relay can be reached, and otherwise reload the page.',
+			notOverStream:
+				'The bridge’s node does not take this, only the bridge on this computer with its token – this device was paired by invitation and has none.',
 			nodeNotConnected:
 				'The bridge’s node is not connected to this device right now, and without it no command reaches the bridge. Pairing again does not help: the app dials it again by itself – wait a moment and try again, or reload the page. Integrations → Bridge shows whether it is connected.',
 			streamFailed:
