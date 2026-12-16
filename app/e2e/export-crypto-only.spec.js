@@ -3,8 +3,9 @@
 // a wallet; a month with an expense on the bank still without its account (it
 // blocks "Alle Buchungen", not the crypto part), a payment from the wallet, a
 // staking reward and an own transfer bank → exchange. "Nur Krypto-Buchungen"
-// gives a ZIP with the crypto lines only, the transfer once on the exchange's
-// side against the bank's ledger account, and only the crypto accounts'
+// gives a ZIP with the crypto lines only, the transfer on the exchange's side
+// against Geldtransit (1360, the bank's side is booked there by the program
+// that reads the bank), and only the crypto accounts'
 // statements; the choice is kept after a reload. Every booking is made up.
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
@@ -127,6 +128,7 @@ test('export a month with only the crypto bookings', async ({ page }) => {
 
 	await page.getByTestId('export-scope').selectOption('crypto');
 	await expect(page.getByTestId('export-scope-hint')).toContainText('Wallets und Börsenkonten');
+	await expect(page.getByTestId('export-scope-hint')).toContainText('gegen Geldtransit');
 	await expect(page.getByTestId('export-summary')).toContainText('3 Buchungen');
 	await expect(page.getByTestId('export-summary')).toContainText('2 Kontoauszüge');
 	await expect(page.getByTestId('export-download')).toBeEnabled();
@@ -147,10 +149,10 @@ test('export a month with only the crypto bookings', async ({ page }) => {
 			const f = l.split(';');
 			return [f[0], f[6], f[7]];
 		});
-	// Konto, Gegenkonto: the wallet's payment, the transfer once on the exchange's side, the reward.
+	// Konto, Gegenkonto: the wallet's payment, the transfer on the exchange's side via Geldtransit, the reward.
 	expect(lines).toEqual([
 		['10,00', '1341', '4930'],
-		['100,00', '1340', '1200'],
+		['100,00', '1340', '1360'],
 		['3,21', '1340', '8100']
 	]);
 	expect(batch).not.toContain('Stromwerk');
@@ -160,6 +162,7 @@ test('export a month with only the crypto bookings', async ({ page }) => {
 	]);
 	const overview = strFromU8(zip[`Uebersicht_${MONTH}_Krypto.csv`]);
 	expect(overview).toContain('nicht in diesem Paket');
+	expect(overview).toContain('gegen das Geldtransitkonto 1360 buchen');
 	expect(overview).not.toContain('Stromwerk');
 
 	// The Verlauf says the package held crypto bookings only.
