@@ -37,7 +37,7 @@ import { join } from 'node:path';
 
 import { createLauncher } from './launcher.js';
 import { nearClient } from './near.js';
-import { phalaClient } from './phala.js';
+import { phalaClient, vmName } from './phala.js';
 import { launcherServer } from './server.js';
 import { provisionBody } from '../../dstack/provision.mjs';
 
@@ -105,7 +105,9 @@ const mayStart = testnet
 	: async (/** @type {string} */ books) => allowed.has(books);
 
 const near = nearClient({ rpcUrl, contractId, accountId, secretKey });
-const phala = phalaClient({ apiKey: phalaKey });
+// One Phala key may serve a testnet and a mainnet launcher: the VM names carry the network,
+// and each launcher lists, counts and deletes its own only (phala.js, vmName).
+const phala = phalaClient({ apiKey: phalaKey, network });
 const launcher = createLauncher({
 	near,
 	phala,
@@ -116,7 +118,7 @@ const launcher = createLauncher({
 	// One VM name per books, without the account in it: Phala sees a hash, not the books' name.
 	provisionBody: (books) =>
 		provisionBody(image, {
-			name: `belege-bridge-${createHash('sha256').update(books).digest('hex').slice(0, 16)}`,
+			name: vmName(network, createHash('sha256').update(books).digest('hex')),
 			launcherUrl: env.LAUNCHER_PUBLIC_URL || undefined
 		})
 });

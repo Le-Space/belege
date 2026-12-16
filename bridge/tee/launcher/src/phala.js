@@ -11,8 +11,23 @@ export const API = 'https://cloud-api.phala.com/api/v1';
 export const VERIFY = 'https://cloud-api.phala.network/api/v1/attestations/verify';
 /** The API version whose list shape list() reads ({ items, pages }; id, name, created_at per VM). */
 export const LIST_VERSION = '2026-01-21';
-/** The bridges' VMs are named belege-bridge-<16 hex of the books' hash> (cli.js). */
-export const BRIDGE_VM = /^belege-bridge-[0-9a-f]{16}$/;
+/**
+ * The bridges' VMs per network (vmName): on testnet belege-bridge-<16 hex of the books' hash>, as
+ * before; on mainnet belege-bridge-m-<16 hex>. Neither pattern matches the other's names, so a
+ * launcher that lists the VMs of a Phala key shared by both networks finds its own only.
+ */
+export const BRIDGE_VM = Object.freeze({
+	testnet: /^belege-bridge-[0-9a-f]{16}$/,
+	mainnet: /^belege-bridge-m-[0-9a-f]{16}$/
+});
+
+/**
+ * A books' VM name on Phala: a hash of the books, never the books, and the network.
+ *
+ * @param {'testnet' | 'mainnet'} network @param {string} booksHashHex the books' SHA-256, hex
+ */
+export const vmName = (network, booksHashHex) =>
+	`belege-bridge-${network === 'mainnet' ? 'm-' : ''}${booksHashHex.slice(0, 16)}`;
 
 const printable = (/** @type {unknown} */ v, /** @type {number} */ max) =>
 	String(v ?? '')
@@ -72,9 +87,10 @@ export async function phalaReason(res) {
 }
 
 /**
- * @param {{ apiKey: string, fetchImpl?: typeof fetch }} o
+ * @param {{ apiKey: string, network?: 'testnet' | 'mainnet', fetchImpl?: typeof fetch }} o
+ *   network: whose VMs list() finds (default testnet)
  */
-export function phalaClient({ apiKey, fetchImpl = fetch }) {
+export function phalaClient({ apiKey, network = 'testnet', fetchImpl = fetch }) {
 	if (!apiKey) throw new Error('no Phala API key');
 	/** @param {string} path @param {any} [body] @param {string} [method] */
 	async function call(path, body, method = body ? 'POST' : 'GET', extra = {}) {
@@ -126,7 +142,7 @@ export function phalaClient({ apiKey, fetchImpl = fetch }) {
 			return { id: d.id, status: d.status };
 		},
 		/**
-		 * The bridges' VMs on the account (named belege-bridge-…), not deleted:
+		 * The bridges' VMs of this network on the account (vmName), not deleted:
 		 * what a launcher that restarted finds still running. At most 20 pages.
 		 *
 		 * @returns {Promise<{ id: string, name: string, createdMs: number | null }[]>}
@@ -142,7 +158,8 @@ export function phalaClient({ apiKey, fetchImpl = fetch }) {
 				for (const v of items) {
 					const id = String(v?.id ?? '');
 					const name = String(v?.name ?? '');
-					if (!BRIDGE_VM.test(name) || !/^[A-Za-z0-9_-]{1,64}$/.test(id) || v.deleted_at) continue;
+					if (!BRIDGE_VM[network].test(name) || !/^[A-Za-z0-9_-]{1,64}$/.test(id) || v.deleted_at)
+						continue;
 					const created = Date.parse(String(v.created_at ?? ''));
 					found.push({ id, name, createdMs: Number.isFinite(created) ? created : null });
 				}

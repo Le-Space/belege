@@ -144,7 +144,7 @@ The first quote of a new release is refused until the owner approves its measure
 
 A test launcher at another URL sets `LAUNCHER_PUBLIC_URL`: the URL is part of the measured compose, so it is another compose hash to approve. `LAUNCHER_QUOTE_DIR` keeps the quotes it receives. The sealed secrets are handed only to the VM that was attested: its quote names the hash of a fetch key, and the fetch shows the key. `LAUNCHER_LEGACY_SECRETS_FETCH=1` also serves an image from before that (its quote names none); set it only while such an image is still released.
 
-The compose is the same for every books: the VM's name, which is per books, is not in it. So one release and one launcher URL make one compose hash to approve.
+The compose is the same for every books: the VM's name, which is per books, is not in it. So one release and one launcher URL make one compose hash to approve. The name is `belege-bridge-<16 hex of the books' hash>` on testnet and `belege-bridge-m-<16 hex>` on mainnet, so one Phala key may serve both launchers: each lists, counts and deletes the VMs of its own network only.
 
 ## Hosting the launcher
 
