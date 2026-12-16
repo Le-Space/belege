@@ -202,6 +202,11 @@
 				? t('integrationen.wallets.moneroHint')
 				: t('integrationen.wallets.addressHint')}
 		</p>
+		{#if localChain?.kind === 'hedera'}
+			<p class="text-xs text-text" data-testid="wallet-hedera-mainnet">
+				{t('integrationen.wallets.hederaHint')}
+			</p>
+		{/if}
 	{/if}
 	<WalletMetaFields
 		bind:name={newName}

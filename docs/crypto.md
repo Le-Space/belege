@@ -283,7 +283,7 @@ An own Hedera account is added by its account id (`0.0.<number>`) or by its EVM 
 - `/api/v1/transactions?account.id=<id>&order=asc` for the whole history, following `links.next` on the same host only. The Mirror Node walks the time in windows of 60 days, so a page can be empty and still have a next one.
 - `/api/v1/tokens/<id>` for the decimals of a token the account moved but no longer holds.
 
-An own endpoint on the wallet (`api`) is asked instead. The Mirror Node sees the account id (or the EVM address it was entered by) and this Mac's IP address. The testnet's Mirror Node (`testnet.mirrornode.hedera.com`) is not asked: Belege reads mainnet accounts only.
+An own endpoint on the wallet (`api`) is asked instead. The Mirror Node sees the account id (or the EVM address it was entered by) and this Mac's IP address. The testnet's Mirror Node (`testnet.mirrornode.hedera.com`) is not asked: Belege reads mainnet accounts only. The same account id exists on both networks as two different accounts, so a testnet id entered here reads someone else's mainnet account; the chain is listed as _Hedera (Mainnet)_ and the form says so beside the address.
 
 Per transaction: the HBAR it moved, without the fee, a booking sent or received with the account that took or gave the most; the fee of a transaction the account paid (its id starts the transaction id) a fee of its own (`<timestamp>:fee`), also for a failed one and for one that moves nothing else (a topic message); a staking reward a booking `reward`. The hash is the transaction id as HashScan and exchanges write it (`0.0.<payer>@<seconds>.<nanoseconds>`); an exchange's id in the Mirror Node's form (`0.0.<payer>-<seconds>-<nanoseconds>`) pairs with it too. Links go to HashScan, by the consensus timestamp.
 

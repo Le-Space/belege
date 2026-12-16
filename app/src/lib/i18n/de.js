@@ -6295,6 +6295,8 @@ export default {
 			},
 			import: 'Verlauf importieren (CSV)',
 			importing: 'Wird importiert …',
+			hederaHint:
+				'Nur das Hedera-Hauptnetz (Mainnet): Eine Konto-ID aus dem Testnetz benennt hier ein anderes Konto, das jemand anderem gehört.',
 			moneroHint:
 				'Monero zeigt Beträge und Absender nicht öffentlich: Belege liest nicht die Adresse, sondern den Verlauf, den deine Wallet exportiert (Monero GUI: Verlauf → Exportieren; CLI: export_transfers all). Die Datei wird nur hier im Browser gelesen. Die Adresse benennt das Konto.',
 			title: 'Eigene Wallets',

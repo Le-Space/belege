@@ -298,7 +298,8 @@ export const CHAINS = Object.freeze({
 	hedera: {
 		id: 'hedera',
 		kind: 'hedera',
-		name: 'Hedera',
+		// Mainnet only: the same id names another account on the testnet.
+		name: 'Hedera (Mainnet)',
 		shortName: 'Hedera',
 		caip2: 'hedera:mainnet',
 		native: { symbol: 'HBAR', decimals: 8 },

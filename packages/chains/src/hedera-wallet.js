@@ -19,7 +19,11 @@
 import { canonical, fetchRaw, isAddress, mapRaw } from './hedera.js';
 import { addressUrl, unitsToDecimal, WalletError } from './core.js';
 
-/** Before Hedera's open access began (September 2019). */
+/**
+ * Before Hedera's open access began (September 2019): where the reading starts
+ * when the Mirror Node names no creation for the account; otherwise it starts
+ * at the account's creation (hedera.js), not years of empty windows before it.
+ */
 const FROM = '2019-09-01';
 
 /**

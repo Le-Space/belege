@@ -81,6 +81,11 @@ test('a Hedera account is read: HBAR in, a payment and its fee, USDC in', async 
 	const open = card.getByTestId('wallet-add-open');
 	if (await open.isVisible()) await open.click();
 	await card.getByTestId('wallet-chain').selectOption('hedera');
+	// Mainnet only, said beside the address: a testnet id names someone else's account.
+	await expect(card.getByTestId('wallet-chain').locator('option[value="hedera"]')).toHaveText(
+		'Hedera (Mainnet)'
+	);
+	await expect(card.getByTestId('wallet-hedera-mainnet')).toContainText('Testnetz');
 	await expect(card.getByTestId('wallet-address-input')).toHaveAttribute(
 		'placeholder',
 		'0.0.… · 0x…'

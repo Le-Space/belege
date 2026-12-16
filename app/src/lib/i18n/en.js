@@ -6217,6 +6217,8 @@ export default {
 			},
 			import: 'Import history (CSV)',
 			importing: 'Importing …',
+			hederaHint:
+				'Hedera mainnet only: a testnet account id names a different account here, one that belongs to someone else.',
 			moneroHint:
 				'Monero does not show amounts and senders publicly: Belege does not read the address but the history your wallet exports (Monero GUI: History → Export; CLI: export_transfers all). The file is read only here in the browser. The address names the account.',
 			title: 'Own wallets',
