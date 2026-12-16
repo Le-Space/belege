@@ -3,7 +3,7 @@
 // entries; the newest comes first, as OrbitDB's iterator gives them.
 import { describe, expect, it } from 'vitest';
 
-import { SUCCESSOR_SETTING, successorWrittenBy } from './rekey.js';
+import { SUCCESSOR_SETTING, handOverSuccessor, successorWrittenBy } from './rekey.js';
 
 const BOOKS = 'did:key:z6MkBooks';
 const MEMBER = 'did:key:z6MkMember';
@@ -47,5 +47,59 @@ describe('the successor of the books', () => {
 			{ writer: BOOKS, key: SUCCESSOR_SETTING, value: { vault: { slots: [] } } }
 		]);
 		expect(await successorWrittenBy(db, SUCCESSOR_SETTING, BOOKS)).toBeNull();
+	});
+});
+
+describe('the successor to the devices connected now (#916)', () => {
+	/** A settings database whose sync says `join` for these peers once synced again. */
+	const db = (/** @type {string[]} */ joins) => {
+		/** @type {Set<(peer: unknown) => void>} */
+		const listeners = new Set();
+		return {
+			listeners,
+			events: {
+				on: (/** @type {string} */ _e, /** @type {(peer: unknown) => void} */ f) =>
+					listeners.add(f),
+				off: (/** @type {string} */ _e, /** @type {(peer: unknown) => void} */ f) =>
+					listeners.delete(f)
+			},
+			resync: async () => {
+				setTimeout(() => joins.forEach((p) => listeners.forEach((f) => f(p))), 20);
+			}
+		};
+	};
+
+	it('waits for each connected device’s heads exchange, not a fixed pause', async () => {
+		const d = db(['12D3KooWPhone', '12D3KooWOther', '12D3KooWTablet']);
+		const started = Date.now();
+		const handed = await handOverSuccessor(
+			d,
+			d.resync,
+			['12D3KooWPhone', '12D3KooWTablet'],
+			20_000
+		);
+		expect(handed.sort()).toEqual(['12D3KooWPhone', '12D3KooWTablet']);
+		expect(Date.now() - started).toBeLessThan(5_000);
+		expect(d.listeners.size).toBe(0);
+	});
+
+	it('a device that never exchanges heads: given up after the limit, and said so', async () => {
+		const d = db(['12D3KooWPhone']);
+		const handed = await handOverSuccessor(d, d.resync, ['12D3KooWPhone', '12D3KooWGone'], 200);
+		expect(handed).toEqual(['12D3KooWPhone']);
+		expect(d.listeners.size).toBe(0);
+	});
+
+	it('a resync that never ends: still given up after the limit', async () => {
+		const d = db([]);
+		const handed = await handOverSuccessor(d, () => new Promise(() => {}), ['12D3KooWPhone'], 200);
+		expect(handed).toEqual([]);
+	});
+
+	it('no device connected: nothing to wait for', async () => {
+		const d = db([]);
+		let synced = false;
+		expect(await handOverSuccessor(d, async () => void (synced = true), [])).toEqual([]);
+		expect(synced).toBe(false);
 	});
 });

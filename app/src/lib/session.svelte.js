@@ -1194,10 +1194,17 @@ export async function renewBooksKeys(stay) {
 				console.warn('vault index:', e)
 			);
 		}
-		// Devices connected now get it through the old books: a moment for that.
-		if ((app.sync.state?.devices ?? []).some((d) => d.connected)) {
-			await session.store.resync().catch(() => {});
-			await new Promise((resolve) => setTimeout(resolve, 10_000));
+		// Devices connected now get it through the old books: each one's heads
+		// exchange of the settings since, at most 30 s (#916).
+		const connected = (app.sync.state?.devices ?? []).filter((d) => d.connected);
+		if (connected.length) {
+			const handed = await rekey.handOverSuccessor(
+				/** @type {any} */ (session.store.databases().settings),
+				() => session?.store.resync() ?? Promise.resolve(),
+				connected.map((d) => d.peerId)
+			);
+			// The others find it only in the books' index on Aleph, when it is kept there.
+			console.info(`new keys: handed to ${handed.length} of ${connected.length} connected devices`);
 		}
 		// This browser takes the new vault now, so the reload opens the new books.
 		vaultModule.replaceVaultRecord(opened.record.vault.id, next.record, globalThis.localStorage);
