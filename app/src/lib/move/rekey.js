@@ -107,3 +107,53 @@ export const DIAL_STORAGE_KEY = 'belege.rekey.dial';
  * by any other writer – a member – passed over (store/settings.js).
  */
 export const successorWrittenBy = settingWrittenBy;
+
+/** After the last `join`, before the old books close (handOverSuccessor). */
+const GRACE_MS = 1_000;
+
+/**
+ * The successor to the devices connected now (#916): the old books' sync once
+ * more, and a wait until each of them has exchanged heads of the settings
+ * with this device since – OrbitDB's `join`, which comes when that exchange
+ * is through, and so the successor written just before with it. Then this
+ * device may leave the old books: a device that did not get it here finds it
+ * only in the books' index on Aleph. A fixed pause before was too short on a
+ * slow machine, and too long on a fast one.
+ *
+ * @param {{ events: { on: (e: 'join', f: (peer: unknown) => void) => unknown, off: (e: 'join', f: (peer: unknown) => void) => unknown } }} settings the old books' settings database
+ * @param {() => Promise<void>} resync the old books' sync once more (repository.js)
+ * @param {string[]} peers the devices connected now
+ * @param {number} [maxMs] at most this long
+ * @returns {Promise<string[]>} the devices that exchanged heads in time
+ */
+export async function handOverSuccessor(settings, resync, peers, maxMs = 30_000) {
+	const waiting = new Set(peers);
+	/** @type {string[]} */
+	const joined = [];
+	if (!waiting.size) return joined;
+	/** @type {() => void} */
+	let done = () => {};
+	const all = new Promise((resolve) => (done = () => resolve(undefined)));
+	/** @param {unknown} peer */
+	const onJoin = (peer) => {
+		const id = String(peer);
+		if (waiting.delete(id)) joined.push(id);
+		if (!waiting.size) done();
+	};
+	settings.events.on('join', onJoin);
+	const timer = setTimeout(done, maxMs);
+	try {
+		// The limit holds for the resync too: a sync that does not stop keeps
+		// this device in the old books no longer than that.
+		resync().catch(() => {});
+		await all;
+		// `join` comes once their heads are in; ours went over the same stream at
+		// the same time and are taken in a moment after: that moment, before this
+		// device closes the connection with the old books.
+		if (joined.length) await new Promise((resolve) => setTimeout(resolve, GRACE_MS));
+	} finally {
+		clearTimeout(timer);
+		settings.events.off('join', onJoin);
+	}
+	return joined;
+}
