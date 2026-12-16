@@ -1,0 +1,23 @@
+{
+	"fileName": "DATEV_2026-09.zip",
+	"paths": [
+		"HINWEIS.txt",
+		"DATEV/EXTF_Buchungsstapel_2026-09.csv",
+		"Belege/2026-09-001_Stromwerk_Test_AG.pdf",
+		"Belege/2026-09-002_Wolkenfabrik_Hosting_GmbH.pdf",
+		"Kontoauszuege/KA-2026-09-1200_Konto_A.pdf",
+		"Kontoauszuege/KA-2026-09-1340_Boerse_Beispiel.pdf",
+		"Kontoauszuege/KA-2026-09-1341_Wallet_Beispiel.pdf",
+		"Uebersicht_2026-09.csv"
+	],
+	"sha256": {
+		"HINWEIS.txt": "360fb464774a0e82766fd2bb01786dd3ee45707c53cfdeb31e7e0fe93c9d93d8",
+		"DATEV/EXTF_Buchungsstapel_2026-09.csv": "436b5d5e77a021b9751029781c7855accc421aab9b534e312902de8022c66789",
+		"Belege/2026-09-001_Stromwerk_Test_AG.pdf": "9a10c56f755c2479b1a3162d5fcff104985a84af875a8b3f049e7b666c7366c3",
+		"Belege/2026-09-002_Wolkenfabrik_Hosting_GmbH.pdf": "d57e57245b7cacad295393ccf50230ad170afcdf28dd0baeb51455f7fa57448c",
+		"Kontoauszuege/KA-2026-09-1200_Konto_A.pdf": "eef4887b486bf9f7be8eb02be90863640f5539cad07e5545546f36ee295d0ed2",
+		"Kontoauszuege/KA-2026-09-1340_Boerse_Beispiel.pdf": "498ac7c69846344e8f78a269146bb49c414ce8a2342977534412c3da0768ce96",
+		"Kontoauszuege/KA-2026-09-1341_Wallet_Beispiel.pdf": "48032dee3ccc123b1440cec65b7542684f160454458a203bf54df5e34d7ce141",
+		"Uebersicht_2026-09.csv": "16482c5f5389a2234c0d50b376f96f64cbe60797ead2eb59a89a6b6bc2d1dc92"
+	}
+}
