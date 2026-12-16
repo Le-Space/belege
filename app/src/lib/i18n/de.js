@@ -4060,9 +4060,9 @@ export default {
 			crypto: 'Nur Krypto-Buchungen',
 			bank: 'Ohne Krypto',
 			cryptoHint:
-				'Nur Wallets und Börsenkonten – für ein Buchhaltungsprogramm, das die Bankkonten selbst einliest. Eine Umbuchung zwischen Bank und Wallet oder Börse steht einmal drin, auf der Krypto-Seite gegen das Konto der Bank.',
+				'Nur Wallets und Börsenkonten – für ein Buchhaltungsprogramm, das die Bankkonten selbst einliest. Eine Umbuchung zwischen Bank und Wallet oder Börse steht auf der Krypto-Seite gegen Geldtransit (SKR 03: 1360) drin; die Bankseite gegen dasselbe Geldtransitkonto buchen, dann gleicht es sich aus.',
 			bankHint:
-				'Nur die Bankkonten, ohne Wallets und Börsenkonten. Eine Umbuchung zwischen Bank und Wallet oder Börse steht einmal drin, auf der Bankseite gegen das Konto der Wallet oder Börse.'
+				'Nur die Bankkonten, ohne Wallets und Börsenkonten. Eine Umbuchung zwischen Bank und Wallet oder Börse steht auf der Bankseite gegen Geldtransit (SKR 03: 1360) drin; die Seite der Wallet oder Börse gegen dasselbe Geldtransitkonto buchen, dann gleicht es sich aus.'
 		},
 		collectFees:
 			'Netzwerkgebühren, die ein Akash-Verbrauchsnachweis deckt, als eine Sammelbuchung je Wallet-Konto (die Einzelposten stehen im Nachweis)',
@@ -4244,7 +4244,7 @@ export default {
 				'Beleg {number}: aus der E-Mail erzeugtes PDF (sie hatte keinen Anhang); die E-Mail selbst, wie sie ankam, als .eml daneben',
 			transferLine: 'Umbuchung, Gegenbuchung am {date} ist in dieser Zeile enthalten',
 			transferScoped:
-				'Umbuchung, die Gegenbuchung am {date} ({bank}) ist nicht in diesem Paket: es enthält nur {scope}',
+				'Umbuchung über Geldtransit: die Gegenbuchung am {date} ({bank}) ist nicht in diesem Paket (es enthält nur {scope}) – dort gegen das Geldtransitkonto {transit} buchen',
 			scope: { crypto: 'Krypto-Buchungen', bank: 'Buchungen ohne Krypto' },
 			invoiceLine: 'Rechnung vom {date} gegen {account}, bezahlt am {paid}',
 			paymentLine: 'Zahlung der Rechnung vom {date} über {account}',

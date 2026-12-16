@@ -7,7 +7,7 @@
 /* eslint-disable belege/no-german -- the monthly export for German bookkeeping stays German (#192) */
 
 import { inert } from './inert.js';
-import { inScope, isMailText } from './plan.js';
+import { isMailText } from './plan.js';
 import { accountLabel, formatDate } from '../bank/format.js';
 import { DOCUMENT_LOCALE, tDocument as t } from '../i18n/index.js';
 import { coverageBadge } from '../matching/view.js';
@@ -71,14 +71,6 @@ export function overviewCsv(plan, { accounts, classifications }) {
 		const a = accounts.find((x) => x.id === tx.accountId);
 		return a ? `${accountLabel(a)}` : '';
 	};
-	/** A booking a package of one scope (#294) leaves out. @param {Rec} tx */
-	const outOfScope = (tx) =>
-		Boolean(plan.scope) &&
-		plan.scope !== 'all' &&
-		!inScope(
-			plan.scope,
-			accounts.find((x) => x.id === tx.accountId)
-		);
 	/** @type {string[][]} */
 	const rows = [];
 	for (const l of plan.lines) {
@@ -110,12 +102,13 @@ export function overviewCsv(plan, { accounts, classifications }) {
 				: '',
 			l.share ? t(`export.overview.share.${l.share.part}`, { percent: l.share.percent }) : '',
 			l.transferWith
-				? outOfScope(l.transferWith)
-					? // Its other side is not in this package (#294).
+				? l.scopedTransit
+					? // Its other side is not in this package (#294): booked there against Geldtransit.
 						t('export.overview.transferScoped', {
 							date: formatDate(l.transferWith.bookedOn, DOCUMENT_LOCALE),
 							bank: bank(l.transferWith),
-							scope: t(`export.overview.scope.${plan.scope}`)
+							scope: t(`export.overview.scope.${plan.scope}`),
+							transit: l.line.contra
 						})
 					: t('export.overview.transferLine', {
 							date: formatDate(l.transferWith.bookedOn, DOCUMENT_LOCALE)
