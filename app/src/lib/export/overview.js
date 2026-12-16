@@ -84,6 +84,13 @@ export function overviewCsv(plan, { accounts, classifications }) {
 					})
 				: '',
 			l.suspense ? t('export.overview.suspense') : '',
+			l.vatPairTax
+				? t('export.overview.vatPair', {
+						fee: signed(l.line.amountCents - Number(l.vatPairTax.amountCents ?? 0)),
+						tax: signed(Number(l.vatPairTax.amountCents ?? 0)),
+						date: formatDate(String(l.vatPairTax.bookedOn), DOCUMENT_LOCALE)
+					})
+				: '',
 			l.invoice === 'invoice'
 				? t('export.overview.invoiceLine', {
 						date: formatDate(l.line.date, DOCUMENT_LOCALE),

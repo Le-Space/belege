@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A fee and its VAT that a bank books as two lines are recognised as one** (#927). Same account, same day or a day apart, one purpose naming the rate and the net amount, the other booking with that amount, the tax within a cent: both payments show _Gebühr und Umsatzsteuer gehören zusammen_ with the sum and the rate, and one click books both – as **one gross booking with the input VAT key** (suggested; the DATEV export writes one line of the gross amount) or as two lines, the fee as expense and the tax on the input VAT account (1576 / 1571, or the chart's). Books without input tax deduction book both as expense. Accounts come from the fee's suggestion and the chart of accounts, keys from _Einstellungen → DATEV_; which way is for the tax adviser. _Paar aufheben_ and _Kein Paar_ undo it. Without a pair the export is byte for byte what it was. docs/export.md says how such fees are booked and why.
+
 ## [0.74.6] – 2026-12-16
 
 ## [0.74.5] – 2026-12-16

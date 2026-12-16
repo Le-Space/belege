@@ -84,6 +84,27 @@ Off by default: one line per payment, as described above. Under _Einstellungen �
 
 Off, the export is byte for byte what it was before the setting existed (`app/src/lib/export/invoice-bookings.spec.js`).
 
+### A fee and its VAT as two bank lines (#927)
+
+Some banks charge VAT on their account fees and book the settlement as **two lines on the same day**: the fee, net, and beside it the VAT on that fee, whose purpose names the rate and the net amount (made up: _Abschluss per 31.10._ −12,34 € and _19 % Umsatzsteuer auf EUR 12,34_ −2,34 €). Together they are one invoice of 14,68 € gross.
+
+**How Belege recognises the pair**, by a plain rule: both bookings on the same account, money out, in euros, on the same day or a day apart and in the same month; one purpose names a tax word (USt, Umsatzsteuer, MwSt, VAT), a rate and an amount; the other booking has exactly that amount; and the tax is rate × net within a cent. Without a rate in the purpose, the ratio gives it. Only 19 % and 7 % count, the rates the books have keys for. Never by words alone, and never when more than one booking fits: what the rule does not match exactly is left to you.
+
+The payment then shows _Gebühr und Umsatzsteuer gehören zusammen_ on both bookings, with the sum and the rate, and two ways to book them:
+
+| Way                     | Fee                                 | VAT line                       | In the export                            |
+| ----------------------- | ----------------------------------- | ------------------------------ | ---------------------------------------- |
+| one booking (suggested) | 4970 with the input VAT key (9 / 8) | 4970 with the same key         | **one line**, the gross amount, with key |
+| two bookings            | 4970 without a key                  | 1576 (7 %: 1571) without a key | two lines                                |
+
+Why: a key on the net fee alone would take 19 % out of 12,34 € once more – DATEV would make 10,37 € expense and 1,97 € tax, with the 2,34 € on top. The fee alone on 4970 gives the input tax away. One gross line with the key is one invoice as DATEV expects it; the two lines apart are correct as well, but the input tax has no base amount there, and some offices get a note for a direct posting on a tax account. **Which of the two is for your tax adviser to decide.**
+
+- The accounts come from the fee's own suggestion (a learned or confirmed account, else 4970 for a bank fee) and from your chart of accounts by name (SKR 04: 6855 and 1406 / 1401); the keys from _Einstellungen → DATEV_.
+- Books that deduct no input tax (Kleinunternehmer) get only one way: both lines as expense, no key, nothing joined.
+- The joined line goes on the later of the two days, with the fee's text and "inkl. 19% USt", the fee's receipt (or the statement) in Belegfeld 1. The bank's balance and the statement do not change: the bank statement in Belege keeps both lines as the bank booked them; only the Buchungsstapel joins them.
+- _Paar aufheben_ gives back two plain bookings without an account; _Kein Paar_ keeps the rule from suggesting these two again. A pair you confirmed is not touched by the rule.
+- A booking without such a pair is exported byte for byte as before (`app/src/lib/export/vat-pair-export.spec.js`).
+
 ## Open items (#934)
 
 Below the export, _Offene Posten_ lists what is open on a day – the end of the chosen month unless you pick another – grouped by month:
@@ -180,6 +201,7 @@ Below the DATEV export, _Kryptobewegungen_ downloads every booking of your walle
 - **Beraternummer, Mandantennummer**, Sachkontenlänge and fiscal year, as your bookkeeping has them.
 - Whether the booking date as _Belegdatum_ is right for you, or the receipt's date.
 - **Invoice and payment apart** (#934): whether your books use it at all, personal or collective accounts and their numbers, and the input VAT timing for invoices paid before the service or received after it.
+- **A fee and its VAT as two bank lines** (#927): one gross booking with the input VAT key, or the fee as expense and the tax on the input VAT account.
 
 ## Your own chart of accounts
 

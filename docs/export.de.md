@@ -222,6 +222,27 @@ Standardmäßig aus: eine Zeile je Zahlung, wie oben beschrieben. Unter _Einstel
 
 Ausgeschaltet ist der Export Byte für Byte, was er vor der Einstellung war (`app/src/lib/export/invoice-bookings.spec.js`).
 
+### Eine Gebühr und ihre Umsatzsteuer als zwei Bankzeilen (#927)
+
+Manche Banken berechnen auf ihre Kontoführung Umsatzsteuer und buchen die Abrechnung als **zwei Zeilen am selben Tag**: die Gebühr netto und daneben die Umsatzsteuer darauf, deren Verwendungszweck den Satz und den Nettobetrag nennt (ausgedacht: _Abschluss per 31.10._ −12,34 € und _19 % Umsatzsteuer auf EUR 12,34_ −2,34 €). Zusammen sind sie eine Rechnung über 14,68 € brutto.
+
+**Wie Belege das Paar erkennt**, mit einer einfachen Regel: beide Buchungen auf demselben Konto, Geld geht hinaus, in Euro, am selben Tag oder einen Tag auseinander und im selben Monat; ein Verwendungszweck nennt ein Steuerwort (USt, Umsatzsteuer, MwSt, VAT), einen Satz und einen Betrag; die andere Buchung hat genau diesen Betrag; und die Steuer ist Satz × Netto auf einen Cent genau. Nennt der Zweck keinen Satz, ergibt er sich aus dem Verhältnis. Es zählen nur 19 % und 7 %, für die die Bücher Schlüssel haben. Nie nach Worten allein und nie, wenn mehr als eine Buchung passt: Was die Regel nicht genau trifft, bleibt bei dir.
+
+Die Zahlung zeigt dann auf beiden Buchungen _Gebühr und Umsatzsteuer gehören zusammen_, mit Summe und Satz, und zwei Wege, sie zu buchen:
+
+| Weg                      | Gebühr                               | Steuerzeile                     | Im Export                             |
+| ------------------------ | ------------------------------------ | ------------------------------- | ------------------------------------- |
+| eine Buchung (Vorschlag) | 4970 mit Vorsteuer-Schlüssel (9 / 8) | 4970 mit demselben Schlüssel    | **eine Zeile**, brutto, mit Schlüssel |
+| zwei Buchungen           | 4970 ohne Schlüssel                  | 1576 (7 %: 1571) ohne Schlüssel | zwei Zeilen                           |
+
+Warum: Ein Schlüssel nur auf der Nettogebühr zöge aus 12,34 € noch einmal 19 % heraus – DATEV machte 10,37 € Aufwand und 1,97 € Steuer, die 2,34 € kämen obendrauf. Die Gebühr allein auf 4970 verschenkt die Vorsteuer. Eine Bruttozeile mit Schlüssel ist eine Rechnung, wie DATEV sie erwartet; die zwei Zeilen getrennt sind ebenfalls richtig, nur hat die Vorsteuer dort keine Bemessungsgrundlage, und manche Kanzleien bekommen für eine direkte Buchung auf ein Steuerkonto einen Hinweis. **Welcher der beiden Wege: mit der Steuerberatung prüfen.**
+
+- Die Konten kommen aus dem Vorschlag der Gebühr selbst (ein gelerntes oder übernommenes Konto, sonst 4970 für eine Bankgebühr) und aus deinem Kontenplan nach dem Namen (SKR 04: 6855 und 1406 / 1401); die Schlüssel aus _Einstellungen → DATEV_.
+- Bücher ohne Vorsteuerabzug (Kleinunternehmer) bekommen nur einen Weg: beide Zeilen als Aufwand, ohne Schlüssel, nichts zusammengefasst.
+- Die zusammengefasste Zeile steht am späteren der beiden Tage, mit dem Text der Gebühr und „inkl. 19% USt“, in Belegfeld 1 der Beleg der Gebühr (oder der Monatsauszug). Saldo und Monatsauszug ändern sich nicht: Der Kontoauszug in Belege behält beide Zeilen, wie die Bank sie gebucht hat; nur der Buchungsstapel fasst sie zusammen.
+- _Paar aufheben_ gibt zwei einfache Buchungen ohne Konto zurück; _Kein Paar_ hält die Regel davon ab, diese beiden noch einmal vorzuschlagen. Ein Paar, das du übernommen hast, fasst die Regel nicht an.
+- Eine Buchung ohne ein solches Paar wird Byte für Byte wie bisher exportiert (`app/src/lib/export/vat-pair-export.spec.js`).
+
 ## Offene Posten (#934)
 
 Unter dem Export zeigt _Offene Posten_, was an einem Tag offen ist – am Ende des gewählten Monats, wenn du keinen anderen Tag wählst –, nach Monaten:
@@ -449,6 +470,7 @@ Code: `app/src/lib/export/crypto-ledger.js`, `crypto-ledger-import.js`.
 - **Die Kopfwerte:** Beraternummer, Mandantennummer, Sachkontenlänge und Wirtschaftsjahr, so wie deine Buchhaltung sie führt.
 - **Das Belegdatum:** Ist der Buchungstag als _Belegdatum_ für dich richtig, oder das Datum des Belegs?
 - **Rechnung und Zahlung getrennt** (#934): Nutzen deine Bücher das überhaupt? Personen- oder Sammelkonten und ihre Nummern? Wann zählt die Vorsteuer bei Rechnungen, die vor der Leistung bezahlt oder nach ihr empfangen werden?
+- **Gebühr und Umsatzsteuer als zwei Bankzeilen** (#927): eine Bruttobuchung mit Vorsteuer-Schlüssel, oder die Gebühr als Aufwand und die Steuer auf dem Vorsteuerkonto?
 
 ## Dein eigener Kontenplan
 

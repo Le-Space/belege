@@ -46,6 +46,11 @@
 //     an invoice that comes before its payment is two bookings: the invoice on
 //     its date in its month's stack, the payment on its day against the
 //     personal account (export/invoice-bookings.js). Off, nothing here changes
+//   - a fee and its VAT line the person confirmed as one, gross (#927,
+//     booking/vat-pair.js): one line of the gross amount on the fee's account
+//     with its BU key, on the later of the two days, with a text that names
+//     both. Booked apart ('separate', 'expense'), they stay two lines. A
+//     booking without such a pair is untouched
 
 import { cleanPrivateShare, splitCents } from '../booking/private-share.js';
 import { isBookingConfirmed } from '../booking/suggest.js';
@@ -86,6 +91,7 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  *   private use (booking/private-share.js): together they are the payment
  * @property {'invoice' | 'payment'} [invoice] one of the two bookings of an invoice paid after its date (#934):
  *   the invoice on its date, or the payment against the personal account
+ * @property {Rec} [vatPairTax] a fee joined with its VAT line (#927): `tx` is the fee, this the VAT line
  */
 
 /**
@@ -309,6 +315,70 @@ export function collectNetworkFees(lines, month) {
 	return [...rest, ...collected].sort((a, b) =>
 		String(a.line.date).localeCompare(String(b.line.date))
 	);
+}
+
+/** A line that is only its booking: no share, no transfer, no invoice, nothing collected. @param {PlannedLine} l */
+const plainLine = (l) => !l.share && !l.transferWith && !l.invoice && !l.suspense && !l.collected;
+
+/**
+ * A fee and its VAT line confirmed as one gross booking (#927, booking/vat-pair.js
+ * mode 'gross') become one line: the sum, on the fee's account and key, on the
+ * later of the two days, the fee's receipt (else the VAT line's, else the
+ * statement) in Belegfeld 1, and both receipts in the ZIP. Only when both lines
+ * are in this stack, plain, on the same bank, account and key; otherwise they
+ * stay two lines, which the linear key still books right. Every other line is
+ * returned as it came.
+ *
+ * @param {PlannedLine[]} lines
+ * @returns {PlannedLine[]}
+ */
+export function joinVatPairs(lines) {
+	const byTx = new Map(lines.map((l) => [l.tx.id, l]));
+	/** @type {Set<PlannedLine>} */
+	const gone = new Set();
+	/** @type {Map<PlannedLine, PlannedLine>} */
+	const joined = new Map();
+	for (const fee of lines) {
+		const mark = fee.tx.booking?.vatPair;
+		if (mark?.role !== 'fee' || mark.mode !== 'gross') continue;
+		const tax = byTx.get(String(mark.with));
+		const back = tax?.tx.booking?.vatPair;
+		if (!tax || back?.role !== 'tax' || back.with !== fee.tx.id || back.mode !== 'gross') continue;
+		if (!plainLine(fee) || !plainLine(tax)) continue;
+		if (
+			fee.line.account !== tax.line.account ||
+			fee.line.contra !== tax.line.contra ||
+			fee.line.taxKey !== tax.line.taxKey ||
+			fee.line.currency !== tax.line.currency
+		) {
+			continue;
+		}
+		const date = tax.line.date > fee.line.date ? tax.line.date : fee.line.date;
+		// Buchungstext, a German document (#192).
+		const suffix = ` inkl. ${Number(mark.rate) || ''}% USt`;
+		joined.set(fee, {
+			...fee,
+			vatPairTax: tax.tx,
+			receipts: [...fee.receipts, ...tax.receipts.filter((r) => !fee.receipts.includes(r))],
+			match: fee.match ?? tax.match,
+			line: {
+				...fee.line,
+				amountCents: fee.line.amountCents + tax.line.amountCents,
+				date,
+				receiptNumber:
+					fee.receipts.length || !tax.receipts.length
+						? fee.line.receiptNumber
+						: tax.line.receiptNumber,
+				text: `${fee.line.text.slice(0, 60 - suffix.length).trim()}${suffix}`
+			}
+		});
+		gone.add(tax);
+	}
+	if (!joined.size) return lines;
+	return lines
+		.filter((l) => !gone.has(l))
+		.map((l) => joined.get(l) ?? l)
+		.sort((a, b) => String(a.line.date).localeCompare(String(b.line.date)));
 }
 
 /**
@@ -607,6 +677,7 @@ export function planMonth({
 		lines.sort((a, b) => String(a.line.date).localeCompare(String(b.line.date)));
 	}
 
+	lines = joinVatPairs(lines);
 	if (collectFees) lines = collectNetworkFees(lines, month);
 
 	const monthReceipts = receipts.filter(

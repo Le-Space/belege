@@ -3852,6 +3852,9 @@ export default {
 			reject: 'Vorschlag abgelehnt',
 			'no-receipt': '„Kein Beleg nötig“ gesetzt',
 			'bank-fee': 'Als Bankgebühr eingeordnet',
+			'vat-pair-confirmed': 'Gebühr und Umsatzsteuer als Paar gebucht',
+			'vat-pair-lifted': 'Paar aus Gebühr und Umsatzsteuer aufgehoben',
+			'vat-pair-dismissed': 'Gebühr und Umsatzsteuer: kein Paar',
 			'bank-fee-forget': 'Bankgebühr vergessen',
 			'not-transfer': 'Als „keine Umbuchung“ markiert',
 			'one-sided-transfer': 'Als Umbuchung bestätigt (Gegenkonto nicht in den Büchern)',
@@ -3925,6 +3928,32 @@ export default {
 		]
 	},
 	booking: {
+		vatPair: {
+			title: 'Gebühr und Umsatzsteuer gehören zusammen',
+			titleConfirmed: 'Gebühr und Umsatzsteuer: als Paar gebucht',
+			sum: 'Gebühr {fee} + {rate} % USt {tax} = {gross} brutto',
+			toTax: 'Zur Umsatzsteuer-Buchung vom {date} ({amount})',
+			toFee: 'Zur Gebühren-Buchung vom {date} ({amount})',
+			how: 'Wie das Paar gebucht wird',
+			mode: {
+				gross:
+					'Eine Buchung, {gross} brutto, auf {fee} mit {key} – die Vorsteuer zieht DATEV heraus',
+				separate: 'Zwei Buchungen: Gebühr auf {fee}, Steuer auf {tax}, beide ohne BU-Schlüssel',
+				expense: 'Beide als Aufwand auf {fee}, ohne BU-Schlüssel'
+			},
+			booked: {
+				gross: 'Im DATEV-Export eine Buchung: brutto, mit dem Vorsteuer-Schlüssel.',
+				separate:
+					'Im DATEV-Export zwei Buchungen: Gebühr als Aufwand, Steuer auf dem Vorsteuerkonto.',
+				expense: 'Beide als Aufwand, ohne Schlüssel (kein Vorsteuerabzug).'
+			},
+			adviser: 'Ob eine Bruttobuchung oder zwei Buchungen: mit der Steuerberatung prüfen.',
+			smallBusiness:
+				'Die Bücher ziehen keine Vorsteuer ab (Kleinunternehmer): beide Zeilen sind Aufwand.',
+			confirm: 'Als Paar übernehmen',
+			dismiss: 'Kein Paar',
+			lift: 'Paar aufheben'
+		},
 		ai: {
 			ask: 'Konto vorschlagen',
 			asking: 'Fragt das Sprachmodell …',
@@ -4239,6 +4268,7 @@ export default {
 				'Sammelbuchung: {count} Netzwerkgebühren vom {from} bis {until}, einzeln im Nachweis',
 			transferSide: 'nicht im Buchungsstapel: enthalten in der Gegenbuchung vom {date} ({bank})',
 			suspense: 'auf Sammelkonto, umbuchen',
+			vatPair: 'Gebühr {fee} und USt {tax} vom {date} als eine Buchung',
 			share: {
 				business: 'betrieblicher Anteil {percent} % der Zahlung',
 				private: 'Privatanteil {percent} % der Zahlung, ohne Vorsteuer'
