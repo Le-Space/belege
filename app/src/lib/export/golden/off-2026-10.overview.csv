@@ -1,0 +1,10 @@
+﻿Datum;Betrag;Gegenpartei;Bankkonto;Konto;Gegenkonto;BU-Schlüssel;Belegnummer;Belege;Herkunft;Hinweis
+03.10.2026;-30,00;Telefonanbieter Beispiel GmbH 75% betriebl.;Konto A ···0011;1200;4920;9;2026-10-001;2026-10-001;Von Hand;betrieblicher Anteil 75 % der Zahlung
+03.10.2026;-10,00;Telefonanbieter Beispiel GmbH 25% privat;Konto A ···0011;1200;1800;;2026-10-001;2026-10-001;Von Hand;Privatanteil 25 % der Zahlung, ohne Vorsteuer
+05.10.2026;119,00;Beispiel UG;Konto A ···0011;1200;8400;3;2026-10-002;2026-10-002;Von Hand;
+09.10.2026;-8,90;Papierladen Beispiel;Konto A ···0011;1200;4930;9;2026-10-003;2026-10-003;Von Hand;
+12.10.2026;-58,31;Stromwerk Test AG;Konto A ···0011;1200;4240;9;2026-10-004;2026-10-004;Von Hand;
+20.10.2026;-200,00;Beispiel UG;Konto A ···0011;1200;1210;;KA-2026-10-1200;;Eigene Umbuchung;Umbuchung, Gegenbuchung am 20.10.2026 ist in dieser Zeile enthalten
+22.10.2026;-12,84;Wolkenfabrik Hosting GmbH;Konto A ···0011;1200;4930;9;2026-10-005;2026-10-005;Von Hand;
+31.10.2026;-5,00;Abschluss;Konto A ···0011;1200;4970;;KA-2026-10-1200;;Kontoauszug;
+20.10.2026;200,00;Beispiel UG;Konto B ···0022;;1360;;;;Eigene Umbuchung;nicht im Buchungsstapel: enthalten in der Gegenbuchung vom 20.10.2026 (Konto A ···0011)

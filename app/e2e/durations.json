@@ -41,6 +41,7 @@
 	"enablebanking": 10,
 	"english": 5,
 	"export": 7,
+	"export-invoice-bookings": 4,
 	"export-month": 4,
 	"export-reconcile": 3,
 	"export-suspense": 3,

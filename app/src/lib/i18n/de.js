@@ -3276,6 +3276,11 @@ export default {
 			ruleAccountsHint:
 				'Darauf schlägt die App Erträge aus Staking, Earn und Mining vor (voreingestellt 2700 Sonstige Erträge) und den Kauf von Aleph-Credits, deren Monatsabrechnung der Beleg ist (voreingestellt 4960 Mieten für Einrichtungen). Leer heißt die Voreinstellung. Welches Konto richtig ist, klärt ihr mit der Steuerberatung. Übernimmst du bei einer solchen Zahlung ein anderes Konto, gilt es ab dann hier.',
 			invalidRuleAccount: 'Die Konten für Staking-Erträge und Aleph-Credits haben 4 bis 8 Ziffern.',
+			invoiceBookings: 'Rechnung und Zahlung getrennt buchen (offene Posten)',
+			invoiceBookingsHint:
+				'Aus: eine Buchung je Zahlung, wie bisher. An: eine Rechnung, die vor ihrer Zahlung kommt, geht zweimal in den Export – die Rechnung an ihrem Datum (Aufwand oder Erlös mit BU-Schlüssel gegen das Personenkonto), die Zahlung an ihrem Tag (Personenkonto gegen Bank, ohne BU-Schlüssel), beide mit der Rechnungsnummer in Belegfeld 1. Eine Differenz bleibt auf dem Personenkonto. Für eine Bilanz gedacht, nicht für die EÜR; ob und mit welchen Konten, klärt ihr mit dem Steuerberater. Bei Ist-Versteuerung tragen eigene Rechnungen die abweichende Versteuerungsart I.',
+			creditorAccount: 'Kreditoren (Sammelkonto)',
+			debtorAccount: 'Debitoren (Sammelkonto)',
 			suspenseHint:
 				'Optional. Wenn hier ein Konto steht, kann der Export Buchungen ohne übernommenes Konto darauf buchen, statt zu warten. Belege schlägt keine Nummer vor: Welches Konto (bei SKR 03 meist eines der Durchlaufenden oder ungeklärten Posten) und wer umbucht, legt ihr mit dem Steuerberater fest.',
 			legalFormHint:
@@ -4052,6 +4057,8 @@ export default {
 		withoutStatementsHint:
 			'Ohne Kontoauszüge bleibt das Belegfeld bei Buchungen ohne eigenen Beleg leer – Gebühren, Umbuchungen, Erträge: Ihr Beleg wäre sonst der Kontoauszug.',
 		withSuspense: 'Buchungen ohne Konto auf das Sammelkonto {account} exportieren',
+		invoiceBookings:
+			'Rechnung und Zahlung getrennt (Einstellungen): eine Rechnung vor ihrer Zahlung geht an ihrem Datum gegen Kreditoren {creditor} oder Debitoren {debtor} in den Stapel ihres Monats, die Zahlung an ihrem Tag.',
 		withSuspenseHint:
 			'Das Sammelkonto trägt keine Vorsteuer und kein Aufwandskonto: Umsatzsteuer-Voranmeldung und Gewinn stimmen erst nach dem Umbuchen, und zum Jahresende muss es leer sein. Welches Konto und wer umbucht, legt ihr mit dem Steuerberater fest.',
 		unreconciled:
@@ -4080,6 +4087,10 @@ export default {
 			noLedger: 'Sachkonto fehlt für {list} – unter Einstellungen → Buchhaltung eintragen.',
 			noBankAccount: '{count} Buchungen gehören zu keinem Bankkonto der Bücher.',
 			missingReceiptOk: 'Jede Buchung hat einen Beleg oder einen Grund, warum keiner nötig ist.',
+			invoiceEarlier:
+				'{count} Zahlungen dieses Monats gehören zu Rechnungen eines früheren Monats: deren Rechnungsbuchung steht im Export jenes Monats. Ging er hinaus, bevor die Zahlung verbunden und ihr Konto übernommen war, exportiere ihn noch einmal.',
+			invoicePending:
+				'{count} Rechnungen dieses Monats werden später bezahlt, die Zahlung hat aber noch kein übernommenes Konto: ihre Rechnungsbuchung fehlt in diesem Stapel, bis es übernommen ist.',
 			openTransit:
 				'{count} eigene Umbuchungen, deren Gegenseite nicht in den Büchern ist – Geldtransit ({account}) bleibt um ihren Betrag offen, bis das andere Konto gebucht ist. Importiere dessen Kontoauszug oder buche seine Seite in der Buchhaltung.',
 			missingReceipt:
@@ -4205,6 +4216,8 @@ export default {
 			mailPdfEml:
 				'Beleg {number}: aus der E-Mail erzeugtes PDF (sie hatte keinen Anhang); die E-Mail selbst, wie sie ankam, als .eml daneben',
 			transferLine: 'Umbuchung, Gegenbuchung am {date} ist in dieser Zeile enthalten',
+			invoiceLine: 'Rechnung vom {date} gegen {account}, bezahlt am {paid}',
+			paymentLine: 'Zahlung der Rechnung vom {date} über {account}',
 			collected:
 				'Sammelbuchung: {count} Netzwerkgebühren vom {from} bis {until}, einzeln im Nachweis',
 			transferSide: 'nicht im Buchungsstapel: enthalten in der Gegenbuchung vom {date} ({bank})',

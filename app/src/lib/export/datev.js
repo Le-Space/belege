@@ -285,10 +285,25 @@ export function headerLine({ settings, month, created, label }) {
  * @property {string} receiptNumber Belegfeld 1, '' for none
  * @property {string} text Buchungstext
  * @property {string} [costCentre] KOST1, '' or absent for none
+ * @property {string} [serviceDate] Leistungsdatum, YYYY-MM-DD; absent for none (#934)
+ * @property {string} [vatMethod] Abw. Versteuerungsart, 'I' for Ist; absent for none (#934)
+ * @property {string} [receiptInfo] the receipt's number in the ZIP, as Beleginfo 1, when
+ *   Belegfeld 1 carries the invoice's own number (#934); absent for none
  */
 
 /** The column of KOST1 (Kostenstelle). */
 const KOST1 = COLUMNS.indexOf('KOST1 – Kostenstelle');
+const SERVICE_DATE = COLUMNS.indexOf('Leistungsdatum');
+const VAT_METHOD = COLUMNS.indexOf('Abw. Versteuerungsart');
+const INFO_KIND = COLUMNS.indexOf('Beleginfo – Art 1');
+const INFO_TEXT = COLUMNS.indexOf('Beleginfo – Inhalt 1');
+
+/** `2026-09-05` → `05092026` (TTMMJJJJ). @param {string} iso */
+export function ddmmyyyy(iso) {
+	const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+	if (!m) throw new Error(`Not a date: ${iso}`);
+	return `${m[3]}${m[2]}${m[1]}`;
+}
 
 /**
  * One booking.
@@ -317,6 +332,12 @@ export function bookingLine(b) {
 	];
 	while (fields.length < COLUMNS.length) fields.push('');
 	if (b.costCentre) fields[KOST1] = text(b.costCentre, 36);
+	if (b.serviceDate) fields[SERVICE_DATE] = ddmmyyyy(b.serviceDate);
+	if (b.vatMethod) fields[VAT_METHOD] = text(b.vatMethod, 1);
+	if (b.receiptInfo) {
+		fields[INFO_KIND] = text('Beleg', 20);
+		fields[INFO_TEXT] = text(b.receiptInfo, 210);
+	}
 	return fields.join(';');
 }
 

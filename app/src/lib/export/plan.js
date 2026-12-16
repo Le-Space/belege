@@ -42,6 +42,10 @@
 //     in the bookkeeping. An own transfer whose other side is in the books
 //     still goes against that bank's ledger account; nothing is unclear there.
 //     A bank account without its ledger account still blocks
+//   - optionally (#934, booking/settings.js `invoiceBookings`, off by default),
+//     an invoice that comes before its payment is two bookings: the invoice on
+//     its date in its month's stack, the payment on its day against the
+//     personal account (export/invoice-bookings.js). Off, nothing here changes
 
 import { cleanPrivateShare, splitCents } from '../booking/private-share.js';
 import { isBookingConfirmed } from '../booking/suggest.js';
@@ -60,6 +64,7 @@ import { DOCUMENT_LOCALE } from '../i18n/index.js';
 import { monthStatements } from './statement.js';
 import { consumptionReceipt } from './consumption.js';
 import { isTestBooking } from '../sample/test-bookings.js';
+import { invoicePlannedLines, isInvoiceFirst } from './invoice-bookings.js';
 
 /** @typedef {Record<string, any>} Rec */
 /** @typedef {import('../matching/classify.js').Classification} Classification */
@@ -79,6 +84,8 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  * @property {boolean} [suspense] on the suspense account: no confirmed account (#323)
  * @property {{ part: 'business' | 'private', percent: number }} [share] one of the two lines of a payment that is partly
  *   private use (booking/private-share.js): together they are the payment
+ * @property {'invoice' | 'payment'} [invoice] one of the two bookings of an invoice paid after its date (#934):
+ *   the invoice on its date, or the payment against the personal account
  */
 
 /**
@@ -99,6 +106,10 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  *   as unlinked, to be sorted out as duplicates;
  *   suspense: bookings that go onto the suspense account (#323) – no blocker, to be re-booked;
  *   openTransit: own transfers whose other side is not in the books – Geldtransit stays open by their amount
+ * @property {{ invoiceEarlier: Rec[], invoicePending: Rec[] }} invoiceChecks with two bookings per
+ *   invoice (#934): payments of the month whose invoice line lies in an earlier month's stack, and
+ *   later payments of this month's invoices without a confirmed account (their invoice line is not
+ *   in this stack yet); empty without
  * @property {number} tests test bookings in the month, exported or not
  * @property {boolean} testsIncluded whether they are in this package
  * @property {'none' | 'all' | 'mixed'} sample sample bookings in the month (issue #200): none, only such, or
@@ -315,6 +326,8 @@ export function collectNetworkFees(lines, month) {
  *   instead of blocking (#323); '' (the default) keeps them blocking
  * @param {string[]} [params.transitAccounts] the Geldtransit accounts (chart.js `transitAccounts`):
  *   the first is where an unconfirmed transfer goes; 1360 (SKR 03) without
+ * @param {import('./invoice-bookings.js').InvoiceBookings | null} [params.invoiceBookings] two bookings
+ *   for an invoice paid after its date (#934); null (the default) keeps one line per payment
  * @returns {MonthPlan}
  */
 export function planMonth({
@@ -328,7 +341,8 @@ export function planMonth({
 	withStatements = true,
 	collectFees = true,
 	suspenseAccount = '',
-	transitAccounts = [TRANSFER_ACCOUNT]
+	transitAccounts = [TRANSFER_ACCOUNT],
+	invoiceBookings = null
 }) {
 	const suspense = /^\d{4,8}$/.test(suspenseAccount) ? suspenseAccount : '';
 	const transitList = transitAccounts.filter((a) => /^\d{4,8}$/.test(String(a)));
@@ -361,8 +375,38 @@ export function planMonth({
 	const consumption = receipts.filter(
 		(r) => !r.deleted && consumptionReceipt(r)?.month === month && !needsConfirmation(r)
 	);
+	// Two bookings per invoice (#934): only with both personal accounts named.
+	const ib =
+		invoiceBookings &&
+		/^\d{4,8}$/.test(invoiceBookings.creditor) &&
+		/^\d{4,8}$/.test(invoiceBookings.debtor)
+			? invoiceBookings
+			: null;
+	/** @param {Rec} tx @param {Rec | null | undefined} r */
+	const invoiceFirst = (tx, r) =>
+		Boolean(ib) && Boolean(r) && isInvoiceFirst(r, tx) && !isTransfer(tx, classifications, transit);
+	/** This month's invoices paid in a later month: their invoice line goes into this stack. */
+	/** @type {{ tx: Rec, receipt: Rec, match: Rec }[]} */
+	const laterPaid = [];
+	/** @type {Rec[]} later payments of this month's invoices, not confirmed yet */
+	const invoicePending = [];
+	if (ib) {
+		for (const t of live) {
+			if (String(t.bookedOn ?? '').slice(0, 7) <= month) continue;
+			if (isFake(t) || (!includeTests && isTestBooking(t))) continue;
+			const first = linkedOf(t)[0];
+			if (!first || !invoiceFirst(t, first.receipt)) continue;
+			if (String(receiptDate(/** @type {any} */ (first.receipt))).slice(0, 7) !== month) continue;
+			if (isBookingConfirmed(t) && ledgerOf(accountOf(t))) laterPaid.push({ tx: t, ...first });
+			else invoicePending.push(t);
+		}
+	}
 	// Receipts in booking order, numbered.
-	const ordered = [...bookings.flatMap((tx) => linkedOf(tx).map((x) => x.receipt)), ...consumption];
+	const ordered = [
+		...bookings.flatMap((tx) => linkedOf(tx).map((x) => x.receipt)),
+		...laterPaid.map((x) => x.receipt),
+		...consumption
+	];
 	const { numbers, fresh } = numberReceipts(month, ordered, receipts);
 
 	/** @type {Map<string, string>} */
@@ -389,6 +433,8 @@ export function planMonth({
 	const transferSides = [];
 	/** @type {Rec[]} own transfers whose other side is not in the books: Geldtransit stays open */
 	const openTransit = [];
+	/** @type {Rec[]} payments whose invoice line is in an earlier month's stack (#934) */
+	const invoiceEarlier = [];
 	for (const tx of bookings) {
 		const confirmed = isBookingConfirmed(tx);
 		if (!confirmed && !suspense) continue;
@@ -464,6 +510,32 @@ export function planMonth({
 				costCentre: transferLine ? '' : String(bank?.costCentre ?? '')
 			}
 		});
+		// An invoice paid after its date (#934): its line on its date, the payment against the personal account.
+		const invoice =
+			confirmed &&
+			!transferLine &&
+			!unclear &&
+			!crossMonth &&
+			first &&
+			invoiceFirst(tx, first.receipt)
+				? first.receipt
+				: null;
+		if (invoice && ib) {
+			const inMonth = String(receiptDate(/** @type {any} */ (invoice))).slice(0, 7) === month;
+			if (!inMonth) invoiceEarlier.push(tx);
+			lines.push(
+				...invoicePlannedLines({
+					planned,
+					receipt: invoice,
+					share: parts && parts.private && parts.business ? share : null,
+					settings: ib,
+					zipNumber: numbers.get(invoice.id) ?? '',
+					withInvoice: inMonth,
+					withPayment: true
+				})
+			);
+			continue;
+		}
 		// A share so small that a part is nothing: one line, as without it.
 		if (!share || !parts || !parts.private || !parts.business) {
 			lines.push(planned);
@@ -495,6 +567,44 @@ export function planMonth({
 				}
 			}
 		);
+	}
+
+	// This month's invoices whose payment is booked in a later month (#934).
+	if (ib) {
+		for (const { tx, receipt, match } of laterPaid) {
+			const bank = accountOf(tx);
+			const share = cleanPrivateShare(tx.booking?.privateShare);
+			const parts = share ? splitCents(Number(tx.amountCents ?? 0), share.percent) : null;
+			lines.push(
+				...invoicePlannedLines({
+					planned: {
+						tx,
+						bank,
+						receipts: linkedOf(tx).map((x) => x.receipt),
+						match,
+						transferWith: null,
+						line: {
+							amountCents: Number(tx.amountCents ?? 0),
+							currency: 'EUR',
+							account: /** @type {string} */ (ledgerOf(bank)),
+							contra: String(tx.booking.account),
+							taxKey: String(tx.booking.taxKey ?? ''),
+							date: String(tx.bookedOn),
+							receiptNumber: '',
+							text: bookingText(tx, receipt, classifications[tx.id] ?? null),
+							costCentre: String(bank?.costCentre ?? '')
+						}
+					},
+					receipt,
+					share: parts && parts.private && parts.business ? share : null,
+					settings: ib,
+					zipNumber: numbers.get(receipt.id) ?? '',
+					withInvoice: true,
+					withPayment: false
+				})
+			);
+		}
+		lines.sort((a, b) => String(a.line.date).localeCompare(String(b.line.date)));
 	}
 
 	if (collectFees) lines = collectNetworkFees(lines, month);
@@ -552,6 +662,7 @@ export function planMonth({
 		receipts: zipReceipts,
 		statements,
 		checks,
+		invoiceChecks: { invoiceEarlier, invoicePending },
 		sample,
 		tests,
 		fakeTokens,

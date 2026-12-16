@@ -1032,6 +1032,37 @@
 					/>
 				</label>
 				<p class="mt-1 text-xs text-faint">{t('anweisungen.books.suspenseHint')}</p>
+				<label class="mt-3 flex min-h-11 items-center gap-2">
+					<input
+						type="checkbox"
+						bind:checked={datev.invoiceBookings}
+						data-testid="datev-invoice-bookings"
+					/>
+					<span>{t('anweisungen.books.invoiceBookings')}</span>
+				</label>
+				{#if datev.invoiceBookings}
+					<div class="mt-1 flex flex-wrap items-end gap-3">
+						<label class="flex flex-col">
+							<span class="text-faint">{t('anweisungen.books.creditorAccount')}</span>
+							<input
+								class="{input} w-28 font-mono"
+								inputmode="numeric"
+								bind:value={datev.creditorAccount}
+								data-testid="datev-creditor-account"
+							/>
+						</label>
+						<label class="flex flex-col">
+							<span class="text-faint">{t('anweisungen.books.debtorAccount')}</span>
+							<input
+								class="{input} w-28 font-mono"
+								inputmode="numeric"
+								bind:value={datev.debtorAccount}
+								data-testid="datev-debtor-account"
+							/>
+						</label>
+					</div>
+				{/if}
+				<p class="mt-1 text-xs text-faint">{t('anweisungen.books.invoiceBookingsHint')}</p>
 				<label class="mt-3 flex flex-col">
 					<span class="text-faint">{t('anweisungen.books.paymentAccount')}</span>
 					<input

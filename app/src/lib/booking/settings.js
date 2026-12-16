@@ -39,7 +39,17 @@ import { CLOUD_CREDITS_ACCOUNT, REWARD_ACCOUNT, isAccountNumber } from './skr03.
  *   SKR 03 2700 unless set
  * @property {string} cloudCreditsAccount where a purchase of Aleph credits is suggested (suggest.js);
  *   SKR 03 4960 unless set
+ * @property {boolean} invoiceBookings an invoice that comes before its payment is exported as two
+ *   bookings, the invoice on its date and the payment on its day (#934, export/invoice-bookings.js);
+ *   off by default: one line per payment, as always
+ * @property {string} creditorAccount the suppliers' personal account for those bookings; one
+ *   collective account, 70000 "Diverse Kreditoren", unless the tax adviser names another
+ * @property {string} debtorAccount the customers' personal account; 10000 "Diverse Debitoren" unless set
  */
+
+/** The collective personal accounts (#934; decided 2026-12-14 until the tax adviser decides). */
+export const DEFAULT_CREDITOR_ACCOUNT = '70000';
+export const DEFAULT_DEBTOR_ACCOUNT = '10000';
 
 /**
  * SKR 03 keys as DATEV documents them; 94 for §13b is the usual key for a
@@ -96,6 +106,10 @@ export function defaultDatevSettings() {
 		// The accounts two rules suggest (suggest.js): to be checked with the tax adviser.
 		rewardAccount: REWARD_ACCOUNT,
 		cloudCreditsAccount: CLOUD_CREDITS_ACCOUNT,
+		// Two bookings for an invoice before its payment (#934): off until the books say so.
+		invoiceBookings: false,
+		creditorAccount: DEFAULT_CREDITOR_ACCOUNT,
+		debtorAccount: DEFAULT_DEBTOR_ACCOUNT,
 		// The usual numbers for a company doing its own books; check what the bookkeeping expects.
 		consultantNumber: '1001',
 		clientNumber: '1',
@@ -161,6 +175,9 @@ export function cleanDatevSettings(value) {
 			: '',
 		rewardAccount: accountOr(value?.rewardAccount, REWARD_ACCOUNT),
 		cloudCreditsAccount: accountOr(value?.cloudCreditsAccount, CLOUD_CREDITS_ACCOUNT),
+		invoiceBookings: value?.invoiceBookings === true,
+		creditorAccount: accountOr(value?.creditorAccount, DEFAULT_CREDITOR_ACCOUNT),
+		debtorAccount: accountOr(value?.debtorAccount, DEFAULT_DEBTOR_ACCOUNT),
 		consultantNumber: String(int(value?.consultantNumber, 1001, 9999999, 1001)),
 		clientNumber: String(int(value?.clientNumber, 1, 99999, 1)),
 		fiscalYearStartMonth: int(value?.fiscalYearStartMonth, 1, 12, d.fiscalYearStartMonth),
