@@ -84,6 +84,16 @@ Off by default: one line per payment, as described above. Under _Einstellungen �
 
 Off, the export is byte for byte what it was before the setting existed (`app/src/lib/export/invoice-bookings.spec.js`).
 
+### Optional: only the crypto bookings (#294)
+
+A bookkeeping program that reads the bank accounts itself (bank import, HBCI, PSD2) cannot read wallets or exchanges; Belege's bank bookings would arrive there twice. The export page's choice _Buchungen_ has three options, and this browser remembers it:
+
+- **Alle Buchungen** (the default): as described above, byte for byte the same as before the choice existed (`app/src/lib/export/crypto-scope.spec.js`).
+- **Nur Krypto-Buchungen**: only the bookings on own wallets and exchange accounts – their payments, fees, rewards, swaps, euro deposits and withdrawals. An own transfer between a crypto account and a bank account is in it once, on the crypto side, against the bank's ledger account; the bank's side is not exported. A transfer between two crypto accounts stays one line, from the lower ledger account. Only the receipts linked to these bookings go into the ZIP (a consumption Eigenbeleg only with the top-up it is linked to), only the crypto accounts' statements, and the checks look at these bookings only: a bank booking without an account does not block. The ZIP and its overview are named `DATEV_2026-09_Krypto.zip` and `Uebersicht_2026-09_Krypto.csv`; the overview says of such a transfer that its other side is not in the package.
+- **Ohne Krypto**: the opposite – the bank accounts only, a transfer to a wallet or exchange once on the bank's side. `…_ohne_Krypto.zip`.
+
+Receipt numbers stay unique across all three: a receipt keeps the number its first export gave it. With invoice and payment as two bookings, an invoice goes in with its payment's account: an invoice paid from a wallet is in the crypto package, one paid by the bank is not. The Verlauf names the choice. _Offene Posten_ below are not filtered: an invoice paid by the bank that is still open stays open, whichever package goes out.
+
 ## Open items (#934)
 
 Below the export, _Offene Posten_ lists what is open on a day – the end of the chosen month unless you pick another – grouped by month:

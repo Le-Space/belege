@@ -45,8 +45,8 @@ Whoever can change what `belege.le-space.de` serves can read the books a browser
 
 **Settings that are not files.** These live in the repository's settings on GitHub and are part of the chain; check them with `gh api`:
 
-- the environment `production` with a required reviewer (`gh api repos/Le-Space/belege/environments/production`) – without one, the environment is a name and nothing waits;
-- branch protection on `main`: a pull request and the test checks required (`gh api repos/Le-Space/belege/branches/main/protection`);
+- the environment `production` with a required reviewer and deployments only from `main` and tags `v*` (`gh api repos/Le-Space/belege/environments/production`) – without a reviewer, the environment is a name and nothing waits; `release.yml` deploys from a run on `main`, so `main` has to be allowed beside the tags;
+- the ruleset `main` on the default branch: no deletion, no force push, a pull request and the test checks required (`gh api repos/Le-Space/belege/rulesets`). Its one exception is the repository's deploy key: `release.yml` pushes the version commit and the tag with it (secret `RELEASE_DEPLOY_KEY`), because GitHub Actions cannot be an exception in a repository's ruleset. The key opens this repository only; rotate it by adding a new deploy key, replacing the secret and deleting the old key;
 - secret scanning with push protection, and Dependabot security updates (`gh api repos/Le-Space/belege --jq .security_and_analysis`).
 
 **Compare what is served with a release.** Each release names its CID on its release page ("On IPFS"). What the domain serves is in its DNSLink record:

@@ -1,0 +1,9 @@
+﻿Datum;Betrag;Gegenpartei;Bankkonto;Konto;Gegenkonto;BU-Schlüssel;Belegnummer;Belege;Herkunft;Hinweis
+03.09.2026;-59,50;Stromwerk Test AG;Konto A ···0011;1200;4240;9;2026-09-001;2026-09-001;Von Hand;
+05.09.2026;-0,12;Netzwerkgebühr -0,00005 ETH;Wallet Beispiel;1341;4970;;KA-2026-09-1341;;ohne Beleg;
+05.09.2026;-12,34;Wolkenfabrik Hosting GmbH -0,005 ETH;Wallet Beispiel;1341;4930;9;2026-09-002;2026-09-002;Von Hand;
+10.09.2026;-100,00;Börse Beispiel;Konto A ···0011;1200;1340;;KA-2026-09-1200;;Eigene Umbuchung;Umbuchung, Gegenbuchung am 10.09.2026 ist in dieser Zeile enthalten
+15.09.2026;3,21;Staking;Börse Beispiel;1340;8100;;KA-2026-09-1340;;ohne Beleg;
+20.09.2026;-50,00;Wallet Beispiel;Börse Beispiel;1340;1341;;KA-2026-09-1340;;Eigene Umbuchung;Umbuchung, Gegenbuchung am 20.09.2026 ist in dieser Zeile enthalten
+10.09.2026;100,00;Konto A;Börse Beispiel;;1360;;;;Eigene Umbuchung;nicht im Buchungsstapel: enthalten in der Gegenbuchung vom 10.09.2026 (Konto A ···0011)
+20.09.2026;50,00;Börse Beispiel;Wallet Beispiel;;1360;;;;Eigene Umbuchung;nicht im Buchungsstapel: enthalten in der Gegenbuchung vom 20.09.2026 (Börse Beispiel)
