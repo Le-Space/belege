@@ -50,6 +50,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          # main takes changes only through a pull request (ruleset "main"); the
+          # version commit and the tag are pushed with this repository's deploy
+          # key, the ruleset's one exception (docs/deploy.md). GitHub Actions
+          # itself cannot be an exception in a repository's ruleset.
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
       - name: Commit the version and tag it
         id: version
         env:

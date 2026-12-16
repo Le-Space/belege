@@ -4083,6 +4083,16 @@ export default {
 			'Beraternummer {consultant} · Mandantennummer {client} · Wirtschaftsjahr ab {fiscal} · Sachkontenlänge {length}',
 		settingsLink: 'ändern unter Einstellungen',
 		withStatements: 'Kontoauszüge beilegen (je Konto mit Buchungen in diesem Monat ein PDF)',
+		scope: {
+			label: 'Buchungen',
+			all: 'Alle Buchungen',
+			crypto: 'Nur Krypto-Buchungen',
+			bank: 'Ohne Krypto',
+			cryptoHint:
+				'Nur Wallets und Börsenkonten – für ein Buchhaltungsprogramm, das die Bankkonten selbst einliest. Eine Umbuchung zwischen Bank und Wallet oder Börse steht einmal drin, auf der Krypto-Seite gegen das Konto der Bank.',
+			bankHint:
+				'Nur die Bankkonten, ohne Wallets und Börsenkonten. Eine Umbuchung zwischen Bank und Wallet oder Börse steht einmal drin, auf der Bankseite gegen das Konto der Wallet oder Börse.'
+		},
 		collectFees:
 			'Netzwerkgebühren, die ein Akash-Verbrauchsnachweis deckt, als eine Sammelbuchung je Wallet-Konto (die Einzelposten stehen im Nachweis)',
 		withoutStatementsHint:
@@ -4262,6 +4272,9 @@ export default {
 			mailPdfEml:
 				'Beleg {number}: aus der E-Mail erzeugtes PDF (sie hatte keinen Anhang); die E-Mail selbst, wie sie ankam, als .eml daneben',
 			transferLine: 'Umbuchung, Gegenbuchung am {date} ist in dieser Zeile enthalten',
+			transferScoped:
+				'Umbuchung, die Gegenbuchung am {date} ({bank}) ist nicht in diesem Paket: es enthält nur {scope}',
+			scope: { crypto: 'Krypto-Buchungen', bank: 'Buchungen ohne Krypto' },
 			invoiceLine: 'Rechnung vom {date} gegen {account}, bezahlt am {paid}',
 			paymentLine: 'Zahlung der Rechnung vom {date} über {account}',
 			collected:

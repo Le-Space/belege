@@ -241,6 +241,7 @@ Warum: Ein Schlüssel nur auf der Nettogebühr zöge aus 12,34 € noch einmal 1
 - Bücher ohne Vorsteuerabzug (Kleinunternehmer) bekommen nur einen Weg: beide Zeilen als Aufwand, ohne Schlüssel, nichts zusammengefasst.
 - Die zusammengefasste Zeile steht am späteren der beiden Tage, mit dem Text der Gebühr und „inkl. 19% USt“, in Belegfeld 1 der Beleg der Gebühr (oder der Monatsauszug). Saldo und Monatsauszug ändern sich nicht: Der Kontoauszug in Belege behält beide Zeilen, wie die Bank sie gebucht hat; nur der Buchungsstapel fasst sie zusammen.
 - _Paar aufheben_ gibt zwei einfache Buchungen ohne Konto zurück; _Kein Paar_ hält die Regel davon ab, diese beiden noch einmal vorzuschlagen. Ein Paar, das du übernommen hast, fasst die Regel nicht an.
+- Mit _Nur Krypto-Buchungen_ oder _Ohne Krypto_ (#294) folgt das Paar dem Bereich seines Kontos: Beide Zeilen stehen auf demselben Konto, also sind beide im Paket oder keine.
 - Eine Buchung ohne ein solches Paar wird Byte für Byte wie bisher exportiert (`app/src/lib/export/vat-pair-export.spec.js`).
 
 ## Offene Posten (#934)

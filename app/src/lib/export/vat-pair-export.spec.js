@@ -56,11 +56,15 @@ function pairOf(mode) {
 	];
 }
 
-/** @param {string} month @param {Record<string, any>[]} [extra] */
-function exportOf(month, extra = []) {
+/**
+ * @param {string} month
+ * @param {Record<string, any>[]} [extra]
+ * @param {Record<string, any>} [params] more for planMonth, such as the scope (#294)
+ */
+function exportOf(month, extra = [], params = {}) {
 	const b = invoiceBooks();
 	b.transactions.push(...extra);
-	const plan = planMonth({ month, ...b });
+	const plan = planMonth({ month, ...b, ...params });
 	return {
 		plan,
 		csv: buchungsstapel({
@@ -197,5 +201,18 @@ describe('a pair booked apart', () => {
 			['12,34', '4970', ''],
 			['2,34', '4970', '']
 		]);
+	});
+});
+
+describe('a pair in a package of one scope (#294)', () => {
+	it('follows the scope of its account: joined in the bank package, absent from the crypto one', () => {
+		const bank = exportOf('2026-10', pairOf('gross'), { scope: 'bank' });
+		const joined = bank.plan.lines.filter((l) => l.vatPairTax);
+		expect(joined).toHaveLength(1);
+		expect(Math.abs(joined[0].line.amountCents)).toBe(1468);
+		const crypto = exportOf('2026-10', pairOf('gross'), { scope: 'crypto' });
+		const ids = crypto.plan.lines.flatMap((l) => [l.tx?.id, l.vatPairTax?.id]);
+		expect(ids).not.toContain('T-BF');
+		expect(ids).not.toContain('T-BV');
 	});
 });

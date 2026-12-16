@@ -4020,6 +4020,16 @@ export default {
 			'Advisor number {consultant} · Client number {client} · Financial year from {fiscal} · Ledger account length {length}',
 		settingsLink: 'change under Settings',
 		withStatements: 'Include account statements (one PDF per account with bookings this month)',
+		scope: {
+			label: 'Bookings',
+			all: 'All bookings',
+			crypto: 'Crypto bookings only',
+			bank: 'Without crypto',
+			cryptoHint:
+				'Only wallets and exchange accounts – for a bookkeeping program that reads the bank accounts itself. An own transfer between a bank and a wallet or exchange is in it once, on the crypto side, against the bank’s ledger account.',
+			bankHint:
+				'Only the bank accounts, without wallets and exchange accounts. An own transfer between a bank and a wallet or exchange is in it once, on the bank side, against the wallet’s or exchange’s ledger account.'
+		},
 		collectFees:
 			'Network fees an Akash usage statement covers as one collective booking per wallet account (the statement lists each)',
 		withoutStatementsHint:
@@ -4197,6 +4207,9 @@ export default {
 			mailPdfEml:
 				'Receipt {number}: a PDF made from the mail (it had no attachment); the mail itself, as received, as .eml beside it',
 			transferLine: 'Own transfer, the counter-booking on {date} is included in this line',
+			transferScoped:
+				'Own transfer, the counter-booking on {date} ({bank}) is not in this package: it holds {scope} only',
+			scope: { crypto: 'crypto bookings', bank: 'bookings without crypto' },
 			invoiceLine: 'Invoice of {date} against {account}, paid on {paid}',
 			paymentLine: 'Payment of the invoice of {date} via {account}',
 			collected:

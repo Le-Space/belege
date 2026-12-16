@@ -84,6 +84,16 @@ Off by default: one line per payment, as described above. Under _Einstellungen �
 
 Off, the export is byte for byte what it was before the setting existed (`app/src/lib/export/invoice-bookings.spec.js`).
 
+### Optional: only the crypto bookings (#294)
+
+A bookkeeping program that reads the bank accounts itself (bank import, HBCI, PSD2) cannot read wallets or exchanges; Belege's bank bookings would arrive there twice. The export page's choice _Buchungen_ has three options, and this browser remembers it:
+
+- **Alle Buchungen** (the default): as described above, byte for byte the same as before the choice existed (`app/src/lib/export/crypto-scope.spec.js`).
+- **Nur Krypto-Buchungen**: only the bookings on own wallets and exchange accounts – their payments, fees, rewards, swaps, euro deposits and withdrawals. An own transfer between a crypto account and a bank account is in it once, on the crypto side, against the bank's ledger account; the bank's side is not exported. A transfer between two crypto accounts stays one line, from the lower ledger account. Only the receipts linked to these bookings go into the ZIP (a consumption Eigenbeleg only with the top-up it is linked to), only the crypto accounts' statements, and the checks look at these bookings only: a bank booking without an account does not block. The ZIP and its overview are named `DATEV_2026-09_Krypto.zip` and `Uebersicht_2026-09_Krypto.csv`; the overview says of such a transfer that its other side is not in the package.
+- **Ohne Krypto**: the opposite – the bank accounts only, a transfer to a wallet or exchange once on the bank's side. `…_ohne_Krypto.zip`.
+
+Receipt numbers stay unique across all three: a receipt keeps the number its first export gave it. With invoice and payment as two bookings, an invoice goes in with its payment's account: an invoice paid from a wallet is in the crypto package, one paid by the bank is not. The Verlauf names the choice. _Offene Posten_ below are not filtered: an invoice paid by the bank that is still open stays open, whichever package goes out.
+
 ### A fee and its VAT as two bank lines (#927)
 
 Some banks charge VAT on their account fees and book the settlement as **two lines on the same day**: the fee, net, and beside it the VAT on that fee, whose purpose names the rate and the net amount (made up: _Abschluss per 31.10._ −12,34 € and _19 % Umsatzsteuer auf EUR 12,34_ −2,34 €). Together they are one invoice of 14,68 € gross.
@@ -103,6 +113,7 @@ Why: a key on the net fee alone would take 19 % out of 12,34 € once more – D
 - Books that deduct no input tax (Kleinunternehmer) get only one way: both lines as expense, no key, nothing joined.
 - The joined line goes on the later of the two days, with the fee's text and "inkl. 19% USt", the fee's receipt (or the statement) in Belegfeld 1. The bank's balance and the statement do not change: the bank statement in Belege keeps both lines as the bank booked them; only the Buchungsstapel joins them.
 - _Paar aufheben_ gives back two plain bookings without an account; _Kein Paar_ keeps the rule from suggesting these two again. A pair you confirmed is not touched by the rule.
+- With _Nur Krypto-Buchungen_ or _Ohne Krypto_ (#294), the pair follows the scope of its account: both lines sit on the same account, so both are in the package or neither is.
 - A booking without such a pair is exported byte for byte as before (`app/src/lib/export/vat-pair-export.spec.js`).
 
 ## Open items (#934)

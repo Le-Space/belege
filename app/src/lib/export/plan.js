@@ -46,6 +46,14 @@
 //     an invoice that comes before its payment is two bookings: the invoice on
 //     its date in its month's stack, the payment on its day against the
 //     personal account (export/invoice-bookings.js). Off, nothing here changes
+//   - optionally (#294), only the crypto bookings – wallets and exchange
+//     accounts – for a bookkeeping program that reads the bank itself, or the
+//     opposite, only the bank's (`scope`, see `inScope`). Bookings outside the
+//     scope are left out before any line is built; an own transfer between a
+//     crypto account and a bank account then goes in once, on the side in
+//     scope, against the other account's ledger. Receipts: only those of the
+//     bookings in scope; statements: only the accounts in scope. 'all' (the
+//     default) changes nothing
 //   - a fee and its VAT line the person confirmed as one, gross (#927,
 //     booking/vat-pair.js): one line of the gross amount on the fee's account
 //     with its BU key, on the later of the two days, with a text that names
@@ -73,6 +81,33 @@ import { invoicePlannedLines, isInvoiceFirst } from './invoice-bookings.js';
 
 /** @typedef {Record<string, any>} Rec */
 /** @typedef {import('../matching/classify.js').Classification} Classification */
+
+/**
+ * Which bookings a month's export holds (#294): all of them, only those on
+ * crypto accounts (wallets, exchange accounts), or only the others.
+ *
+ * @typedef {'all' | 'crypto' | 'bank'} ExportScope
+ */
+
+/** @type {readonly ExportScope[]} */
+export const EXPORT_SCOPES = Object.freeze(['all', 'crypto', 'bank']);
+
+/** An own wallet or an exchange account. @param {Rec | null | undefined} account */
+export const isCryptoAccount = (account) =>
+	account?.kind === 'wallet' || account?.kind === 'exchange';
+
+/**
+ * Whether a booking on this account (null: none known) belongs in an export of
+ * the scope. A booking without an account is no crypto booking.
+ *
+ * @param {ExportScope} scope
+ * @param {Rec | null | undefined} account
+ */
+export function inScope(scope, account) {
+	if (scope === 'crypto') return isCryptoAccount(account);
+	if (scope === 'bank') return !isCryptoAccount(account);
+	return true;
+}
 
 /** A number the export gave a receipt. */
 export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
@@ -118,6 +153,7 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  *   in this stack yet); empty without
  * @property {number} tests test bookings in the month, exported or not
  * @property {boolean} testsIncluded whether they are in this package
+ * @property {ExportScope} scope which bookings the package holds (#294)
  * @property {'none' | 'all' | 'mixed'} sample sample bookings in the month (issue #200): none, only such, or
  *   mixed with real ones – which is never exported
  * @property {boolean} blocked
@@ -398,6 +434,8 @@ export function joinVatPairs(lines) {
  *   the first is where an unconfirmed transfer goes; 1360 (SKR 03) without
  * @param {import('./invoice-bookings.js').InvoiceBookings | null} [params.invoiceBookings] two bookings
  *   for an invoice paid after its date (#934); null (the default) keeps one line per payment
+ * @param {ExportScope} [params.scope] which bookings (#294): 'all' (the default), only the
+ *   crypto accounts', or only the others
  * @returns {MonthPlan}
  */
 export function planMonth({
@@ -412,7 +450,8 @@ export function planMonth({
 	collectFees = true,
 	suspenseAccount = '',
 	transitAccounts = [TRANSFER_ACCOUNT],
-	invoiceBookings = null
+	invoiceBookings = null,
+	scope = 'all'
 }) {
 	const suspense = /^\d{4,8}$/.test(suspenseAccount) ? suspenseAccount : '';
 	const transitList = transitAccounts.filter((a) => /^\d{4,8}$/.test(String(a)));
@@ -427,10 +466,12 @@ export function planMonth({
 	// and has no rate – so it stays out of the export, and the page says how many did.
 	const isFake = (/** @type {Rec} */ t) => classifications[t.id]?.kind === 'token-spam';
 	const fakeTokens = ofMonth.filter(isFake).length;
-	const bookings = ofMonth
-		.filter((t) => !isFake(t) && (includeTests || !isTestBooking(t)))
-		.sort(byDate);
 	const accountOf = (/** @type {Rec} */ tx) => accounts.find((a) => a.id === tx.accountId) ?? null;
+	// Only the bookings of the scope (#294), before anything is built from them.
+	const scoped = (/** @type {Rec} */ t) => scope === 'all' || inScope(scope, accountOf(t));
+	const bookings = ofMonth
+		.filter((t) => !isFake(t) && (includeTests || !isTestBooking(t)) && scoped(t))
+		.sort(byDate);
 	const receiptOf = (/** @type {string} */ id) =>
 		receipts.find((r) => r.id === id && !r.deleted) ?? null;
 	const linkedOf = (/** @type {Rec} */ tx) =>
@@ -463,7 +504,7 @@ export function planMonth({
 	if (ib) {
 		for (const t of live) {
 			if (String(t.bookedOn ?? '').slice(0, 7) <= month) continue;
-			if (isFake(t) || (!includeTests && isTestBooking(t))) continue;
+			if (isFake(t) || (!includeTests && isTestBooking(t)) || !scoped(t)) continue;
 			const first = linkedOf(t)[0];
 			if (!first || !invoiceFirst(t, first.receipt)) continue;
 			if (String(receiptDate(/** @type {any} */ (first.receipt))).slice(0, 7) !== month) continue;
@@ -472,10 +513,12 @@ export function planMonth({
 		}
 	}
 	// Receipts in booking order, numbered.
+	// With a scope (#294), only receipts linked to its bookings: a consumption
+	// Eigenbeleg then comes with the top-up it is linked to.
 	const ordered = [
 		...bookings.flatMap((tx) => linkedOf(tx).map((x) => x.receipt)),
 		...laterPaid.map((x) => x.receipt),
-		...consumption
+		...(scope === 'all' ? consumption : [])
 	];
 	const { numbers, fresh } = numberReceipts(month, ordered, receipts);
 
@@ -489,7 +532,7 @@ export function planMonth({
 	const statements = withStatements
 		? monthStatements({
 				month,
-				accounts,
+				accounts: scope === 'all' ? accounts : accounts.filter((a) => inScope(scope, a)),
 				transactions: live.filter((t) => !isFake(t)),
 				classifications,
 				receiptNumbers
@@ -530,7 +573,8 @@ export function planMonth({
 		const other =
 			found && !crossMonth && Number(found.amountCents) === -Number(tx.amountCents) ? found : null;
 		const otherLedger = other ? ledgerOf(accountOf(other)) : null;
-		if (other && otherLedger && otherLedger !== ledger) {
+		// The other side outside the scope (#294) is not exported: this side goes in.
+		if (other && otherLedger && otherLedger !== ledger && scoped(other)) {
 			if (!exportsSide({ tx, ledger }, { tx: other, ledger: otherLedger })) {
 				transferSides.push({ tx, other });
 				continue;
@@ -738,6 +782,7 @@ export function planMonth({
 		tests,
 		fakeTokens,
 		testsIncluded: includeTests && tests > 0,
+		scope,
 		blocked:
 			bookings.length === 0 ||
 			sample === 'mixed' ||

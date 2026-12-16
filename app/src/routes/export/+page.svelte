@@ -24,7 +24,7 @@
 		refreshNow,
 		runMatchingNow
 	} from '$lib/session.svelte.js';
-	import { planMonth } from '$lib/export/plan.js';
+	import { EXPORT_SCOPES, planMonth } from '$lib/export/plan.js';
 	import { cleanDatevSettings } from '$lib/booking/settings.js';
 	import { transitAccounts } from '$lib/booking/chart.js';
 	import { confirmBookings } from '$lib/booking/actions.js';
@@ -168,6 +168,30 @@
 		}
 	});
 	let suspenseAccount = $derived(withSuspense ? settings.suspenseAccount : '');
+	/**
+	 * Which bookings go into the package (#294): all (the default), only the
+	 * crypto accounts', or only the others; this browser remembers the choice.
+	 */
+	const SCOPE_KEY = 'belege.export.scope';
+	let scope = $state(
+		/** @type {import('$lib/export/plan.js').ExportScope} */ (
+			(() => {
+				try {
+					const kept = localStorage.getItem(SCOPE_KEY);
+					return EXPORT_SCOPES.find((s) => s === kept) ?? 'all';
+				} catch {
+					return 'all';
+				}
+			})()
+		)
+	);
+	$effect(() => {
+		try {
+			localStorage.setItem(SCOPE_KEY, scope);
+		} catch {
+			// Not remembered: all bookings again next time.
+		}
+	});
 	let plan = $derived(
 		month
 			? planMonth({
@@ -183,7 +207,8 @@
 					suspenseAccount,
 					// Geldtransit: 1360, or what the person's chart calls so (SKR 04 1460, #29).
 					transitAccounts: transitAccounts(app.chart),
-					invoiceBookings
+					invoiceBookings,
+					scope
 				})
 			: null
 	);
@@ -535,6 +560,23 @@
 				statements: plan.statements.length
 			})}
 		</p>
+		<label class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+			<span class="font-medium text-heading">{t('export.scope.label')}</span>
+			<select
+				class="rounded-md border px-2 py-1.5 text-sm"
+				bind:value={scope}
+				data-testid="export-scope"
+			>
+				{#each EXPORT_SCOPES as s (s)}
+					<option value={s}>{t(`export.scope.${s}`)}</option>
+				{/each}
+			</select>
+		</label>
+		{#if scope !== 'all'}
+			<p class="mt-1 text-xs text-faint" data-testid="export-scope-hint">
+				{t(`export.scope.${scope}Hint`)}
+			</p>
+		{/if}
 		<label class="mt-2 flex items-start gap-2 text-sm text-text">
 			<input
 				type="checkbox"
