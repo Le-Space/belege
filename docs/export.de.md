@@ -203,6 +203,15 @@ Jede Bestätigung kommt in die versiegelten Einstellungen der Bücher: mit der V
 
 **Fehler melden:** Der Link neben dem Knopf öffnet dein Mailprogramm mit einer Mail an belege@le-space.de. Darin stehen nur der Monat, die Version der App und wie viele Buchungen und Belege jede Prüfung gezählt hat. Kein Betrag, kein Name und kein Verwendungszweck kommt von selbst hinein. Was du dazuschreibst, entscheidest du.
 
+## Offene Posten (#934)
+
+Unter dem Export zeigt _Offene Posten_, was an einem Tag offen ist – am Ende des gewählten Monats, wenn du keinen anderen Tag wählst –, nach Monaten:
+
+- **Rechnungen ohne Zahlung**: datiert am Tag oder davor, und keine bis zu diesem Tag gebuchte Zahlung ist mit ihnen verbunden. Eigene Rechnungen sind Forderungen, die anderen Verbindlichkeiten. Ein Avis (Lastschriftankündigung, Mahnung, Auftragsbestätigung, Proforma) ist keine Rechnung und zählt nicht mit; ebenso wenig ein beiseitegelegter Beleg, einer, der noch bestätigt werden muss, die Kopie eines anderen oder ein Dokument, das keine Zahlung verlangt.
+- **Zahlungen ohne ihre Rechnung**: gebucht am Tag oder davor, ohne eine Rechnung, die am Tag oder davor datiert ist – keine verbunden, nur ein Avis, oder eine später datierte Rechnung (Vorkasse). Eine Buchung, die keinen Beleg braucht (eigene Umbuchung, Gebühr, _Kein Beleg nötig_), ist nie offen.
+
+Die Liste bucht nichts und ändert keinen Export. Die Summen zählen nur Euro-Beträge.
+
 ## Import in deine Buchhaltung
 
 Buchhaltungsprogramme und DATEV lesen einen Buchungsstapel über ihren DATEV-Import ein. Das Menü heißt in jedem Programm anders. In der Hilfe findest du es unter „DATEV“.
