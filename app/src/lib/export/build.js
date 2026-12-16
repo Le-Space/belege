@@ -77,6 +77,12 @@ export function exportNotice({ month, created, notice = {} }) {
 	};
 }
 
+/** What a package of one scope (#294) adds to its file names; nothing for all bookings. */
+const SCOPE_SUFFIX = /** @type {Record<string, string>} */ ({
+	crypto: '_Krypto',
+	bank: '_ohne_Krypto'
+});
+
 const EXTENSION = /** @type {Record<string, string>} */ ({
 	'application/pdf': 'pdf',
 	'image/png': 'png',
@@ -197,12 +203,21 @@ export async function buildMonthZip({
 		const name = `${l.tx.bookedOn}_${fileSlug(String(l.tx.counterparty || 'privat'))}_${String(l.tx.id).slice(-6)}`;
 		files[`Aktennotizen/${name}.txt`] = strToU8(`Privat (Irrläufer)\n\n${note}\n`);
 	}
-	files[`Uebersicht_${plan.month}.csv`] = strToU8(overviewCsv(plan, { accounts, classifications }));
+	// A package of one scope (#294) says so in its names: DATEV_2026-09_Krypto.zip.
+	const suffix = SCOPE_SUFFIX[plan.scope] ?? '';
+	files[`Uebersicht_${plan.month}${suffix}.csv`] = strToU8(
+		overviewCsv(plan, { accounts, classifications })
+	);
 	const zip = zipSync(files, { level: 6, mtime: created });
 	// A package of sample bookings says so in its name: it is no bookkeeping.
 	// With test bookings in it, it says TEST_ – for trying the export, not for the books.
 	const prefix = plan.testsIncluded ? 'TEST_' : plan.sample === 'all' ? 'BEISPIEL_' : '';
-	return { zip, fileName: `${prefix}DATEV_${plan.month}.zip`, paths: Object.keys(files), csv };
+	return {
+		zip,
+		fileName: `${prefix}DATEV_${plan.month}${suffix}.zip`,
+		paths: Object.keys(files),
+		csv
+	};
 }
 
 /**
@@ -248,6 +263,7 @@ export async function runMonthExport({
 		receipts: plan.receipts.length,
 		statements: plan.statements.length,
 		skipped: plan.transferSides.length,
+		...(plan.scope && plan.scope !== 'all' ? { scope: plan.scope } : {}),
 		...(plan.checks.suspense.length ? { suspense: plan.checks.suspense.length } : {})
 	});
 	return built;
