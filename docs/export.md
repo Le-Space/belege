@@ -65,6 +65,25 @@ Each confirmation is kept in the books' sealed settings with the version of the 
 
 **Report an error**: _Fehler melden_ beside the button opens your mail program with a mail to belege@le-space.de. Filled in are only the month, the app's release and how many bookings and receipts each check counted. No amount, name or purpose goes in by itself; what you add is up to you.
 
+### Optional: invoice and payment as two bookings (#934)
+
+Off by default: one line per payment, as described above. Under _Einstellungen → Buchhaltung_, _Rechnung und Zahlung getrennt buchen (offene Posten)_ makes an **invoice that comes before its payment** two bookings:
+
+|         | Belegdatum         | Amount        | Konto                                               | Gegenkonto            | BU key            | Belegfeld 1        |
+| ------- | ------------------ | ------------- | --------------------------------------------------- | --------------------- | ----------------- | ------------------ |
+| invoice | the invoice's date | the invoice's | Kreditoren 70000 (our own invoice: Debitoren 10000) | the confirmed account | the confirmed one | the invoice number |
+| payment | the booking day    | the payment's | the bank's ledger account                           | 70000 / 10000         | none              | the same           |
+
+- _Leistungsdatum_ on the invoice line is the end of the receipt's service period where it has one.
+- Belegfeld 1 is the invoice's own number, so DATEV can clear the open item; characters the field does not take become "-". The receipt's number in the ZIP is then in _Beleginfo – Inhalt 1_. Without a usable invoice number both lines carry the ZIP's number.
+- A difference between invoice and payment (a discount, a fee, a price change) stays on the personal account, to be booked in the bookkeeping.
+- Input VAT always goes with the invoice line. Our own invoices with VAT on payment (_Ist_, the default of _Versteuerung_) carry _Abw. Versteuerungsart_ "I".
+- Which receipts: an invoice in euros dated before the day of its payment, not paid by card or PayPal and not marked as paid. Advices are no invoices. A receipt of the payment's own day stays one line.
+- The invoice line goes into the stack of the **invoice's month**, the payment line into the payment's. An invoice paid in a later month is in its month's stack once the payment is linked and its account confirmed; the check list says so when a payment's invoice line lies in an earlier month (export that month again if it went out before) and when a later payment still lacks its account.
+- The personal accounts are one collective account each, 70000 "Diverse Kreditoren" and 10000 "Diverse Debitoren" (Sachkontenlänge 4), changeable in the settings – decided until the tax adviser decides. Meant for books with a balance sheet; cash-basis accounts (EÜR) need no open items.
+
+Off, the export is byte for byte what it was before the setting existed (`app/src/lib/export/invoice-bookings.spec.js`).
+
 ## Open items (#934)
 
 Below the export, _Offene Posten_ lists what is open on a day – the end of the chosen month unless you pick another – grouped by month:
@@ -160,6 +179,7 @@ Below the DATEV export, _Kryptobewegungen_ downloads every booking of your walle
 - The **BU keys**, above all **§13b**: 94 is the usual key for a service from abroad at 19 %; others (e.g. for goods from the EU) exist. Which Automatikkonten your chart has (8400 and 8300 are treated as such: no key).
 - **Beraternummer, Mandantennummer**, Sachkontenlänge and fiscal year, as your bookkeeping has them.
 - Whether the booking date as _Belegdatum_ is right for you, or the receipt's date.
+- **Invoice and payment apart** (#934): whether your books use it at all, personal or collective accounts and their numbers, and the input VAT timing for invoices paid before the service or received after it.
 
 ## Your own chart of accounts
 

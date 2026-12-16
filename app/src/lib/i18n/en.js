@@ -3227,6 +3227,11 @@ export default {
 			ruleAccountsHint:
 				'The app suggests this account for rewards from staking, earn and mining (2700 Sonstige Erträge by default) and for a purchase of Aleph credits, whose monthly statement is the document (4960 Mieten für Einrichtungen by default). Empty means the default. Which account is right is for you and your tax adviser to agree. If you confirm another account on such a payment, it applies here from then on.',
 			invalidRuleAccount: 'The accounts for staking rewards and Aleph credits have 4 to 8 digits.',
+			invoiceBookings: 'Book invoice and payment apart (open items)',
+			invoiceBookingsHint:
+				'Off: one booking per payment, as before. On: an invoice that comes before its payment goes into the export twice – the invoice on its date (expense or revenue with its BU key against the personal account), the payment on its day (personal account against the bank, no BU key), both with the invoice number in Belegfeld 1. A difference stays on the personal account. Meant for a balance sheet, not for cash-basis accounts (EÜR); whether and with which accounts is for you and your tax advisor to agree. With cash-basis VAT (Ist), own invoices carry the deviating taxation method I.',
+			creditorAccount: 'Creditors (collective account)',
+			debtorAccount: 'Debtors (collective account)',
 			suspenseHint:
 				'Optional. With an account here, the export can book bookings without a confirmed account onto it instead of waiting. Belege suggests no number: which account (in SKR 03 usually one of the transit or unclear items) and who re-books is for you and your tax advisor to agree.',
 			legalFormHint:
@@ -3991,6 +3996,8 @@ export default {
 		withoutStatementsHint:
 			'Without statements, the receipt field stays empty for bookings without a receipt of their own – fees, own transfers, rewards: their receipt would be the statement.',
 		withSuspense: 'Export bookings without an account onto the suspense account {account}',
+		invoiceBookings:
+			'Invoice and payment apart (settings): an invoice before its payment goes into its month’s stack on its date against creditors {creditor} or debtors {debtor}, the payment on its day.',
 		withSuspenseHint:
 			'The suspense account carries no input VAT and no expense account: the VAT return and the profit are right only once it is re-booked, and it must be empty by the year-end. Which account, and who re-books, is for you and your tax advisor to agree.',
 		unreconciled:
@@ -4018,6 +4025,10 @@ export default {
 			noLedger: 'Ledger account missing for {list} – enter it under Settings → Bookkeeping.',
 			noBankAccount: '{count} bookings belong to no bank account in the books.',
 			missingReceiptOk: 'Every booking has a receipt or a reason why none is needed.',
+			invoiceEarlier:
+				'{count} payments of this month belong to invoices of an earlier month: their invoice booking is in that month’s export. If it went out before the payment was linked and its account confirmed, export it again.',
+			invoicePending:
+				'{count} invoices of this month are paid later, but the payment has no confirmed account yet: their invoice booking is missing from this stack until it has one.',
 			openTransit:
 				'{count} own transfers whose other side is not in the books – Geldtransit ({account}) stays open by their amount until the other account is booked. Import that account’s statement, or book its side in the bookkeeping.',
 			missingReceipt:
@@ -4157,6 +4168,8 @@ export default {
 			mailPdfEml:
 				'Receipt {number}: a PDF made from the mail (it had no attachment); the mail itself, as received, as .eml beside it',
 			transferLine: 'Own transfer, the counter-booking on {date} is included in this line',
+			invoiceLine: 'Invoice of {date} against {account}, paid on {paid}',
+			paymentLine: 'Payment of the invoice of {date} via {account}',
 			collected:
 				'Collective booking: {count} network fees from {from} to {until}, each in the statement',
 			transferSide: 'not in the booking batch: included in the counter-booking of {date} ({bank})',

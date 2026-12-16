@@ -203,6 +203,25 @@ Jede Bestätigung kommt in die versiegelten Einstellungen der Bücher: mit der V
 
 **Fehler melden:** Der Link neben dem Knopf öffnet dein Mailprogramm mit einer Mail an belege@le-space.de. Darin stehen nur der Monat, die Version der App und wie viele Buchungen und Belege jede Prüfung gezählt hat. Kein Betrag, kein Name und kein Verwendungszweck kommt von selbst hinein. Was du dazuschreibst, entscheidest du.
 
+### Optional: Rechnung und Zahlung als zwei Buchungen (#934)
+
+Standardmäßig aus: eine Zeile je Zahlung, wie oben beschrieben. Unter _Einstellungen → Buchhaltung_ macht _Rechnung und Zahlung getrennt buchen (offene Posten)_ aus einer **Rechnung, die vor ihrer Zahlung kommt**, zwei Buchungen:
+
+|          | Belegdatum         | Betrag       | Konto                                               | Gegenkonto            | BU-Schlüssel    | Belegfeld 1         |
+| -------- | ------------------ | ------------ | --------------------------------------------------- | --------------------- | --------------- | ------------------- |
+| Rechnung | Datum der Rechnung | der Rechnung | Kreditoren 70000 (eigene Rechnung: Debitoren 10000) | das übernommene Konto | der übernommene | die Rechnungsnummer |
+| Zahlung  | Buchungstag        | der Zahlung  | Sachkonto der Bank                                  | 70000 / 10000         | keiner          | dieselbe            |
+
+- _Leistungsdatum_ der Rechnungszeile ist das Ende des Leistungszeitraums, wenn der Beleg einen nennt.
+- Belegfeld 1 ist die eigene Nummer der Rechnung, damit DATEV den offenen Posten ausgleichen kann; Zeichen, die das Feld nicht nimmt, werden zu „-“. Die Nummer des Belegs im ZIP steht dann in _Beleginfo – Inhalt 1_. Ohne brauchbare Rechnungsnummer tragen beide Zeilen die Nummer aus dem ZIP.
+- Eine Differenz zwischen Rechnung und Zahlung (Skonto, Gebühr, Preisänderung) bleibt auf dem Personenkonto, bis sie in der Buchhaltung gebucht wird.
+- Die Vorsteuer steht immer bei der Rechnungsbuchung. Eigene Rechnungen bei Ist-Versteuerung (Voreinstellung von _Versteuerung_) tragen _Abw. Versteuerungsart_ „I“.
+- Welche Belege: eine Rechnung in Euro, datiert vor dem Tag ihrer Zahlung, nicht per Karte oder PayPal bezahlt und nicht als bezahlt vermerkt. Ein Avis ist keine Rechnung. Ein Beleg vom Tag der Zahlung bleibt eine Zeile.
+- Die Rechnungszeile kommt in den Stapel des **Monats der Rechnung**, die Zahlungszeile in den der Zahlung. Eine Rechnung, die in einem späteren Monat bezahlt wird, steht im Stapel ihres Monats, sobald die Zahlung verbunden und ihr Konto übernommen ist. Die Prüfliste sagt, wenn die Rechnungszeile einer Zahlung in einem früheren Monat steht (diesen Monat erneut exportieren, falls er schon hinausging), und wenn einer späteren Zahlung noch das Konto fehlt.
+- Die Personenkonten sind je ein Sammelkonto, 70000 „Diverse Kreditoren“ und 10000 „Diverse Debitoren“ (Sachkontenlänge 4), in den Einstellungen änderbar – so festgelegt, bis die Steuerberatung entscheidet. Gedacht für Bücher mit Bilanz; eine EÜR braucht keine offenen Posten.
+
+Ausgeschaltet ist der Export Byte für Byte, was er vor der Einstellung war (`app/src/lib/export/invoice-bookings.spec.js`).
+
 ## Offene Posten (#934)
 
 Unter dem Export zeigt _Offene Posten_, was an einem Tag offen ist – am Ende des gewählten Monats, wenn du keinen anderen Tag wählst –, nach Monaten:
@@ -429,6 +448,7 @@ Code: `app/src/lib/export/crypto-ledger.js`, `crypto-ledger-import.js`.
 - **Die Automatikkonten:** Welche hat dein Kontenrahmen? Belege behandelt 8400 und 8300 als solche und gibt ihnen keinen Schlüssel.
 - **Die Kopfwerte:** Beraternummer, Mandantennummer, Sachkontenlänge und Wirtschaftsjahr, so wie deine Buchhaltung sie führt.
 - **Das Belegdatum:** Ist der Buchungstag als _Belegdatum_ für dich richtig, oder das Datum des Belegs?
+- **Rechnung und Zahlung getrennt** (#934): Nutzen deine Bücher das überhaupt? Personen- oder Sammelkonten und ihre Nummern? Wann zählt die Vorsteuer bei Rechnungen, die vor der Leistung bezahlt oder nach ihr empfangen werden?
 
 ## Dein eigener Kontenplan
 

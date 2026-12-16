@@ -38,6 +38,7 @@
 	import OpenItems from '$lib/export/OpenItems.svelte';
 	import { ownInvoiceTest } from '$lib/vat/own-invoice.js';
 	import { cleanMatchingSettings } from '$lib/matching/classify.js';
+	import { invoiceBookingsOf } from '$lib/export/invoice-bookings.js';
 	import { acknowledge } from '$lib/acknowledgments.svelte.js';
 	import { ACK_TEXTS } from '$lib/acknowledgments.js';
 	import { REPORT_ADDRESS, reportMailto } from '$lib/export/report.js';
@@ -92,6 +93,8 @@
 			ownVatId: settings.ownVatId
 		})
 	);
+	/** Two bookings for an invoice paid after its date (#934): null while the books are not set to it. */
+	let invoiceBookings = $derived(invoiceBookingsOf(settings, isOwn));
 	/** Test bookings into the package too (sample/test-bookings.js) – off unless asked for. */
 	let includeTests = $state(false);
 	/**
@@ -179,7 +182,8 @@
 					collectFees,
 					suspenseAccount,
 					// Geldtransit: 1360, or what the person's chart calls so (SKR 04 1460, #29).
-					transitAccounts: transitAccounts(app.chart)
+					transitAccounts: transitAccounts(app.chart),
+					invoiceBookings
 				})
 			: null
 	);
@@ -565,6 +569,14 @@
 				</span>
 			</label>
 		{/if}
+		{#if invoiceBookings}
+			<p class="mt-2 text-sm text-text" data-testid="export-invoice-bookings">
+				{t('export.invoiceBookings', {
+					creditor: invoiceBookings.creditor,
+					debtor: invoiceBookings.debtor
+				})}
+			</p>
+		{/if}
 		{#if withStatements && unreconciled.length}
 			<p class="mt-2 text-sm text-warning" role="status" data-testid="export-unreconciled">
 				{t('export.unreconciled', { accounts: unreconciled.join(', ') })}
@@ -695,6 +707,31 @@
 					href: txLink(tx.id)
 				}))
 			)}
+			{#if plan.invoiceChecks.invoiceEarlier.length}
+				<!-- Two bookings per invoice (#934): the invoice line of these is in an earlier month's stack. -->
+				{@render item(
+					'invoice-earlier',
+					'warning',
+					t('export.check.invoiceEarlier', { count: plan.invoiceChecks.invoiceEarlier.length }),
+					plan.invoiceChecks.invoiceEarlier.map((tx) => ({
+						id: tx.id,
+						text: txText(tx),
+						href: txLink(tx.id)
+					}))
+				)}
+			{/if}
+			{#if plan.invoiceChecks.invoicePending.length}
+				{@render item(
+					'invoice-pending',
+					'warning',
+					t('export.check.invoicePending', { count: plan.invoiceChecks.invoicePending.length }),
+					plan.invoiceChecks.invoicePending.map((tx) => ({
+						id: tx.id,
+						text: txText(tx),
+						href: txLink(tx.id)
+					}))
+				)}
+			{/if}
 			{#if plan.checks.openTransit.length}
 				<!-- An own transfer whose other side is not in the books (#29): Geldtransit stays open. -->
 				{@render item(

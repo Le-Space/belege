@@ -12,6 +12,7 @@ import { accountLabel, formatDate } from '../bank/format.js';
 import { DOCUMENT_LOCALE, tDocument as t } from '../i18n/index.js';
 import { coverageBadge } from '../matching/view.js';
 import { foundByAi, matchOrigin } from '../receipts/origin.js';
+import { receiptDate } from '../receipts/view.js';
 import { amount } from './datev.js';
 
 /** @typedef {Record<string, any>} Rec */
@@ -83,6 +84,22 @@ export function overviewCsv(plan, { accounts, classifications }) {
 					})
 				: '',
 			l.suspense ? t('export.overview.suspense') : '',
+			l.invoice === 'invoice'
+				? t('export.overview.invoiceLine', {
+						date: formatDate(l.line.date, DOCUMENT_LOCALE),
+						account: l.line.account,
+						paid: formatDate(l.tx.bookedOn, DOCUMENT_LOCALE)
+					})
+				: '',
+			l.invoice === 'payment'
+				? t('export.overview.paymentLine', {
+						date: formatDate(
+							String(receiptDate(/** @type {any} */ (l.receipts[0]))),
+							DOCUMENT_LOCALE
+						),
+						account: l.line.contra
+					})
+				: '',
 			l.share ? t(`export.overview.share.${l.share.part}`, { percent: l.share.percent }) : '',
 			l.transferWith
 				? t('export.overview.transferLine', {
@@ -109,7 +126,7 @@ export function overviewCsv(plan, { accounts, classifications }) {
 				)
 		].filter(Boolean);
 		rows.push([
-			formatDate(l.tx.bookedOn, DOCUMENT_LOCALE),
+			formatDate(l.invoice === 'invoice' ? l.line.date : l.tx.bookedOn, DOCUMENT_LOCALE),
 			signed(l.line.amountCents),
 			l.line.text,
 			bank(l.tx),
