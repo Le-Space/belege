@@ -129,7 +129,7 @@ export const ASSETS = Object.freeze({
 		caip19:
 			'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr'
 	},
-	// Hedera's own coin; its rate comes from @le-space/rates (CoinGecko, Kraken).
+	// Hedera's own coin; its rate from CoinGecko or Kraken (packages/rates RATE_SOURCES).
 	HBAR: {
 		symbol: 'HBAR',
 		name: 'Hedera',
