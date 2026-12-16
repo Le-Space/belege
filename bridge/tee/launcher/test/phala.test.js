@@ -111,3 +111,24 @@ test('list: the bridges’ VMs only, not deleted, over the pages, with the API v
 		'https://cloud-api.phala.com/api/v1/cvms/paginated?page=2&page_size=100 2026-01-21'
 	]);
 });
+
+test('VM names carry the network; each launcher lists its own network’s VMs only', async () => {
+	const { vmName, BRIDGE_VM } = await import('../src/phala.js');
+	const hash = '0123456789abcdef'.repeat(4);
+	assert.equal(vmName('testnet', hash), 'belege-bridge-0123456789abcdef');
+	assert.equal(vmName('mainnet', hash), 'belege-bridge-m-0123456789abcdef');
+	assert.ok(!BRIDGE_VM.testnet.test(vmName('mainnet', hash)));
+	assert.ok(!BRIDGE_VM.mainnet.test(vmName('testnet', hash)));
+	const items = [
+		{ id: 'cvm_t', name: vmName('testnet', hash), created_at: null },
+		{ id: 'cvm_m', name: vmName('mainnet', hash), created_at: null }
+	];
+	const answer = /** @type {typeof fetch} */ (async () => Response.json({ items, pages: 1 }));
+	for (const network of /** @type {const} */ (['testnet', 'mainnet'])) {
+		const phala = phalaClient({ apiKey: 'test', network, fetchImpl: answer });
+		assert.deepEqual(
+			(await phala.list()).map((v) => v.id),
+			[network === 'testnet' ? 'cvm_t' : 'cvm_m']
+		);
+	}
+});
