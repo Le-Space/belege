@@ -23,8 +23,13 @@
 //   6. A stop (request_stop): the launcher deletes the VM and answers the
 //      request (ack_request). So does a start nobody finishes in time.
 //
-// State is in memory: after a restart, open starts are provisioned again and
-// running VMs are found by name (belege-bridge-<books>).
+// State is in memory. After a restart (recover()), open starts are provisioned
+// again, and the bridges' VMs still on Phala are found by name: the name holds
+// a hash of the books, not the books, so such a VM is known by the name the
+// books' provisionBody gives. It counts for the limits from its creation, is
+// deleted after its run time, and goes on the books' next stop or start. Its
+// secrets are not handed over again: one that had them runs on, one that was
+// still waiting for them is deleted by the run time or the books' next start.
 //
 // Limits (`limits`, set on testnet, where Le Space pays every VM and anyone
 // with a little testnet NEAR can ask): at most `maxVms` VMs at once, at most
@@ -111,6 +116,10 @@ export function createLauncher({
 	const running = new Map();
 	/** books → when its VM was created, for the limits. @type {Map<string, number>} */
 	const vmSince = new Map();
+	/** VMs found on Phala after a restart, by name: VM name → id and creation time. @type {Map<string, { vmId: string, since: number }>} */
+	const found = new Map();
+	/** @param {string} books */
+	const nameOf = (books) => String(provisionBody(books)?.name ?? '');
 	/** VM time of VMs already deleted, on the UTC day `day`. */
 	let used = { day: '', ms: 0 };
 	const today = () => new Date(now()).toISOString().slice(0, 10);
@@ -120,6 +129,7 @@ export function createLauncher({
 		const midnight = Date.parse(`${today()}T00:00:00Z`);
 		let ms = used.ms;
 		for (const since of vmSince.values()) ms += now() - Math.max(since, midnight);
+		for (const f of found.values()) ms += now() - Math.max(f.since, midnight);
 		return ms;
 	}
 	/** Deletes a books' VM and counts its time. @param {string} books @param {string} vmId */
@@ -132,12 +142,22 @@ export function createLauncher({
 		}
 		return phala.remove(vmId);
 	}
+	/** Deletes a VM found after a restart and counts its time. @param {string} name */
+	function dropFound(name) {
+		const f = found.get(name);
+		if (!f) return Promise.resolve();
+		usedToday();
+		used.ms += now() - Math.max(f.since, Date.parse(`${today()}T00:00:00Z`));
+		found.delete(name);
+		return phala.remove(f.vmId);
+	}
 	/** Why a start is over a limit, or null. @param {string} books */
 	function overLimit(books) {
 		if (!limits) return null;
 		const active = new Set([...starts.keys(), ...running.keys()]);
 		active.delete(books);
-		if (active.size >= limits.maxVms)
+		const others = [...found.keys()].filter((n) => n !== nameOf(books)).length;
+		if (active.size + others >= limits.maxVms)
 			return `testnet limit: at most ${limits.maxVms} bridges at once`;
 		if (usedToday() >= limits.maxDayMs)
 			return `testnet limit: today's ${limits.maxDayMs / 3_600_000} VM hours are used`;
@@ -164,7 +184,19 @@ export function createLauncher({
 
 	return {
 		/** For tests and the status page. */
+		/**
+		 * After a restart: the bridges' VMs still on Phala, so the limits count
+		 * them and a stop finds them. Call once before the first tick.
+		 */
+		async recover() {
+			const vms = await phala.list();
+			for (const v of vms) found.set(v.name, { vmId: v.id, since: v.createdMs ?? now() });
+			if (vms.length) log(`${vms.length} bridge VMs found on Phala after the restart`);
+			return vms.length;
+		},
+
 		state: () => ({
+			...(found.size ? { found: Object.fromEntries([...found].map(([n, f]) => [n, f.vmId])) } : {}),
 			...(limits ? { usedTodayMs: usedToday() } : {}),
 			starts: Object.fromEntries(starts),
 			running: Object.fromEntries([...running].map(([b, r]) => [b, r.vmId]))
@@ -180,9 +212,11 @@ export function createLauncher({
 				if (request.kind === 'Stop') {
 					const vm = running.get(books)?.vmId ?? starts.get(books)?.vmId;
 					if (vm) await drop(books, vm);
+					const wasFound = found.has(nameOf(books));
+					if (wasFound) await dropFound(nameOf(books));
 					running.delete(books);
 					starts.delete(books);
-					await near.ack({ books, atMs, outcome: vm ? 'stopped' : 'nothing ran' });
+					await near.ack({ books, atMs, outcome: vm || wasFound ? 'stopped' : 'nothing ran' });
 					log(`${books}: stopped`);
 					continue;
 				}
@@ -194,6 +228,8 @@ export function createLauncher({
 				}
 				// A new start (or a newer one): the old VM goes.
 				if (s?.vmId) await drop(books, s.vmId).catch(() => {});
+				if (found.has(nameOf(books)))
+					await dropFound(nameOf(books)).catch((e) => log(`delete failed: ${e.message}`));
 				const old = running.get(books);
 				if (old) {
 					await drop(books, old.vmId).catch(() => {});
@@ -216,6 +252,12 @@ export function createLauncher({
 			// Starts the contract no longer lists were answered (registered) or replaced.
 			for (const books of starts.keys()) if (!seen.has(books)) starts.delete(books);
 			// A VM past its run time is deleted; the contract forgets it when its attestation expires.
+			if (limits)
+				for (const [name, f] of found)
+					if (now() - f.since > limits.maxRunMs) {
+						await dropFound(name).catch((e) => log(`delete failed: ${e.message}`));
+						log(`${name}: run time over, VM found after the restart deleted`);
+					}
 			if (limits)
 				for (const [books, r] of running)
 					if (now() - (vmSince.get(books) ?? r.since) > limits.maxRunMs) {
