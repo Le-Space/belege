@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.74.7] – 2026-12-17
+
 ### Added
 
 - **An own Hedera account** (#1088): added by its account id (`0.0.<number>`) or its EVM address, read through the bridge from Hedera's public Mirror Node. Booked are HBAR and Circle's USDC, the fee of each transaction the account paid as a booking of its own, and staking rewards; other tokens are counted and left out. Links go to HashScan. A withdrawal from an exchange pairs by the transaction id, in either of its two forms.
