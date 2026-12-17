@@ -7,7 +7,8 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+// vitest 4 types the `test` block only through its own defineConfig (a superset of Vite's).
+import { defineConfig } from 'vitest/config';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 
 const isVitest = Boolean(process.env.VITEST);
