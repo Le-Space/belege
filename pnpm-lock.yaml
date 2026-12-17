@@ -42,8 +42,8 @@ importers:
         specifier: 10.0.1
         version: 10.0.1
       '@le-space/aleph-vm':
-        specifier: 0.12.8
-        version: 0.12.8(typescript@6.0.3)
+        specifier: 0.13.1
+        version: 0.13.1(typescript@6.0.3)
       '@le-space/attest-wasm':
         specifier: 0.12.8
         version: 0.12.8
@@ -78,8 +78,8 @@ importers:
         specifier: workspace:^
         version: link:../packages/pdf
       '@le-space/sealed-image':
-        specifier: 0.12.8
-        version: 0.12.8(typescript@6.0.3)
+        specifier: 0.13.1
+        version: 0.13.1(typescript@6.0.3)
       '@le-space/ucep':
         specifier: 0.2.0-draft.7
         version: 0.2.0-draft.7
@@ -994,11 +994,11 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@le-space/aleph-bootstrap@0.12.8':
-    resolution: {integrity: sha512-zFWrMvQdJaHdOEgcnmXi3HLtuNi0SKkIFV1cync1deU9ctmRGFrNeHYA5jfB48n94uQoEP3Vjr679axaOKI/9A==}
+  '@le-space/aleph-bootstrap@0.13.1':
+    resolution: {integrity: sha512-xl1bdrHsz5dH7qCAORYDLSmLWzITIceBbsc1W3fozPbV43mVaDrvzqR966DpTfN4SYXvaW9wgzoLsEIEtBjq7A==}
 
-  '@le-space/aleph-vm@0.12.8':
-    resolution: {integrity: sha512-XsyQ/qYF5qA2SFWvPc0UpoJhEutEg2EN+eyMtV6DN4UtFFHWx5OMWl1kLZ4+C/D9qovYX01ABzC2iyc76/pepQ==}
+  '@le-space/aleph-vm@0.13.1':
+    resolution: {integrity: sha512-cK0XZMraLcApaowOBr1bLGGEHHJbh2/tMDFKH5CSR4y1ZfToQkROToWRdu6jLIe/N7nIFHxp+WUip9u7XuWtFA==}
 
   '@le-space/attest-wasm@0.12.8':
     resolution: {integrity: sha512-LJHTwwlhzZ8SSbYrpXoOBA5dWucTo6djKydqZmrMMVUklaH1gfx5L0By0Ajq8/ZHsspdcU+2dD613QwL6axXXg==}
@@ -1008,8 +1008,8 @@ packages:
     peerDependencies:
       svelte: ^5.0.0
 
-  '@le-space/core@0.12.8':
-    resolution: {integrity: sha512-jDtrQdhfcTVEozPiXNX4G7u2BV0oMYkt+K/qpcThLjGoL7YF96A9RLiz8TRfCtqs4j8DRxCaUnCaD9O+0SMDzQ==}
+  '@le-space/core@0.13.1':
+    resolution: {integrity: sha512-nKzI7HBLcFpBMtmYNSDEwY7zlUUNE0+p4iseQonFgbzvArpfRyBcDd9y+wZR2Nh7T8Et7A8DBSTnMu60V4YY4A==}
 
   '@le-space/iso-base@4.3.0':
     resolution: {integrity: sha512-aZerTomLgkGAAh6zAa8PWQu2rfMzrA5tiBIe4PWI8LDBJHwlgFwRsiDpdM/3eRjE7ocHi4rrPXdVfy+FH7knFA==}
@@ -1050,11 +1050,11 @@ packages:
       '@storacha/client':
         optional: true
 
-  '@le-space/sealed-image@0.12.8':
-    resolution: {integrity: sha512-0Ne43PIdM2DtEPxyr7i26qFf6zphs/FsGcU1xtU/Ka4zVZwzn0rrALy80WXFGGBTkDSL0OnxSapTs/87ikm1uw==}
+  '@le-space/sealed-image@0.13.1':
+    resolution: {integrity: sha512-22b86o43wse4eVloZeFRlGDYQhyv6kZjs76uBj+QJygLuci3JM+nsci/xFmhMyyNj/Ppjt8uwwSLnjWtkbrR8Q==}
 
-  '@le-space/shared-types@0.12.8':
-    resolution: {integrity: sha512-b7JWmUOSUHq727Q+8gCWUocJBFeyk+AWpz1hI2PzYeAifRX7TDTa5tJzufzu7ZV9qdj1tZJZ4bI9vtGMqKDnXg==}
+  '@le-space/shared-types@0.13.1':
+    resolution: {integrity: sha512-vHLhCgttcXISsGKYm6VtMWdmmYnmCXH8D4H1nP+CT5nQyupKlhqMTub2e5jJYciwqb1GcvBLQuHIskxPXJMOLw==}
 
   '@le-space/ucanto-interface@11.1.1':
     resolution: {integrity: sha512-K7f/itvJMeeYyylR9D1TD83IBBW9OWrhdjEGT6vFcsjaResVL1zFVte3kt+8opyGhqgSNJ8cLotEfIbDcKyrkw==}
@@ -5366,9 +5366,11 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@le-space/aleph-bootstrap@0.12.8(typescript@6.0.3)':
+  '@le-space/aleph-bootstrap@0.13.1(typescript@6.0.3)':
     dependencies:
       '@libp2p/bootstrap': 11.0.47
+      '@libp2p/peer-id': 6.0.19
+      '@multiformats/multiaddr': 13.0.3
       viem: 2.57.16(typescript@6.0.3)
     transitivePeerDependencies:
       - bufferutil
@@ -5377,9 +5379,9 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@le-space/aleph-vm@0.12.8(typescript@6.0.3)':
+  '@le-space/aleph-vm@0.13.1(typescript@6.0.3)':
     dependencies:
-      '@le-space/core': 0.12.8(typescript@6.0.3)
+      '@le-space/core': 0.13.1(typescript@6.0.3)
       viem: 2.57.16(typescript@6.0.3)
     transitivePeerDependencies:
       - bufferutil
@@ -5394,10 +5396,10 @@ snapshots:
     dependencies:
       svelte: 5.59.2
 
-  '@le-space/core@0.12.8(typescript@6.0.3)':
+  '@le-space/core@0.13.1(typescript@6.0.3)':
     dependencies:
-      '@le-space/aleph-bootstrap': 0.12.8(typescript@6.0.3)
-      '@le-space/shared-types': 0.12.8
+      '@le-space/aleph-bootstrap': 0.13.1(typescript@6.0.3)
+      '@le-space/shared-types': 0.13.1
     transitivePeerDependencies:
       - bufferutil
       - mppx
@@ -5501,10 +5503,10 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@le-space/sealed-image@0.12.8(typescript@6.0.3)':
+  '@le-space/sealed-image@0.13.1(typescript@6.0.3)':
     dependencies:
-      '@le-space/aleph-vm': 0.12.8(typescript@6.0.3)
-      '@le-space/core': 0.12.8(typescript@6.0.3)
+      '@le-space/aleph-vm': 0.13.1(typescript@6.0.3)
+      '@le-space/core': 0.13.1(typescript@6.0.3)
     transitivePeerDependencies:
       - bufferutil
       - mppx
@@ -5512,7 +5514,7 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@le-space/shared-types@0.12.8': {}
+  '@le-space/shared-types@0.13.1': {}
 
   '@le-space/ucanto-interface@11.1.1':
     dependencies:

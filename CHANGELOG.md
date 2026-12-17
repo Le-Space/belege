@@ -10,6 +10,10 @@ All notable changes to Le Space Belege. The format follows
 
 - **A swap on an Eigenbeleg or a Kontoauszug is valued by its own exchange ratio** (`@le-space/eigenbeleg` 0.18.0). `valueEntries` gave each leg of a DEX swap its own market rate, so a token got for ETH could be worth the pool's or CoinGecko's price instead of what was paid for it, and the two legs of one exchange had different values. Now the more liquid side with a market rate (BTC, ETH, USDC, USDT, DAI, EURC, then any other) values the swap, as Belege's own bookings already do (#1115), and the other leg takes that value: "aus dem Tausch abgeleitet (kein Marktkurs) gegen ETH zu …", in English "derived from the swap (no market rate)". Its own market value is kept beside it. Gas stays a booking of its own; a swap with a refund or several assets keeps its market values. Belege's app takes the order of the assets from the package (`LIQUID_FIRST`).
 
+### Fixed
+
+- **A second tab leaves a running build of the bridge image alone.** Opening the hosted bridge card forgot every builder noted in the settings, also one that another tab or device was still building on. Now a builder is forgotten only when its window is gone, and one from another device after 90 minutes; a second build says that one runs already (`@le-space/sealed-image` 0.13.1).
+
 ## [0.74.9] – 2026-12-17
 
 ## [0.74.8] – 2026-12-17
