@@ -14,6 +14,7 @@ import { isCosmosAddress } from './bech32.js';
 /**
  * @typedef {import('@le-space/ledger/wallet-entry').WalletEntry} WalletEntry
  * @typedef {import('./cosmos-chains.js').CosmosChain} CosmosChain
+ * @typedef {import('@le-space/ledger').EntryKind} EntryKind
  */
 
 /**
@@ -21,6 +22,7 @@ import { isCosmosAddress } from './bech32.js';
  * swap, reward, stake, else a transfer.
  *
  * @param {WalletEntry} e
+ * @returns {EntryKind}
  */
 export function cosmosKind(e) {
 	if (e.type === 'fee') return 'fee';
@@ -36,7 +38,7 @@ export function cosmosKind(e) {
  * @param {Record<string, string>} o.priceAs asset → the market price it is booked at; an asset
  *   not named here has none (`priceAs: ''`), and the document says "no rate" instead of inventing one
  * @param {string} o.networkLabel who a fee goes to
- * @param {(e: WalletEntry) => string} [o.kind] the chain's own kinds; `cosmosKind` otherwise
+ * @param {(e: WalletEntry) => EntryKind} [o.kind] the chain's own kinds; `cosmosKind` otherwise
  * @param {(p: { chain: CosmosChain, account: string, from: string, fetch: typeof fetch,
  *   endpoints: Record<string, string>, result: any }) => Promise<WalletEntry[]>} [o.older]
  *   what the pruned node no longer has, from elsewhere (Akash: its Console indexer)
@@ -92,7 +94,7 @@ export function cosmosLedger({
 	async function history({ account, from, fetch = globalThis.fetch, endpoints: own }) {
 		if (!isCosmosAddress(account, chain.bech32Prefix))
 			throw new Error(`not a valid ${chain.name} address`);
-		/** @type {Record<string, string>} */
+		/** @type {{ rpc: string, rest: string } & Record<string, string>} */
 		const endpoints = { ...chain.endpoints, ...own };
 		const node = createCosmosClient({ fetch });
 		/** @param {any} h */
