@@ -103,7 +103,8 @@ export function hederaTx({
 /**
  * @param {object} o
  * @param {ReturnType<typeof hederaTx>[]} o.txs
- * @param {Record<string, { hbar: number, evm?: string, tokens?: Record<string, [number, number]> }>} [o.accounts]
+ * @param {Record<string, { hbar: number, evm?: string, created?: string, tokens?: Record<string, [number, number]> }>} [o.accounts]
+ *   `created`: YYYY-MM-DD, answered as the account's `created_timestamp`
  *   by account id: the HBAR balance now, its EVM address, and [balance, decimals] of each token held
  * @param {Record<string, { decimals: number, type?: string }>} [o.tokens] what GET /tokens/<id> knows
  * @param {string} [o.now] YYYY-MM-DD, where the walk through the windows ends
@@ -143,6 +144,9 @@ export function fakeMirror({
 			return json({
 				account: id,
 				evm_address: accounts[id].evm ?? null,
+				created_timestamp: accounts[id].created
+					? `${Math.floor(Date.parse(`${accounts[id].created}T00:00:00Z`) / 1000)}.000000000`
+					: null,
 				balance: { balance: accounts[id].hbar, timestamp: stampOf(end), tokens: [] },
 				links: { next: null }
 			});

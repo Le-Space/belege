@@ -20,6 +20,7 @@ import { createBitcoinClient } from './bitcoin.js';
 import { createFilecoinClient } from './filecoin.js';
 import { createNearClient } from './near-wallet.js';
 import { createSolanaClient } from './solana-wallet.js';
+import { createHederaClient } from './hedera-wallet.js';
 import { checkEndpoint, WalletError } from './http.js';
 
 /**
@@ -64,6 +65,7 @@ export function createWalletService({
 		heliusKey,
 		intervalMs: solanaIntervalMs
 	});
+	const hedera = createHederaClient({ fetch: f, sleep });
 	const deployments = createAkashDeploymentsClient({ fetch: f, timeoutMs, sleep });
 	const bitcoin = createBitcoinClient({
 		fetch: f,
@@ -135,43 +137,49 @@ export function createWalletService({
 			const address = typeof request?.address === 'string' ? request.address.trim() : '';
 			const { endpoints, ownEndpoint } = endpointsOf(chain, request);
 			let result =
-				chain.kind === 'solana'
-					? await solana.history({
+				chain.kind === 'hedera'
+					? await hedera.history({
 							chain,
 							address,
-							endpoints: /** @type {{ rpc: string }} */ (endpoints),
-							ownEndpoint
+							endpoints: /** @type {{ api: string }} */ (endpoints)
 						})
-					: chain.kind === 'near'
-						? await near.history({
+					: chain.kind === 'solana'
+						? await solana.history({
 								chain,
 								address,
-								endpoints: /** @type {{ api: string, rpc: string }} */ (endpoints)
+								endpoints: /** @type {{ rpc: string }} */ (endpoints),
+								ownEndpoint
 							})
-						: chain.kind === 'filecoin'
-							? await filecoin.history({
+						: chain.kind === 'near'
+							? await near.history({
 									chain,
 									address,
-									endpoints: /** @type {{ api: string }} */ (endpoints)
+									endpoints: /** @type {{ api: string, rpc: string }} */ (endpoints)
 								})
-							: chain.kind === 'bitcoin'
-								? await bitcoin.history({
+							: chain.kind === 'filecoin'
+								? await filecoin.history({
 										chain,
 										address,
 										endpoints: /** @type {{ api: string }} */ (endpoints)
 									})
-								: chain.kind === 'cosmos'
-									? await cosmos.history({
+								: chain.kind === 'bitcoin'
+									? await bitcoin.history({
 											chain,
 											address,
-											endpoints: /** @type {{ rpc: string, rest: string }} */ (endpoints)
+											endpoints: /** @type {{ api: string }} */ (endpoints)
 										})
-									: await evm.history({
-											chain,
-											address,
-											endpoints: /** @type {{ api: string }} */ (endpoints),
-											ownEndpoint
-										});
+									: chain.kind === 'cosmos'
+										? await cosmos.history({
+												chain,
+												address,
+												endpoints: /** @type {{ rpc: string, rest: string }} */ (endpoints)
+											})
+										: await evm.history({
+												chain,
+												address,
+												endpoints: /** @type {{ api: string }} */ (endpoints),
+												ownEndpoint
+											});
 			// A pruned node: what it no longer knows, from the chain's indexer. If
 			// that fails, the sync keeps what the node gave and says the history
 			// is short, as without an indexer.

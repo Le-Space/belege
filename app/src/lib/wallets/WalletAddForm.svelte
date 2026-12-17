@@ -191,7 +191,9 @@
 								? 'name.near'
 								: localChain?.kind === 'solana'
 									? 'base58…'
-									: `${localChain?.bech32Prefix ?? ''}1…`}
+									: localChain?.kind === 'hedera'
+										? '0.0.… · 0x…'
+										: `${localChain?.bech32Prefix ?? ''}1…`}
 				data-testid="wallet-address-input"
 			/>
 		</label>
@@ -200,6 +202,11 @@
 				? t('integrationen.wallets.moneroHint')
 				: t('integrationen.wallets.addressHint')}
 		</p>
+		{#if localChain?.kind === 'hedera'}
+			<p class="text-xs text-text" data-testid="wallet-hedera-mainnet">
+				{t('integrationen.wallets.hederaHint')}
+			</p>
+		{/if}
 	{/if}
 	<WalletMetaFields
 		bind:name={newName}

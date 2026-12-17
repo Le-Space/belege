@@ -50,10 +50,15 @@
 //     accounts – for a bookkeeping program that reads the bank itself, or the
 //     opposite, only the bank's (`scope`, see `inScope`). Bookings outside the
 //     scope are left out before any line is built; an own transfer between a
-//     crypto account and a bank account then goes in once, on the side in
-//     scope, against the other account's ledger. Receipts: only those of the
-//     bookings in scope; statements: only the accounts in scope. 'all' (the
-//     default) changes nothing
+//     crypto account and a bank account then goes in on the side in scope
+//     against Geldtransit (the first of `transitAccounts`), not against the
+//     other account's ledger: the program that books the other side itself
+//     books it against Geldtransit too, and neither ledger counts it twice.
+//     Geldtransit stays open in the package by design – the overview says so,
+//     the check list does not. Receipts: only those of the bookings in scope;
+//     the month's consumption Eigenbelege, which are always crypto, all in a
+//     crypto package and none in a bank package; statements: only the accounts
+//     in scope. 'all' (the default) changes nothing
 //   - a fee and its VAT line the person confirmed as one, gross (#927,
 //     booking/vat-pair.js): one line of the gross amount on the fee's account
 //     with its BU key, on the later of the two days, with a text that names
@@ -118,7 +123,10 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  * @property {Rec | null} bank the bank account record
  * @property {Rec[]} receipts linked receipts, first one first
  * @property {Rec | null} match the first receipt's active match
- * @property {Rec | null} transferWith the other side, for a transfer exported once
+ * @property {Rec | null} transferWith the other side, for a transfer exported once – or, with a
+ *   scope (#294), the other side outside it, this line then against Geldtransit
+ * @property {boolean} [scopedTransit] an own transfer whose other side is outside the scope (#294):
+ *   against Geldtransit, which the other side's booking evens out where it is booked
  * @property {import('./datev.js').BookingLine} line
  * @property {Rec[]} [collected] a collective booking's bookings (#305): `tx` is the last of them
  * @property {boolean} [suspense] on the suspense account: no confirmed account (#323)
@@ -513,12 +521,13 @@ export function planMonth({
 		}
 	}
 	// Receipts in booking order, numbered.
-	// With a scope (#294), only receipts linked to its bookings: a consumption
-	// Eigenbeleg then comes with the top-up it is linked to.
+	// With a scope (#294), only receipts linked to its bookings – and the
+	// consumption Eigenbelege, which are always crypto (Aleph, Filecoin Pay,
+	// Akash): all of them in a crypto package, none in a bank package.
 	const ordered = [
 		...bookings.flatMap((tx) => linkedOf(tx).map((x) => x.receipt)),
 		...laterPaid.map((x) => x.receipt),
-		...(scope === 'all' ? consumption : [])
+		...(scope === 'bank' ? [] : consumption)
 	];
 	const { numbers, fresh } = numberReceipts(month, ordered, receipts);
 
@@ -573,29 +582,34 @@ export function planMonth({
 		const other =
 			found && !crossMonth && Number(found.amountCents) === -Number(tx.amountCents) ? found : null;
 		const otherLedger = other ? ledgerOf(accountOf(other)) : null;
-		// The other side outside the scope (#294) is not exported: this side goes in.
-		if (other && otherLedger && otherLedger !== ledger && scoped(other)) {
+		// The other side outside the scope (#294) is not exported: this side goes
+		// in against Geldtransit, which the other side evens out where it is booked.
+		const scopedTransit = Boolean(other) && !scoped(/** @type {Rec} */ (other));
+		if (other && otherLedger && otherLedger !== ledger && !scopedTransit) {
 			if (!exportsSide({ tx, ledger }, { tx: other, ledger: otherLedger })) {
 				transferSides.push({ tx, other });
 				continue;
 			}
 		}
-		const transferLine = Boolean(other && otherLedger && otherLedger !== ledger);
+		const transferLine = !scopedTransit && Boolean(other && otherLedger && otherLedger !== ledger);
 		// No account and no transfer to pair it with: onto the suspense account (#323).
 		// A side of a transfer across months is clear: it goes on Geldtransit.
-		const unclear = !confirmed && !transferLine && !crossMonth;
+		const unclear = !confirmed && !transferLine && !scopedTransit && !crossMonth;
 		// A part of the payment is private use (booking/private-share.js): two
 		// lines that add up to it, the business part with the key, the private
 		// part on its account without one.
 		const share =
-			transferLine || unclear || !confirmed ? null : cleanPrivateShare(tx.booking?.privateShare);
+			transferLine || scopedTransit || unclear || !confirmed
+				? null
+				: cleanPrivateShare(tx.booking?.privateShare);
 		const parts = share ? splitCents(Number(tx.amountCents ?? 0), share.percent) : null;
 		const planned = /** @type {PlannedLine} */ ({
 			tx,
 			bank,
 			receipts: linked.map((x) => x.receipt),
 			match: first?.match ?? null,
-			transferWith: transferLine ? other : null,
+			transferWith: transferLine || scopedTransit ? other : null,
+			...(scopedTransit ? { scopedTransit: true } : {}),
 			...(unclear ? { suspense: true } : {}),
 			line: {
 				amountCents: Number(tx.amountCents ?? 0),
@@ -603,12 +617,17 @@ export function planMonth({
 				account: ledger,
 				contra: transferLine
 					? /** @type {string} */ (otherLedger)
-					: unclear
-						? suspense
-						: confirmed
-							? String(tx.booking.account)
-							: transitDefault,
-				taxKey: transferLine || unclear || !confirmed ? '' : String(tx.booking.taxKey ?? ''),
+					: scopedTransit
+						? transitDefault
+						: unclear
+							? suspense
+							: confirmed
+								? String(tx.booking.account)
+								: transitDefault,
+				taxKey:
+					transferLine || scopedTransit || unclear || !confirmed
+						? ''
+						: String(tx.booking.taxKey ?? ''),
 				date: String(tx.bookedOn),
 				receiptNumber: first
 					? (numbers.get(first.receipt.id) ?? '')
@@ -621,13 +640,14 @@ export function planMonth({
 						)
 					: bookingText(tx, first?.receipt ?? null, classifications[tx.id] ?? null),
 				// The bank's (a wallet's) cost centre; none on a transfer between two accounts.
-				costCentre: transferLine ? '' : String(bank?.costCentre ?? '')
+				costCentre: transferLine || scopedTransit ? '' : String(bank?.costCentre ?? '')
 			}
 		});
 		// An invoice paid after its date (#934): its line on its date, the payment against the personal account.
 		const invoice =
 			confirmed &&
 			!transferLine &&
+			!scopedTransit &&
 			!unclear &&
 			!crossMonth &&
 			first &&

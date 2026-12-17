@@ -18,6 +18,9 @@
 //            the NEP-141 tokens listed for it.
 //   solana   a Solana RPC node's JSON-RPC, by the address (solana.js,
 //            solana-wallet.js); SOL and the SPL mints listed for it.
+//   hedera   a Hedera Mirror Node's REST API, by the account id or its EVM
+//            address (hedera.js, hedera-wallet.js); HBAR and the HTS tokens
+//            listed for it.
 //
 // Only assets listed here are booked. A Cosmos denom or an ERC-20 contract
 // that is not listed is counted and left out: a token contract can name
@@ -126,7 +129,21 @@ import { BITCOIN } from './bitcoin-chain.js';
  * @property {Explorer} explorer
  */
 
-/** @typedef {CosmosChain | EvmChain | BitcoinChain | FilecoinChain | NearChain | SolanaChain | MoneroChain} Chain */
+/**
+ * @typedef {object} HederaChain
+ * @property {string} id
+ * @property {'hedera'} kind
+ * @property {string} name
+ * @property {string} shortName
+ * @property {string} caip2
+ * @property {ChainAsset} native
+ * @property {Record<string, ChainAsset>} tokens HTS token id (`0.0.<number>`) → asset
+ * @property {{ api: string }} endpoints a Mirror Node
+ * @property {{ api: string[] }} alternatives
+ * @property {Explorer} explorer
+ */
+
+/** @typedef {CosmosChain | EvmChain | BitcoinChain | FilecoinChain | NearChain | SolanaChain | HederaChain | MoneroChain} Chain */
 
 const USDC = { symbol: 'USDC', decimals: 6 };
 const ETH = { symbol: 'ETH', decimals: 18 };
@@ -274,6 +291,27 @@ export const CHAINS = Object.freeze({
 			address: 'https://solscan.io/account/{address}'
 		}
 	},
+	// Read through the network's public Mirror Node, by the account id or its
+	// EVM address (hedera-wallet.js). USDC is Circle's HTS token on mainnet
+	// (hedera.js TOKENS); any other token is counted and left out. HashScan
+	// takes a transaction's consensus timestamp or its id.
+	hedera: {
+		id: 'hedera',
+		kind: 'hedera',
+		// Mainnet only: the same id names another account on the testnet.
+		name: 'Hedera (Mainnet)',
+		shortName: 'Hedera',
+		caip2: 'hedera:mainnet',
+		native: { symbol: 'HBAR', decimals: 8 },
+		tokens: { '0.0.456858': USDC },
+		endpoints: { api: 'https://mainnet.mirrornode.hedera.com' },
+		alternatives: { api: [] },
+		explorer: {
+			name: 'HashScan',
+			tx: 'https://hashscan.io/mainnet/transaction/{tx}',
+			address: 'https://hashscan.io/mainnet/account/{address}'
+		}
+	},
 	// Not read here: Monero hides amounts and parties on its chain. The app
 	// imports the wallet's own export (app/src/lib/wallets/monero-import.js);
 	// listed so both tables name the same chains, and for its explorer.
@@ -317,7 +355,11 @@ export function publicChains() {
 					assets: Object.values(c.denoms).map((a) => a.symbol),
 					nativeSymbol: c.denoms[c.nativeDenom].symbol
 				}
-			: c.kind === 'evm' || c.kind === 'filecoin' || c.kind === 'near' || c.kind === 'solana'
+			: c.kind === 'evm' ||
+				  c.kind === 'filecoin' ||
+				  c.kind === 'near' ||
+				  c.kind === 'solana' ||
+				  c.kind === 'hedera'
 				? {
 						assets: [c.native.symbol, ...Object.values(c.tokens).map((a) => a.symbol)],
 						nativeSymbol: c.native.symbol

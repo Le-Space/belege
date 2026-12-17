@@ -131,9 +131,11 @@ test('the consent screen opens on a first visit, and not after "Verstanden"', as
 		'aktiv, wenn eingerichtet'
 	);
 	await expect(blockchain).toContainText(
-		'Blockchain-Abfrage (Nym/Cosmos, Ethereum/EVM, Bitcoin, Filecoin, NEAR, Solana)'
+		'Blockchain-Abfrage (Nym/Cosmos, Ethereum/EVM, Bitcoin, Filecoin, NEAR, Solana, Hedera)'
 	);
 	await expect(blockchain).toContainText('IP-Adresse dieses Macs');
+	// Hedera: the mainnet's Mirror Node, by name.
+	await expect(blockchain).toContainText('mainnet.mirrornode.hedera.com');
 	await expect(blockchain).toContainText('Synchronisieren');
 	// Alchemy, when a key is set up; the key stays on the Mac.
 	await expect(blockchain).toContainText('Alchemy, wenn du einen Alchemy-API-Schlüssel');
@@ -162,7 +164,7 @@ test('the consent screen opens on a first visit, and not after "Verstanden"', as
 	);
 	expect(Object.keys(after).filter((key) => !before.includes(key))).toEqual(['belege.consent']);
 	// CONSENT_VERSION in src/lib/consent.js.
-	expect(after['belege.consent']).toBe('66');
+	expect(after['belege.consent']).toBe('67');
 	await expect(page.getByTestId('passkey-onboarding')).toBeVisible();
 
 	await page.reload();
