@@ -6,10 +6,10 @@
 	// been a backup nor an own device, the reminder is the cloud banner's
 	// (CloudBanner.svelte, #1053); the warning stays, with its button.
 	import { resolve } from '$app/paths';
-	import { app } from '$lib/session.svelte.js';
-	import { integrationFacts } from '$lib/integrations/facts.svelte.js';
-	import { btn } from '$lib/ui/styles.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app } from '#lib/session.svelte.js';
+	import { integrationFacts } from '#lib/integrations/facts.svelte.js';
+	import { btn } from '#lib/ui/styles.js';
+	import { t } from '#lib/i18n/index.js';
 	import { booksSafety, noCopy, requestPersistence } from './safety.js';
 
 	const SNOOZE_KEY = 'belege.safety-snooze';
@@ -94,11 +94,13 @@
 					data-testid="home-safety-persist">{t('home.safety.persist')}</button
 				>
 			{/if}
-			<a class="inline-flex items-center {btn.secondary}" href={resolve('/integrationen/backup')}
-				>{t('home.safety.backup')}</a
+			<a
+				class="inline-flex items-center {btn.secondary}"
+				href={resolve('/integrationen/[id]', { id: 'backup' })}>{t('home.safety.backup')}</a
 			>
-			<a class="inline-flex items-center {btn.secondary}" href={resolve('/integrationen/geraete')}
-				>{t('home.safety.device')}</a
+			<a
+				class="inline-flex items-center {btn.secondary}"
+				href={resolve('/integrationen/[id]', { id: 'geraete' })}>{t('home.safety.device')}</a
 			>
 			{#if safety.level === 'remind'}
 				<button type="button" class={btn.link} onclick={snooze} data-testid="home-safety-snooze"

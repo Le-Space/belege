@@ -10,9 +10,9 @@
 // The build is served at the origin's root (belege.le-space.de, a subdomain
 // gateway) or under a path (a path-style IPFS gateway, …/ipfs/<cid>/). The
 // worker is registered where the build is, and every path here carries that
-// prefix ('' at the root, '/ipfs/<cid>' under the path): `$service-worker`
-// reads it from the worker's own address (its `base`) and lists the built and
-// static files with it already; the two pages get it here.
+// prefix ('' at the root, '/ipfs/<cid>' under the path): the worker reads it
+// from its own address and puts it before the built and static files
+// `$app/manifest` lists; the two pages get it here.
 
 /** The start page, prerendered: relative paths, opens under any prefix. */
 export const START = '/';
@@ -49,8 +49,8 @@ const PREVIEW_ONLY = /^\/(social|en|screenshots)\/|^\/robots\.txt$/;
  * The paths one version caches: the build and static files (source maps and
  * what only link previews read left out), the start page and the fallback.
  *
- * @param {string[]} build `$service-worker`'s, under the prefix already
- * @param {string[]} files `$service-worker`'s, under the prefix already
+ * @param {string[]} build `$app/manifest`'s, under the prefix already
+ * @param {string[]} files `$app/manifest`'s, under the prefix already
  * @param {string} [prefix] where the build is served, '' at the origin's root
  */
 export const shellFiles = (build, files, prefix = '') => [

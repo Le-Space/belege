@@ -1,8 +1,8 @@
 <script>
 	// "Eigenbeleg erstellen" in the detail of a booking without a receipt
 	// (self-receipt.js) — here, or by the paired invoicing app (ucep/consumer.js).
-	import { app, currentBlobs, currentStore, currentUcep, refreshNow } from '$lib/session.svelte.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app, currentBlobs, currentStore, currentUcep, refreshNow } from '#lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
 	import { attachRemoteEigenbeleg, createEigenbeleg, eigenbelegDraft } from './self-receipt.js';
 
 	/** @type {{ tx: Record<string, any>, account: Record<string, any> | null }} */
@@ -74,7 +74,7 @@
 		remote = true;
 		error = null;
 		try {
-			const { requestEigenbeleg } = await import('$lib/ucep/consumer.js');
+			const { requestEigenbeleg } = await import('#lib/ucep/consumer.js');
 			const input = { counterparty, description, reason };
 			const made = await requestEigenbeleg({
 				consumer: ucep.consumer,

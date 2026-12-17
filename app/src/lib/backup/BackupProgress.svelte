@@ -4,7 +4,7 @@
 	// the host does not let be counted, Aleph being asked – moves without a
 	// number, and the words say how long it has been.
 	import { onDestroy } from 'svelte';
-	import { t } from '$lib/i18n/index.js';
+	import { t } from '#lib/i18n/index.js';
 	import { backupRun, stepFraction, stepText } from './run.svelte.js';
 
 	/** @type {{ compact?: boolean }} */

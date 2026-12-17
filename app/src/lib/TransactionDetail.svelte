@@ -1,5 +1,5 @@
 <script>
-	import { aiText } from '$lib/ai-text.js';
+	import { aiText } from '#lib/ai-text.js';
 	// One booking in full: counterparty, date, the whole purpose, the amount;
 	// its receipt(s) with a preview; the other payments to the same
 	// counterparty; and what a person can do: link a receipt, undo a link,
@@ -720,7 +720,7 @@
 	let vendorBusy = $state(false);
 	/** @type {string | null} */
 	let vendorNote = $state(null);
-	/** @type {{ receipt: import('$lib/store/repository.js').StoredRecord, score: number, reasons: string[] } | null} */
+	/** @type {{ receipt: import('#lib/store/repository.js').StoredRecord, score: number, reasons: string[] } | null} */
 	let vendorFit = $state(null);
 	let recordingVendor = $state(false);
 	let portalClient = $derived(bridgeAt ? createPortalClient(bridgeAt) : null);
@@ -850,7 +850,7 @@
 	}
 
 	let paperlessOn = $state(false);
-	/** @type {Omit<import('$lib/paperless/import.js').PaperlessDocument, 'content'>[] | null} */
+	/** @type {Omit<import('#lib/paperless/import.js').PaperlessDocument, 'content'>[] | null} */
 	let paperlessHits = $state(null);
 	let paperlessSearching = $state(false);
 	/** @type {number | null} */
@@ -877,7 +877,7 @@
 	 * would be, read and linked as the person's decision, kept as from Paperless
 	 * (a later Paperless fetch knows it).
 	 *
-	 * @param {Omit<import('$lib/paperless/import.js').PaperlessDocument, 'content'>} doc
+	 * @param {Omit<import('#lib/paperless/import.js').PaperlessDocument, 'content'>} doc
 	 */
 	async function takePaperless(doc) {
 		if (!client) return;
@@ -1765,7 +1765,7 @@
 	}
 
 	// The hover preview of a receipt among the choices (#273, receipts/peek.js).
-	/** @typedef {import('$lib/store/repository.js').StoredRecord} Receipt */
+	/** @typedef {import('#lib/store/repository.js').StoredRecord} Receipt */
 	/** @type {{ receipt: Receipt, anchor: HTMLElement } | null} */
 	let peeked = $state(null);
 	const peek = createPeek({
@@ -1782,17 +1782,17 @@
 		peek.close();
 	});
 
-	/** @param {import('$lib/store/repository.js').StoredRecord} r */
+	/** @param {import('#lib/store/repository.js').StoredRecord} r */
 	const receiptAmount = (r) =>
 		typeof r.amountCents === 'number' ? formatMoney(r.amountCents, r.currency ?? 'EUR') : '—';
-	/** @param {import('$lib/store/repository.js').StoredRecord} r */
+	/** @param {import('#lib/store/repository.js').StoredRecord} r */
 	const receiptDay = (r) => {
 		const d = receiptDate(r);
 		return d ? formatDate(d) : '';
 	};
 	/**
 	 * Not read yet: no amount and no date of its own – shown by when it came in, not as "—".
-	 * @param {import('$lib/store/repository.js').StoredRecord} r
+	 * @param {import('#lib/store/repository.js').StoredRecord} r
 	 */
 	const unread = (r) =>
 		typeof r.amountCents !== 'number' && !receiptDate(r) && Boolean(receiptPlacedOn(r));
@@ -1807,10 +1807,10 @@
 		)
 	);
 	let findWords = $derived(searchWords(findText));
-	/** @param {import('$lib/store/repository.js').StoredRecord} r */
+	/** @param {import('#lib/store/repository.js').StoredRecord} r */
 	const findsReceipt = (r) =>
 		!findWords.length || findsAll(searchTexts.get(r.id) ?? receiptSearchText(r), findWords);
-	/** How far a receipt is from this booking: `Betrag gleich · 0 Tage`, `+1,86 € · +37 Tage`. @param {import('$lib/store/repository.js').StoredRecord} r */
+	/** How far a receipt is from this booking: `Betrag gleich · 0 Tage`, `+1,86 € · +37 Tage`. @param {import('#lib/store/repository.js').StoredRecord} r */
 	function receiptDiff(r) {
 		if (!tx) return '';
 		const parts = [];

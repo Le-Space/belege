@@ -1,17 +1,17 @@
 // The network of the open books (#844, B9): the invoicing app's node (UCEP),
 // the header's network menu – pause, resume, own devices on or off – and where
 // devices meet. Moved out of session.svelte.js unchanged.
-import { networkPause } from '$lib/network-pause.js';
-import { readBridgeRecord } from '$lib/bridge-connection/record.js';
-import { pairedClient } from '$lib/bridge-connection/paired-client.js';
-import { t } from '$lib/i18n/index.js';
+import { networkPause } from '#lib/network-pause.js';
+import { readBridgeRecord } from '#lib/bridge-connection/record.js';
+import { pairedClient } from '#lib/bridge-connection/paired-client.js';
+import { t } from '#lib/i18n/index.js';
 
 /**
  * @typedef {object} SessionContext what this module reads from the session, anew at each use
- * @property {import('$lib/node.js').Session | null} session the open books, or null
- * @property {typeof import('$lib/session.svelte.js').app} app
+ * @property {import('#lib/node.js').Session | null} session the open books, or null
+ * @property {typeof import('#lib/session.svelte.js').app} app
  * @property {() => boolean} readOnly
- * @property {ReturnType<typeof import('$lib/receipts/prefetch.js').createFilePrefetcher> | null} filePrefetch
+ * @property {ReturnType<typeof import('#lib/receipts/prefetch.js').createFilePrefetcher> | null} filePrefetch
  */
 
 /** @type {SessionContext} */

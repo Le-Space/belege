@@ -6,17 +6,17 @@ import { generateKeyPair } from '@libp2p/crypto/keys';
 import { peerIdFromPrivateKey } from '@libp2p/peer-id';
 import { encodeSignedPayload } from '@le-space/libp2p-webrtc-qr';
 
-vi.mock('$lib/bridge-connection/local.js', () => ({
+vi.mock('#lib/bridge-connection/local.js', () => ({
 	loadBridgeAuth: async () => null,
 	startBridgeForDevices: async () => null
 }));
 vi.mock('./refresh.js', () => ({ runMatchingNow: async () => {} }));
-vi.mock('$lib/sync/qr-link.js', async (actual) => ({
+vi.mock('#lib/sync/qr-link.js', async (actual) => ({
 	.../** @type {any} */ (await actual()),
 	qrSession: () => ({ acceptOffer: async () => 'answer' })
 }));
 
-import { qrPeers } from '$lib/sync/qr-link.js';
+import { qrPeers } from '#lib/sync/qr-link.js';
 import { qrScanned } from './devices.js';
 
 /** An invite whose only address is `address`. @param {string} address */

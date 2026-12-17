@@ -9,7 +9,7 @@
 	// this booking's alone: such an address pays many people, the person's own
 	// withdrawals from that exchange among them. Own money at an exchange then
 	// names one of the exchange accounts in the books, where there are some.
-	import { t } from '$lib/i18n/index.js';
+	import { t } from '#lib/i18n/index.js';
 
 	/** @type {('private' | 'vendor' | 'custodian')[]} */
 	const SAID = ['private', 'vendor', 'custodian'];
@@ -20,7 +20,7 @@
 	/**
 	 * @type {{
 	 *   incoming: boolean,
-	 *   ownChains: import('$lib/wallets/chains.js').WalletChain[],
+	 *   ownChains: import('#lib/wallets/chains.js').WalletChain[],
 	 *   current: { kind: 'vendor' | 'private' | 'custodian', name: string, booking?: true } | null,
 	 *   busy: boolean,
 	 *   perBooking?: boolean,

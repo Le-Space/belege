@@ -3,8 +3,8 @@
 	// the first entries are in, the lists are empty. OrbitDB shows a database
 	// only once it has the whole chain, so this says what is going on instead of
 	// "no payments yet".
-	import { app } from '$lib/session.svelte.js';
-	import { intlLocale, t } from '$lib/i18n/index.js';
+	import { app } from '#lib/session.svelte.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
 
 	/** Other devices the books know, and those connected now. */
 	const known = $derived((app.sync.state?.devices ?? []).filter((d) => !d.bridge));

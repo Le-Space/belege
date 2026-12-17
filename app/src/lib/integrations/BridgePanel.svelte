@@ -1,10 +1,10 @@
 <script>
-	import WayOut from '$lib/help/WayOut.svelte';
+	import WayOut from '#lib/help/WayOut.svelte';
 	// The bridge: whether it answers and whether this device is paired, pairing
 	// by code, "Kopplung lösen" (issue #152: on the overview as its first row,
 	// and on its own page).
-	import { t } from '$lib/i18n/index.js';
-	import { app } from '$lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
+	import { app } from '#lib/session.svelte.js';
 	import {
 		bridge,
 		bridgePaired,
@@ -13,7 +13,7 @@
 		pairBridgeByInvitation,
 		unpairBridge
 	} from './bridge-state.svelte.js';
-	import { bridgeViaDevice, bridgeViaStream } from '$lib/bridge-connection/state.svelte.js';
+	import { bridgeViaDevice, bridgeViaStream } from '#lib/bridge-connection/state.svelte.js';
 	import { hostsBridge } from './host.js';
 	import { offersLocalBesideHosted } from './bridge-status.js';
 	import { booksBridgeHosted, loadHostedPeers } from './hosted-status.svelte.js';

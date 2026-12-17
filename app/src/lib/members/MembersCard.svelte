@@ -5,9 +5,9 @@
 	// travel however the people like; the answer opens on the joining device only.
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { btn, card } from '$lib/ui/styles.js';
-	import { t } from '$lib/i18n/index.js';
-	import CopyButton from '$lib/CopyButton.svelte';
+	import { btn, card } from '#lib/ui/styles.js';
+	import { t } from '#lib/i18n/index.js';
+	import CopyButton from '#lib/CopyButton.svelte';
 	import {
 		admitMember,
 		app,
@@ -18,8 +18,8 @@
 		readJoinCode,
 		removeMember,
 		startJoining
-	} from '$lib/session.svelte.js';
-	import { intlLocale } from '$lib/i18n/index.js';
+	} from '#lib/session.svelte.js';
+	import { intlLocale } from '#lib/i18n/index.js';
 	import { membersOf } from './members.js';
 	import { whose } from './whose.js';
 
@@ -225,7 +225,7 @@
 			{t('settings.keys.rekey.afterRemoval')}
 			<a
 				class="text-link underline"
-				href={`${resolve('/einstellungen/schluessel')}#rekey`}
+				href={`${resolve('/einstellungen/[id]', { id: 'schluessel' })}#rekey`}
 				data-testid="member-rekey-link">{t('settings.keys.rekey.title')}</a
 			>
 		</p>

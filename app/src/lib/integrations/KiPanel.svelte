@@ -2,20 +2,20 @@
 	// KI – Beleg-Auslesen (issue #152): which model the bridge uses, whether
 	// its key is there, what was read so far. Moved from the Integrationen page.
 	import { resolve } from '$app/paths';
-	import WayOut from '$lib/help/WayOut.svelte';
-	import CopyButton from '$lib/CopyButton.svelte';
-	import TechnicalNote from '$lib/TechnicalNote.svelte';
-	import { extractionTotals } from '$lib/activity/events.js';
-	import { integer } from '$lib/receipts/how.js';
-	import { describeMoment } from '$lib/moment.js';
-	import { app, hostedSettingsView } from '$lib/session.svelte.js';
-	import { llmFromStatus, redactionFromStatus } from '$lib/llm-redaction.js';
-	import { currentLocale, list, t } from '$lib/i18n/index.js';
-	import { docUrl } from '$lib/help/integration-help.js';
+	import WayOut from '#lib/help/WayOut.svelte';
+	import CopyButton from '#lib/CopyButton.svelte';
+	import TechnicalNote from '#lib/TechnicalNote.svelte';
+	import { extractionTotals } from '#lib/activity/events.js';
+	import { integer } from '#lib/receipts/how.js';
+	import { describeMoment } from '#lib/moment.js';
+	import { app, hostedSettingsView } from '#lib/session.svelte.js';
+	import { llmFromStatus, redactionFromStatus } from '#lib/llm-redaction.js';
+	import { currentLocale, list, t } from '#lib/i18n/index.js';
+	import { docUrl } from '#lib/help/integration-help.js';
 	import { bridge, bridgeClient, bridgePaired, checkBridge } from './bridge-state.svelte.js';
 	import { llmAttested } from './bridge-status.js';
 	import { ollamaHelp, providerText } from './llm-provider.js';
-	import { booksExpectedBridge, hostedBridgeAnswers } from '$lib/bridge-connection/state.svelte.js';
+	import { booksExpectedBridge, hostedBridgeAnswers } from '#lib/bridge-connection/state.svelte.js';
 	import { loadAleph, loadHostedPeers } from './hosted-status.svelte.js';
 
 	/** @type {Awaited<ReturnType<ReturnType<typeof bridgeClient>['llmStatus']>> | null} */
@@ -148,7 +148,7 @@
 				{t(`integrationen.ki.silentWhich.${expected}`)}
 				<a
 					class="underline hover:text-heading"
-					href={resolve('/integrationen/bridge')}
+					href={resolve('/integrationen/[id]', { id: 'bridge' })}
 					data-testid="ki-no-bridge-link">{t('integrationen.ki.silentWhere')}</a
 				>.
 			</p>
@@ -180,7 +180,7 @@
 					{t('integrationen.ki.hostedNoModelHow')}
 					<a
 						class="underline hover:text-heading"
-						href={`${resolve('/integrationen/bridge')}#hosted-settings`}
+						href={`${resolve('/integrationen/[id]', { id: 'bridge' })}#hosted-settings`}
 						data-testid="ki-hosted-settings-link">{t('integrationen.hostedSettings.title')}</a
 					>.
 				</p>

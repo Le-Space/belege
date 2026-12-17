@@ -9,9 +9,9 @@
 		bridgeGrants,
 		renewBridgeDevice,
 		setBridgeDeviceScopes
-	} from '$lib/session.svelte.js';
-	import { intlLocale, t } from '$lib/i18n/index.js';
-	import { scopeChoices, scopeLabel, toggled } from '$lib/bridge/scopes.js';
+	} from '#lib/session.svelte.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
+	import { scopeChoices, scopeLabel, toggled } from '#lib/bridge/scopes.js';
 	import { usageList, usageTotal } from './bridge-usage.js';
 
 	/** @type {{ holder: boolean, scopes: string[], settable?: string[], devices: { peerId: string, scopes: string[], lastUsedAt: number | null, expiresAt: number | null, usage?: unknown }[] } | null} */

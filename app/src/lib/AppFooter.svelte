@@ -17,7 +17,7 @@
 	import { builtFrom, releaseName, SOURCE_URL } from './build-info.js';
 	import { consent } from './consent.js';
 	import { t } from './i18n/index.js';
-	import { IMPRINT_URL, PRIVACY_URL } from '$lib/legal.js';
+	import { IMPRINT_URL, PRIVACY_URL } from '#lib/legal.js';
 	import { describeMoment } from './moment.js';
 	import { app } from './session.svelte.js';
 	import HelpSupport from './support/HelpSupport.svelte';

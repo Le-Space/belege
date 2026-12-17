@@ -4,7 +4,7 @@
 	// at the top right. Closing it is a per-browser convenience, remembered in
 	// localStorage (nothing secret). Narrower than 64rem it sits in the flow
 	// above the card and does not fly.
-	import { t } from '$lib/i18n/index.js';
+	import { t } from '#lib/i18n/index.js';
 
 	const KEY = 'hackathon';
 	let closed = $state(true);

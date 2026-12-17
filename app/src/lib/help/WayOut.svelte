@@ -2,8 +2,8 @@
 	// Beside an error (issue #200, step 4): what to do about it – a command to
 	// copy, a page to open. Shows nothing for a message without a known way out.
 	import { resolve } from '$app/paths';
-	import CopyButton from '$lib/CopyButton.svelte';
-	import { t } from '$lib/i18n/index.js';
+	import CopyButton from '#lib/CopyButton.svelte';
+	import { t } from '#lib/i18n/index.js';
 	import { wayOutOf } from './way-out.js';
 
 	/** @type {{ message: unknown, class?: string }} */

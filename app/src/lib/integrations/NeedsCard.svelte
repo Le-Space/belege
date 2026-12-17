@@ -3,7 +3,7 @@
 	// with the next step in plain words. On the Integrationen overview, and on
 	// Home when there is something, so it is seen where the day starts.
 	import { resolve } from '$app/paths';
-	import { t } from '$lib/i18n/index.js';
+	import { t } from '#lib/i18n/index.js';
 
 	/** @type {{ needs: import('./overview.js').Need[], title: string, testid?: string, more?: boolean }} */
 	let { needs, title, testid = 'integrations-needs', more = false } = $props();

@@ -4,9 +4,9 @@
 // pages keep calling it through session.svelte.js, which loads this module
 // when one of its functions is first asked for and hands it the open session.
 
-import { getSetting, setSetting } from '$lib/store/settings.js';
-import { intlLocale, t } from '$lib/i18n/index.js';
-import { networkPause } from '$lib/network-pause.js';
+import { getSetting, setSetting } from '#lib/store/settings.js';
+import { intlLocale, t } from '#lib/i18n/index.js';
+import { networkPause } from '#lib/network-pause.js';
 import {
 	keyGenerationOf,
 	readBridgeRecord,
@@ -23,10 +23,10 @@ import {
  *
  * @typedef {object} SessionContext
  * @property {any} session the open session (node.js), or null
- * @property {typeof import('$lib/session.svelte.js').app} app
+ * @property {typeof import('#lib/session.svelte.js').app} app
  * @property {any} deviceSync device sync, when it runs
  * @property {any} bridgeConsumer the stream to the bridge's node, when there is one
- * @property {() => Promise<import('$lib/integrations/hosted-settings.js').HostedSettings>} keptHostedSettings
+ * @property {() => Promise<import('#lib/integrations/hosted-settings.js').HostedSettings>} keptHostedSettings
  */
 
 /** @type {SessionContext} */

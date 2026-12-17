@@ -5,10 +5,10 @@
 	// Its kind and period are proposed from the receipt; the payments of that
 	// kind and period are ticked; a click links them. Once linked: which
 	// payments, and the way back.
-	import { app, currentStore, refreshNow, runMatchingNow } from '$lib/session.svelte.js';
-	import { formatDate, formatMoney } from '$lib/bank/format.js';
-	import { btn } from '$lib/ui/styles.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import { formatDate, formatMoney } from '#lib/bank/format.js';
+	import { btn } from '#lib/ui/styles.js';
+	import { t } from '#lib/i18n/index.js';
 	import { isActive } from './engine.js';
 	import { periodOf } from './payroll.js';
 	import {

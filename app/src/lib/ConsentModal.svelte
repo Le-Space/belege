@@ -17,8 +17,8 @@
 	// sections, a planned option and per-service detail. The look is the
 	// element's, mapped onto the same tokens escrow01 maps it onto.
 	import { currentLocale, has, t, list } from './i18n/index.js';
-	import { docUrl } from '$lib/help/integration-help.js';
-	import { IMPRINT_URL, PRIVACY_URL } from '$lib/legal.js';
+	import { docUrl } from '#lib/help/integration-help.js';
+	import { IMPRINT_URL, PRIVACY_URL } from '#lib/legal.js';
 	import { deviceSyncOn } from './sync/device-sync.js';
 	import { setDevicesNetwork } from './session.svelte.js';
 	import IntegrationLogo from './consent/IntegrationLogo.svelte';

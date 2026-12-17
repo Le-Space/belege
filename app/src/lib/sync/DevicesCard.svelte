@@ -14,11 +14,11 @@
 		clearSyncLog,
 		currentStore,
 		removeSyncDevice
-	} from '$lib/session.svelte.js';
-	import { whose } from '$lib/members/whose.js';
-	import { consent } from '$lib/consent.js';
-	import { t } from '$lib/i18n/index.js';
-	import CopyButton from '$lib/CopyButton.svelte';
+	} from '#lib/session.svelte.js';
+	import { whose } from '#lib/members/whose.js';
+	import { consent } from '#lib/consent.js';
+	import { t } from '#lib/i18n/index.js';
+	import CopyButton from '#lib/CopyButton.svelte';
 	import QrExchange from './QrExchange.svelte';
 	import QrScan from './QrScan.svelte';
 	import BridgeAccess from './BridgeAccess.svelte';

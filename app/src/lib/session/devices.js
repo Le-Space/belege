@@ -2,15 +2,15 @@
 // log and the receipt files it brings, and the list of devices. Moved out of
 // session.svelte.js unchanged; device sync and the file prefetch are this
 // module's state.
-import { networkPause } from '$lib/network-pause.js';
-import { loadBridgeAuth, startBridgeForDevices } from '$lib/bridge-connection/local.js';
+import { networkPause } from '#lib/network-pause.js';
+import { loadBridgeAuth, startBridgeForDevices } from '#lib/bridge-connection/local.js';
 import { runMatchingNow } from './refresh.js';
-import { t } from '$lib/i18n/index.js';
+import { t } from '#lib/i18n/index.js';
 
 /**
  * @typedef {object} SessionContext what this module reads from the session, anew at each use
- * @property {import('$lib/node.js').Session | null} session the open books, or null
- * @property {typeof import('$lib/session.svelte.js').app} app
+ * @property {import('#lib/node.js').Session | null} session the open books, or null
+ * @property {typeof import('#lib/session.svelte.js').app} app
  */
 
 /** @type {SessionContext} */

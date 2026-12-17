@@ -3,13 +3,13 @@
 	// (einstellungen/+page.svelte) or by its address.
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import MatchingSettings from '$lib/MatchingSettings.svelte';
-	import SetupChecklist from '$lib/setup/SetupChecklist.svelte';
-	import StorageCard from '$lib/storage/StorageCard.svelte';
-	import KeysCard from '$lib/keys/KeysCard.svelte';
-	import TravellersCard from '$lib/travel/TravellersCard.svelte';
-	import { t } from '$lib/i18n/index.js';
-	import { SETTINGS_SECTIONS, isSettingsSection } from '$lib/settings/sections.js';
+	import MatchingSettings from '#lib/MatchingSettings.svelte';
+	import SetupChecklist from '#lib/setup/SetupChecklist.svelte';
+	import StorageCard from '#lib/storage/StorageCard.svelte';
+	import KeysCard from '#lib/keys/KeysCard.svelte';
+	import TravellersCard from '#lib/travel/TravellersCard.svelte';
+	import { t } from '#lib/i18n/index.js';
+	import { SETTINGS_SECTIONS, isSettingsSection } from '#lib/settings/sections.js';
 
 	let id = $derived(page.params.id ?? '');
 	let section = $derived(SETTINGS_SECTIONS.find((s) => s.id === id));

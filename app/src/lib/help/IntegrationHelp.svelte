@@ -2,8 +2,8 @@
 	// "?" on an integration's page (issue #200, step 4): what it is and how to
 	// set it up, in two or three sentences, with the terminal command to copy
 	// and a link into the docs. Unfolded while the integration is not set up.
-	import CopyButton from '$lib/CopyButton.svelte';
-	import { currentLocale, t } from '$lib/i18n/index.js';
+	import CopyButton from '#lib/CopyButton.svelte';
+	import { currentLocale, t } from '#lib/i18n/index.js';
 	import { INTEGRATION_HELP, helpDoc } from './integration-help.js';
 
 	/** @type {{ id: string, open?: boolean, hosted?: boolean }} `hosted`: a hosted bridge answers – no terminal there */

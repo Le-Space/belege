@@ -6,42 +6,42 @@
 	// every bank account there is no export. And for every export the person
 	// confirms that they check it themselves (#1053): kept with the text's
 	// version in the sealed settings, and as HINWEIS.txt in the ZIP.
-	import { saveFile } from '$lib/ui/save-file.js';
+	import { saveFile } from '#lib/ui/save-file.js';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { exportChoice, monthParam } from '$lib/export/month-choice.svelte.js';
-	import TechnicalNote from '$lib/TechnicalNote.svelte';
-	import ReceiptPeek from '$lib/ReceiptPeek.svelte';
-	import PeekLink from '$lib/receipts/PeekLink.svelte';
-	import { createPeek } from '$lib/receipts/peek.js';
-	import { receiptDate } from '$lib/receipts/view.js';
+	import { exportChoice, monthParam } from '#lib/export/month-choice.svelte.js';
+	import TechnicalNote from '#lib/TechnicalNote.svelte';
+	import ReceiptPeek from '#lib/ReceiptPeek.svelte';
+	import PeekLink from '#lib/receipts/PeekLink.svelte';
+	import { createPeek } from '#lib/receipts/peek.js';
+	import { receiptDate } from '#lib/receipts/view.js';
 	import {
 		app,
 		currentBlobs,
 		currentStore,
 		refreshNow,
 		runMatchingNow
-	} from '$lib/session.svelte.js';
-	import { EXPORT_SCOPES, planMonth } from '$lib/export/plan.js';
-	import { cleanDatevSettings } from '$lib/booking/settings.js';
-	import { transitAccounts } from '$lib/booking/chart.js';
-	import { confirmBookings } from '$lib/booking/actions.js';
-	import { suggestBooking } from '$lib/booking/suggest.js';
-	import { clearingAccountOf } from '$lib/travel/accounts.js';
-	import { accountLabel, formatDate, formatMoney } from '$lib/bank/format.js';
-	import { receiptVendor } from '$lib/receipts/view.js';
-	import { intlLocale, list, t } from '$lib/i18n/index.js';
-	import { releaseName } from '$lib/build-info.js';
-	import ConsumptionEigenbelege from '$lib/export/ConsumptionEigenbelege.svelte';
-	import OpenItems from '$lib/export/OpenItems.svelte';
-	import { ownInvoiceTest } from '$lib/vat/own-invoice.js';
-	import { cleanMatchingSettings } from '$lib/matching/classify.js';
-	import { invoiceBookingsOf } from '$lib/export/invoice-bookings.js';
-	import { acknowledge } from '$lib/acknowledgments.svelte.js';
-	import { ACK_TEXTS } from '$lib/acknowledgments.js';
-	import { REPORT_ADDRESS, reportMailto } from '$lib/export/report.js';
+	} from '#lib/session.svelte.js';
+	import { EXPORT_SCOPES, planMonth } from '#lib/export/plan.js';
+	import { cleanDatevSettings } from '#lib/booking/settings.js';
+	import { transitAccounts } from '#lib/booking/chart.js';
+	import { confirmBookings } from '#lib/booking/actions.js';
+	import { suggestBooking } from '#lib/booking/suggest.js';
+	import { clearingAccountOf } from '#lib/travel/accounts.js';
+	import { accountLabel, formatDate, formatMoney } from '#lib/bank/format.js';
+	import { receiptVendor } from '#lib/receipts/view.js';
+	import { intlLocale, list, t } from '#lib/i18n/index.js';
+	import { releaseName } from '#lib/build-info.js';
+	import ConsumptionEigenbelege from '#lib/export/ConsumptionEigenbelege.svelte';
+	import OpenItems from '#lib/export/OpenItems.svelte';
+	import { ownInvoiceTest } from '#lib/vat/own-invoice.js';
+	import { cleanMatchingSettings } from '#lib/matching/classify.js';
+	import { invoiceBookingsOf } from '#lib/export/invoice-bookings.js';
+	import { acknowledge } from '#lib/acknowledgments.svelte.js';
+	import { ACK_TEXTS } from '#lib/acknowledgments.js';
+	import { REPORT_ADDRESS, reportMailto } from '#lib/export/report.js';
 
 	const monthFormat = $derived(
 		new Intl.DateTimeFormat(intlLocale(), {
@@ -79,7 +79,7 @@
 	function choose(m) {
 		chosen = m;
 		exportChoice.month = m;
-		const url = new URL(page.url);
+		const url = new URL(page.url.href);
 		if (url.searchParams.get('month') === m) return;
 		url.searchParams.set('month', m);
 		replaceState(url, page.state);
@@ -174,7 +174,7 @@
 	 */
 	const SCOPE_KEY = 'belege.export.scope';
 	let scope = $state(
-		/** @type {import('$lib/export/plan.js').ExportScope} */ (
+		/** @type {import('#lib/export/plan.js').ExportScope} */ (
 			(() => {
 				try {
 					const kept = localStorage.getItem(SCOPE_KEY);
@@ -290,7 +290,7 @@
 		try {
 			const release = releaseName();
 			const confirmed = await acknowledge('export', { month: plan.month, app: release });
-			const { runMonthExport } = await import('$lib/export/build.js');
+			const { runMonthExport } = await import('#lib/export/build.js');
 			const counts = {
 				bookings: plan.lines.length,
 				receipts: plan.receipts.length,
@@ -347,8 +347,8 @@
 		cryptoError = null;
 		try {
 			const [{ cryptoLedger, cryptoLedgerCsv }, { loadWallets }] = await Promise.all([
-				import('$lib/export/crypto-ledger.js'),
-				import('$lib/wallets/wallet-sync.js')
+				import('#lib/export/crypto-ledger.js'),
+				import('#lib/wallets/wallet-sync.js')
 			]);
 			const release = releaseName();
 			const ledger = cryptoLedger({
@@ -388,7 +388,7 @@
 		cryptoDone = null;
 		cryptoError = null;
 		try {
-			const { importCryptoLedger } = await import('$lib/export/crypto-ledger-import.js');
+			const { importCryptoLedger } = await import('#lib/export/crypto-ledger-import.js');
 			const r = await importCryptoLedger({ store, text: await file.text() });
 			imported = [
 				t('export.crypto.imported', {
@@ -530,8 +530,10 @@
 		data-testid="export-empty"
 	>
 		{t('export.empty')}
-		<a class="underline" href={resolve('/integrationen/bank')} data-testid="export-empty-link"
-			>{t('export.emptyLink')}</a
+		<a
+			class="underline"
+			href={resolve('/integrationen/[id]', { id: 'bank' })}
+			data-testid="export-empty-link">{t('export.emptyLink')}</a
 		>
 	</p>
 {:else}

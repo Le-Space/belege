@@ -4,10 +4,10 @@
 	// sender, our own change, someone else. Ours first; the other recipients
 	// collapsed into "n weitere Empfänger". Addresses short, the full one on
 	// hover and copy. Everything here is chain data: rendered as text only.
-	import CopyButton from '$lib/CopyButton.svelte';
-	import { t } from '$lib/i18n/index.js';
-	import { formatQuantity } from '$lib/assets/quantity.js';
-	import { shortAddress } from '$lib/bank/payee.js';
+	import CopyButton from '#lib/CopyButton.svelte';
+	import { t } from '#lib/i18n/index.js';
+	import { formatQuantity } from '#lib/assets/quantity.js';
+	import { shortAddress } from '#lib/bank/payee.js';
 
 	/**
 	 * @type {{

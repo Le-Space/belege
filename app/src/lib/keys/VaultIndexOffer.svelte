@@ -6,8 +6,8 @@
 	// later backup keeps index M current; no is kept in the sealed settings and
 	// leaves today's way: the address typed on the empty device. Einstellungen →
 	// Schlüssel offers it again for as long as it is off.
-	import { app, declineVaultIndex, publishBooksVault } from '$lib/session.svelte.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app, declineVaultIndex, publishBooksVault } from '#lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
 	import { backupAsksVaultIndex } from './vault-offer.js';
 
 	/** @type {{ backedUp: boolean }} */

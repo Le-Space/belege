@@ -3,8 +3,8 @@
 // shape is said once. They sync with the books; nothing of them goes into
 // localStorage.
 
-import { getSetting, setSetting } from '$lib/store/settings.js';
-import { VM_SETTING } from '$lib/integrations/hosted-vm.js';
+import { getSetting, setSetting } from '#lib/store/settings.js';
+import { VM_SETTING } from '#lib/integrations/hosted-vm.js';
 
 /** The pairing with the books' bridge. */
 export const BRIDGE_SETTING = 'bridge';
@@ -49,7 +49,7 @@ export const NEAR_HOSTED_SETTING = 'bridge/hosted-near';
  * @property {string} attestedAt
  */
 
-/** @typedef {import('$lib/store/repository.js').Collection} Settings */
+/** @typedef {import('#lib/store/repository.js').Collection} Settings */
 
 /**
  * The VM on Aleph the books started (settings `bridge/hosted-vm`, integrations/hosted-vm.js):

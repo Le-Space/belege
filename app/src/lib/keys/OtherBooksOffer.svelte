@@ -6,8 +6,8 @@
 	// and, as `banner`, on every page: there it only leads to the keys page.
 	// After the switch it says what happened.
 	import { resolve } from '$app/paths';
-	import { app, openOtherBooks } from '$lib/session.svelte.js';
-	import { intlLocale, t } from '$lib/i18n/index.js';
+	import { app, openOtherBooks } from '#lib/session.svelte.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
 
 	/** @type {{ banner?: boolean }} */
 	let { banner = false } = $props();
@@ -72,7 +72,7 @@
 			<span class="flex flex-wrap gap-2">
 				<a
 					class={action}
-					href={resolve('/einstellungen/schluessel')}
+					href={resolve('/einstellungen/[id]', { id: 'schluessel' })}
 					onclick={() => (later = true)}
 					data-testid="other-books-banner-go">{t('settings.keys.other.bannerGo')}</a
 				>

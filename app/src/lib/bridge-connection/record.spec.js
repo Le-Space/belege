@@ -13,7 +13,7 @@ import {
 	writeHostedRecord,
 	writeNearHostedRecord
 } from './record.js';
-import { HOSTED_SETTING as fromHostedBridge } from '$lib/integrations/hosted-bridge.js';
+import { HOSTED_SETTING as fromHostedBridge } from '#lib/integrations/hosted-bridge.js';
 
 /** A settings collection in memory, as store/settings.js uses one. */
 function memorySettings() {

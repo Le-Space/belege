@@ -13,11 +13,11 @@
 //
 // Nothing here asks a server: no Aleph, no relay, no STUN.
 
-import { t } from '$lib/i18n/index.js';
+import { t } from '#lib/i18n/index.js';
 
 /**
  * @typedef {object} JoinContext what this module reads from the session, anew at each use
- * @property {typeof import('$lib/session.svelte.js').app} app
+ * @property {typeof import('#lib/session.svelte.js').app} app
  * @property {() => Promise<void>} unlock opens the books with the passkey kept here
  * @property {() => any} session the open books, or null
  * @property {() => any} deviceSync device sync, once it runs
@@ -35,7 +35,7 @@ export const OWN_INDEX_PENDING_KEY = 'belege.vault.own-index-pending';
 /** @type {{ node: any, qr: any, key: any, credential: any, prfOutput: Uint8Array, label: string } | null} */
 let joining = null;
 
-/** @typedef {typeof import('$lib/session.svelte.js').app} App */
+/** @typedef {typeof import('#lib/session.svelte.js').app} App */
 
 /**
  * @param {App} app
@@ -82,14 +82,14 @@ export async function startOwnJoin(ctx, label) {
 		{ createEphemeralPeerKey },
 		{ oneTimeKey }
 	] = await Promise.all([
-		import('$lib/passkey-identity.js'),
-		import('$lib/passkey-steps.svelte.js'),
+		import('#lib/passkey-identity.js'),
+		import('#lib/passkey-steps.svelte.js'),
 		import('libp2p'),
 		import('@le-space/libp2p-webrtc-qr'),
-		import('$lib/sync/qr-link.js'),
-		import('$lib/sync/join-node.js'),
-		import('$lib/network.js'),
-		import('$lib/sync/vault-handover.js')
+		import('#lib/sync/qr-link.js'),
+		import('#lib/sync/join-node.js'),
+		import('#lib/network.js'),
+		import('#lib/sync/vault-handover.js')
 	]);
 	const credential = await createAdditionalPasskey({ displayName: name });
 	// A second prompt: from its own click, as Safari wants (#555).
@@ -120,8 +120,8 @@ export async function ownJoinScanned(ctx, text) {
 	const now = joining;
 	if (!now) throw new Error(t('onboarding.ownJoin.notStarted'));
 	const [{ payloadKind, payloadPeer }, { awaitVault }] = await Promise.all([
-		import('$lib/sync/qr-link.js'),
-		import('$lib/sync/vault-handover.js')
+		import('#lib/sync/qr-link.js'),
+		import('#lib/sync/vault-handover.js')
 	]);
 	const code = String(text ?? '').trim();
 	if ((await payloadKind(code)) !== 'offer') throw new Error(t('onboarding.ownJoin.notInvite'));
@@ -172,10 +172,10 @@ async function openWithVault(ctx, vault) {
 		{ setNetworkModeMirror },
 		{ setDeviceSync }
 	] = await Promise.all([
-		import('$lib/books-vault.js'),
-		import('$lib/passkey-identity.js'),
-		import('$lib/sync/network-mode.js'),
-		import('$lib/sync/device-sync.js')
+		import('#lib/books-vault.js'),
+		import('#lib/passkey-identity.js'),
+		import('#lib/sync/network-mode.js'),
+		import('#lib/sync/device-sync.js')
 	]);
 	await joinWithVault(
 		vault,

@@ -3,7 +3,7 @@
 // and address is made up.
 import { describe, expect, it } from 'vitest';
 
-import { sendMessage } from '$lib/integrations/hosted-vm.js';
+import { sendMessage } from '#lib/integrations/hosted-vm.js';
 import {
 	GIVE_UP_UNKNOWN_MS,
 	isRefusal,

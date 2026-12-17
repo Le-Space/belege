@@ -5,19 +5,19 @@
 	// colours, one row each (WalletGroup, WalletRow); the overview with the
 	// value chart and the totals per chain; the monthly statements.
 	import { resolve } from '$app/paths';
-	import { btn } from '$lib/ui/styles.js';
-	import { updateAlerts } from '$lib/integrations/alerts.js';
-	import { createBridgeClient } from '$lib/bridge/client.js';
-	import { formatQuantity, toUnits } from '$lib/assets/quantity.js';
+	import { btn } from '#lib/ui/styles.js';
+	import { updateAlerts } from '#lib/integrations/alerts.js';
+	import { createBridgeClient } from '#lib/bridge/client.js';
+	import { formatQuantity, toUnits } from '#lib/assets/quantity.js';
 	import { balanceGap } from './balance-check.js';
-	import { app, currentStore, refreshNow, runMatchingNow } from '$lib/session.svelte.js';
-	import { list, t } from '$lib/i18n/index.js';
-	import TechnicalNote from '$lib/TechnicalNote.svelte';
-	import ChartColors from '$lib/charts/ChartColors.svelte';
+	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import { list, t } from '#lib/i18n/index.js';
+	import TechnicalNote from '#lib/TechnicalNote.svelte';
+	import ChartColors from '#lib/charts/ChartColors.svelte';
 	import { importedChain, safeExplorerUrl, walletChain } from './chains.js';
 	import { importMoneroExport } from './monero-import.js';
 	import { retryMissingRates } from './rate-retry.js';
-	import FilecoinPayCard from '$lib/filecoin-pay/FilecoinPayCard.svelte';
+	import FilecoinPayCard from '#lib/filecoin-pay/FilecoinPayCard.svelte';
 	import { loadWallets, removeWallet, updateWalletMeta } from './wallet-sync.js';
 	import { walletList } from './wallet-list.svelte.js';
 	import WalletValueChart from './WalletValueChart.svelte';
@@ -43,7 +43,7 @@
 		walletRun
 	} from './sync-run.svelte.js';
 	import { percentOf } from './sync-turn.js';
-	import { askToNotify, canNotify } from '$lib/notify.js';
+	import { askToNotify, canNotify } from '#lib/notify.js';
 	import { takeWalletProposal } from './proposal.svelte.js';
 
 	/** @type {{ url: string, token: string | null, paired?: boolean }} `paired`: a token, or the bridge's node over the stream (#575) */
@@ -51,7 +51,7 @@
 
 	const client = $derived(createBridgeClient({ url, token }));
 
-	/** @type {import('$lib/bridge/client.js').ChainInfo[]} */
+	/** @type {import('#lib/bridge/client.js').ChainInfo[]} */
 	let chains = $state([]);
 	/** Whether the bridge has an Alchemy key (never the key); null until known. */
 	/** @type {boolean | null} */

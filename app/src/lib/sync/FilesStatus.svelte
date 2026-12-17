@@ -3,11 +3,11 @@
 	// this device, and which receipts still lack theirs (receipts/prefetch.js
 	// fetches them in the background from the own devices).
 	import { resolve } from '$app/paths';
-	import { app } from '$lib/session.svelte.js';
-	import { missingReceipts } from '$lib/receipts/prefetch.js';
-	import { receiptDay } from '$lib/year/year.js';
-	import { formatDate, formatMoney } from '$lib/bank/format.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app } from '#lib/session.svelte.js';
+	import { missingReceipts } from '#lib/receipts/prefetch.js';
+	import { receiptDay } from '#lib/year/year.js';
+	import { formatDate, formatMoney } from '#lib/bank/format.js';
+	import { t } from '#lib/i18n/index.js';
 
 	let files = $derived(app.files);
 	let here = $derived(Math.max(0, files.total - files.missing.length));

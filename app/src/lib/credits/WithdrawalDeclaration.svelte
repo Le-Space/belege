@@ -4,8 +4,8 @@
 	// from the balance (HostedBridgeCard, le-space-credits#119). The text is the
 	// service's own, which it records by its version; the app's only while the
 	// service sends none.
-	import { t } from '$lib/i18n/index.js';
-	import { locale } from '$lib/i18n/locale.svelte.js';
+	import { t } from '#lib/i18n/index.js';
+	import { locale } from '#lib/i18n/locale.svelte.js';
 
 	/**
 	 * @type {{

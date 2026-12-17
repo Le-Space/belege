@@ -2,7 +2,7 @@
 // alone (no network, nothing a card has to have loaded first): for a page
 // anywhere in the app that has to say why none does (#844).
 
-import { expectedBridge } from '$lib/integrations/bridge-status.js';
+import { expectedBridge } from '#lib/integrations/bridge-status.js';
 import {
 	readBridgeRecord,
 	readHostedRecord,

@@ -8,14 +8,14 @@
 	// kündigen" (§ 312k BGB): each first says what it concerns, then a button
 	// that does it, then what the service received.
 	import { onDestroy } from 'svelte';
-	import WayOut from '$lib/help/WayOut.svelte';
+	import WayOut from '#lib/help/WayOut.svelte';
 	import TermsConsent from './TermsConsent.svelte';
 	import WithdrawalDeclaration from './WithdrawalDeclaration.svelte';
-	import { PRIVACY_URL, SECURITY_URL, TERMS_URL } from '$lib/legal.js';
-	import { app, currentStore } from '$lib/session.svelte.js';
-	import { intlLocale, t } from '$lib/i18n/index.js';
-	import { formatDate } from '$lib/bank/format.js';
-	import { locale } from '$lib/i18n/locale.svelte.js';
+	import { PRIVACY_URL, SECURITY_URL, TERMS_URL } from '#lib/legal.js';
+	import { app, currentStore } from '#lib/session.svelte.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
+	import { formatDate } from '#lib/bank/format.js';
+	import { locale } from '#lib/i18n/locale.svelte.js';
 	import {
 		CreditsError,
 		TOPUPS,

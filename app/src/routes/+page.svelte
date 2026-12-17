@@ -1,7 +1,7 @@
 <script>
 	import { resolve } from '$app/paths';
-	import TechnicalNote from '$lib/TechnicalNote.svelte';
-	import { intlLocale, list, t } from '$lib/i18n/index.js';
+	import TechnicalNote from '#lib/TechnicalNote.svelte';
+	import { intlLocale, list, t } from '#lib/i18n/index.js';
 	import {
 		app,
 		currentStore,
@@ -9,42 +9,42 @@
 		refreshNow,
 		resumeJob,
 		runMatchingNow
-	} from '$lib/session.svelte.js';
-	import { loadPending } from '$lib/jobs/pending.js';
-	import { extractable } from '$lib/receipts/extract.js';
-	import { extractRun } from '$lib/receipts/extract-queue.svelte.js';
-	import { aiEligible, aiRun } from '$lib/matching/ai-suggest.svelte.js';
+	} from '#lib/session.svelte.js';
+	import { loadPending } from '#lib/jobs/pending.js';
+	import { extractable } from '#lib/receipts/extract.js';
+	import { extractRun } from '#lib/receipts/extract-queue.svelte.js';
+	import { aiEligible, aiRun } from '#lib/matching/ai-suggest.svelte.js';
 	import { onMount } from 'svelte';
-	import { getSetting } from '$lib/store/settings.js';
-	import { DEFAULT_PRICES, aiUsage, cleanPrices, periods } from '$lib/stats/usage.js';
-	import { isTxCovered, questionProgress, transfersWithReceipt } from '$lib/matching/view.js';
-	import { cleanMatchingSettings, wrongFeeKeys } from '$lib/matching/classify.js';
-	import { forgetBankFees } from '$lib/matching/actions.js';
+	import { getSetting } from '#lib/store/settings.js';
+	import { DEFAULT_PRICES, aiUsage, cleanPrices, periods } from '#lib/stats/usage.js';
+	import { isTxCovered, questionProgress, transfersWithReceipt } from '#lib/matching/view.js';
+	import { cleanMatchingSettings, wrongFeeKeys } from '#lib/matching/classify.js';
+	import { forgetBankFees } from '#lib/matching/actions.js';
 	import {
 		addOwnIban,
 		keepTransferReceipt,
 		rejectOwnIban,
 		unlinkMatch
-	} from '$lib/matching/actions.js';
-	import { groupIban, ownIbanSuggestions } from '$lib/matching/own-iban.js';
-	import { formatDate, formatMoney, formatTxAmount } from '$lib/bank/format.js';
-	import { addressBook, payeeName } from '$lib/bank/payee.js';
-	import { receiptVendor } from '$lib/receipts/view.js';
-	import { booksByYear, shownYear, startMonth } from '$lib/year/year.svelte.js';
-	import { yearLabel } from '$lib/year/year.js';
-	import InputVatCard from '$lib/vat/InputVatCard.svelte';
-	import { openPrivatePayments } from '$lib/matching/private.js';
-	import { openOutlays } from '$lib/outlays/repayment.js';
-	import { cleanDatevSettings, privateAccounts } from '$lib/booking/settings.js';
-	import NeedsCard from '$lib/integrations/NeedsCard.svelte';
-	import SetupChecklist from '$lib/setup/SetupChecklist.svelte';
-	import SafetyCard from '$lib/storage/SafetyCard.svelte';
-	import CloudBanner from '$lib/storage/CloudBanner.svelte';
-	import TotalsCard from '$lib/dashboard/TotalsCard.svelte';
-	import { integrationFacts, loadIntegrationFacts } from '$lib/integrations/facts.svelte.js';
-	import { integrationsOverview } from '$lib/integrations/overview.js';
-	import { openTravelQuestions, tripProposals } from '$lib/travel/proposals.js';
-	import { tripMonth } from '$lib/travel/records.js';
+	} from '#lib/matching/actions.js';
+	import { groupIban, ownIbanSuggestions } from '#lib/matching/own-iban.js';
+	import { formatDate, formatMoney, formatTxAmount } from '#lib/bank/format.js';
+	import { addressBook, payeeName } from '#lib/bank/payee.js';
+	import { receiptVendor } from '#lib/receipts/view.js';
+	import { booksByYear, shownYear, startMonth } from '#lib/year/year.svelte.js';
+	import { yearLabel } from '#lib/year/year.js';
+	import InputVatCard from '#lib/vat/InputVatCard.svelte';
+	import { openPrivatePayments } from '#lib/matching/private.js';
+	import { openOutlays } from '#lib/outlays/repayment.js';
+	import { cleanDatevSettings, privateAccounts } from '#lib/booking/settings.js';
+	import NeedsCard from '#lib/integrations/NeedsCard.svelte';
+	import SetupChecklist from '#lib/setup/SetupChecklist.svelte';
+	import SafetyCard from '#lib/storage/SafetyCard.svelte';
+	import CloudBanner from '#lib/storage/CloudBanner.svelte';
+	import TotalsCard from '#lib/dashboard/TotalsCard.svelte';
+	import { integrationFacts, loadIntegrationFacts } from '#lib/integrations/facts.svelte.js';
+	import { integrationsOverview } from '#lib/integrations/overview.js';
+	import { openTravelQuestions, tripProposals } from '#lib/travel/proposals.js';
+	import { tripMonth } from '#lib/travel/records.js';
 
 	const hour = new Date().getHours();
 	const greeting = t(hour < 11 ? 'home.morning' : hour < 18 ? 'home.day' : 'home.evening');
@@ -66,7 +66,7 @@
 	// Speicher und KI (stats/usage.js): two numbers here, the rest on /statistik.
 	/** @type {number | null} */
 	let storageUsed = $state(null);
-	/** @type {import('$lib/stats/usage.js').PriceTable} */
+	/** @type {import('#lib/stats/usage.js').PriceTable} */
 	let homePrices = $state(DEFAULT_PRICES);
 	onMount(async () => {
 		try {
@@ -187,7 +187,7 @@
 			: t('home.matchFailed');
 	}
 
-	/** @param {import('$lib/matching/engine.js').MatchingProgress | null} p */
+	/** @param {import('#lib/matching/engine.js').MatchingProgress | null} p */
 	function stepText(p) {
 		if (!p) return t('home.matchStep.read');
 		return t(`home.matchStep.${p.step}`, {

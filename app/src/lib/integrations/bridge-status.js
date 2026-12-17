@@ -11,7 +11,7 @@ import {
 	hostedState,
 	recordedRunning,
 	unlockedInstance
-} from '$lib/bridge-connection/core/hosted-model.js';
+} from '#lib/bridge-connection/core/hosted-model.js';
 
 /**
  * @typedef {'ok' | 'warn' | 'idle' | 'err'} Kind

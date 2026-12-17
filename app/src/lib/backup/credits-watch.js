@@ -3,8 +3,8 @@
 // books, members too, sees when the backups are about to go. Aleph keeps a
 // backup only while the account can pay for it.
 
-import { app, currentStore, pointedOwner } from '$lib/session.svelte.js';
-import { networkPause } from '$lib/network-pause.js';
+import { app, currentStore, pointedOwner } from '#lib/session.svelte.js';
+import { networkPause } from '#lib/network-pause.js';
 import { loadBackups } from './history.js';
 import { alephEndpoints, creditsOf, creditsPerDay, loadOwner } from './keeper.js';
 

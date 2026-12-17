@@ -7,15 +7,15 @@
 	// the bridge does not have to run (keeper.js); until then the bridge signs
 	// with its own key, as before. The bridge never sees the backup; Aleph never
 	// sees what is in it.
-	import { createBridgeClient } from '$lib/bridge/client.js';
-	import CopyButton from '$lib/CopyButton.svelte';
-	import WayOut from '$lib/help/WayOut.svelte';
+	import { createBridgeClient } from '#lib/bridge/client.js';
+	import CopyButton from '#lib/CopyButton.svelte';
+	import WayOut from '#lib/help/WayOut.svelte';
 	import { untrack } from 'svelte';
-	import { app, chainFitsBooks, currentStore, pointedOwner } from '$lib/session.svelte.js';
-	import { intlLocale, t } from '$lib/i18n/index.js';
-	import { card } from '$lib/ui/styles.js';
+	import { app, chainFitsBooks, currentStore, pointedOwner } from '#lib/session.svelte.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
+	import { card } from '#lib/ui/styles.js';
 	import { dropBackup, loadBackups, updateBackup } from './history.js';
-	import { membersOf } from '$lib/members/members.js';
+	import { membersOf } from '#lib/members/members.js';
 	import { dropResume, loadChain, loadResumes, resumeChain } from './chain.js';
 	import { anyPending, recheckPending, recheckSchedule, settlePending } from './recheck.js';
 	import {
@@ -29,10 +29,10 @@
 		runRestore
 	} from './restore-flow.svelte.js';
 	import BackupProgress from './BackupProgress.svelte';
-	import OtherBooksOffer from '$lib/keys/OtherBooksOffer.svelte';
-	import VaultIndexOffer from '$lib/keys/VaultIndexOffer.svelte';
+	import OtherBooksOffer from '#lib/keys/OtherBooksOffer.svelte';
+	import VaultIndexOffer from '#lib/keys/VaultIndexOffer.svelte';
 	import { backupRun, decideBackup, refused, runBackup, sizeText } from './run.svelte.js';
-	import { keepAliveOffered, keepAliveWanted, setKeepAlive } from '$lib/keep-alive.js';
+	import { keepAliveOffered, keepAliveWanted, setKeepAlive } from '#lib/keep-alive.js';
 	import { backupDue, setAutoBackup } from './auto.svelte.js';
 	import {
 		BACKUP_CHANNEL,
@@ -89,7 +89,7 @@
 	let backups = $state([]);
 	/** @type {Record<string, string>} the members' names, by write identity: who made a backup (#613) */
 	let memberNames = $state({});
-	/** @param {import('$lib/store/repository.js').Collection} settings */
+	/** @param {import('#lib/store/repository.js').Collection} settings */
 	const loadMemberNames = async (settings) =>
 		Object.fromEntries(
 			membersOf(await settings.list({ includeDeleted: true })).map((m) => [m.writer, m.label])

@@ -2,8 +2,8 @@
 	// A new device with its own passkey asks for the vault (#962,
 	// session/devices.js `handOverIfAsked`): "Zulassen" gives it the books;
 	// "Ablehnen" or Escape gives it nothing.
-	import { app } from '$lib/session.svelte.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app } from '#lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
 
 	/** @type {HTMLDialogElement | undefined} */
 	let dialog = $state();

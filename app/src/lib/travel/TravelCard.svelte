@@ -5,13 +5,13 @@
 	// assigned by itself: a ticket only says that it looks like travel.
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { app, currentBlobs, currentStore, refreshNow } from '$lib/session.svelte.js';
+	import { app, currentBlobs, currentStore, refreshNow } from '#lib/session.svelte.js';
 	import { guessTravel } from './words.js';
-	import { cleanDatevSettings } from '$lib/booking/settings.js';
-	import { formatDate, formatMoney } from '$lib/bank/format.js';
-	import { receiptDate } from '$lib/receipts/view.js';
-	import { btn } from '$lib/ui/styles.js';
-	import { t } from '$lib/i18n/index.js';
+	import { cleanDatevSettings } from '#lib/booking/settings.js';
+	import { formatDate, formatMoney } from '#lib/bank/format.js';
+	import { receiptDate } from '#lib/receipts/view.js';
+	import { btn } from '#lib/ui/styles.js';
+	import { t } from '#lib/i18n/index.js';
 	import {
 		PAID_BY,
 		assignReceipt,
@@ -35,7 +35,7 @@
 		suggestTrips,
 		tripDays
 	} from './view.js';
-	import { invertRate, perEuro } from '$lib/assets/rate-display.js';
+	import { invertRate, perEuro } from '#lib/assets/rate-display.js';
 
 	/** @type {{ receipt: Record<string, any>, client?: { rate: (asset: string, date: string) => Promise<any> } | null }} */
 	let { receipt, client = null } = $props();
@@ -247,7 +247,7 @@
 		const store = currentStore();
 		if (!blobs || !store) return;
 		try {
-			const { extractPdfText } = await import('$lib/receipts/pdf.js');
+			const { extractPdfText } = await import('#lib/receipts/pdf.js');
 			const found = guessTravel((await extractPdfText(await blobs.get(fileCid))).text);
 			const latest = await store.receipts.get(id);
 			if (!latest || latest.deleted || latest.extraction || latest.travelGuess !== undefined)

@@ -3,16 +3,16 @@
 // member did, however new. Made-up identities, addresses and peer ids.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$lib/bridge-connection/record.js', () => ({ readBridgeRecord: async () => null }));
-vi.mock('$lib/bridge-connection/paired-client.js', () => ({ pairedClient: async () => null }));
+vi.mock('#lib/bridge-connection/record.js', () => ({ readBridgeRecord: async () => null }));
+vi.mock('#lib/bridge-connection/paired-client.js', () => ({ pairedClient: async () => null }));
 
-import { settingWrittenBy } from '$lib/store/settings.js';
+import { settingWrittenBy } from '#lib/store/settings.js';
 import {
 	LAN_RELAY_KEY,
 	LAN_RELAY_SETTING,
 	NETWORK_MODE_KEY,
 	NETWORK_MODE_SETTING
-} from '$lib/sync/network-mode.js';
+} from '#lib/sync/network-mode.js';
 import { applyStoredMode, bindSession } from './network.js';
 
 const BOOKS = 'did:key:z6MkBooks';

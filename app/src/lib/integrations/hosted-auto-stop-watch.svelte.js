@@ -3,7 +3,7 @@
 // card as well: for which VM, the kept setting, what that VM was handed of it
 // (#1073), whether its image can stop itself, and the coming stop.
 
-import { autoStopView } from '$lib/bridge-connection/core/hosted/auto-stop.js';
+import { autoStopView } from '#lib/bridge-connection/core/hosted/auto-stop.js';
 
 export const autoStopWatch = $state({
 	/** @type {string | null} */
@@ -47,7 +47,7 @@ export const resetAutoStop = () => noteAutoStop(null, null, null);
 export async function askAutoStop(instance) {
 	if (!instance) return resetAutoStop();
 	const [{ hostedAutoStop, hostedBridgeRecord }, { fetchAutoStopStatus }] = await Promise.all([
-		import('$lib/session.svelte.js'),
+		import('#lib/session.svelte.js'),
 		import('./hosted-start.js')
 	]);
 	const [setting, kept] = await Promise.all([

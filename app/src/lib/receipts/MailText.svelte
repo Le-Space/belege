@@ -6,8 +6,8 @@
 	// With a bridge `client`, a receipt imported before the original was kept
 	// offers "Original holen" while its mail is still in the mailbox, and says
 	// so when it is not.
-	import { currentBlobs, currentStore, refreshNow } from '$lib/session.svelte.js';
-	import { t } from '$lib/i18n/index.js';
+	import { currentBlobs, currentStore, refreshNow } from '#lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
 	import { emlText } from './eml.js';
 	import { fetchMailOriginal } from './import.js';
 

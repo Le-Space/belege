@@ -1,5 +1,5 @@
 <script>
-	import { aiText } from '$lib/ai-text.js';
+	import { aiText } from '#lib/ai-text.js';
 	// Integrationen → Kundenportale: each portal the bridge knows, its session,
 	// and "Anmelden" (a window on the bridge's Mac), "Rechnungen holen" (from
 	// a month on) and "Abmelden" (ends the session, deletes the profile).
@@ -18,7 +18,7 @@
 	// "Zugangsdaten löschen" removes both.
 	// Fetched invoices become receipts (source 'portal'), are read by the LLM
 	// when the bridge has one, and go through the matching like every receipt.
-	import { btn } from '$lib/ui/styles.js';
+	import { btn } from '#lib/ui/styles.js';
 	import TechnicalNote from '../TechnicalNote.svelte';
 	import AiMark from '../AiMark.svelte';
 	import AiCostHint from '../AiCostHint.svelte';

@@ -2,22 +2,22 @@
 	// "+ Wallet hinzufügen" on Integrationen → Eigene Wallets: chain, address
 	// (read only, never a key), name, ledger account and cost centre, the
 	// endpoints it will be read from. Moved out of WalletsCard (#1019) as it was.
-	import WayOut from '$lib/help/WayOut.svelte';
-	import { app, currentStore } from '$lib/session.svelte.js';
-	import { t } from '$lib/i18n/index.js';
+	import WayOut from '#lib/help/WayOut.svelte';
+	import { app, currentStore } from '#lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
 	import { WALLET_CHAINS, looksLikeAddress, walletChain } from './chains.js';
 	import { addWallet } from './wallet-sync.js';
-	import { cleanChart } from '$lib/booking/chart.js';
-	import { suggestWalletLedger, walletLedgerCandidates } from '$lib/booking/ledger-match.js';
+	import { cleanChart } from '#lib/booking/chart.js';
+	import { suggestWalletLedger, walletLedgerCandidates } from '#lib/booking/ledger-match.js';
 	import { endpointLabel } from './wallet-groups.js';
 	import WalletMetaFields from './WalletMetaFields.svelte';
 
 	/**
 	 * @type {{
 	 *   wallets: import('./wallet-sync.js').Wallet[],
-	 *   chains: import('$lib/bridge/client.js').ChainInfo[],
+	 *   chains: import('#lib/bridge/client.js').ChainInfo[],
 	 *   alchemy: boolean | null,
-	 *   client: ReturnType<typeof import('$lib/bridge/client.js').createBridgeClient>,
+	 *   client: ReturnType<typeof import('#lib/bridge/client.js').createBridgeClient>,
 	 *   open: boolean,
 	 *   loadError?: string | null,
 	 *   proposed?: { chain?: string, address?: string } | null,

@@ -4,7 +4,7 @@
 	// Taken over from the bridge on this computer, or typed in here; kept
 	// sealed in the books and handed only to an attested VM at its start.
 	// Values are never shown again, only which accounts and settings are kept.
-	import { t } from '$lib/i18n/index.js';
+	import { t } from '#lib/i18n/index.js';
 	import {
 		app,
 		forgetHostedSettings,
@@ -12,7 +12,7 @@
 		hostedSettingsView,
 		keepHostedSettings,
 		takeOverBridgeSettings
-	} from '$lib/session.svelte.js';
+	} from '#lib/session.svelte.js';
 	import { bridge } from './bridge-state.svelte.js';
 	import { hostedVmRunning } from './bridge-status.js';
 	import { booksBridgeHosted, hosted, loadHostedPeers } from './hosted-status.svelte.js';

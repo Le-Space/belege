@@ -160,7 +160,9 @@ export async function bundleForBrowser(modules, { treeshake = true } = {}) {
 				minify: false,
 				target: 'es2022',
 				lib: { entry, formats: ['es'], fileName: 'bundle' },
-				rollupOptions: { treeshake }
+				// Vite 8 bundles with Rolldown, which keeps JSDoc comments: a test
+				// asks what the code reaches, not what a comment names.
+				rolldownOptions: { treeshake, output: { comments: false } }
 			}
 		});
 		const results = /** @type {any[]} */ (Array.isArray(out) ? out : [out]);

@@ -6,8 +6,8 @@
 // for a bridge on this computer. The host is the VM's own, named in the
 // consent text for the hosted bridge.
 
-import { twoN6Host } from '$lib/ucep/net.js';
-import { networkPause } from '$lib/network-pause.js';
+import { twoN6Host } from '#lib/ucep/net.js';
+import { networkPause } from '#lib/network-pause.js';
 import { autoStopOf, imageKnowsAutoStop } from './hosted-auto-stop.js';
 
 /** After this long without the next step the card says the start is stuck. */

@@ -5,8 +5,8 @@
 	// (BridgeGuide). Done is what the books and the bridge say (steps.js).
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { list as listOf, t } from '$lib/i18n/index.js';
-	import { loadIntegrationFacts } from '$lib/integrations/facts.svelte.js';
+	import { list as listOf, t } from '#lib/i18n/index.js';
+	import { loadIntegrationFacts } from '#lib/integrations/facts.svelte.js';
 	import BridgeGuide from './BridgeGuide.svelte';
 	import StartChoice from './StartChoice.svelte';
 	import {

@@ -6,45 +6,45 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import MonthPicker from '$lib/MonthPicker.svelte';
-	import ReceiptPeek from '$lib/ReceiptPeek.svelte';
-	import PeekLink from '$lib/receipts/PeekLink.svelte';
-	import { createPeek } from '$lib/receipts/peek.js';
+	import MonthPicker from '#lib/MonthPicker.svelte';
+	import ReceiptPeek from '#lib/ReceiptPeek.svelte';
+	import PeekLink from '#lib/receipts/PeekLink.svelte';
+	import { createPeek } from '#lib/receipts/peek.js';
 	import {
 		app,
 		currentBlobs,
 		currentStore,
 		refreshNow,
 		runMatchingNow
-	} from '$lib/session.svelte.js';
-	import { statementOf } from '$lib/travel/statement.js';
-	import { closedStatements, createTravelStatement } from '$lib/travel/statement-actions.js';
-	import { statementSettlements } from '$lib/travel/payout.js';
-	import { cleanDatevSettings } from '$lib/booking/settings.js';
-	import { formatDate, formatMoney } from '$lib/bank/format.js';
-	import { receiptDate, receiptVendor } from '$lib/receipts/view.js';
-	import { btn, card } from '$lib/ui/styles.js';
-	import { t } from '$lib/i18n/index.js';
+	} from '#lib/session.svelte.js';
+	import { statementOf } from '#lib/travel/statement.js';
+	import { closedStatements, createTravelStatement } from '#lib/travel/statement-actions.js';
+	import { statementSettlements } from '#lib/travel/payout.js';
+	import { cleanDatevSettings } from '#lib/booking/settings.js';
+	import { formatDate, formatMoney } from '#lib/bank/format.js';
+	import { receiptDate, receiptVendor } from '#lib/receipts/view.js';
+	import { btn, card } from '#lib/ui/styles.js';
+	import { t } from '#lib/i18n/index.js';
 	import {
 		ownerTraveller,
 		saveTrip,
 		travellersOf,
 		tripFigures,
 		tripMonth
-	} from '$lib/travel/records.js';
-	import { openTravelQuestions, tripProposals } from '$lib/travel/proposals.js';
-	import { routeLine } from '$lib/travel/route.js';
+	} from '#lib/travel/records.js';
+	import { openTravelQuestions, tripProposals } from '#lib/travel/proposals.js';
+	import { routeLine } from '#lib/travel/route.js';
 	import {
 		acceptProposal,
 		dismissProposal,
 		privateProposal
-	} from '$lib/travel/proposal-actions.js';
+	} from '#lib/travel/proposal-actions.js';
 	import {
 		allAppointments,
 		appointmentDays,
 		isOnSite,
 		tripFromAppointment
-	} from '$lib/travel/appointments.js';
+	} from '#lib/travel/appointments.js';
 	import {
 		allTrips,
 		hospitalityOf,
@@ -52,7 +52,7 @@
 		travelKind,
 		tripDays,
 		tripTotals
-	} from '$lib/travel/view.js';
+	} from '#lib/travel/view.js';
 
 	const thisMonth = new Date().toISOString().slice(0, 7);
 	let month = $state(
@@ -160,7 +160,7 @@
 		await refreshNow();
 	}
 
-	/** @param {import('$lib/travel/proposals.js').Proposal} proposal */
+	/** @param {import('#lib/travel/proposals.js').Proposal} proposal */
 	async function accept(proposal) {
 		const store = currentStore();
 		if (!store) return;
@@ -183,7 +183,7 @@
 		}
 	}
 
-	/** "Privat" (#425): set aside, and a business payment marked private. @param {import('$lib/travel/proposals.js').Proposal} proposal */
+	/** "Privat" (#425): set aside, and a business payment marked private. @param {import('#lib/travel/proposals.js').Proposal} proposal */
 	async function makePrivate(proposal) {
 		const store = currentStore();
 		if (!store) return;
@@ -208,7 +208,7 @@
 		}
 	}
 
-	/** @param {import('$lib/travel/proposals.js').Proposal} proposal */
+	/** @param {import('#lib/travel/proposals.js').Proposal} proposal */
 	async function dismiss(proposal) {
 		const store = currentStore();
 		if (!store) return;
@@ -317,7 +317,7 @@
 		}
 	}
 
-	/** @param {import('$lib/travel/statement.js').Check} c */
+	/** @param {import('#lib/travel/statement.js').Check} c */
 	function checkText(c) {
 		const trip = c.tripId ? tripById.get(c.tripId) : null;
 		const r = c.receiptId ? receiptById.get(c.receiptId) : null;
@@ -330,7 +330,7 @@
 					: '';
 		return t(`reisen.statement.check.${c.code}`, { what });
 	}
-	/** @param {import('$lib/travel/statement.js').Check} c */
+	/** @param {import('#lib/travel/statement.js').Check} c */
 	const checkHref = (c) =>
 		c.tripId
 			? resolve('/reisen/[id]', { id: c.tripId })
@@ -375,7 +375,7 @@
 			.filter(Boolean)
 			.join(' · ');
 
-	/** @param {import('$lib/travel/view.js').TravelQuestion} q */
+	/** @param {import('#lib/travel/view.js').TravelQuestion} q */
 	function questionText(q) {
 		if (q.kind === 'statementNotPaidOut')
 			return t('reisen.questions.statementNotPaidOut', {
@@ -424,7 +424,7 @@
 			: t('reisen.questions.tripIncomplete', { what, lacks });
 	}
 
-	/** @param {import('$lib/travel/view.js').TravelQuestion} q */
+	/** @param {import('#lib/travel/view.js').TravelQuestion} q */
 	const questionHref = (q) =>
 		'receiptId' in q
 			? `${resolve('/belege')}?receipt=${encodeURIComponent(q.receiptId)}`

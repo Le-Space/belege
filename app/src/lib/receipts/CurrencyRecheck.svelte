@@ -1,8 +1,8 @@
 <script>
 	// What the currency check of older readings (currency-recheck-run.svelte.js)
 	// does by itself: while it runs, and what it changed since unlock.
-	import { t } from '$lib/i18n/index.js';
-	import { card } from '$lib/ui/styles.js';
+	import { t } from '#lib/i18n/index.js';
+	import { card } from '#lib/ui/styles.js';
 	import { currencyRecheck } from './currency-recheck-run.svelte.js';
 
 	let progress = $derived(currencyRecheck.progress);

@@ -5,12 +5,12 @@
 	// and shows its pairing right here, because everything else waits for it.
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { describeMoment } from '$lib/moment.js';
-	import { t } from '$lib/i18n/index.js';
-	import BridgePanel from '$lib/integrations/BridgePanel.svelte';
-	import NeedsCard from '$lib/integrations/NeedsCard.svelte';
-	import { integrationFacts, loadIntegrationFacts } from '$lib/integrations/facts.svelte.js';
-	import { integrationsOverview } from '$lib/integrations/overview.js';
+	import { describeMoment } from '#lib/moment.js';
+	import { t } from '#lib/i18n/index.js';
+	import BridgePanel from '#lib/integrations/BridgePanel.svelte';
+	import NeedsCard from '#lib/integrations/NeedsCard.svelte';
+	import { integrationFacts, loadIntegrationFacts } from '#lib/integrations/facts.svelte.js';
+	import { integrationsOverview } from '#lib/integrations/overview.js';
 
 	onMount(() => loadIntegrationFacts({ recheck: true }));
 
@@ -23,7 +23,7 @@
 		err: 'bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200',
 		off: 'border border-border text-faint'
 	};
-	/** @param {import('$lib/integrations/overview.js').Row} r */
+	/** @param {import('#lib/integrations/overview.js').Row} r */
 	const hrefOf = (r) => resolve(/** @type {any} */ (r.href ?? `/integrationen/${r.id}`));
 	/** @param {string | null} iso */
 	const when = (iso) => (iso ? (describeMoment(iso)?.local ?? '') : '');

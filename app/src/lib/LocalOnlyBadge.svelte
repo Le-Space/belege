@@ -480,7 +480,7 @@
 						{:else}
 							<a
 								class="shrink-0 text-xs text-text underline"
-								href={resolve('/integrationen/rechnungs-app')}
+								href={resolve('/integrationen/[id]', { id: 'rechnungs-app' })}
 								onclick={() => (open = false)}>{t('header.network.setUp')}</a
 							>
 						{/if}

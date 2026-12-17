@@ -9,21 +9,21 @@ const mocks = vi.hoisted(() => ({
 	createBridgeClient: vi.fn()
 }));
 
-vi.mock('$lib/sync/remote-bridge.js', () => ({
+vi.mock('#lib/sync/remote-bridge.js', () => ({
 	startBridgeConsumer: mocks.startBridgeConsumer,
 	startBridgeProvider: vi.fn(),
 	bridgeFetch: vi.fn(() => vi.fn()),
 	bridgeShareOn: () => false,
 	setBridgeNode: vi.fn()
 }));
-vi.mock('$lib/bridge/client.js', () => ({
+vi.mock('#lib/bridge/client.js', () => ({
 	createBridgeClient: mocks.createBridgeClient,
 	setBridgeTransport: vi.fn(),
 	holdBridgeTransport: vi.fn(() => () => {}),
 	DEFAULT_BRIDGE_URL: 'http://127.0.0.1:8765'
 }));
-vi.mock('$lib/sync/device-sync.js', () => ({ knownDevices: () => [] }));
-vi.mock('$lib/sync/loopback-bridge.js', async () => {
+vi.mock('#lib/sync/device-sync.js', () => ({ knownDevices: () => [] }));
+vi.mock('#lib/sync/loopback-bridge.js', async () => {
 	// Only the pure reader of the node's addresses; no node is started here.
 	return {
 		loopbackAddr: (/** @type {any} */ addrs) => {
@@ -35,7 +35,7 @@ vi.mock('$lib/sync/loopback-bridge.js', async () => {
 		startLoopbackNode: vi.fn()
 	};
 });
-vi.mock('$lib/database-keys.js', () => ({
+vi.mock('#lib/database-keys.js', () => ({
 	bridgeAuthKeyOf: async () => new Uint8Array(32).fill(7)
 }));
 

@@ -5,9 +5,9 @@
 	// device that paired the bridge changes it later per device (BridgeAccess).
 	// Shown only when the books have a bridge.
 	import { onDestroy } from 'svelte';
-	import { app, setNewDeviceBridgeScopes } from '$lib/session.svelte.js';
-	import { t } from '$lib/i18n/index.js';
-	import { DEVICE_SCOPES, scopeLabel } from '$lib/bridge/scopes.js';
+	import { app, setNewDeviceBridgeScopes } from '#lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
+	import { DEVICE_SCOPES, scopeLabel } from '#lib/bridge/scopes.js';
 
 	/** @type {string[]} */
 	let ticked = $state([...DEVICE_SCOPES]);

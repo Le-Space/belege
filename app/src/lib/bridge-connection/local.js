@@ -3,16 +3,16 @@
 // its pairing by invitation, the bridge between own devices, and what each
 // device may call there. Moved out of session.svelte.js unchanged; the stream
 // to the bridge's node and the node on this machine are this module's state.
-import { networkPause } from '$lib/network-pause.js';
+import { networkPause } from '#lib/network-pause.js';
 import { keyGenerationOf, readBridgeRecord, writeBridgeRecord } from './record.js';
 import { settleThen } from './settle.js';
-import { t } from '$lib/i18n/index.js';
+import { t } from '#lib/i18n/index.js';
 
 /**
  * @typedef {object} SessionContext what this module reads from the session, anew at each use
- * @property {import('$lib/node.js').Session | null} session the open books, or null
- * @property {typeof import('$lib/session.svelte.js').app} app
- * @property {Awaited<ReturnType<typeof import('$lib/sync/device-sync.js').startDeviceSync>> | null} deviceSync
+ * @property {import('#lib/node.js').Session | null} session the open books, or null
+ * @property {typeof import('#lib/session.svelte.js').app} app
+ * @property {Awaited<ReturnType<typeof import('#lib/sync/device-sync.js').startDeviceSync>> | null} deviceSync
  * @property {() => string} deviceLabel how this device names itself to the bridge
  */
 

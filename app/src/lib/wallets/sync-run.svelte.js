@@ -3,15 +3,15 @@
 // person clicks elsewhere in Belege (the tab Integrationen shows the percent).
 // Only a reload ends a run; the wallets synced so far stay synced.
 
-import { updateAlerts } from '$lib/integrations/alerts.js';
-import { bridgeClient } from '$lib/integrations/bridge-state.svelte.js';
-import { currentStore, refreshNow, runMatchingNow } from '$lib/session.svelte.js';
-import { t } from '$lib/i18n/index.js';
-import { notifyInBackground } from '$lib/notify.js';
+import { updateAlerts } from '#lib/integrations/alerts.js';
+import { bridgeClient } from '#lib/integrations/bridge-state.svelte.js';
+import { currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+import { t } from '#lib/i18n/index.js';
+import { notifyInBackground } from '#lib/notify.js';
 import { syncInTurn } from './sync-turn.js';
 import { loadWallets, syncWallet } from './wallet-sync.js';
 import { importedChain, walletChain } from './chains.js';
-import { learnAlephPurchases } from '$lib/aleph/aleph.js';
+import { learnAlephPurchases } from '#lib/aleph/aleph.js';
 
 /** @typedef {import('./wallet-sync.js').Wallet} Wallet */
 

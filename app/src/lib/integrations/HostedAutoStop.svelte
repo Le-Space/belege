@@ -3,8 +3,8 @@
 	// without a request from a device, or at which daily time, the hosted
 	// bridge's VM ends itself. Kept in the books' sealed settings; on saving,
 	// a running VM gets it at once, with a new FORGET signed here.
-	import { intlLocale, t } from '$lib/i18n/index.js';
-	import { app, hostedAutoStop, keepHostedAutoStop } from '$lib/session.svelte.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
+	import { app, hostedAutoStop, keepHostedAutoStop } from '#lib/session.svelte.js';
 	import { askAutoStop, autoStopWatch } from './hosted-auto-stop-watch.svelte.js';
 	import { IDLE_CHOICES, MAX_IDLE, MIN_IDLE, ownZone } from './hosted-auto-stop.js';
 

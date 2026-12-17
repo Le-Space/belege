@@ -3,8 +3,8 @@
 	// computer, the hosted one on Aleph and the one on Phala over NEAR, each
 	// with what it is doing – so a VM that runs but is still locked, or a
 	// hosted bridge answering while the computer has none, shows at a glance.
-	import { intlLocale, t } from '$lib/i18n/index.js';
-	import { app } from '$lib/session.svelte.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
+	import { app } from '#lib/session.svelte.js';
 	import { bridge, bridgePaired } from './bridge-state.svelte.js';
 	import { bridgeStatusRows } from './bridge-status.js';
 	import { alephStart, hosted, loadAleph } from './hosted-status.svelte.js';

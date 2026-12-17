@@ -6,7 +6,7 @@
 	// automatic increment comes – or why it does not. One click to the card.
 	import { onDestroy, onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { t } from '$lib/i18n/index.js';
+	import { t } from '#lib/i18n/index.js';
 	import BackupProgress from './BackupProgress.svelte';
 	import { backupRun, uploadPercent } from './run.svelte.js';
 	import { afterRun, backupDue, watchBackupDue } from './auto.svelte.js';

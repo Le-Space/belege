@@ -3,9 +3,9 @@
 	// and cost (stats/usage.js). Nothing here leaves the browser.
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { app, currentStore, refreshNow } from '$lib/session.svelte.js';
-	import { getSetting, setSetting } from '$lib/store/settings.js';
-	import { intlLocale, t } from '$lib/i18n/index.js';
+	import { app, currentStore, refreshNow } from '#lib/session.svelte.js';
+	import { getSetting, setSetting } from '#lib/store/settings.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
 	import {
 		DEFAULT_PRICES,
 		aiUsage,
@@ -13,15 +13,15 @@
 		cleanPrices,
 		periods,
 		tokensPerReceipt
-	} from '$lib/stats/usage.js';
-	import { DEFAULT_WORKERS, MAX_WORKERS, MIN_WORKERS } from '$lib/jobs/queue.js';
-	import { loadWorkers, saveWorkers } from '$lib/jobs/workers.js';
+	} from '#lib/stats/usage.js';
+	import { DEFAULT_WORKERS, MAX_WORKERS, MIN_WORKERS } from '#lib/jobs/queue.js';
+	import { loadWorkers, saveWorkers } from '#lib/jobs/workers.js';
 
 	/** @type {{ usage: number, quota: number } | null} */
 	let storage = $state(null);
 	/** @type {boolean | null} */
 	let persisted = $state(null);
-	/** @type {import('$lib/stats/usage.js').PriceTable} */
+	/** @type {import('#lib/stats/usage.js').PriceTable} */
 	let prices = $state(DEFAULT_PRICES);
 	/** @type {Record<string, { input: string, cached: string, output: string }>} */
 	let editing = $state({});
@@ -109,7 +109,7 @@
 		pricesOpen = true;
 	}
 
-	/** @param {import('$lib/stats/usage.js').PriceTable | null} table */
+	/** @param {import('#lib/stats/usage.js').PriceTable | null} table */
 	async function savePrices(table) {
 		const store = currentStore();
 		if (!store) return;

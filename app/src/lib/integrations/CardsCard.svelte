@@ -4,13 +4,13 @@
 	// browser (bank/card-csv.js). The columns are recognised by their names;
 	// before the import, the mapping and the sign can be changed and the lines
 	// are shown. What was chosen is kept for the card's next statement.
-	import { btn } from '$lib/ui/styles.js';
-	import { app, currentStore, refreshNow, runMatchingNow } from '$lib/session.svelte.js';
-	import { decodeChartBytes } from '$lib/booking/chart.js';
-	import { FIELDS, cardLines, chargesPositive, readCardCsv } from '$lib/bank/card-csv.js';
-	import { addCard, importCardLines, isCardAccount } from '$lib/bank/card-import.js';
-	import { formatDate, formatMoney } from '$lib/bank/format.js';
-	import { t } from '$lib/i18n/index.js';
+	import { btn } from '#lib/ui/styles.js';
+	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import { decodeChartBytes } from '#lib/booking/chart.js';
+	import { FIELDS, cardLines, chargesPositive, readCardCsv } from '#lib/bank/card-csv.js';
+	import { addCard, importCardLines, isCardAccount } from '#lib/bank/card-import.js';
+	import { formatDate, formatMoney } from '#lib/bank/format.js';
+	import { t } from '#lib/i18n/index.js';
 
 	const field = 'mt-1 rounded-md border border-border bg-surface px-2 py-1 text-sm text-heading';
 

@@ -14,20 +14,20 @@
 		pairedClient,
 		refreshNow,
 		runMatchingNow
-	} from '$lib/session.svelte.js';
-	import { euroCents } from '$lib/outlays/outlays.js';
-	import { perEuro } from '$lib/assets/rate-display.js';
-	import AiMark from '$lib/AiMark.svelte';
-	import AiCostHint from '$lib/AiCostHint.svelte';
-	import { aiText } from '$lib/ai-text.js';
-	import { extractOne, extractRun } from '$lib/receipts/extract-queue.svelte.js';
-	import { extractable, rereadable } from '$lib/receipts/extract.js';
-	import { importMailMessages } from '$lib/receipts/import.js';
-	import { formatDate, formatMoney } from '$lib/bank/format.js';
-	import { receiptDate, receiptVendor } from '$lib/receipts/view.js';
-	import { btn, card } from '$lib/ui/styles.js';
-	import { currentLocale, t } from '$lib/i18n/index.js';
-	import { abroadCities } from '$lib/travel/rates-abroad.js';
+	} from '#lib/session.svelte.js';
+	import { euroCents } from '#lib/outlays/outlays.js';
+	import { perEuro } from '#lib/assets/rate-display.js';
+	import AiMark from '#lib/AiMark.svelte';
+	import AiCostHint from '#lib/AiCostHint.svelte';
+	import { aiText } from '#lib/ai-text.js';
+	import { extractOne, extractRun } from '#lib/receipts/extract-queue.svelte.js';
+	import { extractable, rereadable } from '#lib/receipts/extract.js';
+	import { importMailMessages } from '#lib/receipts/import.js';
+	import { formatDate, formatMoney } from '#lib/bank/format.js';
+	import { receiptDate, receiptVendor } from '#lib/receipts/view.js';
+	import { btn, card } from '#lib/ui/styles.js';
+	import { currentLocale, t } from '#lib/i18n/index.js';
+	import { abroadCities } from '#lib/travel/rates-abroad.js';
 	import {
 		VEHICLES,
 		VEHICLE_TYPES,
@@ -39,7 +39,7 @@
 		travellersOf,
 		tripDates,
 		tripFigures
-	} from '$lib/travel/records.js';
+	} from '#lib/travel/records.js';
 	import {
 		allTrips,
 		breakfastProposals,
@@ -49,27 +49,27 @@
 		receiptsOfTrip,
 		tripDays,
 		tripTotals
-	} from '$lib/travel/view.js';
-	import { countryHints, newStops, routeOf } from '$lib/travel/route.js';
+	} from '#lib/travel/view.js';
+	import { countryHints, newStops, routeOf } from '#lib/travel/route.js';
 	import {
 		joinCandidates,
 		joinStoredTrips,
 		lockedBy,
 		splitStoredTrip,
 		suggestSplit
-	} from '$lib/travel/split.js';
-	import { headOffer } from '$lib/travel/proposals.js';
-	import { tripChecks } from '$lib/travel/checks.js';
-	import { gapQuery, hitFound, rankGapHits } from '$lib/travel/mail-search.js';
-	import { reviewOffered, reviewRequest } from '$lib/travel/review.js';
-	import { recordEvent } from '$lib/activity/events.js';
-	import { eventCalls } from '$lib/stats/usage.js';
-	import { matchOfReceipt } from '$lib/matching/view.js';
-	import { lodgingFlat, nightsOf } from '$lib/travel/lodging.js';
-	import { appointmentsOn } from '$lib/travel/appointments.js';
-	import ReceiptPeek from '$lib/ReceiptPeek.svelte';
-	import PeekLink from '$lib/receipts/PeekLink.svelte';
-	import { createPeek } from '$lib/receipts/peek.js';
+	} from '#lib/travel/split.js';
+	import { headOffer } from '#lib/travel/proposals.js';
+	import { tripChecks } from '#lib/travel/checks.js';
+	import { gapQuery, hitFound, rankGapHits } from '#lib/travel/mail-search.js';
+	import { reviewOffered, reviewRequest } from '#lib/travel/review.js';
+	import { recordEvent } from '#lib/activity/events.js';
+	import { eventCalls } from '#lib/stats/usage.js';
+	import { matchOfReceipt } from '#lib/matching/view.js';
+	import { lodgingFlat, nightsOf } from '#lib/travel/lodging.js';
+	import { appointmentsOn } from '#lib/travel/appointments.js';
+	import ReceiptPeek from '#lib/ReceiptPeek.svelte';
+	import PeekLink from '#lib/receipts/PeekLink.svelte';
+	import { createPeek } from '#lib/receipts/peek.js';
 
 	const MEALS = /** @type {const} */ (['breakfast', 'lunch', 'dinner']);
 	const field = 'mt-1 rounded-md border border-border bg-surface px-2 py-1 text-sm text-heading';
@@ -169,7 +169,7 @@
 
 	// "Im Postfach suchen" on a night without lodging or a ride missing (#693 c):
 	// one search at a time, its hits under its question; only the hits are read.
-	/** @typedef {{ key: string, query: import('$lib/travel/mail-search.js').GapQuery, hits: any[] | null, all: boolean, error: string | null, note: string | null }} MailSearch */
+	/** @typedef {{ key: string, query: import('#lib/travel/mail-search.js').GapQuery, hits: any[] | null, all: boolean, error: string | null, note: string | null }} MailSearch */
 	/** @type {MailSearch | null} */
 	let mail = $state(null);
 	let mailBusy = $state(false);
@@ -181,7 +181,7 @@
 			formatDate(new Date(Date.parse(`${q.around}T00:00:00Z`) + n * 864e5).toISOString());
 		return { from: day(-q.days), to: day(q.days) };
 	};
-	/** @param {import('$lib/travel/checks.js').TripCheck} c */
+	/** @param {import('#lib/travel/checks.js').TripCheck} c */
 	async function searchMail(c) {
 		const query = gapQuery(c, draft ?? {}, receipts);
 		if (!query) return;
@@ -274,7 +274,7 @@
 	// one on the bridge's computer or in the attested enclave. Notes only, each
 	// naming its legs and receipts; nothing is changed. A note can be dismissed.
 	let reviewShown = $derived(reviewOffered(app.llmRedaction) && receipts.length > 0);
-	/** @typedef {{ tripId: string, notes: (import('$lib/travel/review.js').ReviewNote & { gone?: boolean })[], receiptOf: Map<string, string> }} Review */
+	/** @typedef {{ tripId: string, notes: (import('#lib/travel/review.js').ReviewNote & { gone?: boolean })[], receiptOf: Map<string, string> }} Review */
 	let review = $state(/** @type {Review | null} */ (null));
 	let reviewing = $state(false);
 	/** @type {string | null} */

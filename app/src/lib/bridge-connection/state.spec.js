@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NODE_DIAL_MS, connectionOf } from './state.js';
-import { NOT_UP_AFTER_MS } from '$lib/integrations/bridge-status.js';
-import { STUCK_AFTER_S } from '$lib/integrations/hosted-start.js';
+import { NOT_UP_AFTER_MS } from '#lib/integrations/bridge-status.js';
+import { STUCK_AFTER_S } from '#lib/integrations/hosted-start.js';
 
 const NOW = Date.parse('2026-01-01T12:00:00Z');
 const HASH = 'a'.repeat(64);
@@ -31,8 +31,8 @@ const hosted = {
 	deviceSync: true
 };
 /**
- * @param {Partial<import('$lib/integrations/hosted-start.js').StartStatus>} s
- * @returns {import('$lib/integrations/hosted-start.js').StartStatus}
+ * @param {Partial<import('#lib/integrations/hosted-start.js').StartStatus>} s
+ * @returns {import('#lib/integrations/hosted-start.js').StartStatus}
  */
 const start = (s) => ({
 	phase: 'starting',

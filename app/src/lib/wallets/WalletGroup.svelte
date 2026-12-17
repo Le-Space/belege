@@ -4,9 +4,9 @@
 	// the chart's colour for the chain (name, how many wallets, a problem, the
 	// value, "Kette synchronisieren"), each error once with its way out, and a
 	// row per wallet. Folds; while searching it is open.
-	import WayOut from '$lib/help/WayOut.svelte';
-	import { formatMoney } from '$lib/bank/format.js';
-	import { t } from '$lib/i18n/index.js';
+	import WayOut from '#lib/help/WayOut.svelte';
+	import { formatMoney } from '#lib/bank/format.js';
+	import { t } from '#lib/i18n/index.js';
 	import { walletRun } from './sync-run.svelte.js';
 	import WalletRow from './WalletRow.svelte';
 

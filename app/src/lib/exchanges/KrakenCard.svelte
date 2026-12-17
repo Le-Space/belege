@@ -1,13 +1,13 @@
 <script>
 	// Integrationen → Kraken: the accounts on the exchange, one per asset and
 	// wallet, and "Kraken synchronisieren" (kraken-sync.js).
-	import { krakenKeyProblem, updateAlerts } from '$lib/integrations/alerts.js';
-	import WayOut from '$lib/help/WayOut.svelte';
-	import { createBridgeClient } from '$lib/bridge/client.js';
-	import { formatDate } from '$lib/bank/format.js';
-	import { formatQuantity, toUnits } from '$lib/assets/quantity.js';
-	import { app, currentStore, refreshNow, runMatchingNow } from '$lib/session.svelte.js';
-	import { t } from '$lib/i18n/index.js';
+	import { krakenKeyProblem, updateAlerts } from '#lib/integrations/alerts.js';
+	import WayOut from '#lib/help/WayOut.svelte';
+	import { createBridgeClient } from '#lib/bridge/client.js';
+	import { formatDate } from '#lib/bank/format.js';
+	import { formatQuantity, toUnits } from '#lib/assets/quantity.js';
+	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
 	import { syncKraken } from './kraken-sync.js';
 
 	/** @type {{ url: string, token: string | null, paired?: boolean, configured: boolean }} `paired`: a token, or the bridge's node over the stream (#575) */

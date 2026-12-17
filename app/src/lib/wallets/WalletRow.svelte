@@ -3,9 +3,9 @@
 	// address, the balances rounded and aligned, when it was synced, a sync
 	// icon, a ⋯ menu (name, account, cost centre · block explorer · remove) and
 	// the details. What a sync brought stays below the row.
-	import { formatDate } from '$lib/bank/format.js';
-	import { t } from '$lib/i18n/index.js';
-	import CopyButton from '$lib/CopyButton.svelte';
+	import { formatDate } from '#lib/bank/format.js';
+	import { t } from '#lib/i18n/index.js';
+	import CopyButton from '#lib/CopyButton.svelte';
 	import { walletRun } from './sync-run.svelte.js';
 	import { syncedAgo } from './wallet-groups.js';
 	import WalletDetails from './WalletDetails.svelte';

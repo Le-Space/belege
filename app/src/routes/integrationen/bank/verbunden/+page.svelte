@@ -6,23 +6,23 @@
 	// here – a dev server on localhost – the address the bank sent can be
 	// pasted instead.
 	import { onMount } from 'svelte';
-	import { keepBankSessionsIfHosted } from '$lib/integrations/hosted-status.svelte.js';
+	import { keepBankSessionsIfHosted } from '#lib/integrations/hosted-status.svelte.js';
 	import { resolve } from '$app/paths';
-	import { t } from '$lib/i18n/index.js';
-	import { btn } from '$lib/ui/styles.js';
-	import WayOut from '$lib/help/WayOut.svelte';
-	import { formatDate } from '$lib/bank/format.js';
-	import { parseReturn, takeReturn, takeStart } from '$lib/enablebanking/return.js';
+	import { t } from '#lib/i18n/index.js';
+	import { btn } from '#lib/ui/styles.js';
+	import WayOut from '#lib/help/WayOut.svelte';
+	import { formatDate } from '#lib/bank/format.js';
+	import { parseReturn, takeReturn, takeStart } from '#lib/enablebanking/return.js';
 	import {
 		bridge,
 		bridgeClient,
 		bridgePaired,
 		loadBridge
-	} from '$lib/integrations/bridge-state.svelte.js';
-	import { rememberConsents } from '$lib/integrations/alerts.js';
-	import { currentStore } from '$lib/session.svelte.js';
+	} from '#lib/integrations/bridge-state.svelte.js';
+	import { rememberConsents } from '#lib/integrations/alerts.js';
+	import { currentStore } from '#lib/session.svelte.js';
 
-	/** @typedef {import('$lib/bridge/client.js').EnableBankingLink} Link */
+	/** @typedef {import('#lib/bridge/client.js').EnableBankingLink} Link */
 
 	/** @type {'waiting' | 'none' | 'working' | 'linked' | 'refused' | 'failed'} */
 	let phase = $state('waiting');
@@ -41,7 +41,7 @@
 		else phase = 'none';
 	});
 
-	/** @param {import('$lib/enablebanking/return.js').BankReturn} answer */
+	/** @param {import('#lib/enablebanking/return.js').BankReturn} answer */
 	async function finish(answer) {
 		problem = null;
 		if (answer.error) {

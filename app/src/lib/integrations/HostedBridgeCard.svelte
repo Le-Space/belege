@@ -11,7 +11,7 @@
 	// here with "Bridge-Image bauen" when the books' key pays) derived in the
 	// browser and never typed.
 	import { untrack } from 'svelte';
-	import { intlLocale, t } from '$lib/i18n/index.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
 	import {
 		app,
 		buildHostedImage,
@@ -31,32 +31,32 @@
 		stopHostedBridge,
 		stopHostedInstance,
 		unlockHostedBridge
-	} from '$lib/session.svelte.js';
+	} from '#lib/session.svelte.js';
 	import HackathonBand from './HackathonBand.svelte';
 	import HostedAutoStop from './HostedAutoStop.svelte';
 	import BuildJourney from '@le-space/build-journey/BuildJourney.svelte';
 	import { stationOfBuildStep, withFacts } from '@le-space/build-journey';
 	import { BRIDGE_BUILDER } from './bridge-builder.js';
 	import { ALEPH_API_HOSTS } from './aleph-fetch.js';
-	import { keepAwake } from '$lib/wake-lock.js';
-	import { holdAlive, keepAliveOffered, keepAliveWanted, setKeepAlive } from '$lib/keep-alive.js';
+	import { keepAwake } from '#lib/wake-lock.js';
+	import { holdAlive, keepAliveOffered, keepAliveWanted, setKeepAlive } from '#lib/keep-alive.js';
 	import { bridge, checkBridge } from './bridge-state.svelte.js';
 	import { noteAleph, noteAlephStart } from './hosted-status.svelte.js';
 	import { usage } from './hosted-vm.js';
-	import { isRequested } from '$lib/bridge-connection/core/hosted/start.js';
+	import { isRequested } from '#lib/bridge-connection/core/hosted/start.js';
 	import { nodeHistoryOf, preferredNode } from './hosted-nodes.js';
 	import { hostedNotUp } from './bridge-status.js';
 	import {
 		hostedState,
 		recordedRunning,
 		unlockedInstance
-	} from '$lib/bridge-connection/core/hosted-model.js';
-	import { mayStart, packageView, paidByAfter } from '$lib/bridge-connection/core/hosted/payer.js';
+	} from '#lib/bridge-connection/core/hosted-model.js';
+	import { mayStart, packageView, paidByAfter } from '#lib/bridge-connection/core/hosted/payer.js';
 	import { fetchStartStatus, hostedStartHint } from './hosted-start.js';
-	import TechnicalNote from '$lib/TechnicalNote.svelte';
+	import TechnicalNote from '#lib/TechnicalNote.svelte';
 	import { isCancelled, reasonOf } from './hosted-unlock.js';
-	import { BRIDGE_PLANS, euro, wantsWaiver } from '$lib/credits/credits.js';
-	import WithdrawalDeclaration from '$lib/credits/WithdrawalDeclaration.svelte';
+	import { BRIDGE_PLANS, euro, wantsWaiver } from '#lib/credits/credits.js';
+	import WithdrawalDeclaration from '#lib/credits/WithdrawalDeclaration.svelte';
 
 	let instance = $state('');
 	let passphrase = $state('');

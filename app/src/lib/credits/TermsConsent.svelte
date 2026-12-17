@@ -5,9 +5,9 @@
 	// it takes effect for them. Shows nothing while the service has published none. The version,
 	// the changes and the link are the service's word: shown as text, the link
 	// only to the service's own origin (credits.js, publishedTerms).
-	import { formatDate } from '$lib/bank/format.js';
-	import { t } from '$lib/i18n/index.js';
-	import { locale } from '$lib/i18n/locale.svelte.js';
+	import { formatDate } from '#lib/bank/format.js';
+	import { t } from '#lib/i18n/index.js';
+	import { locale } from '#lib/i18n/locale.svelte.js';
 	import { creditsPage, PRODUCT } from './credits.js';
 
 	/**

@@ -4,8 +4,8 @@
 // time. A mocked Aleph; every hash and address is made up.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { setNetworkPause } from '$lib/network-pause.js';
-import { VM_SETTING, usage } from '$lib/integrations/hosted-vm.js';
+import { setNetworkPause } from '#lib/network-pause.js';
+import { VM_SETTING, usage } from '#lib/integrations/hosted-vm.js';
 import * as aleph from './hosted-aleph.js';
 
 const API = 'https://api.example.com';
@@ -20,18 +20,18 @@ const STARTED = '2026-01-01T10:00:00.000Z';
 
 /** @type {Map<string, any>} */
 const settings = new Map();
-vi.mock('$lib/store/settings.js', () => ({
+vi.mock('#lib/store/settings.js', () => ({
 	getSetting: async (/** @type {any} */ _db, /** @type {string} */ key) =>
 		settings.get(key) ?? null,
 	setSetting: async (/** @type {any} */ _db, /** @type {string} */ key, /** @type {any} */ v) => {
 		settings.set(key, v);
 	}
 }));
-vi.mock('$lib/backup/keeper.js', () => ({
+vi.mock('#lib/backup/keeper.js', () => ({
 	alephEndpoints: () => ({ apiHost: API }),
 	ensureBackupKey: async () => new Uint8Array(32).fill(7)
 }));
-vi.mock('$lib/backup/aleph-signer.js', () => ({
+vi.mock('#lib/backup/aleph-signer.js', () => ({
 	alephAddressOf: () => OWNER,
 	alephSign: async () => '0x' + '0'.repeat(130)
 }));

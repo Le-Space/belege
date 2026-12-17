@@ -3,13 +3,13 @@
 	// accounts, and per account and month "Verbrauchsnachweis erstellen" – an
 	// Eigenbeleg of what the credits were used for (aleph.js). Read only: the
 	// bridge asks Aleph's public API; nothing is signed or moved.
-	import { createBridgeClient } from '$lib/bridge/client.js';
-	import WayOut from '$lib/help/WayOut.svelte';
-	import { app, currentBlobs, currentStore, refreshNow } from '$lib/session.svelte.js';
-	import { intlLocale, t } from '$lib/i18n/index.js';
-	import { formatDate } from '$lib/bank/format.js';
-	import { amount } from '$lib/export/datev.js';
-	import { loadWallets } from '$lib/wallets/wallet-sync.js';
+	import { createBridgeClient } from '#lib/bridge/client.js';
+	import WayOut from '#lib/help/WayOut.svelte';
+	import { app, currentBlobs, currentStore, refreshNow } from '#lib/session.svelte.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
+	import { formatDate } from '#lib/bank/format.js';
+	import { amount } from '#lib/export/datev.js';
+	import { loadWallets } from '#lib/wallets/wallet-sync.js';
 	import {
 		correctAlephStatement,
 		createAlephStatement,
@@ -35,7 +35,7 @@
 		names: {},
 		scannedAt: null
 	});
-	/** @type {import('$lib/wallets/wallet-sync.js').Wallet[]} */
+	/** @type {import('#lib/wallets/wallet-sync.js').Wallet[]} */
 	let wallets = $state([]);
 	let extra = $state('');
 	let extraName = $state('');

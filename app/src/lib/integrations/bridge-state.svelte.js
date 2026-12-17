@@ -2,7 +2,7 @@
 // device is paired (the token, from the sealed settings), whether it answers
 // and what is set up on it. Shared by the overview and every integration's
 // own page, so pairing on one shows on the others.
-import { createBridgeClient, DEFAULT_BRIDGE_URL } from '$lib/bridge/client.js';
+import { createBridgeClient, DEFAULT_BRIDGE_URL } from '#lib/bridge/client.js';
 import {
 	bridgeOnThisMachine,
 	currentStore,
@@ -10,7 +10,7 @@ import {
 	pairBridgeNode,
 	refreshLlmRedaction,
 	removeSyncDevice
-} from '$lib/session.svelte.js';
+} from '#lib/session.svelte.js';
 import {
 	readBridgeRecord,
 	readHostedRecord,
@@ -18,10 +18,10 @@ import {
 	recordAfterCodePairing,
 	recordAfterUnpair,
 	writeBridgeRecord
-} from '$lib/bridge-connection/record.js';
+} from '#lib/bridge-connection/record.js';
 import { hostedBridgeOf } from './bridge-status.js';
-import { t } from '$lib/i18n/index.js';
-import { noteWayOut } from '$lib/help/way-out.js';
+import { t } from '#lib/i18n/index.js';
+import { noteWayOut } from '#lib/help/way-out.js';
 
 /**
  * @typedef {object} BridgeHealth what /health says is set up
@@ -79,7 +79,7 @@ let reads = 0;
  * device that reaches the bridge through another one (#142), the token is that
  * device's and comes with the books by sync – often after a page has read it.
  *
- * @param {{ settings: import('$lib/store/repository.js').Collection }} store the open books
+ * @param {{ settings: import('#lib/store/repository.js').Collection }} store the open books
  */
 function watchForToken(store) {
 	if (watched.has(store)) return;
@@ -151,7 +151,7 @@ export async function checkBridge() {
 		bridge.state = 'offline';
 		bridge.error = error instanceof Error ? error.message : String(error);
 		// Running, but not letting this page in: say so, with the command that does.
-		const { diagnoseBridge } = await import('$lib/setup/diagnose.js');
+		const { diagnoseBridge } = await import('#lib/setup/diagnose.js');
 		if ((await diagnoseBridge(bridge.url).catch(() => null)) === 'origin') {
 			const message = t('integrationen.bridge.originRefused', { origin: location.origin });
 			noteWayOut(message, 'origin');
@@ -247,7 +247,7 @@ export async function unpairBridge() {
 	const store = currentStore();
 	if (!store) return;
 	// The pairing is in the books, which own devices share: dropping it here would unpair the Mac.
-	const { bridgeViaDevice } = await import('$lib/bridge-connection/state.svelte.js');
+	const { bridgeViaDevice } = await import('#lib/bridge-connection/state.svelte.js');
 	if (bridgeViaDevice()) return;
 	bridge.error = null;
 	const [aleph, near] = await Promise.all([

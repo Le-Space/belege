@@ -4,8 +4,8 @@
 	// lines of their own; how many crypto bookings have no rate. Every figure
 	// links to Zahlungen, filtered to the bookings it sums (totals.js).
 	import { resolve } from '$app/paths';
-	import { formatMoney } from '$lib/bank/format.js';
-	import { t } from '$lib/i18n/index.js';
+	import { formatMoney } from '#lib/bank/format.js';
+	import { t } from '#lib/i18n/index.js';
 	import { yearTotals } from './totals.js';
 
 	/**

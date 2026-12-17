@@ -4,7 +4,7 @@
 	// never leaves this device. Where the browser has no detector, the button
 	// is not shown and the id is typed or pasted instead.
 	import { onDestroy, tick } from 'svelte';
-	import { t } from '$lib/i18n/index.js';
+	import { t } from '#lib/i18n/index.js';
 
 	/** @type {{ onscan: (text: string) => void, class?: string, prefix?: string }} */
 	let { onscan, class: buttonClass = '', prefix = 'devices-scan' } = $props();

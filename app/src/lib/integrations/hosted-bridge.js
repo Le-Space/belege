@@ -34,7 +34,7 @@ import { toBase64, toHex } from '@le-space/ledger/bytes';
 export const HOSTED_IMAGE = 'c6bd5ec993b5755056084fc9620183491263b596505174afb8638faaa89accb8';
 
 /** The sealed settings record: which VM, its name, the bridge's own peer key, when it was attested. */
-export { HOSTED_SETTING } from '$lib/bridge-connection/record.js';
+export { HOSTED_SETTING } from '#lib/bridge-connection/record.js';
 
 /** In E2E builds only: a fake Aleph's attest relay, and the measurement the fake agent reports. */
 export const E2E_ATTEST_URL_KEY = 'belege.e2e.attestUrl';

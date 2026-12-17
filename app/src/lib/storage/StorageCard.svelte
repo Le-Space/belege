@@ -3,15 +3,15 @@
 	// database and the receipt files take, what the browser reports, where it
 	// all is – and the factory reset of this browser.
 	import { onMount } from 'svelte';
-	import { app, currentStore } from '$lib/session.svelte.js';
-	import { intlLocale, t } from '$lib/i18n/index.js';
-	import { COLLECTIONS } from '$lib/store/repository.js';
-	import { booksStats } from '$lib/stats/usage.js';
-	import { bridgePaired } from '$lib/integrations/bridge-state.svelte.js';
-	import { integrationFacts } from '$lib/integrations/facts.svelte.js';
-	import TechnicalNote from '$lib/TechnicalNote.svelte';
-	import DataTable from '$lib/ui/DataTable.svelte';
-	import { technicalView } from '$lib/technical-view.js';
+	import { app, currentStore } from '#lib/session.svelte.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
+	import { COLLECTIONS } from '#lib/store/repository.js';
+	import { booksStats } from '#lib/stats/usage.js';
+	import { bridgePaired } from '#lib/integrations/bridge-state.svelte.js';
+	import { integrationFacts } from '#lib/integrations/facts.svelte.js';
+	import TechnicalNote from '#lib/TechnicalNote.svelte';
+	import DataTable from '#lib/ui/DataTable.svelte';
+	import { technicalView } from '#lib/technical-view.js';
 	import ResetDialog from './ResetDialog.svelte';
 	import { storageSummary } from './summary.js';
 

@@ -1,5 +1,5 @@
 <script>
-	import { aiText } from '$lib/ai-text.js';
+	import { aiText } from '#lib/ai-text.js';
 	// Lieferantenkonto (issue #121): one vendor's payments and receipts on one
 	// timeline with a running balance, for prepaid tariffs and collective
 	// billing, where one payment never pairs with one receipt
@@ -7,19 +7,19 @@
 	// no receipt and its statements count as covered.
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { app, currentStore, runMatchingNow } from '$lib/session.svelte.js';
-	import { t } from '$lib/i18n/index.js';
-	import { formatDate, formatMoney } from '$lib/bank/format.js';
-	import { cleanMatchingSettings } from '$lib/matching/classify.js';
-	import { setPrepaidOpening, setPrepaidVendor } from '$lib/matching/actions.js';
-	import { looksPrepaid, vendorTimeline } from '$lib/matching/vendor-account.js';
-	import { shownYear } from '$lib/year/year.svelte.js';
+	import { app, currentStore, runMatchingNow } from '#lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
+	import { formatDate, formatMoney } from '#lib/bank/format.js';
+	import { cleanMatchingSettings } from '#lib/matching/classify.js';
+	import { setPrepaidOpening, setPrepaidVendor } from '#lib/matching/actions.js';
+	import { looksPrepaid, vendorTimeline } from '#lib/matching/vendor-account.js';
+	import { shownYear } from '#lib/year/year.svelte.js';
 	import { onMount } from 'svelte';
-	import { readBridgeRecord } from '$lib/bridge-connection/record.js';
-	import { recordEvent } from '$lib/activity/events.js';
-	import { eventCalls } from '$lib/stats/usage.js';
-	import AiMark from '$lib/AiMark.svelte';
-	import AiCostHint from '$lib/AiCostHint.svelte';
+	import { readBridgeRecord } from '#lib/bridge-connection/record.js';
+	import { recordEvent } from '#lib/activity/events.js';
+	import { eventCalls } from '#lib/stats/usage.js';
+	import AiMark from '#lib/AiMark.svelte';
+	import AiCostHint from '#lib/AiCostHint.svelte';
 
 	let name = $derived(page.url.searchParams.get('name') ?? '');
 	let year = $derived(String(shownYear()));
@@ -74,7 +74,7 @@
 
 	/** @param {number} cents */
 	const money = (cents) => formatMoney(cents, 'EUR');
-	/** @param {import('$lib/matching/vendor-account.js').Finding} f */
+	/** @param {import('#lib/matching/vendor-account.js').Finding} f */
 	function findingText(f) {
 		if (f.kind === 'gap') {
 			const [y, m] = String(f.month).split('-');
@@ -92,7 +92,7 @@
 	onMount(async () => {
 		const store = currentStore();
 		const saved = store ? await readBridgeRecord(store.settings) : null;
-		const { createBridgeClient, pairedWith } = await import('$lib/bridge/client.js');
+		const { createBridgeClient, pairedWith } = await import('#lib/bridge/client.js');
 		if (!pairedWith(saved)) return;
 		client = createBridgeClient({ url: saved.url, token: saved.token ?? null });
 	});
@@ -155,7 +155,7 @@
 
 	async function downloadPdf() {
 		if (!timeline) return;
-		const { vendorAccountPdf } = await import('$lib/matching/vendor-account-pdf.js');
+		const { vendorAccountPdf } = await import('#lib/matching/vendor-account-pdf.js');
 		const bytes = await vendorAccountPdf({
 			name,
 			from,
