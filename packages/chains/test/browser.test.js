@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sameInChromium } from '@le-space/browser-test';
 
-test('addresses, transactions, a NEAR read, an Aleph, a Bitcoin and a Monero statement, a Hedera wallet are the same in Chromium and in Node', async (t) => {
+test('addresses, transactions, a NEAR read, an Aleph, a Bitcoin and a Monero statement, a Hedera wallet, a Nyx statement are the same in Chromium and in Node', async (t) => {
 	const r = await sameInChromium(t, new URL('./browser/scenario.js', import.meta.url));
 	if (!r) return;
 	assert.equal(r.tx.memo, 'Rechnung 2026-001 Wolkenfabrik');
@@ -16,6 +16,15 @@ test('addresses, transactions, a NEAR read, an Aleph, a Bitcoin and a Monero sta
 	assert.deepEqual(r.hedera, {
 		entries: ['received 5 HBAR'],
 		balance: { asset: 'HBAR', amount: '5', decimals: 8 }
+	});
+	assert.deepEqual(r.nyx, {
+		closing: { NYM: '237.495', NYX: '2' },
+		entries: [
+			'received 250 NYM NYM',
+			'received 2 NYX -',
+			'sent -12.5 NYM NYM',
+			'fee -0.005 NYM NYM'
+		]
 	});
 	assert.deepEqual(r.monero, { closing: '2.999939', method: 'wallet', entries: 2 });
 	assert.deepEqual(r.btcWallet, { closing: '0.0001', entries: 1, account: true });

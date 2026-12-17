@@ -287,6 +287,7 @@ test('every chain Eigenbeleg serves has its name and data source on the document
 	const served = [
 		'near',
 		'akash',
+		'nyx',
 		'filecoin',
 		'filecoin-pay',
 		'aleph',
@@ -301,6 +302,7 @@ test('every chain Eigenbeleg serves has its name and data source on the document
 	assert.equal(CHAIN_NAMES.bitcoin, CHAINS.bitcoin.name);
 	assert.deepEqual(Object.keys(CHAIN_NAMES).sort(), [...served].sort());
 	assert.deepEqual(Object.keys(DATA_SOURCES).sort(), [...served].sort());
+	assert.equal(CHAIN_NAMES.nyx, 'Nym (NYM, NYX)');
 	// The EVM chains by the registry's names, their data from Alchemy.
 	for (const id of ['ethereum', 'base']) {
 		assert.equal(CHAIN_NAMES[/** @type {'ethereum' | 'base'} */ (id)], CHAINS[id].name);

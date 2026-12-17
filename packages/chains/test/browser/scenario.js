@@ -31,6 +31,8 @@ import { statementMonero } from '../../src/monero.js';
 import { createWalletService } from '../../src/wallets.js';
 import { fakeMirror, hederaTx } from '../support/fake-hedera.js';
 import { MONERO_ADDRESS, SAMPLE_TRANSFERS, cliExport } from '../support/monero-export.js';
+import { statementNyx } from '../../src/nyx.js';
+import { NYX_SAMPLE, fakeNyxFetch } from '../support/fake-nyx-fetch.js';
 
 /** A fetch that answers NearBlocks' two lists from the fixture, one page each. */
 /** @type {typeof fetch} */
@@ -142,7 +144,20 @@ export default async function scenario() {
 		address: '0.0.1234567',
 		endpoints: { api: mirror.url }
 	});
+	// Nym's Nyx as ledger entries, through a fake node handed in as fetch.
+	const nyxNode = fakeNyxFetch();
+	const nyx = await statementNyx({
+		account: NYX_SAMPLE.wallet,
+		from: '2026-09-01',
+		to: '2026-09-30',
+		fetch: nyxNode.fetch,
+		endpoints: nyxNode.endpoints
+	});
 	return {
+		nyx: {
+			closing: nyx.closing,
+			entries: nyx.entries.map((e) => `${e.type} ${e.amount} ${e.asset} ${e.priceAs || '-'}`)
+		},
 		hedera: {
 			entries: hedera.entries.map((e) => `${e.type} ${e.amount} ${e.asset}`),
 			balance: hedera.balances[0]

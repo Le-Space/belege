@@ -1,7 +1,7 @@
 {
 	"name": "@le-space/chains",
-	"version": "0.16.0",
-	"description": "Own wallets on public chains, read only, by their address \u2013 Cosmos (Nyx, Akash), EVM (Blockscout, Alchemy), Bitcoin (Esplora, zpub), Filecoin (Filfox), NEAR (NearBlocks), Doichain (ElectrumX), Hedera (Mirror Node), Aleph Cloud credits; Monero from the wallet's own export \u2013 as @le-space/ledger entries. Browser and Node; fetch, endpoints and keys handed in.",
+	"version": "0.17.0",
+	"description": "Own wallets on public chains, read only, by their address \u2013 Cosmos (Nym's Nyx, Akash), EVM (Blockscout, Alchemy), Bitcoin (Esplora, zpub), Filecoin (Filfox), NEAR (NearBlocks), Doichain (ElectrumX), Hedera (Mirror Node), Aleph Cloud credits; Monero from the wallet's own export \u2013 as @le-space/ledger entries. Browser and Node; fetch, endpoints and keys handed in.",
 	"license": "AGPL-3.0-or-later",
 	"type": "module",
 	"repository": {
@@ -22,6 +22,8 @@
 		"./bech32": "./src/bech32.js",
 		"./protobuf": "./src/protobuf.js",
 		"./akash": "./src/akash.js",
+		"./nyx": "./src/nyx.js",
+		"./cosmos-ledger": "./src/cosmos-ledger.js",
 		"./akash-console": "./src/akash-console.js",
 		"./akash-deployments": "./src/akash-deployments.js",
 		"./evm": "./src/evm.js",
@@ -44,6 +46,7 @@
 		"./monero": "./src/monero.js",
 		"./solana": "./src/solana.js",
 		"./testing/cosmos": "./test/support/fake-cosmos.js",
+		"./testing/nyx": "./test/support/fake-nyx-fetch.js",
 		"./testing/filfox": "./test/support/fake-filfox.js",
 		"./testing/near": "./test/support/fake-near.js",
 		"./testing/blockscout": "./test/support/fake-blockscout.js",

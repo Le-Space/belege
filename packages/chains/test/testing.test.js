@@ -153,3 +153,20 @@ test('testing/solana serves a made-up wallet to the Solana reader', async () => 
 		]
 	);
 });
+
+test('testing/nyx serves a made-up wallet to the Nyx reader', async () => {
+	const { fakeNyxFetch, NYX_SAMPLE } = await import('@le-space/chains/testing/nyx');
+	const { readNyx } = await import('@le-space/chains/nyx');
+	const node = fakeNyxFetch();
+	const entries = await readNyx({
+		account: NYX_SAMPLE.wallet,
+		from: '2026-09-01',
+		to: '2026-09-30',
+		fetch: node.fetch,
+		endpoints: node.endpoints
+	});
+	assert.deepEqual(
+		entries.map((e) => `${e.type} ${e.amount} ${e.asset}`),
+		['received 250 NYM', 'received 2 NYX', 'sent -12.5 NYM', 'fee -0.005 NYM']
+	);
+});

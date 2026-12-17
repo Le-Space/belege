@@ -83,3 +83,15 @@ test('@le-space/chains/solana bundles for a browser without the registry or a pr
 		/alchemy\.com|blockscout|filfox|xmrchain|coingecko|mempool\.space|mirrornode/i
 	);
 });
+
+test('@le-space/chains/nyx bundles for a browser without the registry or a price feed', async () => {
+	const code = await bundleForBrowser([import.meta.resolve('@le-space/chains/nyx')], {
+		treeshake: false
+	});
+	assert.match(code, /rpc\.nymtech\.net/);
+	assert.match(code, /rpc\.nyx\.nodes\.guru/);
+	assert.doesNotMatch(
+		code,
+		/alchemy\.com|blockscout|filfox|xmrchain|coingecko|mempool\.space|mirrornode/i
+	);
+});
