@@ -99,26 +99,40 @@ test('the deploy tool comes from its own lockfile, pinned to one version', () =>
 	assert.match(pkg.dependencies['@le-space/node'], /^\d+\.\d+\.\d+$/);
 	const lock = readFileSync(join(root, 'deploy/pnpm-lock.yaml'), 'utf8');
 	assert.ok(lock.includes(`'@le-space/node@${pkg.dependencies['@le-space/node']}`));
-	// Both jobs that hold the key install it frozen, apart from the workspace, without scripts.
+	// The job that holds the key installs it frozen, apart from the workspace, without scripts.
 	const installs = deploy.match(
 		/working-directory: deploy\n\s+run: pnpm install --frozen-lockfile --ignore-workspace --ignore-scripts/g
 	);
-	assert.equal(installs?.length, 2);
+	assert.equal(installs?.length, 1);
 	assert.ok(!deploy.includes('/tmp/le-space-deployer'));
 });
 
-test('both jobs that hold the key run in the environment `production`, after the tag was checked', () => {
-	for (const job of ['publish', 'link-domain']) {
-		const body =
-			new RegExp(`\\n  ${job}:\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|$)`).exec(deploy)?.[1] ?? '';
-		assert.match(body, /\n    environment: production\n/, job);
-		assert.match(body, /(^|\n)    needs: \[tag, /, job);
-		assert.match(body, /ref: refs\/tags\/\$\{\{ needs\.tag\.outputs\.tag \}\}/, job);
-		assert.match(body, /ALEPH_PRIVATE_KEY: \$\{\{ secrets\.ALEPH_PRIVATE_KEY \}\}/, job);
-	}
+/** A job's body in deploy.yml. @param {string} job */
+const jobBody = (job) =>
+	new RegExp(`\\n  ${job}:\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|$)`).exec(deploy)?.[1] ?? '';
+
+test('one job holds the key, in the environment `production`, after the tag was checked: one approval per release', () => {
+	const body = jobBody('publish');
+	assert.match(body, /\n    environment: production\n/);
+	assert.match(body, /(^|\n)    needs: \[tag, /);
+	assert.match(body, /ref: refs\/tags\/\$\{\{ needs\.tag\.outputs\.tag \}\}/);
+	// It publishes and moves the domain: both steps with the key are in it.
+	assert.equal(body.match(/ALEPH_PRIVATE_KEY: \$\{\{ secrets\.ALEPH_PRIVATE_KEY \}\}/g)?.length, 2);
+	assert.match(body, /ALEPH_VM_MODE: site-publish/);
+	assert.match(body, /ALEPH_VM_MODE: site-domain-link/);
+	// Its token stays read-only: what it installs and builds cannot write to the repository.
+	assert.ok(!/contents: write/.test(body));
+	// No other job runs in the environment, so GitHub asks once.
+	assert.equal(deploy.match(/\n    environment: production\n/g)?.length, 1);
+	// The job that writes the CID onto the release holds no key and builds nothing.
+	const note = jobBody('note-release');
+	assert.match(note, /contents: write/);
+	assert.ok(!note.includes('ALEPH_PRIVATE_KEY'));
+	assert.ok(!note.includes('pnpm install'));
+	assert.match(note, /persist-credentials: false/);
 	// Nothing else is checked out: not a branch, not what a caller passes as it is.
 	assert.ok(!/ref: \$\{\{ (inputs\.ref|github\.ref)/.test(deploy));
-	// The key is named in those two jobs only (and once where a caller hands it in).
+	// The key is named in that job only (and once where a caller hands it in).
 	assert.equal(deploy.match(/secrets\.ALEPH_PRIVATE_KEY/g)?.length, 2);
 });
 

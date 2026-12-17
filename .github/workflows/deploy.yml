@@ -8,8 +8,8 @@
 #   - only a release tag (vX.Y.Z) that is on main is built, also by hand;
 #   - every action is pinned to a commit (scripts/workflow-pins.test.mjs);
 #   - the deploy tool comes from its own lockfile (deploy/);
-#   - both jobs that hold the key run in the environment `production`, where
-#     a required reviewer can be set.
+#   - the one job that holds the key runs in the environment `production`,
+#     where a required reviewer is set: one approval per release.
 #
 # Needs the repository secret ALEPH_PRIVATE_KEY: the key of the account whose
 # address is in the TXT record _control.belege.le-space.de (the same account
@@ -112,10 +112,13 @@ jobs:
   publish:
     needs: [tag, test]
     runs-on: ubuntu-latest
+    # One job holds the key, publishes and moves the domain: one approval of
+    # the environment `production` per release. The link steps run for a
+    # release, and by hand only when asked. Its token stays read-only: what it
+    # installs and builds never gets to write to the repository.
     environment: production
     outputs:
       cid: ${{ steps.publish.outputs.ipfs_cid }}
-      item_hash: ${{ steps.publish.outputs.item_hash }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -189,41 +192,23 @@ jobs:
             sleep 30
           done
           exit 1
-
-  link-domain:
-    needs: [tag, publish]
-    # A release moves the domain; a manual run only when asked.
-    if: github.event_name == 'release' || inputs.link_domain
-    runs-on: ubuntu-latest
-    environment: production
-    permissions:
-      contents: write # the CID goes onto the release
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ needs.tag.outputs.tag }}
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22.x'
-      - name: Install the deploy tool from its lockfile
-        working-directory: deploy
-        run: pnpm install --frozen-lockfile --ignore-workspace --ignore-scripts
       # Before the domain moves: the new CID serves /.well-known/webauthn as a
       # browser accepts it (200, application/json, no redirect, #1100). Aleph's
       # gateway types the file by reading it; a change there stops here. Asked by
       # subdomain and by path: the two are served by different hosts, and one of
       # them being down is no reason to stop a release.
       - name: Related origins served by the CID
+        if: github.event_name == 'release' || inputs.link_domain
         env:
-          CID: ${{ needs.publish.outputs.cid }}
+          CID: ${{ steps.publish.outputs.ipfs_cid }}
         run: node scripts/check-related-origins.mjs served "https://${CID}.ipfs.aleph.sh,https://ipfs.aleph.sh/ipfs/${CID}" 5
       - name: Link the custom domain
+        if: github.event_name == 'release' || inputs.link_domain
         env:
           DEPLOY_TOOL: ${{ github.workspace }}/deploy/node_modules/@le-space/node/index.js
           ALEPH_VM_MODE: site-domain-link
-          ALEPH_SITE_ITEM_HASH: ${{ needs.publish.outputs.item_hash }}
-          ALEPH_SITE_IPFS_CID: ${{ needs.publish.outputs.cid }}
+          ALEPH_SITE_ITEM_HASH: ${{ steps.publish.outputs.item_hash }}
+          ALEPH_SITE_IPFS_CID: ${{ steps.publish.outputs.ipfs_cid }}
           ALEPH_SITE_DOMAIN: ${{ env.SITE_DOMAIN }}
           # A single-page app: a path with no file of its own serves the SPA
           # fallback (adapter-static, svelte.config.js). index.html is the
@@ -233,9 +218,28 @@ jobs:
           ALEPH_PRIVATE_KEY: ${{ secrets.ALEPH_PRIVATE_KEY }}
         run: node --input-type=module -e "import(process.env.DEPLOY_TOOL).then((m) => m.runSiteMode())"
       - name: Summary
+        if: github.event_name == 'release' || inputs.link_domain
         run: |
           echo "**Live:** https://${SITE_DOMAIN}" >> "$GITHUB_STEP_SUMMARY"
-          echo "CID: ${{ needs.publish.outputs.cid }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "CID: ${{ steps.publish.outputs.ipfs_cid }}" >> "$GITHUB_STEP_SUMMARY"
+
+  # The CID onto the release, and the domain checked once it follows it. Apart
+  # from the job with the key, because only this needs a token that writes;
+  # it holds no key and builds nothing.
+  note-release:
+    needs: [tag, publish]
+    if: github.event_name == 'release' || inputs.link_domain
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the CID goes onto the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.tag.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
       - name: Note the CID on the release
         # The run's summary dies with the run; the release is the record that
         # stays.
