@@ -138,6 +138,10 @@ jobs:
       # published.
       - name: Related origins in what is published
         run: node scripts/check-related-origins.mjs build app/build
+      # A few dozen scripts on first load, not hundreds: the gateway answers a
+      # burst with HTTP 429 (app/vite.config.js, bootChunk).
+      - name: Scripts on first load in what is published
+        run: node scripts/check-chunk-count.mjs app/build
       # The tool that signs the publish: from its own lockfile (deploy/), apart
       # from the app's dependencies, and without running any install script.
       - name: Install the deploy tool from its lockfile

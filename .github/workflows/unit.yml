@@ -89,3 +89,9 @@ jobs:
         run: |
           node --test scripts/check-related-origins.test.mjs
           node scripts/check-related-origins.mjs build app/build
+      # A first visit asks for a few dozen scripts, not hundreds: the gateway
+      # answers a burst of ~200 with HTTP 429 (app/vite.config.js, bootChunk).
+      - name: Scripts on first load in the production build
+        run: |
+          node --test scripts/check-chunk-count.test.mjs
+          node scripts/check-chunk-count.mjs app/build

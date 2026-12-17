@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **The first visit loads about twenty scripts again, not two hundred.** Since 0.74.9 (SvelteKit 3, Vite 8) the start page preloaded 197 modules at once: Rolldown cut what the root layout imports into ~180 small chunks. The IPFS gateway answered the burst with HTTP 429, and a fresh browser could fail to start the app. What every page loads before it shows anything is one chunk again; what is loaded lazily stays lazy. The start page names 22 scripts instead of 197, the build has 170 chunks instead of 348. `scripts/check-chunk-count.mjs` fails the build's checks (unit, E2E, deploy) when a page names more than 40 scripts or the build has more than 260 chunks.
+
 ### Changed
 
 - **A swap on an Eigenbeleg or a Kontoauszug is valued by its own exchange ratio** (`@le-space/eigenbeleg` 0.18.0). `valueEntries` gave each leg of a DEX swap its own market rate, so a token got for ETH could be worth the pool's or CoinGecko's price instead of what was paid for it, and the two legs of one exchange had different values. Now the more liquid side with a market rate (BTC, ETH, USDC, USDT, DAI, EURC, then any other) values the swap, as Belege's own bookings already do (#1115), and the other leg takes that value: "aus dem Tausch abgeleitet (kein Marktkurs) gegen ETH zu …", in English "derived from the swap (no market rate)". Its own market value is kept beside it. Gas stays a booking of its own; a swap with a refund or several assets keeps its market values. Belege's app takes the order of the assets from the package (`LIQUID_FIRST`).

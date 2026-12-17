@@ -199,6 +199,8 @@ jobs:
         run: pnpm --filter @belege/app run test:production
       - name: No test hook in the build that was tested
         run: node scripts/check-production-build.mjs app/build
+      - name: Scripts on first load in the build that was tested
+        run: node scripts/check-chunk-count.mjs app/build
       - name: Keep the evidence
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
