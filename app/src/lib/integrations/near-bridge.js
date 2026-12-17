@@ -28,13 +28,15 @@ import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 import { base58 } from '@scure/base';
 import { toBase64 } from '@le-space/ledger/bytes';
 
-const env = import.meta.env ?? {};
-
-/** Where the books talk to: NEAR testnet and Le Space's launcher. */
+/**
+ * Where the books talk to: NEAR testnet and Le Space's launcher. Each key read
+ * on its own: Vite 8 writes the whole `import.meta.env` object into the bundle
+ * where it is taken as one, test build flag included (check-production-build).
+ */
 export const NEAR_BRIDGE = Object.freeze({
-	rpcUrl: env.VITE_NEAR_RPC_URL || 'https://rpc.testnet.fastnear.com',
-	contractId: env.VITE_NEAR_BRIDGE_CONTRACT || 'belege-bridge2-855939.testnet',
-	launcherUrl: env.VITE_NEAR_BRIDGE_LAUNCHER || 'https://bridge-launcher.le-space.de'
+	rpcUrl: import.meta.env?.VITE_NEAR_RPC_URL || 'https://rpc.testnet.fastnear.com',
+	contractId: import.meta.env?.VITE_NEAR_BRIDGE_CONTRACT || 'belege-bridge2-855939.testnet',
+	launcherUrl: import.meta.env?.VITE_NEAR_BRIDGE_LAUNCHER || 'https://bridge-launcher.le-space.de'
 });
 
 /**
