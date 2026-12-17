@@ -2,23 +2,23 @@
 	// Bank (issue #152): the accounts Hibiscus offers through the bridge and
 	// their sync, the CAMT.053 file import for banks without Hibiscus, and the
 	// accounts the books keep. Moved from the Integrationen page.
-	import { btn } from '$lib/ui/styles.js';
-	import WayOut from '$lib/help/WayOut.svelte';
+	import { btn } from '#lib/ui/styles.js';
+	import WayOut from '#lib/help/WayOut.svelte';
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { app, currentStore, refreshNow, runMatchingNow } from '$lib/session.svelte.js';
-	import { syncHibiscus } from '$lib/bank/hibiscus-sync.js';
-	import { parseCamt053 } from '$lib/bank/camt.js';
-	import { importCamtStatements } from '$lib/bank/import.js';
-	import { fileImportContents, isFileAccount, removeFileImport } from '$lib/bank/remove-import.js';
-	import { accountLabel, formatDate, formatMoney, sortedAccounts } from '$lib/bank/format.js';
-	import { isWalletSource } from '$lib/wallets/chains.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import { syncHibiscus } from '#lib/bank/hibiscus-sync.js';
+	import { parseCamt053 } from '#lib/bank/camt.js';
+	import { importCamtStatements } from '#lib/bank/import.js';
+	import { fileImportContents, isFileAccount, removeFileImport } from '#lib/bank/remove-import.js';
+	import { accountLabel, formatDate, formatMoney, sortedAccounts } from '#lib/bank/format.js';
+	import { isWalletSource } from '#lib/wallets/chains.js';
+	import { t } from '#lib/i18n/index.js';
 	import { bridge, bridgeClient, bridgePaired } from './bridge-state.svelte.js';
 	import EnableBankingCard from './EnableBankingCard.svelte';
 	import CardsCard from './CardsCard.svelte';
 
-	/** @typedef {import('$lib/bridge/client.js').BridgeAccount} BridgeAccount */
+	/** @typedef {import('#lib/bridge/client.js').BridgeAccount} BridgeAccount */
 	/** @typedef {{ new: number, updated: number, skipped: number }} Counts */
 
 	/** The account whose import is being taken back. @type {string | null} */

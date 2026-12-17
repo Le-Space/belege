@@ -2,12 +2,12 @@
 	// Akash as a vendor account (issue #305, step 3; act-account.js): on an
 	// Akash wallet's card, on request, the ACT topped up, used and left month
 	// by month, at cost. Read from the bridge only when opened.
-	import { app } from '$lib/session.svelte.js';
-	import { formatMoney } from '$lib/bank/format.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app } from '#lib/session.svelte.js';
+	import { formatMoney } from '#lib/bank/format.js';
+	import { t } from '#lib/i18n/index.js';
 	import { actAccount } from './act-account.js';
 
-	/** @type {{ wallet: import('$lib/wallets/wallet-sync.js').Wallet, client: any }} */
+	/** @type {{ wallet: import('#lib/wallets/wallet-sync.js').Wallet, client: any }} */
 	let { wallet, client } = $props();
 
 	let open = $state(false);
@@ -15,7 +15,7 @@
 	/** @type {string | null} */
 	let error = $state(null);
 	let chain = $state(
-		/** @type {{ deployments: import('$lib/bridge/client.js').AkashDeployment[], actBalance: string } | null} */ (
+		/** @type {{ deployments: import('#lib/bridge/client.js').AkashDeployment[], actBalance: string } | null} */ (
 			null
 		)
 	);

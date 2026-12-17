@@ -6,8 +6,8 @@
 	// receipts without a VAT line, invoices whose VAT the app did not send or
 	// that are not paid yet (output-vat.js). A small business (§19 UStG) sees a
 	// note and its turnover against the limits instead of the table.
-	import { formatMoney, formatMonth } from '$lib/bank/format.js';
-	import { t } from '$lib/i18n/index.js';
+	import { formatMoney, formatMonth } from '#lib/bank/format.js';
+	import { t } from '#lib/i18n/index.js';
 	import { inputVat } from './input-vat.js';
 	import { outputVat, smallBusinessLimits } from './output-vat.js';
 	import { ownInvoiceTest } from './own-invoice.js';

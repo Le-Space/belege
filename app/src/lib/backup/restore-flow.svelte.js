@@ -9,12 +9,12 @@
 // books are closed for it, so the page reloads at the end and the passkey
 // opens them again. The state lives here so the card stays readable.
 
-import { app, currentStore, lookForOtherBooks, restoreBackup } from '$lib/session.svelte.js';
-import { t } from '$lib/i18n/index.js';
+import { app, currentStore, lookForOtherBooks, restoreBackup } from '#lib/session.svelte.js';
+import { t } from '#lib/i18n/index.js';
 import { loadBackups } from './history.js';
 import { findBackups } from './keeper.js';
-import { keepAwake } from '$lib/wake-lock.js';
-import { holdAlive } from '$lib/keep-alive.js';
+import { keepAwake } from '#lib/wake-lock.js';
+import { holdAlive } from '#lib/keep-alive.js';
 import { createRestoreStream, gatewayHost, restorePath, setRestorePath } from './restore-path.js';
 
 export const restoreRun = $state({

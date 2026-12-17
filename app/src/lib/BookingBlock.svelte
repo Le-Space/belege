@@ -9,7 +9,7 @@
 	import { confirmBooking } from './booking/actions.js';
 	import { isNetworkFee, setFeeRule } from './booking/fee-rule.js';
 	import { cleanMatchingSettings } from './matching/classify.js';
-	import { clearingAccountOf, travelSetOf } from '$lib/travel/accounts.js';
+	import { clearingAccountOf, travelSetOf } from '#lib/travel/accounts.js';
 	import { accountRuleOf, suggestBooking } from './booking/suggest.js';
 	import { allowedPicks, forbiddenAccounts, knownOf } from './booking/assist-guard.js';
 	import { cleanPrivateShare, splitCents } from './booking/private-share.js';

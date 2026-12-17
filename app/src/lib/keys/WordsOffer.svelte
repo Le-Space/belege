@@ -3,8 +3,8 @@
 	// and may wait. "Später" closes this for the session; Einstellungen →
 	// Schlüssel keeps saying it while there is one passkey and no words.
 	import { resolve } from '$app/paths';
-	import { app } from '$lib/session.svelte.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app } from '#lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
 
 	const shown = $derived(app.offerWords && !app.vault.words && app.vault.slots.length < 2);
 </script>
@@ -22,7 +22,7 @@
 		<span class="flex flex-wrap gap-2">
 			<a
 				class="inline-flex min-h-11 items-center rounded-md border border-amber-400 px-3 font-medium hover:bg-amber-100 dark:border-amber-600 dark:hover:bg-amber-900"
-				href={resolve('/einstellungen/schluessel')}
+				href={resolve('/einstellungen/[id]', { id: 'schluessel' })}
 				onclick={() => (app.offerWords = false)}
 				data-testid="words-offer-go">{t('settings.keys.words.offerGo')}</a
 			>

@@ -11,23 +11,23 @@ const mocks = vi.hoisted(() => ({
 	startBridgeProvider: vi.fn()
 }));
 
-vi.mock('$lib/sync/remote-bridge.js', () => ({
+vi.mock('#lib/sync/remote-bridge.js', () => ({
 	startBridgeConsumer: mocks.startBridgeConsumer,
 	startBridgeProvider: mocks.startBridgeProvider,
 	bridgeFetch: vi.fn(() => vi.fn()),
 	bridgeShareOn: () => true,
 	setBridgeNode: vi.fn()
 }));
-vi.mock('$lib/bridge/client.js', () => ({
+vi.mock('#lib/bridge/client.js', () => ({
 	createBridgeClient: vi.fn(() => ({ health: async () => ({ node: null }) })),
 	setBridgeTransport: vi.fn(),
 	holdBridgeTransport: vi.fn(() => () => {}),
 	DEFAULT_BRIDGE_URL: 'http://127.0.0.1:8765'
 }));
-vi.mock('$lib/sync/device-sync.js', () => ({
+vi.mock('#lib/sync/device-sync.js', () => ({
 	knownDevices: () => [{ peerId: PHONE, bridge: false, bridgeScopes: null }]
 }));
-vi.mock('$lib/database-keys.js', () => ({
+vi.mock('#lib/database-keys.js', () => ({
 	bridgeAuthKeyOf: async () => new Uint8Array(32).fill(7)
 }));
 

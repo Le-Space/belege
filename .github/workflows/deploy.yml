@@ -211,7 +211,7 @@ jobs:
           ALEPH_SITE_IPFS_CID: ${{ steps.publish.outputs.ipfs_cid }}
           ALEPH_SITE_DOMAIN: ${{ env.SITE_DOMAIN }}
           # A single-page app: a path with no file of its own serves the SPA
-          # fallback (adapter-static, svelte.config.js). index.html is the
+          # fallback (adapter-static, vite.config.js). index.html is the
           # prerendered start page, which opens under any path – also by CID
           # from a path gateway (https://ipfs.aleph.sh/ipfs/<cid>/).
           ALEPH_SITE_DOMAIN_CATCH_ALL_PATH: /200.html

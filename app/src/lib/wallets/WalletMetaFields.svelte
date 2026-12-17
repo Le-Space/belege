@@ -3,7 +3,7 @@
 	// is added and when it is changed (WalletAddForm, WalletRow). One ledger
 	// account per asset: `assets` gives a field for each, bound in `ledgers`;
 	// without `assets`, one field (`ledger`) for the asset `asset`.
-	import { t } from '$lib/i18n/index.js';
+	import { t } from '#lib/i18n/index.js';
 
 	/**
 	 * @type {{

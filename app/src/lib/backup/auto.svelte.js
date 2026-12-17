@@ -24,8 +24,8 @@
 // devices backing up the same chain at once would both write its next
 // increment.
 
-import { app, chainFitsBooks, currentStore, unsavedCollections } from '$lib/session.svelte.js';
-import { bridgeClient, bridgePaired } from '$lib/integrations/bridge-state.svelte.js';
+import { app, chainFitsBooks, currentStore, unsavedCollections } from '#lib/session.svelte.js';
+import { bridgeClient, bridgePaired } from '#lib/integrations/bridge-state.svelte.js';
 import { loadBackups } from './history.js';
 import { loadChain } from './chain.js';
 import { settlePending } from './recheck.js';

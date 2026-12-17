@@ -13,14 +13,14 @@ const mocks = vi.hoisted(() => ({
 	createBridgeClient: vi.fn()
 }));
 
-vi.mock('$lib/sync/remote-bridge.js', () => ({
+vi.mock('#lib/sync/remote-bridge.js', () => ({
 	startBridgeConsumer: mocks.startBridgeConsumer,
 	startBridgeProvider: vi.fn(),
 	bridgeFetch: vi.fn(() => vi.fn()),
 	bridgeShareOn: () => false,
 	setBridgeNode: vi.fn()
 }));
-vi.mock('$lib/bridge/client.js', () => ({
+vi.mock('#lib/bridge/client.js', () => ({
 	createBridgeClient: mocks.createBridgeClient,
 	setBridgeTransport: vi.fn(() => void mocks.order.push('transport')),
 	holdBridgeTransport: vi.fn(() => {
@@ -29,8 +29,8 @@ vi.mock('$lib/bridge/client.js', () => ({
 	}),
 	DEFAULT_BRIDGE_URL: 'http://127.0.0.1:8765'
 }));
-vi.mock('$lib/sync/device-sync.js', () => ({ knownDevices: () => [] }));
-vi.mock('$lib/sync/loopback-bridge.js', () => ({
+vi.mock('#lib/sync/device-sync.js', () => ({ knownDevices: () => [] }));
+vi.mock('#lib/sync/loopback-bridge.js', () => ({
 	loopbackAddr: () => '/ip4/127.0.0.1/tcp/40123/ws',
 	startLoopbackNode: vi.fn(async () => ({
 		libp2p: {
@@ -40,7 +40,7 @@ vi.mock('$lib/sync/loopback-bridge.js', () => ({
 		gate: { isProved: () => true }
 	}))
 }));
-vi.mock('$lib/database-keys.js', () => ({
+vi.mock('#lib/database-keys.js', () => ({
 	bridgeAuthKeyOf: async () => new Uint8Array(32).fill(7)
 }));
 vi.mock('@libp2p/peer-id', () => ({ peerIdFromPrivateKey: () => '12D3KooWdevice' }));

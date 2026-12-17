@@ -7,9 +7,9 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
-	import { t } from '$lib/i18n/index.js';
-	import AiMark from '$lib/AiMark.svelte';
-	import AiCostHint from '$lib/AiCostHint.svelte';
+	import { t } from '#lib/i18n/index.js';
+	import AiMark from '#lib/AiMark.svelte';
+	import AiCostHint from '#lib/AiCostHint.svelte';
 	import {
 		ACCEPT,
 		fromFiles,

@@ -7,9 +7,9 @@
 	// books without any passkey (the lock screen's "Mit Wiederherstellungswörtern
 	// öffnen"). Before the words are asked back, the person confirms that
 	// nobody can restore them (#1053), kept in the sealed settings.
-	import { addBooksRecoveryWords, app, removeBooksRecoveryWords } from '$lib/session.svelte.js';
-	import { intlLocale, t } from '$lib/i18n/index.js';
-	import { acknowledge } from '$lib/acknowledgments.svelte.js';
+	import { addBooksRecoveryWords, app, removeBooksRecoveryWords } from '#lib/session.svelte.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
+	import { acknowledge } from '#lib/acknowledgments.svelte.js';
 
 	/** @type {'idle' | 'show' | 'ask'} */
 	let step = $state('idle');
@@ -47,7 +47,7 @@
 	async function start() {
 		error = null;
 		done = null;
-		const { newRecoveryWords, positionsToAsk } = await import('$lib/recovery-words.js');
+		const { newRecoveryWords, positionsToAsk } = await import('#lib/recovery-words.js');
 		words = await newRecoveryWords();
 		positions = positionsToAsk(3);
 		answers = {};

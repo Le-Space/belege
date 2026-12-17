@@ -6,8 +6,8 @@
 // before (history.js, chain.js), and the card reloads from there when a run
 // ends (`backupRun.finished`).
 
-import { intlLocale, t } from '$lib/i18n/index.js';
-import { releaseName } from '$lib/build-info.js';
+import { intlLocale, t } from '#lib/i18n/index.js';
+import { releaseName } from '#lib/build-info.js';
 import {
 	app,
 	currentStore,
@@ -15,11 +15,11 @@ import {
 	makeIncrement,
 	publishBooksVault,
 	publishMemberVault
-} from '$lib/session.svelte.js';
+} from '#lib/session.svelte.js';
 import { backupName, loadBackups, rememberBackup, updateBackup } from './history.js';
 import { chainAfter, chainFromBase, loadChain, saveChain, saveResume } from './chain.js';
-import { keepAwake } from '$lib/wake-lock.js';
-import { holdAlive } from '$lib/keep-alive.js';
+import { keepAwake } from '#lib/wake-lock.js';
+import { holdAlive } from '#lib/keep-alive.js';
 import { storeAnswer } from './keeper.js';
 import { keptRefusal, refusalOfError, storeOfError } from './core/refusal.js';
 import { settlePatch } from './core/settle.js';

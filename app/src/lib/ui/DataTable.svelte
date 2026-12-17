@@ -9,7 +9,7 @@
 	// Sorting is by what `sort` returns for a row – for a cell with an input,
 	// hand in the stored value, not the one being typed, or the rows jump while
 	// the person types.
-	import { t } from '$lib/i18n/index.js';
+	import { t } from '#lib/i18n/index.js';
 
 	/**
 	 * @typedef {object} Column

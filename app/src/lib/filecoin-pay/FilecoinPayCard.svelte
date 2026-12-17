@@ -7,15 +7,15 @@
 	//
 	// Shown only when the books keep a Filecoin wallet a contract can hold a
 	// balance for (f410f…): nothing is asked before "Prüfen".
-	import { createBridgeClient } from '$lib/bridge/client.js';
-	import WayOut from '$lib/help/WayOut.svelte';
-	import { app, currentBlobs, currentStore, refreshNow } from '$lib/session.svelte.js';
-	import { t } from '$lib/i18n/index.js';
-	import { formatDate } from '$lib/bank/format.js';
-	import { amount } from '$lib/export/datev.js';
-	import { loadWallets } from '$lib/wallets/wallet-sync.js';
-	import { walletList } from '$lib/wallets/wallet-list.svelte.js';
-	import { previousMonth } from '$lib/aleph/aleph.js';
+	import { createBridgeClient } from '#lib/bridge/client.js';
+	import WayOut from '#lib/help/WayOut.svelte';
+	import { app, currentBlobs, currentStore, refreshNow } from '#lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
+	import { formatDate } from '#lib/bank/format.js';
+	import { amount } from '#lib/export/datev.js';
+	import { loadWallets } from '#lib/wallets/wallet-sync.js';
+	import { walletList } from '#lib/wallets/wallet-list.svelte.js';
+	import { previousMonth } from '#lib/aleph/aleph.js';
 	import {
 		createFilecoinPayStatement,
 		findFilecoinPayStatement,
@@ -31,7 +31,7 @@
 
 	/** @type {import('./filecoin-pay.js').FilecoinPayAccount[]} */
 	let accounts = $state([]);
-	/** @type {import('$lib/wallets/wallet-sync.js').Wallet[]} */
+	/** @type {import('#lib/wallets/wallet-sync.js').Wallet[]} */
 	let wallets = $state([]);
 	let scanning = $state(false);
 	/** @type {string | null} */
@@ -42,7 +42,7 @@
 	let month = $state({});
 	/** @type {string | null} the wallet being read or written for */
 	let busy = $state(null);
-	/** @type {Record<string, import('$lib/bridge/client.js').FilecoinPayStatement>} the month shown, per wallet */
+	/** @type {Record<string, import('#lib/bridge/client.js').FilecoinPayStatement>} the month shown, per wallet */
 	let shown = $state({});
 	/** @type {Record<string, string>} */
 	let made = $state({});

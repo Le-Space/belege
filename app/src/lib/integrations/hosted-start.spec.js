@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { twoN6Host } from '$lib/ucep/net.js';
+import { twoN6Host } from '#lib/ucep/net.js';
 import { fetchStartStatus, hostedStartHint, parseStartStatus } from './hosted-start.js';
 
 const A = 'a'.repeat(64);

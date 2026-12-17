@@ -2,10 +2,10 @@
 	// A receipt's total and currency, corrected by hand (correction.js): the
 	// model may read a dollar invoice's total as euros. Kept over a new
 	// reading; matching and instalments run again after a change.
-	import { t } from '$lib/i18n/index.js';
-	import { formatMoney } from '$lib/bank/format.js';
-	import { btn } from '$lib/ui/styles.js';
-	import { currentStore, readOnly, refreshNow, runMatchingNow } from '$lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
+	import { formatMoney } from '#lib/bank/format.js';
+	import { btn } from '#lib/ui/styles.js';
+	import { currentStore, readOnly, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
 	import { correctTotal, isCurrencyCode, parseAmount, undoCorrection } from './correction.js';
 
 	/** @type {{ receipt: Record<string, any> }} */

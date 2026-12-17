@@ -3,14 +3,14 @@
 	// in an Intel TDX VM through the NEAR contract, paired in the same step
 	// (near-bridge.js). The books' NEAR account pays the gas; it is made on the
 	// owner's device and kept in the sealed settings.
-	import { t } from '$lib/i18n/index.js';
+	import { t } from '#lib/i18n/index.js';
 	import {
 		app,
 		nearBridgeStatus,
 		nearHostedRecord,
 		startNearHostedBridge,
 		stopNearHostedBridge
-	} from '$lib/session.svelte.js';
+	} from '#lib/session.svelte.js';
 	import { PHASES } from './near-bridge.js';
 	import { bridge, checkBridge } from './bridge-state.svelte.js';
 	import { noteNear } from './hosted-status.svelte.js';

@@ -4,41 +4,41 @@
 	// tabs under it (at the foot on a phone), the page, the footer. The consent
 	// screen comes first on a first visit; the passkey after it.
 	import '../app.css';
-	import AppFooter from '$lib/AppFooter.svelte';
-	import ConsentModal from '$lib/ConsentModal.svelte';
-	import BelegeMark from '$lib/BelegeMark.svelte';
-	import LocalOnlyBadge from '$lib/LocalOnlyBadge.svelte';
-	import BackupBadge from '$lib/backup/BackupBadge.svelte';
-	import KeepScreenToggle from '$lib/KeepScreenToggle.svelte';
-	import PageQr from '$lib/PageQr.svelte';
-	import LanguageSwitch from '$lib/LanguageSwitch.svelte';
-	import SampleBanner from '$lib/sample/SampleBanner.svelte';
-	import HostedAutoStopWarning from '$lib/integrations/HostedAutoStopWarning.svelte';
-	import WordsOffer from '$lib/keys/WordsOffer.svelte';
-	import OtherBooksOffer from '$lib/keys/OtherBooksOffer.svelte';
-	import VaultHandoverDialog from '$lib/sync/VaultHandoverDialog.svelte';
-	import SettingsLink from '$lib/SettingsLink.svelte';
-	import HistoryLink from '$lib/HistoryLink.svelte';
-	import UploadPanel from '$lib/receipts/UploadPanel.svelte';
+	import AppFooter from '#lib/AppFooter.svelte';
+	import ConsentModal from '#lib/ConsentModal.svelte';
+	import BelegeMark from '#lib/BelegeMark.svelte';
+	import LocalOnlyBadge from '#lib/LocalOnlyBadge.svelte';
+	import BackupBadge from '#lib/backup/BackupBadge.svelte';
+	import KeepScreenToggle from '#lib/KeepScreenToggle.svelte';
+	import PageQr from '#lib/PageQr.svelte';
+	import LanguageSwitch from '#lib/LanguageSwitch.svelte';
+	import SampleBanner from '#lib/sample/SampleBanner.svelte';
+	import HostedAutoStopWarning from '#lib/integrations/HostedAutoStopWarning.svelte';
+	import WordsOffer from '#lib/keys/WordsOffer.svelte';
+	import OtherBooksOffer from '#lib/keys/OtherBooksOffer.svelte';
+	import VaultHandoverDialog from '#lib/sync/VaultHandoverDialog.svelte';
+	import SettingsLink from '#lib/SettingsLink.svelte';
+	import HistoryLink from '#lib/HistoryLink.svelte';
+	import UploadPanel from '#lib/receipts/UploadPanel.svelte';
 	import { page } from '$app/state';
-	import PasskeyOnboarding from '$lib/PasskeyOnboarding.svelte';
-	import PwaBar from '$lib/pwa/PwaBar.svelte';
-	import SectionTabs from '$lib/SectionTabs.svelte';
-	import YearSwitch from '$lib/year/YearSwitch.svelte';
-	import TechnicalToggle from '$lib/TechnicalToggle.svelte';
-	import ThemeToggle from '$lib/ThemeToggle.svelte';
-	import { startLocale, t } from '$lib/i18n/index.js';
-	import { app } from '$lib/session.svelte.js';
-	import { WARN_BELOW_DAYS } from '$lib/backup/credits-watch.js';
+	import PasskeyOnboarding from '#lib/PasskeyOnboarding.svelte';
+	import PwaBar from '#lib/pwa/PwaBar.svelte';
+	import SectionTabs from '#lib/SectionTabs.svelte';
+	import YearSwitch from '#lib/year/YearSwitch.svelte';
+	import TechnicalToggle from '#lib/TechnicalToggle.svelte';
+	import ThemeToggle from '#lib/ThemeToggle.svelte';
+	import { startLocale, t } from '#lib/i18n/index.js';
+	import { app } from '#lib/session.svelte.js';
+	import { WARN_BELOW_DAYS } from '#lib/backup/credits-watch.js';
 	import { onMount } from 'svelte';
-	import { answerOtherWindows } from '$lib/other-windows.js';
+	import { answerOtherWindows } from '#lib/other-windows.js';
 	import { resolve } from '$app/paths';
 	import { afterNavigate, replaceState } from '$app/navigation';
-	import { captureReturn } from '$lib/enablebanking/return.js';
-	import { pendingInvite, takeLinkedInvite } from '$lib/sync/qr-link-url.js';
-	import { resetPending, wipeBrowser } from '$lib/storage/reset.js';
-	import { consent } from '$lib/consent.js';
-	import { recordConsent } from '$lib/acknowledgments.svelte.js';
+	import { captureReturn } from '#lib/enablebanking/return.js';
+	import { pendingInvite, takeLinkedInvite } from '#lib/sync/qr-link-url.js';
+	import { resetPending, wipeBrowser } from '#lib/storage/reset.js';
+	import { consent } from '#lib/consent.js';
+	import { recordConsent } from '#lib/acknowledgments.svelte.js';
 
 	// The language before the first word is drawn (i18n/, #192).
 	startLocale();
@@ -198,7 +198,8 @@
 				data-testid="backup-credits-low"
 			>
 				{t('backup.creditsLow', { days: Math.max(0, Math.floor(app.backupCredits.days)) })}
-				<a class="underline" href={resolve('/integrationen/backup')}>{t('backup.creditsLowLink')}</a
+				<a class="underline" href={resolve('/integrationen/[id]', { id: 'backup' })}
+					>{t('backup.creditsLowLink')}</a
 				>
 			</p>
 		{/if}

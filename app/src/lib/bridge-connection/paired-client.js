@@ -1,13 +1,13 @@
 // The client for the books' paired bridge (#844, B5): moved out of
 // session.svelte.js unchanged.
 import { readBridgeRecord } from './record.js';
-import { llmFromStatus, redactionFromStatus } from '$lib/llm-redaction.js';
-import { cleanMatchingSettings } from '$lib/matching/classify.js';
+import { llmFromStatus, redactionFromStatus } from '#lib/llm-redaction.js';
+import { cleanMatchingSettings } from '#lib/matching/classify.js';
 
 /**
  * @typedef {object} SessionContext what this module reads from the session, anew at each use
- * @property {import('$lib/node.js').Session | null} session the open books, or null
- * @property {typeof import('$lib/session.svelte.js').app} app
+ * @property {import('#lib/node.js').Session | null} session the open books, or null
+ * @property {typeof import('#lib/session.svelte.js').app} app
  */
 
 /** @type {SessionContext} */

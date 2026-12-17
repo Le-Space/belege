@@ -1027,7 +1027,7 @@ export function createBridgeClient({
 		 * answers only with a model on its computer or in the attested enclave;
 		 * no company names go along, there is nothing to black out.
 		 *
-		 * @param {import('$lib/travel/review.js').TripReview} body
+		 * @param {import('#lib/travel/review.js').TripReview} body
 		 * @returns {Promise<{ notes: { text: string, refs: string[] }[], llm: { calls: { model: string, ms: number, usage: any }[], sent: string[] } }>}
 		 */
 		travelAssist: (body) => command('llm.travel', /** @type {any} */ (body)),

@@ -3,9 +3,9 @@
 // What a page asks about the connection – does it answer through an own
 // device, over the stream, is it a hosted one, which one is expected – is a
 // selector on it, so no two pages can answer differently.
-import { app } from '$lib/session.svelte.js';
-import { bridge } from '$lib/integrations/bridge-state.svelte.js';
-import { hosted } from '$lib/integrations/hosted-status.svelte.js';
+import { app } from '#lib/session.svelte.js';
+import { bridge } from '#lib/integrations/bridge-state.svelte.js';
+import { hosted } from '#lib/integrations/hosted-status.svelte.js';
 import { factsFrom } from './facts.js';
 import { connectionOf } from './state.js';
 

@@ -6,11 +6,11 @@
 	// - on an advance: whose, which statements took it and what is still open,
 	//   and "Kein Vorschuss" to take it back.
 	import { resolve } from '$app/paths';
-	import { app, currentStore, refreshNow, runMatchingNow } from '$lib/session.svelte.js';
-	import { cleanDatevSettings } from '$lib/booking/settings.js';
-	import { formatDate, formatMoney } from '$lib/bank/format.js';
-	import { btn } from '$lib/ui/styles.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import { cleanDatevSettings } from '#lib/booking/settings.js';
+	import { formatDate, formatMoney } from '#lib/bank/format.js';
+	import { btn } from '#lib/ui/styles.js';
+	import { t } from '#lib/i18n/index.js';
 	import { advancesOf, markAdvance, unmarkAdvance } from './advances.js';
 	import { mayPayOut, statementSettlements } from './payout.js';
 	import { ownerTraveller, travellersOf } from './records.js';

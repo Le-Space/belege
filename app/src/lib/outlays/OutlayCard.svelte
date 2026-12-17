@@ -5,16 +5,16 @@
 	// of the day where the bridge has one, else one from a document (the card
 	// statement, an exchange receipt), entered here. Once booked: what was
 	// booked, and the way back.
-	import { app, currentStore, refreshNow } from '$lib/session.svelte.js';
-	import { cleanDatevSettings } from '$lib/booking/settings.js';
-	import { matchOfReceipt } from '$lib/matching/view.js';
-	import { needsConfirmation } from '$lib/receipts/import.js';
-	import { receiptDate } from '$lib/receipts/view.js';
-	import { formatDate, formatMoney } from '$lib/bank/format.js';
-	import { btn } from '$lib/ui/styles.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app, currentStore, refreshNow } from '#lib/session.svelte.js';
+	import { cleanDatevSettings } from '#lib/booking/settings.js';
+	import { matchOfReceipt } from '#lib/matching/view.js';
+	import { needsConfirmation } from '#lib/receipts/import.js';
+	import { receiptDate } from '#lib/receipts/view.js';
+	import { formatDate, formatMoney } from '#lib/bank/format.js';
+	import { btn } from '#lib/ui/styles.js';
+	import { t } from '#lib/i18n/index.js';
 	import { HOW, bookOutlay, euroCents, isOutlay, outlayAmount, undoOutlay } from './outlays.js';
-	import { invertRate, isWeak, perEuro } from '$lib/assets/rate-display.js';
+	import { invertRate, isWeak, perEuro } from '#lib/assets/rate-display.js';
 
 	/** @type {{ receipt: Record<string, any>, client: { rate: (asset: string, date: string) => Promise<any> } | null }} */
 	let { receipt, client } = $props();

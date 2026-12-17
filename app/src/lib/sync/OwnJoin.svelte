@@ -5,8 +5,8 @@
 	// to scan – then the other device asks "Zulassen?", and the books open here.
 	import Qr from '../Qr.svelte';
 	import QrScan from './QrScan.svelte';
-	import { app, cancelOwnJoin, ownJoinScanned, startOwnJoin } from '$lib/session.svelte.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app, cancelOwnJoin, ownJoinScanned, startOwnJoin } from '#lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
 
 	let label = $state('');
 	let pasted = $state('');

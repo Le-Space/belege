@@ -1,21 +1,21 @@
 <script>
-	import { aiText } from '$lib/ai-text.js';
+	import { aiText } from '#lib/ai-text.js';
 	// Rückfragen: what the matching engine was not sure about. Every answer is
 	// a record the next run respects (matching/actions.js, engine.js).
 	import { resolve } from '$app/paths';
-	import { addressBook, payeeName } from '$lib/bank/payee.js';
-	import { app, currentStore, runMatchingNow } from '$lib/session.svelte.js';
-	import { answerQuestion, linkTransfer } from '$lib/matching/actions.js';
-	import { loadTransferFirst, saveTransferFirst } from '$lib/jobs/workers.js';
-	import { accountLabel, displayPurpose, formatDate, formatMoney } from '$lib/bank/format.js';
-	import { receiptDate, receiptVendor } from '$lib/receipts/view.js';
-	import { intlLocale, t } from '$lib/i18n/index.js';
+	import { addressBook, payeeName } from '#lib/bank/payee.js';
+	import { app, currentStore, runMatchingNow } from '#lib/session.svelte.js';
+	import { answerQuestion, linkTransfer } from '#lib/matching/actions.js';
+	import { loadTransferFirst, saveTransferFirst } from '#lib/jobs/workers.js';
+	import { accountLabel, displayPurpose, formatDate, formatMoney } from '#lib/bank/format.js';
+	import { receiptDate, receiptVendor } from '#lib/receipts/view.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
 	import { onMount } from 'svelte';
-	import AiMark from '$lib/AiMark.svelte';
-	import AiCostHint from '$lib/AiCostHint.svelte';
-	import { openTravelQuestions } from '$lib/travel/proposals.js';
-	import { readBridgeRecord } from '$lib/bridge-connection/record.js';
-	import { refreshNow } from '$lib/session.svelte.js';
+	import AiMark from '#lib/AiMark.svelte';
+	import AiCostHint from '#lib/AiCostHint.svelte';
+	import { openTravelQuestions } from '#lib/travel/proposals.js';
+	import { readBridgeRecord } from '#lib/bridge-connection/record.js';
+	import { refreshNow } from '#lib/session.svelte.js';
 	import {
 		aiEligible,
 		aiEstimate,
@@ -24,8 +24,8 @@
 		dismissSuggestion,
 		suggestAll,
 		transferAsks
-	} from '$lib/matching/ai-suggest.svelte.js';
-	import { booksByYear, shownYear } from '$lib/year/year.svelte.js';
+	} from '#lib/matching/ai-suggest.svelte.js';
+	import { booksByYear, shownYear } from '#lib/year/year.svelte.js';
 
 	// Only the questions of the year shown (year/year.js); the bulk buttons
 	// count and act on those alone.
@@ -55,7 +55,7 @@
 		const store = currentStore();
 		if (store) transferFirst = await loadTransferFirst(store.settings);
 		const saved = store ? await readBridgeRecord(store.settings) : null;
-		const { createBridgeClient, pairedWith } = await import('$lib/bridge/client.js');
+		const { createBridgeClient, pairedWith } = await import('#lib/bridge/client.js');
 		if (!pairedWith(saved)) return;
 		client = createBridgeClient({ url: saved.url, token: saved.token ?? null });
 	});
@@ -154,7 +154,7 @@
 	/** @type {string | null} */
 	let error = $state(null);
 
-	/** @param {string} id @param {import('$lib/matching/actions.js').Answer} answer */
+	/** @param {string} id @param {import('#lib/matching/actions.js').Answer} answer */
 	async function answer(id, answer) {
 		const store = currentStore();
 		if (!store) return;
@@ -179,7 +179,7 @@
 		return t(`rueckfragen.kind.${q.kind}`);
 	}
 
-	/** @param {import('$lib/store/repository.js').StoredRecord | undefined} r */
+	/** @param {import('#lib/store/repository.js').StoredRecord | undefined} r */
 	const receiptLine = (r) =>
 		r
 			? [

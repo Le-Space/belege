@@ -4,12 +4,12 @@
 	// seconds while this is shown), why it does not answer when it does not,
 	// and then the pairing form of Integrationen.
 	import { onDestroy, onMount } from 'svelte';
-	import CopyButton from '$lib/CopyButton.svelte';
-	import BridgePanel from '$lib/integrations/BridgePanel.svelte';
-	import { bridge, bridgePaired, checkBridge } from '$lib/integrations/bridge-state.svelte.js';
-	import { t } from '$lib/i18n/index.js';
+	import CopyButton from '#lib/CopyButton.svelte';
+	import BridgePanel from '#lib/integrations/BridgePanel.svelte';
+	import { bridge, bridgePaired, checkBridge } from '#lib/integrations/bridge-state.svelte.js';
+	import { t } from '#lib/i18n/index.js';
 	import { bridgeCommands, diagnoseBridge } from './diagnose.js';
-	import { originCommand } from '$lib/help/way-out.js';
+	import { originCommand } from '#lib/help/way-out.js';
 
 	const EVERY_MS = 3000;
 	const README = 'https://github.com/Le-Space/belege/blob/main/bridge/README.md';

@@ -5,10 +5,10 @@ import { refresh, runMatchingNow } from './refresh.js';
 
 /**
  * @typedef {object} SessionContext what this module reads from the session, anew at each use
- * @property {import('$lib/node.js').Session | null} session the open books, or null
- * @property {typeof import('$lib/session.svelte.js').pairedClient} pairedClient
- * @property {typeof import('$lib/session.svelte.js').currentStore} currentStore
- * @property {typeof import('$lib/session.svelte.js').currentBlobs} currentBlobs
+ * @property {import('#lib/node.js').Session | null} session the open books, or null
+ * @property {typeof import('#lib/session.svelte.js').pairedClient} pairedClient
+ * @property {typeof import('#lib/session.svelte.js').currentStore} currentStore
+ * @property {typeof import('#lib/session.svelte.js').currentBlobs} currentBlobs
  */
 
 /** @type {SessionContext} */

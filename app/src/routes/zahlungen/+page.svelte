@@ -1,17 +1,17 @@
 <script>
-	import { quantityText } from '$lib/assets/valuation.js';
+	import { quantityText } from '#lib/assets/valuation.js';
 	import { onMount } from 'svelte';
-	import FirstSyncHint from '$lib/sync/FirstSyncHint.svelte';
-	import { addressBook, payeeName, walletParties } from '$lib/bank/payee.js';
-	import { booksByYear, shownYear } from '$lib/year/year.svelte.js';
+	import FirstSyncHint from '#lib/sync/FirstSyncHint.svelte';
+	import { addressBook, payeeName, walletParties } from '#lib/bank/payee.js';
+	import { booksByYear, shownYear } from '#lib/year/year.svelte.js';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import TransactionDetail from '$lib/TransactionDetail.svelte';
-	import ReceiptPeek from '$lib/ReceiptPeek.svelte';
-	import { canPeek, createPeek, peekHandlers } from '$lib/receipts/peek.js';
-	import { receiptLine, receiptVendor } from '$lib/receipts/view.js';
-	import { app, currentStore, refreshNow, runMatchingNow } from '$lib/session.svelte.js';
-	import { t } from '$lib/i18n/index.js';
+	import TransactionDetail from '#lib/TransactionDetail.svelte';
+	import ReceiptPeek from '#lib/ReceiptPeek.svelte';
+	import { canPeek, createPeek, peekHandlers } from '#lib/receipts/peek.js';
+	import { receiptLine, receiptVendor } from '#lib/receipts/view.js';
+	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
 	import {
 		accountLabel,
 		sortedAccounts,
@@ -22,51 +22,51 @@
 		groupByDay,
 		matchesSearch,
 		monthSummaries
-	} from '$lib/bank/format.js';
-	import { coverageBadge, isTxCovered, matchesOfTx } from '$lib/matching/view.js';
-	import { cleanMatchingSettings } from '$lib/matching/classify.js';
-	import { graceWait, localDay } from '$lib/matching/grace.js';
-	import { isBookingConfirmed } from '$lib/booking/suggest.js';
-	import { isWalletSource } from '$lib/wallets/chains.js';
-	import { FLOW_KEYS, flowKey } from '$lib/dashboard/totals.js';
-	import { relatedIndex } from '$lib/matching/related.js';
-	import { tradeArrow, tradeSides, tradeSideWhat } from '$lib/exchanges/trades.js';
+	} from '#lib/bank/format.js';
+	import { coverageBadge, isTxCovered, matchesOfTx } from '#lib/matching/view.js';
+	import { cleanMatchingSettings } from '#lib/matching/classify.js';
+	import { graceWait, localDay } from '#lib/matching/grace.js';
+	import { isBookingConfirmed } from '#lib/booking/suggest.js';
+	import { isWalletSource } from '#lib/wallets/chains.js';
+	import { FLOW_KEYS, flowKey } from '#lib/dashboard/totals.js';
+	import { relatedIndex } from '#lib/matching/related.js';
+	import { tradeArrow, tradeSides, tradeSideWhat } from '#lib/exchanges/trades.js';
 	import {
 		removeTestBookings,
 		TEST_ACCOUNT,
 		TEST_COUNTERPARTY,
 		TEST_PURPOSE,
 		testBookings
-	} from '$lib/sample/test-bookings.js';
-	import { upsertAccount } from '$lib/bank/import.js';
-	import AiMark from '$lib/AiMark.svelte';
-	import AiCostHint from '$lib/AiCostHint.svelte';
-	import AccountSuggestRow from '$lib/booking/AccountSuggestRow.svelte';
-	import FeeGroupRow from '$lib/booking/FeeGroupRow.svelte';
+	} from '#lib/sample/test-bookings.js';
+	import { upsertAccount } from '#lib/bank/import.js';
+	import AiMark from '#lib/AiMark.svelte';
+	import AiCostHint from '#lib/AiCostHint.svelte';
+	import AccountSuggestRow from '#lib/booking/AccountSuggestRow.svelte';
+	import FeeGroupRow from '#lib/booking/FeeGroupRow.svelte';
 	import {
 		isFeeGroup,
 		itemConfirmed,
 		itemCovered,
 		itemMatches,
 		withFeeGroups
-	} from '$lib/booking/fee-groups.js';
+	} from '#lib/booking/fee-groups.js';
 	import {
 		MAX_LIST_ASSIST,
 		askForList,
 		listAssist,
 		stopListAssist,
 		toAsk
-	} from '$lib/booking/list-assist.svelte.js';
-	import { searchAccounts } from '$lib/booking/skr03.js';
-	import { createBridgeClient, pairedWith } from '$lib/bridge/client.js';
-	import { readBridgeRecord } from '$lib/bridge-connection/record.js';
-	import { keepView, startView } from '$lib/zahlungen/view.js';
+	} from '#lib/booking/list-assist.svelte.js';
+	import { searchAccounts } from '#lib/booking/skr03.js';
+	import { createBridgeClient, pairedWith } from '#lib/bridge/client.js';
+	import { readBridgeRecord } from '#lib/bridge-connection/record.js';
+	import { keepView, startView } from '#lib/zahlungen/view.js';
 
 	/** @typedef {{ id: string, bookedOn: string, counterparty?: string, purpose?: string, amountCents?: number, currency?: string, accountId?: string, source?: string, receiptId?: string | null, noReceipt?: any, booking?: any, importChange?: any }} Tx */
 
 	// What the last visit showed, while these books are open (zahlungen/view.js);
 	// a link that says what to show starts from the default.
-	const start = startView(currentStore(), page.url.searchParams);
+	const start = startView(currentStore(), new URLSearchParams(page.url.search));
 	// An account removed since is no choice any more.
 	let accountId = $state(app.accounts.some((a) => a.id === start.accountId) ? start.accountId : '');
 	/** The account's statement of the open month is being drawn. */
@@ -85,7 +85,7 @@
 		statementNote = null;
 		try {
 			const { accountStatement, accountStatementFile } = await import(
-				'$lib/export/account-statement.js'
+				'#lib/export/account-statement.js'
 			);
 			const statement = accountStatement({
 				month,
@@ -101,7 +101,7 @@
 				return;
 			}
 			const { bytes, fileName } = await accountStatementFile(statement);
-			const { saveFile } = await import('$lib/ui/save-file.js');
+			const { saveFile } = await import('#lib/ui/save-file.js');
 			saveFile(new Blob([/** @type {BlobPart} */ (bytes)], { type: 'application/pdf' }), fileName);
 		} catch (e) {
 			statementNote = e instanceof Error ? e.message : String(e);
@@ -116,7 +116,7 @@
 		statementNote = null;
 	});
 	let query = $state(start.query);
-	/** @type {import('$lib/zahlungen/view.js').ReceiptFilter} */
+	/** @type {import('#lib/zahlungen/view.js').ReceiptFilter} */
 	let receiptFilter = $state(start.receiptFilter);
 	/** @type {string | null} a sum of Home's income and expenses card, from `?fluss=` */
 	let flow = $state(null);
@@ -175,9 +175,9 @@
 	/** @param {Tx} tx */
 	const covered = (tx) => itemCovered(tx, coveredTx);
 	// What a group's "Übernehmen" wrote, for its "Rückgängig" until the page is left.
-	/** @type {Record<string, import('$lib/booking/actions.js').FeeGroupUndo>} */
+	/** @type {Record<string, import('#lib/booking/actions.js').FeeGroupUndo>} */
 	let feeGroupUndos = $state({});
-	/** @param {string} id @param {import('$lib/booking/actions.js').FeeGroupUndo | null} undo */
+	/** @param {string} id @param {import('#lib/booking/actions.js').FeeGroupUndo | null} undo */
 	function setFeeGroupUndo(id, undo) {
 		const rest = { ...feeGroupUndos };
 		delete rest[id];
@@ -414,8 +414,9 @@
 		class="mt-6 rounded-lg border border-border bg-surface px-5 py-4 text-text shadow-sm"
 		data-testid="transactions-empty"
 	>
-		{t('zahlungen.emptyBefore')}<a class="underline" href={resolve('/integrationen/bank')}
-			>{t('zahlungen.emptyLink')}</a
+		{t('zahlungen.emptyBefore')}<a
+			class="underline"
+			href={resolve('/integrationen/[id]', { id: 'bank' })}>{t('zahlungen.emptyLink')}</a
 		>{t('zahlungen.emptyAfter')}
 	</p>
 {:else}

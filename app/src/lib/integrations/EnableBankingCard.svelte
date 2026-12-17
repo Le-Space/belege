@@ -5,23 +5,23 @@
 	// /integrationen/bank/verbunden (enablebanking/return.js). Step 3: the
 	// accounts the bridge lets leave are fetched on a click
 	// (bank/enablebanking-sync.js); the others stay in the bridge.
-	import { btn } from '$lib/ui/styles.js';
-	import WayOut from '$lib/help/WayOut.svelte';
-	import TechnicalNote from '$lib/TechnicalNote.svelte';
-	import { formatDate } from '$lib/bank/format.js';
-	import { intlLocale, list, t } from '$lib/i18n/index.js';
-	import { rememberStart, RETURN_PATH } from '$lib/enablebanking/return.js';
+	import { btn } from '#lib/ui/styles.js';
+	import WayOut from '#lib/help/WayOut.svelte';
+	import TechnicalNote from '#lib/TechnicalNote.svelte';
+	import { formatDate } from '#lib/bank/format.js';
+	import { intlLocale, list, t } from '#lib/i18n/index.js';
+	import { rememberStart, RETURN_PATH } from '#lib/enablebanking/return.js';
 	import { bridge, bridgeClient, bridgePaired } from './bridge-state.svelte.js';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { app, currentStore, refreshNow, runMatchingNow } from '$lib/session.svelte.js';
-	import { syncEnableBanking } from '$lib/bank/enablebanking-sync.js';
+	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import { syncEnableBanking } from '#lib/bank/enablebanking-sync.js';
 	import { CONSENT_WARN_DAYS, rememberConsents } from './alerts.js';
 	import { loadIntegrationFacts } from './facts.svelte.js';
 	import { keepBankSessionsIfHosted } from './hosted-status.svelte.js';
 
-	/** @typedef {import('$lib/bridge/client.js').EnableBankingBank} Bank */
-	/** @typedef {import('$lib/bridge/client.js').EnableBankingLink} Link */
-	/** @typedef {import('$lib/bridge/client.js').EnableBankingAccount} Account */
+	/** @typedef {import('#lib/bridge/client.js').EnableBankingBank} Bank */
+	/** @typedef {import('#lib/bridge/client.js').EnableBankingLink} Link */
+	/** @typedef {import('#lib/bridge/client.js').EnableBankingAccount} Account */
 
 	/** The countries Enable Banking serves: the EEA. */
 	const COUNTRIES = [

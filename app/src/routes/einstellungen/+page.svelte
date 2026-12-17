@@ -8,16 +8,17 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { app } from '$lib/session.svelte.js';
-	import { consent } from '$lib/consent.js';
-	import { t } from '$lib/i18n/index.js';
-	import { SETTINGS_SECTIONS, sectionOfAnchor, tileStates } from '$lib/settings/sections.js';
-	import { GROUPS } from '$lib/activity/events.js';
+	import { app } from '#lib/session.svelte.js';
+	import { consent } from '#lib/consent.js';
+	import { t } from '#lib/i18n/index.js';
+	import { SETTINGS_SECTIONS, sectionOfAnchor, tileStates } from '#lib/settings/sections.js';
+	import { GROUPS } from '#lib/activity/events.js';
 
 	// Also when the overview is already open and only the anchor changes.
 	$effect(() => {
 		const old = sectionOfAnchor(page.url.hash);
-		if (old) goto(`${resolve(`/einstellungen/${old.id}`)}${old.hash}`, { replaceState: true });
+		if (old)
+			goto(`${resolve('/einstellungen/[id]', { id: old.id })}${old.hash}`, { replace: true });
 	});
 
 	let states = $derived(
@@ -45,7 +46,11 @@
 	{#each SETTINGS_SECTIONS as s (s.id)}
 		{@const state = states[s.id]}
 		<li>
-			<a href={resolve(`/einstellungen/${s.id}`)} class={tile} data-testid="settings-tile-{s.id}">
+			<a
+				href={resolve('/einstellungen/[id]', { id: s.id })}
+				class={tile}
+				data-testid="settings-tile-{s.id}"
+			>
 				<span
 					class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-sm font-bold text-heading"
 					aria-hidden="true">{s.initials}</span

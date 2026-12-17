@@ -3,7 +3,7 @@
 // except where listed below, each with its reason.
 import { describe, expect, it } from 'vitest';
 
-import { expectedBridge, hostedBridgeOf } from '$lib/integrations/bridge-status.js';
+import { expectedBridge, hostedBridgeOf } from '#lib/integrations/bridge-status.js';
 import { factsFrom } from './facts.js';
 import { connectionOf } from './state.js';
 

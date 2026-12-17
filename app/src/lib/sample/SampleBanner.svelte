@@ -1,8 +1,8 @@
 <script>
 	// On every page while the books hold sample data (issue #200, step 3): what
 	// is shown is made up, and one click takes it out again.
-	import { app } from '$lib/session.svelte.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app } from '#lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
 	import { hasSample } from './sample.js';
 	import { clearSampleData } from './actions.js';
 

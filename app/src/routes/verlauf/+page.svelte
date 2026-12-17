@@ -4,24 +4,24 @@
 	// Each entry links to its receipt and its booking; the receipt shows its
 	// preview on hover, as on Zahlungen (#273, receipts/peek.js).
 	import { onMount } from 'svelte';
-	import ReceiptPeek from '$lib/ReceiptPeek.svelte';
-	import PeekLink from '$lib/receipts/PeekLink.svelte';
-	import { createPeek } from '$lib/receipts/peek.js';
-	import { receiptDate, receiptVendor } from '$lib/receipts/view.js';
-	import { formatDate, formatMoney } from '$lib/bank/format.js';
+	import ReceiptPeek from '#lib/ReceiptPeek.svelte';
+	import PeekLink from '#lib/receipts/PeekLink.svelte';
+	import { createPeek } from '#lib/receipts/peek.js';
+	import { receiptDate, receiptVendor } from '#lib/receipts/view.js';
+	import { formatDate, formatMoney } from '#lib/bank/format.js';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import TechnicalNote from '$lib/TechnicalNote.svelte';
-	import { app, currentStore } from '$lib/session.svelte.js';
-	import { whose } from '$lib/members/whose.js';
-	import { describeMoment } from '$lib/moment.js';
-	import { GROUPS, eventGroup, filterEvents } from '$lib/activity/events.js';
-	import { describeEvent } from '$lib/activity/view.js';
-	import { list, t } from '$lib/i18n/index.js';
+	import TechnicalNote from '#lib/TechnicalNote.svelte';
+	import { app, currentStore } from '#lib/session.svelte.js';
+	import { whose } from '#lib/members/whose.js';
+	import { describeMoment } from '#lib/moment.js';
+	import { GROUPS, eventGroup, filterEvents } from '#lib/activity/events.js';
+	import { describeEvent } from '#lib/activity/view.js';
+	import { list, t } from '#lib/i18n/index.js';
 
 	const PAGE = 100;
 
-	/** @type {'all' | import('$lib/activity/events.js').EventGroup} */
+	/** @type {'all' | import('#lib/activity/events.js').EventGroup} */
 	let group = $state('all');
 	let shown = $state(PAGE);
 
@@ -36,13 +36,13 @@
 		const wanted = page.url.searchParams.get('group');
 		const known = /** @type {readonly string[]} */ (GROUPS);
 		if (wanted && known.includes(wanted)) {
-			group = /** @type {import('$lib/activity/events.js').EventGroup} */ (wanted);
+			group = /** @type {import('#lib/activity/events.js').EventGroup} */ (wanted);
 		}
 	});
 
 	let all = $derived(filterEvents(app.events));
 	let visible = $derived(filterEvents(app.events, group));
-	/** @param {import('$lib/activity/events.js').EventGroup} g */
+	/** @param {import('#lib/activity/events.js').EventGroup} g */
 	const count = (g) => all.filter((e) => eventGroup(e) === g).length;
 
 	/** @param {string} id */

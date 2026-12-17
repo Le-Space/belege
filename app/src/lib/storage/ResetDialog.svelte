@@ -4,7 +4,7 @@
 	// company's books. No passkey prompt: the reset is also for when the passkey
 	// or the store is what is broken, and it is offered on the unlock screen.
 	import { resolve } from '$app/paths';
-	import { list, t } from '$lib/i18n/index.js';
+	import { list, t } from '#lib/i18n/index.js';
 	import { confirmsReset, requestReset } from './reset.js';
 
 	/**

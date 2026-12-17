@@ -5,9 +5,9 @@
 	// month, as the cards do; nothing is made until the person confirms.
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
-	import { app, currentBlobs, currentStore, refreshNow } from '$lib/session.svelte.js';
-	import { accountLabel, formatMoney } from '$lib/bank/format.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app, currentBlobs, currentStore, refreshNow } from '#lib/session.svelte.js';
+	import { accountLabel, formatMoney } from '#lib/bank/format.js';
+	import { t } from '#lib/i18n/index.js';
 	import { planConsumption } from './consumption.js';
 
 	/** @type {{ month: string, onpending?: (count: number) => void }} */
@@ -81,7 +81,7 @@
 		n === 1 ? t('export.consumption.coversOne') : t('export.consumption.covers', { count: n });
 
 	async function client() {
-		const { pairedClient } = await import('$lib/bridge-connection/paired-client.js');
+		const { pairedClient } = await import('#lib/bridge-connection/paired-client.js');
 		return pairedClient();
 	}
 

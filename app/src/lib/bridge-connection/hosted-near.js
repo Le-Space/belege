@@ -4,8 +4,8 @@
 // through session.svelte.js, which loads this module when one of its
 // functions is first asked for and hands it the open session.
 
-import { t } from '$lib/i18n/index.js';
-import { networkPause } from '$lib/network-pause.js';
+import { t } from '#lib/i18n/index.js';
+import { networkPause } from '#lib/network-pause.js';
 import {
 	keyGenerationOf,
 	readBridgeRecord,

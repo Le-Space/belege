@@ -6,10 +6,10 @@
 	// says so; then documents with the tags named here are left out, so that each
 	// mail is read once.
 	import { onMount } from 'svelte';
-	import { currentBlobs, currentStore, refreshNow } from '$lib/session.svelte.js';
-	import { btn } from '$lib/ui/styles.js';
-	import { t } from '$lib/i18n/index.js';
-	import WayOut from '$lib/help/WayOut.svelte';
+	import { currentBlobs, currentStore, refreshNow } from '#lib/session.svelte.js';
+	import { btn } from '#lib/ui/styles.js';
+	import { t } from '#lib/i18n/index.js';
+	import WayOut from '#lib/help/WayOut.svelte';
 	import { fetchPaperless, parseTags, savePaperlessSettings } from './import.js';
 
 	/**

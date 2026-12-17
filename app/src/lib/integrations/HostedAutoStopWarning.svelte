@@ -3,8 +3,8 @@
 	// to stop itself – after a quiet time or at the daily hour – and "1 Stunde
 	// später" moves it. Reads the running VM's status page once a minute, only
 	// while these books keep an auto-stop and the network is on.
-	import { intlLocale, t } from '$lib/i18n/index.js';
-	import { app, keepHostedAutoStop } from '$lib/session.svelte.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
+	import { app, keepHostedAutoStop } from '#lib/session.svelte.js';
 	import { hosted, loadAleph } from './hosted-status.svelte.js';
 	import { askAutoStop, autoStopWatch, resetAutoStop } from './hosted-auto-stop-watch.svelte.js';
 	import { autoStopWarning, postponed } from './hosted-auto-stop.js';

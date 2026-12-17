@@ -14,13 +14,13 @@
 		publishBooksVault,
 		removeBooksPasskey,
 		renewBooksKeys
-	} from '$lib/session.svelte.js';
-	import { currentLocale, intlLocale, list, t } from '$lib/i18n/index.js';
-	import { docUrl } from '$lib/help/integration-help.js';
-	import TechnicalNote from '$lib/TechnicalNote.svelte';
+	} from '#lib/session.svelte.js';
+	import { currentLocale, intlLocale, list, t } from '#lib/i18n/index.js';
+	import { docUrl } from '#lib/help/integration-help.js';
+	import TechnicalNote from '#lib/TechnicalNote.svelte';
 	import RecoveryWords from './RecoveryWords.svelte';
 	import OtherBooksOffer from './OtherBooksOffer.svelte';
-	import PasskeyStepDialog from '$lib/PasskeyStepDialog.svelte';
+	import PasskeyStepDialog from '#lib/PasskeyStepDialog.svelte';
 	import { keysOffersVaultIndex } from './vault-offer.js';
 
 	let label = $state('');

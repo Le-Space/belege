@@ -11,8 +11,8 @@
 		refreshUcep,
 		startUcep,
 		stopUcep
-	} from '$lib/session.svelte.js';
-	import { intlLocale, t } from '$lib/i18n/index.js';
+	} from '#lib/session.svelte.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
 	import { pairByCode, pairByInvitation, unpair } from './consumer.js';
 
 	let invitation = $state('');

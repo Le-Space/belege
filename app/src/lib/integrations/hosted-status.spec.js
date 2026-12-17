@@ -1,7 +1,7 @@
 // The start of the unlocked VM, as its card hands it to the status block.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$lib/session.svelte.js', () => ({
+vi.mock('#lib/session.svelte.js', () => ({
 	app: { sync: { bridgeRoute: 'local' } },
 	hostedBridgeRecord: async () => null,
 	hostedVmRecord: async () => null,

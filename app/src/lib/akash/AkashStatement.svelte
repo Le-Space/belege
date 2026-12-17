@@ -2,12 +2,12 @@
 	// The monthly Akash usage statement on an Akash wallet's card (issue #305,
 	// statement.js): a month with bookings of this wallet, "Erstellen", and
 	// where the statement is once made.
-	import { app, currentBlobs, currentStore, refreshNow } from '$lib/session.svelte.js';
-	import { btn } from '$lib/ui/styles.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app, currentBlobs, currentStore, refreshNow } from '#lib/session.svelte.js';
+	import { btn } from '#lib/ui/styles.js';
+	import { t } from '#lib/i18n/index.js';
 	import { createAkashStatement, findAkashStatement } from './statement.js';
 
-	/** @type {{ wallet: import('$lib/wallets/wallet-sync.js').Wallet, client: any }} */
+	/** @type {{ wallet: import('#lib/wallets/wallet-sync.js').Wallet, client: any }} */
 	let { wallet, client } = $props();
 
 	let accountIds = $derived(

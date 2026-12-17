@@ -3,8 +3,8 @@
 	// what was read from it – seller, number, dates, lines, VAT, total – as a
 	// plain view, marked as a view of the original. Nothing of the XML is
 	// rendered as markup.
-	import { formatDate, formatMoney } from '$lib/bank/format.js';
-	import { t } from '$lib/i18n/index.js';
+	import { formatDate, formatMoney } from '#lib/bank/format.js';
+	import { t } from '#lib/i18n/index.js';
 
 	/** @type {{ receipt: Record<string, any>, class?: string, testid?: string }} */
 	let { receipt, class: cls = '', testid = 'preview-einvoice' } = $props();

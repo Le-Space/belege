@@ -1,17 +1,17 @@
 // Reading the lists again, matching and the day's rates (#844, B10): moved out
 // of session.svelte.js unchanged. #78 redesigns the refresh; it then changes
 // this file only.
-import { getSetting } from '$lib/store/settings.js';
-import { classifyTransaction } from '$lib/matching/classify.js';
-import { buildMatchingContext } from '$lib/matching/context.js';
-import { cleanChart } from '$lib/booking/chart.js';
+import { getSetting } from '#lib/store/settings.js';
+import { classifyTransaction } from '#lib/matching/classify.js';
+import { buildMatchingContext } from '#lib/matching/context.js';
+import { cleanChart } from '#lib/booking/chart.js';
 
 /**
  * @typedef {object} SessionContext what this module reads from the session, anew at each use
- * @property {import('$lib/node.js').Session | null} session the open books, or null
- * @property {typeof import('$lib/session.svelte.js').app} app
+ * @property {import('#lib/node.js').Session | null} session the open books, or null
+ * @property {typeof import('#lib/session.svelte.js').app} app
  * @property {() => boolean} readOnly
- * @property {typeof import('$lib/session.svelte.js').pairedClient} pairedClient
+ * @property {typeof import('#lib/session.svelte.js').pairedClient} pairedClient
  * @property {() => void} [afterRead] after the lists were read (the currency check of older readings)
  */
 

@@ -2,12 +2,12 @@
 	// Integrationen → Einblick für einen Assistenten (issue #124): a scoped,
 	// redacted by default, expiring snapshot of the books, served by the bridge
 	// on 127.0.0.1 by its id (share/snapshot.js, bridge/src/shares.js).
-	import { createBridgeClient } from '$lib/bridge/client.js';
-	import { app, currentStore } from '$lib/session.svelte.js';
-	import { recordEvent } from '$lib/activity/events.js';
-	import { intlLocale, t } from '$lib/i18n/index.js';
-	import { shownYear } from '$lib/year/year.svelte.js';
-	import CopyButton from '$lib/CopyButton.svelte';
+	import { createBridgeClient } from '#lib/bridge/client.js';
+	import { app, currentStore } from '#lib/session.svelte.js';
+	import { recordEvent } from '#lib/activity/events.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
+	import { shownYear } from '#lib/year/year.svelte.js';
+	import CopyButton from '#lib/CopyButton.svelte';
 	import { COLLECTIONS, buildSnapshot, scopeText } from './snapshot.js';
 
 	/** @type {{ url: string, token: string | null }} */
@@ -21,7 +21,7 @@
 	let busy = $state(false);
 	/** @type {string | null} */
 	let error = $state(null);
-	/** @type {import('$lib/bridge/client.js').ShareInfo[]} */
+	/** @type {import('#lib/bridge/client.js').ShareInfo[]} */
 	let shares = $state([]);
 	/** @type {string | null} the id just made, whose command is shown */
 	let fresh = $state(null);
@@ -74,7 +74,7 @@
 		}
 	}
 
-	/** @param {import('$lib/bridge/client.js').ShareInfo} share */
+	/** @param {import('#lib/bridge/client.js').ShareInfo} share */
 	async function revoke(share) {
 		const store = currentStore();
 		busy = true;

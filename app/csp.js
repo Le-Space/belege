@@ -1,6 +1,6 @@
 // The page's Content-Security-Policy (#535, audit plan #209): what the app may
 // load, run and talk to. SvelteKit writes it into every built page as a
-// `<meta http-equiv>` (svelte.config.js, `kit.csp`) and adds the hash of its
+// `<meta http-equiv>` (vite.config.js, `sveltekit({ csp })`) and adds the hash of its
 // own start script – a header is not ours to set on an IPFS gateway.
 //
 // What it does: no script but the app's own files (no inline script, no

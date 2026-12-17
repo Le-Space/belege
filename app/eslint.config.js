@@ -6,7 +6,6 @@ import js from '@eslint/js';
 import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
 import { fileURLToPath } from 'node:url';
-import svelteConfig from './svelte.config.js';
 import belege from './eslint/no-german.js';
 
 const gitignorePath = fileURLToPath(new URL('./.gitignore', import.meta.url));
@@ -21,12 +20,6 @@ export default [
 	{
 		languageOptions: {
 			globals: { ...globals.browser, ...globals.node }
-		}
-	},
-	{
-		files: ['**/*.svelte', '**/*.svelte.js'],
-		languageOptions: {
-			parserOptions: { svelteConfig }
 		}
 	},
 	{
@@ -51,7 +44,7 @@ export default [
 							message: 'core/ is headless: no Svelte, no runes, no SvelteKit.'
 						},
 						{
-							group: ['$lib/session*', '**/session.svelte.js', '$lib/i18n*', '**/i18n/**'],
+							group: ['#lib/session*', '**/session.svelte.js', '#lib/i18n*', '**/i18n/**'],
 							message: 'core/ takes what it needs as arguments and answers with codes, not words.'
 						}
 					]

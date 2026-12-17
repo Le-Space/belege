@@ -3,10 +3,10 @@
 	// (Alchemy, or each endpoint with the service it is), its ledger account and
 	// cost centre, every asset account with the exact balance and the balance
 	// check, the last sync and the full error with its way out.
-	import WayOut from '$lib/help/WayOut.svelte';
-	import { formatDate } from '$lib/bank/format.js';
-	import { formatQuantity } from '$lib/assets/quantity.js';
-	import { t } from '$lib/i18n/index.js';
+	import WayOut from '#lib/help/WayOut.svelte';
+	import { formatDate } from '#lib/bank/format.js';
+	import { formatQuantity } from '#lib/assets/quantity.js';
+	import { t } from '#lib/i18n/index.js';
 	import { walletLedgers } from './wallet-sync.js';
 
 	/**

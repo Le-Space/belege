@@ -6,19 +6,19 @@
 	// Belege is not a cloud app (#1053), kept in the sealed settings.
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { t } from '$lib/i18n/index.js';
+	import { t } from '#lib/i18n/index.js';
 	import { STARTS } from './steps.js';
 	import { chooseStart } from './setup-state.svelte.js';
-	import { app } from '$lib/session.svelte.js';
-	import { hasSample } from '$lib/sample/sample.js';
-	import { clearSampleData, loadSampleData } from '$lib/sample/actions.js';
+	import { app } from '#lib/session.svelte.js';
+	import { hasSample } from '#lib/sample/sample.js';
+	import { clearSampleData, loadSampleData } from '#lib/sample/actions.js';
 	import { onMount } from 'svelte';
 	import {
 		acknowledge,
 		acknowledged,
 		acks,
 		loadAcknowledgments
-	} from '$lib/acknowledgments.svelte.js';
+	} from '#lib/acknowledgments.svelte.js';
 
 	onMount(() => {
 		loadAcknowledgments();
@@ -41,7 +41,7 @@
 			else if (hasSample(app)) await clearSampleData();
 			await chooseStart(start);
 			// The file import is on the bank's page; the other two go on here.
-			if (start === 'file') await goto(resolve('/integrationen/bank'));
+			if (start === 'file') await goto(resolve('/integrationen/[id]', { id: 'bank' }));
 		} finally {
 			busy = null;
 		}

@@ -3,8 +3,8 @@
 // those of the bridge on a computer. Moved out of session.svelte.js as it
 // was (#844, step B4); integrations/hosted-settings.js holds their shape.
 
-import { getSetting, setSetting } from '$lib/store/settings.js';
-import { t } from '$lib/i18n/index.js';
+import { getSetting, setSetting } from '#lib/store/settings.js';
+import { t } from '#lib/i18n/index.js';
 
 /** @type {import('./hosted-aleph.js').SessionContext} */
 let ctx;

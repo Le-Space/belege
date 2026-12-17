@@ -4,8 +4,8 @@
 // anew, and nothing here dials. One reason, one sentence: the page that has
 // to say why no bridge answers picks its text by `reason`.
 
-import { expectedBridge, hostedNotUp } from '$lib/integrations/bridge-status.js';
-import { hostedStartHint } from '$lib/integrations/hosted-start.js';
+import { expectedBridge, hostedNotUp } from '#lib/integrations/bridge-status.js';
+import { hostedStartHint } from '#lib/integrations/hosted-start.js';
 import { recordedRunning, unlockedInstance } from './core/hosted-model.js';
 
 /** How long a paired node may take to be dialled and proved before it counts as not reachable. */
@@ -30,7 +30,7 @@ export const NODE_DIAL_MS = 45_000;
  * @property {{ token?: boolean, peerId?: string | null, nodePairedAt?: string | null }} [record]
  *   the saved pairing (settings `bridge`): whether it holds a token, and the bridge's node
  * @property {{ aleph?: string | null, near?: string | null }} [peers] the hosted bridges' nodes, as the books keep them
- * @property {{ vm?: any, kept?: any, start?: import('$lib/integrations/hosted-start.js').StartStatus | null, reached?: boolean }} [aleph]
+ * @property {{ vm?: any, kept?: any, start?: import('#lib/integrations/hosted-start.js').StartStatus | null, reached?: boolean }} [aleph]
  *   the VM the books started, the one unlocked last, what it says about its
  *   own start, and whether its node reached this device since the unlock
  * @property {{ running: boolean, pending?: string | null }} [near] the bridge on Phala, as the contract has it

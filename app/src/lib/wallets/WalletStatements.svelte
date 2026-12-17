@@ -4,16 +4,16 @@
 	// statement and act account per Akash wallet, Filecoin Pay – and where the
 	// Aleph statements are. Before, they stood between the wallets.
 	import { resolve } from '$app/paths';
-	import { t } from '$lib/i18n/index.js';
-	import AkashStatement from '$lib/akash/AkashStatement.svelte';
-	import AkashActAccount from '$lib/akash/AkashActAccount.svelte';
-	import FilecoinPayCard from '$lib/filecoin-pay/FilecoinPayCard.svelte';
+	import { t } from '#lib/i18n/index.js';
+	import AkashStatement from '#lib/akash/AkashStatement.svelte';
+	import AkashActAccount from '#lib/akash/AkashActAccount.svelte';
+	import FilecoinPayCard from '#lib/filecoin-pay/FilecoinPayCard.svelte';
 	import { walletChain } from './chains.js';
 
 	/**
 	 * @type {{
 	 *   wallets: import('./wallet-sync.js').Wallet[],
-	 *   client: ReturnType<typeof import('$lib/bridge/client.js').createBridgeClient>,
+	 *   client: ReturnType<typeof import('#lib/bridge/client.js').createBridgeClient>,
 	 *   url: string,
 	 *   token: string | null,
 	 *   paired: boolean,

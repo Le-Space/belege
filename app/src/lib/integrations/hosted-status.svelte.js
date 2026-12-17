@@ -6,7 +6,7 @@ import {
 	hostedVmRecord,
 	keepHostedBankSessions,
 	nearHostedRecord
-} from '$lib/session.svelte.js';
+} from '#lib/session.svelte.js';
 import { bridge } from './bridge-state.svelte.js';
 import { hostedBridgeOf } from './bridge-status.js';
 

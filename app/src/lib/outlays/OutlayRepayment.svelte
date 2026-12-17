@@ -4,10 +4,10 @@
 	// - on a payout: the outlays it pays back, each to be let go;
 	// - on money out not covered otherwise, while outlays are open:
 	//   "Erstattet Auslagen …", the open outlays to tick, the likely ones ticked.
-	import { app, currentStore, refreshNow, runMatchingNow } from '$lib/session.svelte.js';
-	import { formatDate, formatMoney } from '$lib/bank/format.js';
-	import { btn } from '$lib/ui/styles.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import { formatDate, formatMoney } from '#lib/bank/format.js';
+	import { btn } from '#lib/ui/styles.js';
+	import { t } from '#lib/i18n/index.js';
 	import { isOutlay } from './outlays.js';
 	import {
 		linkOutlayRepayment,

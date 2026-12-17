@@ -17,12 +17,12 @@
 	// for the rates that are missing, and shows every figure in a table too.
 	import { untrack } from 'svelte';
 	import { clip, lineChart, valueSeries } from '@le-space/charts';
-	import ChartColors from '$lib/charts/ChartColors.svelte';
-	import ChartScene from '$lib/charts/ChartScene.svelte';
-	import { formatDate, formatMoney } from '$lib/bank/format.js';
-	import { formatQuantity, toUnits } from '$lib/assets/quantity.js';
-	import { app } from '$lib/session.svelte.js';
-	import { intlLocale, t } from '$lib/i18n/index.js';
+	import ChartColors from '#lib/charts/ChartColors.svelte';
+	import ChartScene from '#lib/charts/ChartScene.svelte';
+	import { formatDate, formatMoney } from '#lib/bank/format.js';
+	import { formatQuantity, toUnits } from '#lib/assets/quantity.js';
+	import { app } from '#lib/session.svelte.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
 	import { walletChain } from './chains.js';
 	import {
 		bookRates,
@@ -34,7 +34,7 @@
 		walletHoldings
 	} from './value-chart.js';
 
-	/** @type {{ wallets: import('./wallet-sync.js').Wallet[], client: Pick<ReturnType<typeof import('$lib/bridge/client.js').createBridgeClient>, 'rate' | 'rateRange'>, busy?: boolean, onsummary?: (summary: Map<string, { color: string, value: string | null }>) => void }} `busy`: a sync is running; rates are asked for after it. `onsummary`: per chain its colour and last value, for the list's groups (#1019) */
+	/** @type {{ wallets: import('./wallet-sync.js').Wallet[], client: Pick<ReturnType<typeof import('#lib/bridge/client.js').createBridgeClient>, 'rate' | 'rateRange'>, busy?: boolean, onsummary?: (summary: Map<string, { color: string, value: string | null }>) => void }} `busy`: a sync is running; rates are asked for after it. `onsummary`: per chain its colour and last value, for the list's groups (#1019) */
 	let { wallets, client, busy = false, onsummary } = $props();
 
 	// What is hidden and opened is a convenience of this device, not of the

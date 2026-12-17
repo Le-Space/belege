@@ -5,16 +5,16 @@
 	// and makes it small; it goes only once there is a backup or a device.
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { app } from '$lib/session.svelte.js';
-	import { integrationFacts } from '$lib/integrations/facts.svelte.js';
+	import { app } from '#lib/session.svelte.js';
+	import { integrationFacts } from '#lib/integrations/facts.svelte.js';
 	import {
 		acknowledge,
 		acknowledged,
 		acks,
 		loadAcknowledgments
-	} from '$lib/acknowledgments.svelte.js';
-	import { btn } from '$lib/ui/styles.js';
-	import { t } from '$lib/i18n/index.js';
+	} from '#lib/acknowledgments.svelte.js';
+	import { btn } from '#lib/ui/styles.js';
+	import { t } from '#lib/i18n/index.js';
 	import { noCopy } from './safety.js';
 
 	onMount(() => {
@@ -51,7 +51,7 @@
 			data-size="small"
 		>
 			<span class="min-w-0 flex-1">{t('home.safety.cloud.short')}</span>
-			<a class="text-link underline" href={resolve('/integrationen/backup')}
+			<a class="text-link underline" href={resolve('/integrationen/[id]', { id: 'backup' })}
 				>{t('home.safety.cloud.setup')}</a
 			>
 		</p>
@@ -67,8 +67,9 @@
 			</h2>
 			<p class="mt-1 text-sm text-text">{t('home.safety.cloud.text')}</p>
 			<div class="mt-3 flex flex-wrap items-center gap-2">
-				<a class="inline-flex items-center {btn.primary}" href={resolve('/integrationen/backup')}
-					>{t('home.safety.cloud.setup')}</a
+				<a
+					class="inline-flex items-center {btn.primary}"
+					href={resolve('/integrationen/[id]', { id: 'backup' })}>{t('home.safety.cloud.setup')}</a
 				>
 				<button
 					type="button"

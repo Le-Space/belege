@@ -1,5 +1,5 @@
 <script>
-	import { intlLocale } from '$lib/i18n/index.js';
+	import { intlLocale } from '#lib/i18n/index.js';
 	// A month as `YYYY-MM`: a month and a year to pick, each from a list.
 	// Instead of the browser's own month field, whose year is hard to change
 	// (a segment to click and arrow through, tiny arrows in the calendar).

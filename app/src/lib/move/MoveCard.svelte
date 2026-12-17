@@ -15,12 +15,12 @@
 	// asks for it when the chosen file says it is sealed that way.
 	import { onMount } from 'svelte';
 	import Qr from '../Qr.svelte';
-	import { currentBlobs, currentStore, refreshNow } from '$lib/session.svelte.js';
-	import { releaseName } from '$lib/build-info.js';
-	import { formatDate } from '$lib/bank/format.js';
-	import { t } from '$lib/i18n/index.js';
-	import { card } from '$lib/ui/styles.js';
-	import QrScan from '$lib/sync/QrScan.svelte';
+	import { currentBlobs, currentStore, refreshNow } from '#lib/session.svelte.js';
+	import { releaseName } from '#lib/build-info.js';
+	import { formatDate } from '#lib/bank/format.js';
+	import { t } from '#lib/i18n/index.js';
+	import { card } from '#lib/ui/styles.js';
+	import QrScan from '#lib/sync/QrScan.svelte';
 	import {
 		MoveError,
 		createMoveKey,

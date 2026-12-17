@@ -3,10 +3,10 @@
 	// managing shareholder and employees – each with the clearing account their
 	// statements are booked on (an employee's is required: nothing is booked
 	// without it) and the last digits of their IBAN, which recognise a payout.
-	import { app, currentStore, refreshNow } from '$lib/session.svelte.js';
-	import { btn } from '$lib/ui/styles.js';
-	import { t } from '$lib/i18n/index.js';
-	import { cleanDatevSettings } from '$lib/booking/settings.js';
+	import { app, currentStore, refreshNow } from '#lib/session.svelte.js';
+	import { btn } from '#lib/ui/styles.js';
+	import { t } from '#lib/i18n/index.js';
+	import { cleanDatevSettings } from '#lib/booking/settings.js';
 	import { ownerTraveller, removeTraveller, saveTraveller, travellersOf } from './records.js';
 
 	const field = 'mt-1 rounded-md border border-border bg-surface px-2 py-1 text-sm text-heading';

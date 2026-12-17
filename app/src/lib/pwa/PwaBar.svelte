@@ -3,7 +3,7 @@
 	// "Als App installieren" where the browser offers it. "Nicht jetzt" is
 	// remembered in this browser.
 	import { onMount } from 'svelte';
-	import { t } from '$lib/i18n/index.js';
+	import { t } from '#lib/i18n/index.js';
 	import { applyUpdate, installApp, pwa, startPwa } from './pwa.svelte.js';
 
 	const DISMISSED = 'belege.pwa-install-dismissed';

@@ -9,7 +9,7 @@
 <script>
 	import { taxKeyLabel } from './booking/tax-key-names.js';
 	import { resolve } from '$app/paths';
-	import { intlLocale } from '$lib/i18n/index.js';
+	import { intlLocale } from '#lib/i18n/index.js';
 	import { accountLabel } from './bank/format.js';
 	// "Eigene Anweisungen": company names, own IBANs, rules. Stored sealed in
 	// `settings` under `matching` (matching/classify.js), read by every
@@ -1273,7 +1273,7 @@
 						{t('anweisungen.chart.tookLedgers', { count: tookNow })}
 						<a
 							class="underline hover:text-heading"
-							href={resolve('/einstellungen/buchhaltung')}
+							href={resolve('/einstellungen/[id]', { id: 'buchhaltung' })}
 							data-testid="chart-to-ledgers">{t('anweisungen.chart.toLedgers')}</a
 						>
 					</p>

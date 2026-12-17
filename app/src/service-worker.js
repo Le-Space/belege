@@ -4,13 +4,20 @@
 // would lock the books). The rules are in lib/pwa/cache-rules.js.
 /// <reference types="@sveltejs/kit" />
 /// <reference lib="webworker" />
-import { base, build, files, version } from '$service-worker';
-import { FALLBACK, cacheDecision, shellFiles, shellFor } from '$lib/pwa/cache-rules.js';
+import { version } from '$app/env';
+import { assets as staticFiles, immutable } from '$app/manifest';
+import { FALLBACK, cacheDecision, shellFiles, shellFor } from '#lib/pwa/cache-rules.js';
 
 const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
 const CACHE = `belege-${version}`;
 // Where the build is served: '' at the origin's root, '/ipfs/<cid>' on a path
-// gateway – read by `$service-worker` from the worker's own address.
+// gateway. The worker sits at the build's root, so its own directory is that
+// prefix; `$app/manifest` lists the built and static files relative to it.
+const base = new URL('.', sw.location.href).pathname.replace(/\/$/, '');
+/** @param {{ path: string }} f */
+const under = (f) => `${base}/${f.path.replace(/^\//, '')}`;
+const build = immutable.map(under);
+const files = staticFiles.map(under);
 const ASSETS = shellFiles(build, files, base);
 const assets = new Set(ASSETS);
 

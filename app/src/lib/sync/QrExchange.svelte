@@ -6,9 +6,9 @@
 	// The QR session is the module's (qr-link.js): an invite made in one place
 	// is answered wherever the answer is scanned.
 	import Qr from '../Qr.svelte';
-	import { app, qrInvite, qrScanned } from '$lib/session.svelte.js';
-	import { t } from '$lib/i18n/index.js';
-	import CopyButton from '$lib/CopyButton.svelte';
+	import { app, qrInvite, qrScanned } from '#lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
+	import CopyButton from '#lib/CopyButton.svelte';
 	import QrScan from './QrScan.svelte';
 	import { resolve } from '$app/paths';
 	import { clearPendingInvite, codeFrom, inviteLink } from './qr-link-url.js';

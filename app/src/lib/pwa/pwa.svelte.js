@@ -2,9 +2,9 @@
 // says when a new version waits ("Neu laden"), and offers the browser's
 // install prompt where there is one (Chromium's beforeinstallprompt).
 // Nothing here in the dev server: it would cache what Vite serves.
-import { dev } from '$app/environment';
-import { base } from '$app/paths';
-import { sharedOrigin } from '$lib/shared-origin.js';
+import { dev } from '$app/env';
+import { resolve } from '$app/paths';
+import { sharedOrigin } from '#lib/shared-origin.js';
 
 export const pwa = $state({
 	/** The browser offers to install the app. */
@@ -55,7 +55,7 @@ export async function startPwa() {
 		// Beside the page, at the origin's root (its own origin: the domain or a
 		// subdomain gateway).
 		registration = await navigator.serviceWorker.register(
-			/** @type {any} */ (serviceWorkerUrl(`${base}/service-worker.js`))
+			/** @type {any} */ (serviceWorkerUrl(`${resolve('/')}service-worker.js`))
 		);
 		watch(registration);
 		navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -83,7 +83,7 @@ function serviceWorkerUrl(path) {
 		workerPolicy =
 			/** @type {any} */ (window).trustedTypes?.createPolicy('belege-service-worker', {
 				createScriptURL: (/** @type {string} */ url) => {
-					const wanted = new URL(`${base}/service-worker.js`, location.href);
+					const wanted = new URL(`${resolve('/')}service-worker.js`, location.href);
 					const asked = new URL(url, location.href);
 					if (asked.href !== wanted.href) throw new TypeError("not the app's service worker");
 					return asked.href;
@@ -94,7 +94,7 @@ function serviceWorkerUrl(path) {
 }
 
 async function dropWorkers() {
-	const scope = new URL(`${base}/`, location.href).href;
+	const scope = new URL(resolve('/'), location.href).href;
 	for (const reg of await navigator.serviceWorker.getRegistrations()) {
 		if (reg.scope === scope) await reg.unregister();
 	}

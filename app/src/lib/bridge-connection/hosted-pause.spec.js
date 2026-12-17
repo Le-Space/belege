@@ -4,10 +4,10 @@
 // Stopping is the exception: a VM costs while it runs.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { t } from '$lib/i18n/index.js';
-import { setNetworkPause } from '$lib/network-pause.js';
-import { fetchStartStatus } from '$lib/integrations/hosted-start.js';
-import { unlockVerdict } from '$lib/integrations/hosted-unlock.js';
+import { t } from '#lib/i18n/index.js';
+import { setNetworkPause } from '#lib/network-pause.js';
+import { fetchStartStatus } from '#lib/integrations/hosted-start.js';
+import { unlockVerdict } from '#lib/integrations/hosted-unlock.js';
 import * as aleph from './hosted-aleph.js';
 import * as near from './hosted-near.js';
 

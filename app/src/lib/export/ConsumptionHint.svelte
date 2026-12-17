@@ -5,8 +5,8 @@
 	// whoever wants it now, "create now" makes the same one the export and the
 	// card would, and links it.
 	import { onMount } from 'svelte';
-	import { app, currentBlobs, currentStore, refreshNow } from '$lib/session.svelte.js';
-	import { t } from '$lib/i18n/index.js';
+	import { app, currentBlobs, currentStore, refreshNow } from '#lib/session.svelte.js';
+	import { t } from '#lib/i18n/index.js';
 	import { consumptionBookings, planConsumption } from './consumption.js';
 
 	/** @type {{ tx: Record<string, any> }} */
@@ -61,7 +61,7 @@
 		busy = true;
 		note = null;
 		try {
-			const { pairedClient } = await import('$lib/bridge-connection/paired-client.js');
+			const { pairedClient } = await import('#lib/bridge-connection/paired-client.js');
 			const client = await pairedClient();
 			if (!client) {
 				note = t('export.consumption.hint.noBridge');

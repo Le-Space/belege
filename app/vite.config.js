@@ -1,7 +1,12 @@
-// Ported from Le-Space/simple-todo apps/invoice01 (vite.config.js) at 56647d5.
-// Changed: the build stamp is the last commit touching the app (not a
-// chapter's), no version defines; unit tests run in Node rather than in a
-// browser, because the store test drives a real OrbitDB and Helia there.
+/// <reference types="vitest/config" />
+// Ported from Le-Space/simple-todo apps/invoice01 (vite.config.js and
+// svelte.config.js) at 56647d5. Changed: the build stamp is the last commit
+// touching the app (not a chapter's), no version defines; unit tests run in
+// Node rather than in a browser, because the store test drives a real OrbitDB
+// and Helia there; no shared brand assets folder; an SPA fallback page,
+// because every route renders in the browser only (the data lives in
+// IndexedDB). SvelteKit 3 reads its configuration from the plugin here.
+import adapter from '@sveltejs/adapter-static';
 import tailwindcss from '@tailwindcss/vite';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { execFileSync } from 'node:child_process';
@@ -10,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 // vitest 4 types the `test` block only through its own defineConfig (a superset of Vite's).
 import { defineConfig } from 'vitest/config';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
+
+import { cspDirectives } from './csp.js';
 
 const isVitest = Boolean(process.env.VITEST);
 
@@ -75,7 +82,21 @@ export default defineConfig({
 	},
 	plugins: [
 		tailwindcss(),
-		sveltekit(),
+		sveltekit({
+			adapter: adapter({ fallback: '200.html' }),
+			// Registered by lib/pwa/pwa.svelte.js, so a new version waits for "Neu laden" (issue #141).
+			serviceWorker: { register: false },
+			// SvelteKit 3 asks the server for a new version every hour by default.
+			// The network is off until the person switches it on; the service
+			// worker tells of a new version instead.
+			version: { pollInterval: 0 },
+			// The Content-Security-Policy of every page, as a meta tag with the hash
+			// of SvelteKit's start script (csp.js, #535).
+			csp: {
+				mode: 'hash',
+				directives: /** @type {any} */ (cspDirectives({ e2e: process.env.VITE_E2E === 'true' }))
+			}
+		}),
 		// libp2p, Helia and the identity provider still reach for Node's
 		// `Buffer`, `process` and friends in a browser. Node has them already.
 		...(isVitest

@@ -4,8 +4,8 @@
 	// what they hold per asset (the accounts' balances added up, rounded as in
 	// the list) and what the chain was worth on the last day with a rate, as
 	// the chart has it.
-	import { formatMoney } from '$lib/bank/format.js';
-	import { t } from '$lib/i18n/index.js';
+	import { formatMoney } from '#lib/bank/format.js';
+	import { t } from '#lib/i18n/index.js';
 	import { walletChain } from './chains.js';
 	import { roundedQuantity } from './wallet-groups.js';
 

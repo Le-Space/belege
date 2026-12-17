@@ -1,38 +1,38 @@
 <script>
-	import { aiText } from '$lib/ai-text.js';
+	import { aiText } from '#lib/ai-text.js';
 	// Belege: sources on the left, receipts by month in the middle, the chosen
 	// one on the right with a preview and what was read from it. Receipts come
 	// from the accounting mailbox (through the bridge), from uploads, from a
 	// shared folder and from customer portals (Integrationen → Kundenportale);
 	// every file is sealed before it is stored.
 	import { onMount, tick } from 'svelte';
-	import WayOut from '$lib/help/WayOut.svelte';
-	import FirstSyncHint from '$lib/sync/FirstSyncHint.svelte';
-	import MailText from '$lib/receipts/MailText.svelte';
-	import EInvoiceView from '$lib/receipts/EInvoiceView.svelte';
-	import TotalCorrection from '$lib/receipts/TotalCorrection.svelte';
-	import CurrencyRecheck from '$lib/receipts/CurrencyRecheck.svelte';
-	import { cleanMatchingSettings } from '$lib/matching/classify.js';
-	import { cleanDatevSettings } from '$lib/booking/settings.js';
-	import { ownInvoiceTest } from '$lib/vat/own-invoice.js';
-	import { isVendorReceipt } from '$lib/matching/vendor-account.js';
-	import { addressBook, payeeName } from '$lib/bank/payee.js';
-	import { booksByYear, chooseYear, shownYear, startMonth } from '$lib/year/year.svelte.js';
-	import { fiscalYearOf, receiptDay } from '$lib/year/year.js';
+	import WayOut from '#lib/help/WayOut.svelte';
+	import FirstSyncHint from '#lib/sync/FirstSyncHint.svelte';
+	import MailText from '#lib/receipts/MailText.svelte';
+	import EInvoiceView from '#lib/receipts/EInvoiceView.svelte';
+	import TotalCorrection from '#lib/receipts/TotalCorrection.svelte';
+	import CurrencyRecheck from '#lib/receipts/CurrencyRecheck.svelte';
+	import { cleanMatchingSettings } from '#lib/matching/classify.js';
+	import { cleanDatevSettings } from '#lib/booking/settings.js';
+	import { ownInvoiceTest } from '#lib/vat/own-invoice.js';
+	import { isVendorReceipt } from '#lib/matching/vendor-account.js';
+	import { addressBook, payeeName } from '#lib/bank/payee.js';
+	import { booksByYear, chooseYear, shownYear, startMonth } from '#lib/year/year.svelte.js';
+	import { fiscalYearOf, receiptDay } from '#lib/year/year.js';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import TechnicalNote from '$lib/TechnicalNote.svelte';
-	import { scamContext, scamSigns } from '$lib/receipts/scam.js';
-	import MonthPicker from '$lib/MonthPicker.svelte';
-	import AiMark from '$lib/AiMark.svelte';
-	import AiCostHint from '$lib/AiCostHint.svelte';
-	import PaperlessCard from '$lib/paperless/PaperlessCard.svelte';
-	import { cleanPaperlessSettings, loadPaperlessSettings } from '$lib/paperless/import.js';
-	import ReceiptPeek from '$lib/ReceiptPeek.svelte';
-	import OutlayCard from '$lib/outlays/OutlayCard.svelte';
-	import PayrollDocCard from '$lib/matching/PayrollDocCard.svelte';
-	import TravelCard from '$lib/travel/TravelCard.svelte';
-	import { createPeek, peekHandlers } from '$lib/receipts/peek.js';
+	import TechnicalNote from '#lib/TechnicalNote.svelte';
+	import { scamContext, scamSigns } from '#lib/receipts/scam.js';
+	import MonthPicker from '#lib/MonthPicker.svelte';
+	import AiMark from '#lib/AiMark.svelte';
+	import AiCostHint from '#lib/AiCostHint.svelte';
+	import PaperlessCard from '#lib/paperless/PaperlessCard.svelte';
+	import { cleanPaperlessSettings, loadPaperlessSettings } from '#lib/paperless/import.js';
+	import ReceiptPeek from '#lib/ReceiptPeek.svelte';
+	import OutlayCard from '#lib/outlays/OutlayCard.svelte';
+	import PayrollDocCard from '#lib/matching/PayrollDocCard.svelte';
+	import TravelCard from '#lib/travel/TravelCard.svelte';
+	import { createPeek, peekHandlers } from '#lib/receipts/peek.js';
 	import {
 		app,
 		currentBlobs,
@@ -40,44 +40,44 @@
 		refreshNow,
 		runMatchingNow,
 		ownDevicesConnected
-	} from '$lib/session.svelte.js';
-	import { activeMatchesByReceipt, matchOfReceipt } from '$lib/matching/view.js';
-	import { belegeChoice } from '$lib/receipts/month-choice.svelte.js';
-	import { basisSummary, settlement } from '$lib/matching/instalments.js';
-	import { SOURCE_NAMES } from '$lib/assets/valuation.js';
-	import { matchLine } from '$lib/matching/explain.js';
-	import { adviceInvoice, advicesOf, isAdvice } from '$lib/matching/invoice-refs.js';
+	} from '#lib/session.svelte.js';
+	import { activeMatchesByReceipt, matchOfReceipt } from '#lib/matching/view.js';
+	import { belegeChoice } from '#lib/receipts/month-choice.svelte.js';
+	import { basisSummary, settlement } from '#lib/matching/instalments.js';
+	import { SOURCE_NAMES } from '#lib/assets/valuation.js';
+	import { matchLine } from '#lib/matching/explain.js';
+	import { adviceInvoice, advicesOf, isAdvice } from '#lib/matching/invoice-refs.js';
 	import {
 		ORIGIN_FILTERS,
 		foundByAi,
 		inOrigin,
 		matchOrigin,
 		originCounts
-	} from '$lib/receipts/origin.js';
-	import { createBridgeClient, pairedWith } from '$lib/bridge/client.js';
-	import { getSetting, setSetting } from '$lib/store/settings.js';
-	import { readBridgeRecord } from '$lib/bridge-connection/record.js';
-	import { formatDate, formatMoney } from '$lib/bank/format.js';
-	import { fetchAccountingMail, needsConfirmation } from '$lib/receipts/import.js';
-	import { extractable, ocrText } from '$lib/receipts/extract.js';
-	import { loadUpload, upload, uploadFiles } from '$lib/receipts/upload.svelte.js';
-	import { isUndated } from '$lib/year/year.js';
+	} from '#lib/receipts/origin.js';
+	import { createBridgeClient, pairedWith } from '#lib/bridge/client.js';
+	import { getSetting, setSetting } from '#lib/store/settings.js';
+	import { readBridgeRecord } from '#lib/bridge-connection/record.js';
+	import { formatDate, formatMoney } from '#lib/bank/format.js';
+	import { fetchAccountingMail, needsConfirmation } from '#lib/receipts/import.js';
+	import { extractable, ocrText } from '#lib/receipts/extract.js';
+	import { loadUpload, upload, uploadFiles } from '#lib/receipts/upload.svelte.js';
+	import { isUndated } from '#lib/year/year.js';
 	import {
 		cancelExtractAll,
 		extractAll,
 		extractOne,
 		extractRun,
 		reading
-	} from '$lib/receipts/extract-queue.svelte.js';
-	import { extractionHow } from '$lib/receipts/how.js';
+	} from '#lib/receipts/extract-queue.svelte.js';
+	import { extractionHow } from '#lib/receipts/how.js';
 	import {
 		confirmSender as confirmSenderAction,
 		clearScam as clearScamAction,
 		markMailTrashed as markMailTrashedAction,
 		restoreReceipt,
 		setAsideReceipt
-	} from '$lib/matching/actions.js';
-	import { findDuplicates } from '$lib/receipts/duplicates.js';
+	} from '#lib/matching/actions.js';
+	import { findDuplicates } from '#lib/receipts/duplicates.js';
 	import {
 		defaultMailMonths,
 		groupReceiptsByMonth,
@@ -88,7 +88,7 @@
 		receiptVendor,
 		sourceCounts,
 		statusKey
-	} from '$lib/receipts/view.js';
+	} from '#lib/receipts/view.js';
 	import {
 		ensurePermission,
 		folderSupported,
@@ -96,15 +96,15 @@
 		listFolderFiles,
 		pickFolder,
 		savedFolder
-	} from '$lib/receipts/folder.js';
-	import { list, t } from '$lib/i18n/index.js';
-	import { portalSources, receiptSourceKey } from '$lib/portals/sources.js';
-	import { PORTAL_NAMES } from '$lib/portals/import.js';
-	import NewPortal from '$lib/portals/NewPortal.svelte';
-	import { createPortalClient } from '$lib/portals/client.js';
-	import { mailVendorOrigin } from '$lib/portals/actions.js';
+	} from '#lib/receipts/folder.js';
+	import { list, t } from '#lib/i18n/index.js';
+	import { portalSources, receiptSourceKey } from '#lib/portals/sources.js';
+	import { PORTAL_NAMES } from '#lib/portals/import.js';
+	import NewPortal from '#lib/portals/NewPortal.svelte';
+	import { createPortalClient } from '#lib/portals/client.js';
+	import { mailVendorOrigin } from '#lib/portals/actions.js';
 
-	/** @typedef {import('$lib/store/repository.js').StoredRecord} Receipt */
+	/** @typedef {import('#lib/store/repository.js').StoredRecord} Receipt */
 
 	/** @type {ReturnType<typeof createBridgeClient> | null} */
 	let client = $state(null);
@@ -121,7 +121,7 @@
 	/** @type {string} 'all', 'mail', 'upload', 'folder' or `portal:<id>` */
 	let source = $state('all');
 	let query = $state('');
-	/** @type {'all' | import('$lib/receipts/origin.js').OriginFilter} */
+	/** @type {'all' | import('#lib/receipts/origin.js').OriginFilter} */
 	let origin = $state('all');
 	/** @type {string | null} */
 	let selectedId = $state(null);
@@ -149,7 +149,7 @@
 
 	// Reading with the model runs app-wide (receipts/extract-queue.svelte.js):
 	// it goes on, and shows where it is, when this page is left and opened again.
-	/** @returns {import('$lib/receipts/extract-queue.svelte.js').Context | null} */
+	/** @returns {import('#lib/receipts/extract-queue.svelte.js').Context | null} */
 	const queueContext = () =>
 		client
 			? {
@@ -229,7 +229,7 @@
 					inOrigin(
 						r,
 						matchOf(r.id),
-						/** @type {import('$lib/receipts/origin.js').OriginFilter} */ (origin)
+						/** @type {import('#lib/receipts/origin.js').OriginFilter} */ (origin)
 					)
 				)
 	);
@@ -635,7 +635,7 @@
 				fileNotHere = '';
 				if (mime === 'application/pdf') {
 					if (!target) return;
-					const { renderFirstPage } = await import('$lib/receipts/pdf.js');
+					const { renderFirstPage } = await import('#lib/receipts/pdf.js');
 					if (cancelled) return;
 					await renderFirstPage(bytes, target, 320);
 					if (!cancelled) renderedFor = id;
@@ -877,8 +877,10 @@
 		<FirstSyncHint />
 		<p class="mt-6 {card} px-5 py-4 text-text" data-testid="receipts-empty">
 			{t('belege.empty')}
-			<a class="underline" href={resolve('/integrationen/bridge')} data-testid="receipts-empty-link"
-				>{t('belege.emptyLink')}</a
+			<a
+				class="underline"
+				href={resolve('/integrationen/[id]', { id: 'bridge' })}
+				data-testid="receipts-empty-link">{t('belege.emptyLink')}</a
 			>
 		</p>
 	{:else}
@@ -1029,7 +1031,7 @@
 								>{f === 'all'
 									? bySource.length
 									: originTotals[
-											/** @type {import('$lib/receipts/origin.js').OriginFilter} */ (f)
+											/** @type {import('#lib/receipts/origin.js').OriginFilter} */ (f)
 										]}</span
 							>
 						</button>

@@ -6,11 +6,11 @@
 	//   "Zahlt Reisekosten aus …", the open statements to tick, the likely
 	//   ones ticked (the number in the purpose, else the amounts).
 	import { resolve } from '$app/paths';
-	import { app, currentStore, refreshNow, runMatchingNow } from '$lib/session.svelte.js';
-	import { formatMoney } from '$lib/bank/format.js';
-	import { btn } from '$lib/ui/styles.js';
-	import { t } from '$lib/i18n/index.js';
-	import { isActive } from '$lib/matching/engine.js';
+	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import { formatMoney } from '#lib/bank/format.js';
+	import { btn } from '#lib/ui/styles.js';
+	import { t } from '#lib/i18n/index.js';
+	import { isActive } from '#lib/matching/engine.js';
 	import {
 		linkPayout,
 		mayPayOut,

@@ -2,16 +2,16 @@
 // place so the overview and Home show the same "Braucht dich": the bridge
 // (bridge-state), device sync and the books (session), and what the settings
 // keep – wallets, Aleph accounts, the invoice app, the last runs' alerts.
-import { app, currentStore } from '$lib/session.svelte.js';
-import { getSetting } from '$lib/store/settings.js';
-import { loadWallets } from '$lib/wallets/wallet-sync.js';
-import { loadAleph } from '$lib/aleph/aleph.js';
-import { loadBackups } from '$lib/backup/history.js';
-import { isWalletSource } from '$lib/wallets/chains.js';
+import { app, currentStore } from '#lib/session.svelte.js';
+import { getSetting } from '#lib/store/settings.js';
+import { loadWallets } from '#lib/wallets/wallet-sync.js';
+import { loadAleph } from '#lib/aleph/aleph.js';
+import { loadBackups } from '#lib/backup/history.js';
+import { isWalletSource } from '#lib/wallets/chains.js';
 import { loadAlerts } from './alerts.js';
 import { bridge, bridgeClient, bridgePaired, loadBridge } from './bridge-state.svelte.js';
 import { llmAttested } from './bridge-status.js';
-import { describeMoment } from '$lib/moment.js';
+import { describeMoment } from '#lib/moment.js';
 import { hostsBridge } from './host.js';
 
 const kept = $state({

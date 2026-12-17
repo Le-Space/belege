@@ -7,7 +7,7 @@
 // Headless: storage, the hand-over and the clock are handed in.
 
 /**
- * @typedef {import('$lib/integrations/hosted-auto-stop.js').AutoStop} AutoStop
+ * @typedef {import('#lib/integrations/hosted-auto-stop.js').AutoStop} AutoStop
  * @typedef {object} Handed what the unlocked VM holds, kept in its record (`bridge/hosted`.autoStop)
  * @property {string} at when this was last settled with the VM
  * @property {AutoStop | null} setting the setting it holds; null: none, it runs until stopped

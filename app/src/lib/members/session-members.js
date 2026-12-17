@@ -5,15 +5,15 @@
 // module when one of its functions is first asked for and hands it the open
 // session. members/join.js, members.js and member-vault.js hold the rules.
 
-import { t } from '$lib/i18n/index.js';
+import { t } from '#lib/i18n/index.js';
 
 /**
  * What this module needs of the open session, read anew at every use: the
  * books may be closed while a call waits.
  *
  * @typedef {object} MembersContext
- * @property {import('$lib/node.js').Session | null} session the open session, or null
- * @property {typeof import('$lib/session.svelte.js').app} app
+ * @property {import('#lib/node.js').Session | null} session the open session, or null
+ * @property {typeof import('#lib/session.svelte.js').app} app
  * @property {any} deviceSync device sync, when it runs
  * @property {() => any} ownerVault the owner's vault of the open books
  */
