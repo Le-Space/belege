@@ -1,0 +1,31 @@
+diff --git a/dist/src/transport/reservation-store.js b/dist/src/transport/reservation-store.js
+index 7a4e5ba815e8cdc45235d3d23e9ad0a4dc3792bc..fa0f4ba2c6bf1da456a664a3f5fc7b2b51b3d802 100644
+--- a/dist/src/transport/reservation-store.js
++++ b/dist/src/transport/reservation-store.js
+@@ -268,7 +268,8 @@ export class ReservationStore extends TypedEventEmitter {
+                 throw err;
+             }
+         }, {
+-            peerId
++            peerId,
++            type
+         });
+     }
+     hasReservation(peerId) {
+@@ -375,7 +376,15 @@ export class ReservationStore extends TypedEventEmitter {
+     #checkReservationCount() {
+         if (this.pendingReservations.length === 0) {
+             this.log.trace('have discovered enough relays');
+-            this.reserveQueue.clear();
++            // Belege: only reservations on discovered relays are dropped. clear()
++            // also dropped a queued reservation on a configured relay without
++            // settling it, so listening on that relay - and with it the node's
++            // start - waited forever.
++            for (let i = this.reserveQueue.queue.length - 1; i >= 0; i--) {
++                if (this.reserveQueue.queue[i].options?.type !== 'configured') {
++                    this.reserveQueue.queue.splice(i, 1);
++                }
++            }
+             this.safeDispatchEvent('relay:found-enough-relays');
+             return;
+         }
