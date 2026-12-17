@@ -76,6 +76,7 @@ function caip19(account, symbol) {
 		return `${chain.evmCaip2}/erc20:${contract}`;
 	if (chain.kind === 'near' && contract) return `${chain.caip2}/nep141:${contract}`;
 	if (chain.kind === 'solana' && contract) return `${chain.caip2}/token:${contract}`;
+	if (chain.kind === 'hedera' && contract) return `${chain.caip2}/token:${contract}`;
 	if (symbol === chain.nativeSymbol && chain.nativeSlip44 !== null) {
 		return `${chain.caip2}/slip44:${chain.nativeSlip44}`;
 	}

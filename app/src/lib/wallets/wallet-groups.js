@@ -148,13 +148,14 @@ export function roundedQuantity(units, decimals, symbol = '', { locale = intlLoc
  * format, which an own endpoint must speak too. Not every `api` is Blockscout.
  *
  * @param {string | undefined} kind a chain's kind (chains.js)
- * @returns {'blockscout' | 'esplora' | 'filfox' | 'nearblocks' | null}
+ * @returns {'blockscout' | 'esplora' | 'filfox' | 'nearblocks' | 'mirror' | null}
  */
 export function apiService(kind) {
 	if (kind === 'evm') return 'blockscout';
 	if (kind === 'bitcoin') return 'esplora';
 	if (kind === 'filecoin') return 'filfox';
 	if (kind === 'near') return 'nearblocks';
+	if (kind === 'hedera') return 'mirror';
 	return null;
 }
 

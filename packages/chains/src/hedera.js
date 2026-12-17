@@ -7,7 +7,9 @@
 //   GET /api/v1/accounts/<id or 0x…>?transactions=false   the account's id and its HBAR balance now
 //   GET /api/v1/accounts/<id>/tokens                      its token balances now, with decimals
 //   GET /api/v1/transactions?account.id=<id>&order=asc&timestamp=gte:<s>
-//                                                         every transaction that moved value of the account
+//                                                         every transaction that moved value of the account,
+//                                                         from the period's start or the account's creation
+//                                                         (`created_timestamp`), whichever is later
 //   GET /api/v1/tokens/<id>                               decimals of a token the account no longer holds
 // That API sees the account asked and the caller's IP address.
 //
@@ -145,6 +147,21 @@ const secondsOf = (day, plus = 0) => {
 };
 
 /**
+ * Where the transactions are read from: the day asked, or the account's
+ * creation when that is later – the Mirror Node walks the time in windows of
+ * 60 days, and every window before the account exists is a request for
+ * nothing.
+ *
+ * @param {string} day YYYY-MM-DD
+ * @param {unknown} created the account's `created_timestamp`, `<seconds>.<nanoseconds>`
+ */
+function startOf(day, created) {
+	const from = secondsOf(day);
+	const m = /^(\d{1,12})\.\d{1,9}$/.exec(String(created ?? ''));
+	return m && Number(m[1]) > from ? `${m[1]}.000000000` : `${from}.000000000`;
+}
+
+/**
  * The account, its balances now and its transactions from a day on (up to
  * the day after `until`, when given), as the Mirror Node answers.
  *
@@ -192,7 +209,7 @@ export async function fetchRaw(p) {
 	const maxPages = p.maxPages ?? MAX_PAGES;
 	let path =
 		`/api/v1/transactions?account.id=${id}&limit=${PAGE}&order=asc` +
-		`&timestamp=gte:${secondsOf(p.from)}.000000000` +
+		`&timestamp=gte:${startOf(p.from, info?.created_timestamp)}` +
 		(p.until ? `&timestamp=lt:${secondsOf(p.until, 1)}.000000000` : '');
 	for (let page = 0; path; page++) {
 		if (page >= maxPages)

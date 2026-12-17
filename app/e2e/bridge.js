@@ -34,6 +34,7 @@ export const BRIDGE_SPECS = [
 	'filecoin-pay',
 	'filecoin-swap',
 	'filecoin-wallet',
+	'hedera-wallet',
 	'instalments-crypto-usd',
 	'instalments-currency',
 	'llm-refusal',
