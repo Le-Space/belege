@@ -3794,6 +3794,9 @@ export default {
 			reject: 'Suggestion rejected',
 			'no-receipt': '“No receipt needed” set',
 			'bank-fee': 'Classed as bank fee',
+			'vat-pair-confirmed': 'Fee and VAT booked as a pair',
+			'vat-pair-lifted': 'Pair of fee and VAT undone',
+			'vat-pair-dismissed': 'Fee and VAT: not a pair',
 			'bank-fee-forget': 'Bank fee forgotten',
 			'not-transfer': 'Marked as “not a transfer”',
 			'one-sided-transfer': 'Confirmed as own transfer (other account not in the books)',
@@ -3866,6 +3869,30 @@ export default {
 		]
 	},
 	booking: {
+		vatPair: {
+			title: 'Fee and VAT belong together',
+			titleConfirmed: 'Fee and VAT: booked as a pair',
+			sum: 'Fee {fee} + {rate} % VAT {tax} = {gross} gross',
+			toTax: 'To the VAT booking of {date} ({amount})',
+			toFee: 'To the fee booking of {date} ({amount})',
+			how: 'How the pair is booked',
+			mode: {
+				gross: 'One booking, {gross} gross, on {fee} with {key} – DATEV takes out the input VAT',
+				separate: 'Two bookings: fee on {fee}, tax on {tax}, both without a BU key',
+				expense: 'Both as expense on {fee}, without a BU key'
+			},
+			booked: {
+				gross: 'One booking in the DATEV export: gross, with the input VAT key.',
+				separate:
+					'Two bookings in the DATEV export: the fee as expense, the tax on the input VAT account.',
+				expense: 'Both as expense, without a key (no input VAT deduction).'
+			},
+			adviser: 'One gross booking or two bookings: check with the tax adviser.',
+			smallBusiness: 'The books deduct no input VAT (small business): both lines are expense.',
+			confirm: 'Confirm as a pair',
+			dismiss: 'Not a pair',
+			lift: 'Undo the pair'
+		},
 		ai: {
 			ask: 'Suggest an account',
 			asking: 'Asking the language model …',
@@ -4189,6 +4216,7 @@ export default {
 				'Collective booking: {count} network fees from {from} to {until}, each in the statement',
 			transferSide: 'not in the booking batch: included in the counter-booking of {date} ({bank})',
 			suspense: 'on the suspense account, to be re-booked',
+			vatPair: 'fee {fee} and VAT {tax} of {date} as one booking',
 			share: {
 				business: 'business share, {percent} % of the payment',
 				private: 'private share, {percent} % of the payment, no input tax'

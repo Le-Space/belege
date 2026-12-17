@@ -15,6 +15,7 @@
 	import ReceiptPeek from './ReceiptPeek.svelte';
 	import { canPeek, createPeek, peekHandlers } from './receipts/peek.js';
 	import BookingBlock from './BookingBlock.svelte';
+	import VatPairBlock from './booking/VatPairBlock.svelte';
 	import TechnicalNote from './TechnicalNote.svelte';
 	import CopyButton from './CopyButton.svelte';
 	import { transferFields } from './matching/transfer-fields.js';
@@ -4389,6 +4390,7 @@
 				{/if}
 			</section>
 
+			<VatPairBlock {tx} {onopen} />
 			<div id="tx-konto-part" class="scroll-mt-4"><BookingBlock {tx} {client} /></div>
 
 			{#if error}
