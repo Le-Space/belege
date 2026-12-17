@@ -14,14 +14,17 @@
 // bookings of their own and stay as they are. Pure: the matching run writes
 // what this returns.
 
+import { LIQUID_FIRST } from '@le-space/eigenbeleg/value';
+
 import { tradeRate } from '../assets/valuation.js';
 import { valueCents } from '../assets/quantity.js';
 
 /**
  * Assets by how liquid their EUR market is, the most liquid first; any other
- * asset after these. A side without a market rate never values a swap.
+ * asset after these. A side without a market rate never values a swap. The
+ * same order values a swap on an Eigenbeleg (@le-space/eigenbeleg).
  */
-export const LIQUID_FIRST = Object.freeze(['BTC', 'ETH', 'USDC', 'USDT', 'DAI', 'EURC']);
+export { LIQUID_FIRST };
 
 /** Why a leg has no rate once the swap it was valued from is gone. */
 export const UNLINKED_REASON = 'The swap this booking was valued from was unlinked.';

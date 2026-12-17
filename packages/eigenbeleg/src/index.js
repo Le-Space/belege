@@ -71,7 +71,7 @@ export {
 export { statementPdf } from './statement-pdf.js';
 export { statementChart } from './statement-chart.js';
 export { drawScene, sceneMeasure } from './chart-pdf.js';
-export { valueEntries, fixedRates } from './value.js';
+export { valueEntries, fixedRates, LIQUID_FIRST, SWAP_SOURCE } from './value.js';
 export { nextSelfNumber, bookingNote, bookingNotInvoice } from './booking.js';
 export { bookingPdf } from './booking-pdf.js';
 export { statementLayout } from './statement-layout.js';

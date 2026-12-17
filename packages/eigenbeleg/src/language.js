@@ -79,6 +79,11 @@ export function localizeSource(text, language) {
 	if (language !== 'en' || !text) return text;
 	return (
 		text
+			// A swap's side valued from the other (value.js); the valuing side's source follows.
+			.replace(
+				/aus dem Tausch abgeleitet \(kein Marktkurs\) gegen (\S+) zu /g,
+				'derived from the swap (no market rate) against $1 at '
+			)
 			.replace(/(\S+), Kurs (\d{4}-\d{2}-\d{2}) 00:00 UTC/g, '$1, rate of $2 00:00 UTC')
 			.replace(/(\S+), Kurs 00:00 UTC/g, '$1, rate at 00:00 UTC')
 			// A source without its day, as the documents name it once for every position (sourceName).
