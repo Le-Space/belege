@@ -35,11 +35,11 @@
 		"@chainsafe/libp2p-noise": "17.0.0",
 		"@chainsafe/libp2p-yamux": "8.0.1",
 		"@le-space/browser-test": "workspace:*",
-		"@libp2p/circuit-relay-v2": "4.2.9",
-		"@libp2p/identify": "4.1.10",
-		"@libp2p/memory": "2.0.28",
-		"@libp2p/tcp": "11.0.32",
-		"libp2p": "3.3.7",
+		"@libp2p/circuit-relay-v2": "4.2.20",
+		"@libp2p/identify": "4.1.21",
+		"@libp2p/memory": "2.0.34",
+		"@libp2p/tcp": "11.0.35",
+		"libp2p": "3.5.3",
 		"prettier": "3.6.2"
 	},
 	"dependencies": {

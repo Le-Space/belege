@@ -13,6 +13,12 @@ onlyBuiltDependencies:
   # libp2p's WebRTC in Node (the app's unit specs); the browser build does not use it.
   - node-datachannel
 # Same pin as Le-Space/simple-todo: OrbitDB's sync needs gossipsub on libp2p v3.
+# libp2p itself stays at 3.5.3 (app, bridge, bridge-protocol): from 3.5.4 a
+# connection records a stream's protocol in the peer store only once (#3692 in
+# js-libp2p), and Bitswap on the bridge's block protocol then never sends its
+# want in a browser (likely: identify drops the protocol and nothing adds it
+# back). The Chromium half of packages/bridge-protocol/test/blocks.test.js
+# fails on 3.5.4–3.5.6 and passes on 3.5.3.
 # react-native-webrtc: @libp2p/webrtc imports it only from its "react-native"
 # entry, which neither Node nor a browser loads, and its peer react-native
 # brought ~290 MiB (react-native, Babel, Metro, Hermes) into the bridge's
@@ -20,7 +26,7 @@ onlyBuiltDependencies:
 # @orbitdb/core: one copy, 4.0.2. @le-space/orbitdb-storage-bridge (backups)
 # asks for ^4.0.0 and would otherwise keep its own 4.0.0 next to the app's.
 overrides:
-  '@libp2p/gossipsub': 16.1.0
+  '@libp2p/gossipsub': 17.2.7
   '@orbitdb/core': 4.0.2
   react-native-webrtc: '-'
 # Playwright records its videos as VP8 capped at 1 Mbit/s, too soft for text
@@ -28,8 +34,8 @@ overrides:
 # @libp2p/circuit-relay-v2: after the first reservation it dropped a queued
 # reservation on a second configured relay without settling it, so the node's
 # start waited forever (#803). The patch keeps configured relays in the queue.
-# And a refreshed reservation took a configured relay's addresses away for good;
-# the patch gives them back to the listener, as 4.2.17 does.
+# (A refreshed reservation taking a configured relay's addresses away is fixed
+# upstream since 4.2.17.)
 patchedDependencies:
-  '@libp2p/circuit-relay-v2@4.2.9': patches/@libp2p__circuit-relay-v2@4.2.9.patch
+  '@libp2p/circuit-relay-v2@4.2.20': patches/@libp2p__circuit-relay-v2@4.2.20.patch
   playwright-core@1.61.1: patches/playwright-core@1.61.1.patch
