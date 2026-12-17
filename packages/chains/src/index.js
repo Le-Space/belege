@@ -14,7 +14,8 @@
 //                         `bitcoinAddress` here, or `/bitcoin-address`
 //   filecoin              Filfox; `readFilecoin`/`statementFilecoin` give
 //                         LedgerEntry for the documents
-//   akash                 Akash as LedgerEntry (`akash` here, or `/akash`);
+//   akash, nyx            Akash and Nym's Nyx as LedgerEntry (`akash`, `nyx`
+//                         here, or `/akash`, `/nyx`; shared: `/cosmos-ledger`);
 //                         `evmReader(chain)` the same for Ethereum and Base
 //   near                  NearBlocks + an archival RPC (from Eigenbeleg);
 //                         `near` here, or `@le-space/chains/near`
@@ -50,6 +51,8 @@ export { decodeTx, encodeTx } from './protobuf.js';
 export { createAkashConsoleClient, normalizeConsoleTx } from './akash-console.js';
 export { createAkashDeploymentsClient, decUnits } from './akash-deployments.js';
 export * as akash from './akash.js';
+export * as nyx from './nyx.js';
+export { cosmosLedger, cosmosKind } from './cosmos-ledger.js';
 
 export {
 	createEvmClient,

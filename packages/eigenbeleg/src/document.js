@@ -282,6 +282,7 @@ export const kindText = (e, language = 'de') => {
 export const CHAIN_NAMES = {
 	near: 'NEAR Protocol',
 	akash: 'Akash',
+	nyx: 'Nym (NYM, NYX)',
 	filecoin: 'Filecoin',
 	aleph: 'Aleph Cloud (Credits)',
 	'filecoin-pay': 'Filecoin Pay',
@@ -303,6 +304,7 @@ export const DATA_SOURCES = /** @type {Record<string, string>} */ ({
 	near: 'NearBlocks.io APIs, NEAR-Archiv-RPC',
 	filecoin: 'Filfox',
 	akash: 'Akash-RPC, Akash Console',
+	nyx: 'Nyx-RPC von Nym (rpc.nymtech.net), für ältere Zeiträume Nodes Guru',
 	aleph: 'Aleph-API (api2.aleph.im)',
 	'filecoin-pay': 'Index von Filecoin Pay (Goldsky), Blockscout, Filfox',
 	ethereum: 'Alchemy APIs (Ethereum Mainnet)',
@@ -319,6 +321,7 @@ export const DATA_SOURCES_EN = /** @type {Record<string, string>} */ ({
 	near: 'NearBlocks.io APIs, NEAR archival RPC',
 	filecoin: 'Filfox',
 	akash: 'Akash RPC, Akash Console',
+	nyx: "Nym's Nyx RPC (rpc.nymtech.net), for older periods Nodes Guru",
 	aleph: 'Aleph API (api2.aleph.im)',
 	'filecoin-pay': 'Filecoin Pay index (Goldsky), Blockscout, Filfox',
 	ethereum: 'Alchemy APIs (Ethereum Mainnet)',
