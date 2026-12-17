@@ -15,8 +15,8 @@
 		"lint": "prettier --check src"
 	},
 	"dependencies": {
-		"@libp2p/identify": "4.1.10",
-		"@libp2p/utils": "7.4.1"
+		"@libp2p/identify": "4.1.21",
+		"@libp2p/utils": "7.4.7"
 	},
 	"devDependencies": {
 		"prettier": "3.6.2"
