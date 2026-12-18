@@ -137,6 +137,9 @@ export class BelegeAgent {
 			await devices.locator('label').first().click();
 			await waitForAttribute(devices, 'data-state', 'on', 15_000);
 		}
+		// "Ich habe Nutzung und Haftung gelesen" (#1053): "Verstanden" stays
+		// disabled until it is ticked.
+		await dialog.getByTestId('consent-read').check();
 		await dialog.getByTestId('consent-proceed').click();
 		await dialog.waitFor({ state: 'hidden', timeout: 30_000 });
 		this.facts.deviceSyncAtConsent = 'on';
