@@ -60,6 +60,15 @@ test('a purchase row in dollars: the price is in the payment token, not in dolla
 		usdPerCredit: '0.0000009',
 		basis: 'price'
 	});
+	// Paid in ETH: ETH per credit, some 10^-10. A small purchase keeps its ETH, to the token's 18 decimals.
+	assert.deepEqual(alephPurchase({ credits: 100_000, price: '0.0000000004', token: 'ETH' }), {
+		paidCredits: '100000',
+		tokenAmount: '0.00004',
+		token: 'ETH',
+		usd: '0.1',
+		usdPerCredit: '0.000001',
+		basis: 'list'
+	});
 	// A "dollar" price far from the list price is not believed, whatever the token says.
 	assert.equal(alephPurchase({ credits: 1_000_000, price: '0.00009', token: 'USDC' })?.usd, '1');
 	assert.equal(alephPurchase({ credits: 1_000_000, price: '0.00009' })?.basis, 'list');

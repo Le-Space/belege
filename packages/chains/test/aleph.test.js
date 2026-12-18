@@ -166,6 +166,27 @@ test('the payment behind a purchase in ALEPH: the ALEPH paid, to be valued at it
 		[dollars.asset, dollars.amount, dollars.priceAs, dollars.memo],
 		['USD', '-2', 'USD', '2000000 Credits × 0.000001 USD']
 	);
+	// ETH, a token with a market rate: the ETH that left the wallet, valued at its rate of the day.
+	const [eth] = purchaseEntries({
+		...july,
+		topUps: [
+			{
+				...july.topUps[0],
+				credits: 2_000_000,
+				bonus: 0,
+				price: '0.0000000004',
+				token: 'ETH',
+				tokenAmount: '0.0008',
+				usd: '2',
+				usdPerCredit: '0.000001',
+				priceBasis: 'list'
+			}
+		]
+	});
+	assert.deepEqual(
+		[eth.asset, eth.decimals, eth.amount, eth.priceAs, eth.memo],
+		['ETH', 18, '-0.0008', 'ETH', '0.0008 ETH für 2000000 Credits; nach Alephs Listenpreis 2 USD']
+	);
 	// A token without a market rate here: in USD at the list price, the tokens named.
 	const [other] = purchaseEntries({ ...july, topUps: [{ ...july.topUps[0], token: 'XYZ' }] });
 	assert.deepEqual(

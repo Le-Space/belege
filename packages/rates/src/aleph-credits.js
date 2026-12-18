@@ -19,7 +19,8 @@
 //   price         units of the PAYMENT TOKEN per credit paid for – not US
 //                 dollars. For a purchase in a dollar token it is the dollar
 //                 price; for one in ALEPH it is ALEPH per credit, a number
-//                 some sixty to a hundred times the list price.
+//                 some sixty to a hundred times the list price; for one in
+//                 ETH it is ETH per credit, some 10^-10.
 //   token         the payment token
 //
 // So:  credits paid for = amount − bonus_amount
@@ -68,8 +69,10 @@ export function alephPurchase({ credits, bonus = 0, price = null, token = null }
 	const paid = Number.isFinite(extra) && extra > 0 && extra < all ? all - extra : all;
 	const unit = price !== null && price !== undefined && Number(price) > 0 ? plain(price) : null;
 	const name = token ? String(token) : null;
-	// To four decimals: the price has more digits than the payment had.
-	const tokenAmount = unit ? normalize(multiply(String(paid), unit, 4)) : null;
+	// To the 18 decimals of an ERC-20 token or of ETH: ETH pays some 10^-10 per credit, so fewer
+	// decimals would round a small purchase to nothing. Checked against paying transactions, credits
+	// paid for × price is what left the wallet.
+	const tokenAmount = unit ? normalize(multiply(String(paid), unit, 18)) : null;
 	// A dollar price only from a dollar token (or an unnamed one), and only near the list price.
 	const ratio = unit ? Number(unit) / Number(ALEPH_LIST_PRICE_USD) : NaN;
 	const dollars =
