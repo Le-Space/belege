@@ -130,9 +130,13 @@ jobs:
           api_hosts: https://api2.aleph.im,https://api.aleph.im
           name: belege-${{ github.run_id }}-${{ github.run_attempt }}
           ssh_public_key: ${{ steps.credentials.outputs.ssh_public_key }}
-          # The same RootFS as simple-todo's remote-replication.yml (Playwright 1.61.1).
-          rootfs_item_hash: 'b41c7fe9fe687a22f37f52b52d008a9a924280faec04591ecf47976038f065be'
-          rootfs_version: playwright-1.61.1
+          # relay-button's playwright-runner RootFS (Playwright 1.61.1), built and
+          # stored on 2026-11-28. The one before (b41c7fe9…) was forgotten on
+          # 2026-11-14 with other image-builder volumes; every VM since was
+          # rejected (Aleph error 301) until the job's timeout. Before a RootFS
+          # here is forgotten, this line has to name its successor.
+          rootfs_item_hash: '9200039272d01dd9fe86e30c8adb66b87343de51671effca75b0cb73f37e693a'
+          rootfs_version: playwright-runner-v0.1.0
           rootfs_size_mib: '20480'
           # Manual placement gives CRN failover; no preferred country, so the
           # ranker shuffles its top pool instead of always picking one node.
