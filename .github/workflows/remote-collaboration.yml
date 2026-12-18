@@ -64,6 +64,12 @@ jobs:
       # The VM's size: the deploy uses it, and the credit check prices it.
       ALEPH_VM_VCPUS: '2'
       ALEPH_VM_MEMORY_MIB: '4096'
+      # relay-button's playwright-runner RootFS (Playwright 1.61.1), built and
+      # stored on 2026-11-28. The one before (b41c7fe9…) was forgotten on
+      # 2026-11-14 with other image-builder volumes; every VM since was
+      # rejected (Aleph error 301) until the job's timeout. Before a RootFS
+      # here is forgotten, this line has to name its successor.
+      ROOTFS_ITEM_HASH: 9200039272d01dd9fe86e30c8adb66b87343de51671effca75b0cb73f37e693a
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -86,6 +92,20 @@ jobs:
         env:
           ALEPH_PRIVATE_KEY: ${{ secrets.ALEPH_PLAYWRIGHT_PRIVATE_KEY }}
         run: node e2e-remote/credit-check.mjs
+
+      # A forgotten RootFS makes every CRN reject the VM with error 301, and
+      # the deploy retries them until the job's timeout, an hour later and
+      # only "cancelled". Asked first, so it fails in seconds and says why.
+      - name: The pinned RootFS is still on Aleph
+        if: env.REMOTE_PROVIDER == 'aleph'
+        run: |
+          status="$(curl --fail --silent --show-error --max-time 30 \
+            "https://api2.aleph.im/api/v0/messages/${ROOTFS_ITEM_HASH}" | jq -r '.status')"
+          echo "RootFS ${ROOTFS_ITEM_HASH:0:12}…: ${status}"
+          if [ "$status" != processed ]; then
+            echo "::error::The pinned RootFS STORE ${ROOTFS_ITEM_HASH} is '${status}' on Aleph, not 'processed'. Republish it with relay-button's Playwright Runner RootFS workflow and pin the new item hash in ROOTFS_ITEM_HASH."
+            exit 1
+          fi
 
       - name: Install local Chromium
         run: pnpm --dir e2e-remote exec playwright install --with-deps chromium
@@ -130,12 +150,7 @@ jobs:
           api_hosts: https://api2.aleph.im,https://api.aleph.im
           name: belege-${{ github.run_id }}-${{ github.run_attempt }}
           ssh_public_key: ${{ steps.credentials.outputs.ssh_public_key }}
-          # relay-button's playwright-runner RootFS (Playwright 1.61.1), built and
-          # stored on 2026-11-28. The one before (b41c7fe9…) was forgotten on
-          # 2026-11-14 with other image-builder volumes; every VM since was
-          # rejected (Aleph error 301) until the job's timeout. Before a RootFS
-          # here is forgotten, this line has to name its successor.
-          rootfs_item_hash: '9200039272d01dd9fe86e30c8adb66b87343de51671effca75b0cb73f37e693a'
+          rootfs_item_hash: ${{ env.ROOTFS_ITEM_HASH }}
           rootfs_version: playwright-runner-v0.1.0
           rootfs_size_mib: '20480'
           # Manual placement gives CRN failover; no preferred country, so the
