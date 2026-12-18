@@ -44,6 +44,94 @@ function lastAppCommit() {
 
 const built = lastAppCommit();
 
+const generated = fileURLToPath(
+	new URL('./.svelte-kit/generated/build/client-optimized/', import.meta.url)
+);
+/**
+ * The root layout's node: every route loads it, and with it everything it
+ * imports statically (the session, the store, libp2p, OrbitDB, the catalogue).
+ */
+const rootLayoutNode = `${generated}nodes/0.js`;
+/** SvelteKit's client: `entry.js` sets the payload, then imports `client-entry.js`. */
+const kitEntry = /[\\/]@sveltejs[\\/]kit[\\/]src[\\/]runtime[\\/]client[\\/](client-)?entry\.js$/;
+
+/**
+ * One chunk for what every page loads before it shows anything: the root
+ * layout's static imports. Rolldown (Vite 8) cuts that graph by which route
+ * shares which module, into ~180 small chunks, and SvelteKit 3 preloads them
+ * all on the first page; the IPFS gateway answered that burst with HTTP 429
+ * and a fresh browser did not boot. Rollup (Vite 7) made ~100 of them, behind
+ * ten preloads. As one chunk the start page asks for about twenty files.
+ * What is imported lazily stays lazy: only static imports are followed, and
+ * nothing in it is not loaded on every route anyway.
+ *
+ * SvelteKit's own start keeps its order, in two chunks before "boot": what
+ * `entry.js` imports (the payload), and what `client-entry.js` and the app's
+ * manifest import (the runtime, Svelte). `entry.js` sets the payload before it
+ * imports `client-entry.js`, and `$app/paths` reads the base path from it when
+ * it runs; in a chunk `entry.js` imports, it would run first and miss an IPFS
+ * gateway's /ipfs/<cid>/ (e2e/shared-origin.spec.js). And the app's modules
+ * run when the root layout loads, as they did, not when the runtime does.
+ * Higher priority first: a module a group takes is no other group's.
+ *
+ * `scripts/check-chunk-count.mjs` fails the build's check when this regresses.
+ * @returns {import('vite').Rolldown.CodeSplittingGroup[]}
+ */
+function bootChunks() {
+	/** @type {{ start?: string, client?: string }} */
+	const kit = {};
+	/** @type {{ start: Set<string>, runtime: Set<string>, boot: Set<string> } | null} */
+	let sets = null;
+	/**
+	 * @param {import('vite').Rolldown.ChunkingContext} ctx
+	 * @param {string[]} from
+	 * @param {Set<string>} [not] taken already: neither followed nor kept
+	 */
+	const reachable = (ctx, from, not = new Set()) => {
+		const seen = new Set();
+		const todo = [...from];
+		while (todo.length) {
+			const id = /** @type {string} */ (todo.pop());
+			if (seen.has(id) || not.has(id)) continue;
+			seen.add(id);
+			todo.push(...(ctx.getModuleInfo(id)?.importedIds ?? []));
+		}
+		return seen;
+	};
+	/** @param {import('vite').Rolldown.ChunkingContext} ctx */
+	const setsOf = (ctx) => {
+		if (sets) return sets;
+		const root = ctx.getModuleInfo(rootLayoutNode);
+		if (!root) throw new Error(`boot chunk: no root layout node at ${rootLayoutNode}`);
+		if (!kit.start || !kit.client)
+			throw new Error("boot chunk: SvelteKit's client entry not found");
+		const entries = new Set([kit.start, kit.client, `${generated}app.js`]);
+		const start = reachable(ctx, [kit.start]);
+		const runtime = reachable(ctx, [kit.client, `${generated}app.js`], start);
+		for (const entry of entries) {
+			start.delete(entry);
+			runtime.delete(entry);
+		}
+		const taken = new Set([...entries, ...start, ...runtime]);
+		sets = { start, runtime, boot: reachable(ctx, root.importedIds, taken) };
+		return sets;
+	};
+	return [
+		{
+			// Rolldown asks `test` about every module before it names the first.
+			test(id) {
+				const m = kitEntry.exec(id);
+				if (m) kit[m[1] ? 'client' : 'start'] = id;
+				return true;
+			},
+			name: (id, ctx) => (setsOf(ctx).start.has(id) ? 'kit-start' : null),
+			priority: 3
+		},
+		{ name: (id, ctx) => (setsOf(ctx).runtime.has(id) ? 'kit-runtime' : null), priority: 2 },
+		{ name: (id, ctx) => (setsOf(ctx).boot.has(id) ? 'boot' : null), priority: 1 }
+	];
+}
+
 /**
  * The release this build is: `v0.2.0` on a release tag, `v0.2.0+3` three
  * commits after it (git describe), else the version in package.json (a
@@ -79,6 +167,10 @@ export default defineConfig({
 		__BUILD_COMMIT__: JSON.stringify(built.commit),
 		__BUILD_DATE__: JSON.stringify(built.date),
 		__BUILD_RELEASE__: JSON.stringify(releaseName())
+	},
+	environments: {
+		// SvelteKit sets the client's code splitting there; Vite adds this group to its own.
+		client: { build: { rolldownOptions: { output: { codeSplitting: { groups: bootChunks() } } } } }
 	},
 	plugins: [
 		tailwindcss(),
