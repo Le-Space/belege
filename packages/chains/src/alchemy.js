@@ -55,6 +55,12 @@ import { createJsonFetcher, WalletError } from './http.js';
 
 const PAGE = '0x3e8'; // 1000, Alchemy's most
 const BATCH = 50; // Alchemy: "aim for batches under 50"
+/**
+ * Calls of a method whose answer is large, at most this many in one request.
+ * A block with all its transactions is up to about a megabyte on Ethereum
+ * today: fifty of them passed the 32 MiB the bridge reads of one answer.
+ */
+const BATCH_OF = /** @type {Record<string, number>} */ ({ eth_getBlockByNumber: 4 });
 const SPLIT = 16; // a block range with an unexplained nonce is cut into this many parts
 const TOKEN_BALANCES = 100; // contracts per alchemy_getTokenBalances
 
@@ -77,6 +83,15 @@ export const isAlchemyKey = (/** @type {unknown} */ key) =>
 	typeof key === 'string' && /^[A-Za-z0-9_-]{8,128}$/.test(key);
 
 const HEX = /^0x[0-9a-fA-F]+$/;
+
+/**
+ * A JSON-RPC error that says the app's monthly volume is used up: waiting
+ * seconds changes nothing, unlike a 429 for the compute units per second.
+ *
+ * @param {any} rpcError
+ */
+const quotaUsedUp = (rpcError) =>
+	/capacity limit|monthly|quota/i.test(String(rpcError?.message ?? ''));
 
 /** @param {unknown} v @returns {bigint} */
 function big(v) {
@@ -194,6 +209,13 @@ export function createAlchemyReader({
 				.replace(/https?:\/\/\S+/g, '…')
 				.replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
 				.slice(0, 100);
+		if (error.code === 'WALLET_QUOTA') {
+			return new WalletError(
+				"Alchemy: this app's monthly compute units are used up; see the app's usage in the Alchemy dashboard",
+				'WALLET_ALCHEMY_QUOTA',
+				429
+			);
+		}
 		if (error.code === 'WALLET_RATE_LIMIT') {
 			return new WalletError(
 				'Alchemy limits requests (compute units per second used up); try again in a minute',
@@ -215,6 +237,12 @@ export function createAlchemyReader({
 			);
 		}
 		if (error.code === 'WALLET_ALCHEMY') error.message = scrub(error.message);
+		if (error.code === 'WALLET_NOT_JSON' || error.code === 'WALLET_TOO_LARGE') {
+			const out = new WalletError(error.message, error.code, error.status);
+			out.httpStatus = error.httpStatus;
+			out.bodyKind = error.bodyKind;
+			return out;
+		}
 		return error;
 	}
 
@@ -225,6 +253,7 @@ export function createAlchemyReader({
 	function rpcFailure(rpcError, method) {
 		const code = Number(rpcError?.code);
 		const message = String(rpcError?.message ?? '');
+		if (quotaUsedUp(rpcError)) return new WalletError('used up', 'WALLET_QUOTA', 429);
 		if (code === -32600 && /authenticated|access key/i.test(message)) {
 			return new WalletError(
 				'Alchemy refused the API key: run `pnpm setup:alchemy` again',
@@ -254,7 +283,8 @@ export function createAlchemyReader({
 		calls.forEach((c, i) => {
 			const cost = computeUnitsOf(c.method);
 			const last = chunks[chunks.length - 1];
-			if (!last || last.length >= BATCH || units + cost > burstUnits) {
+			const most = Math.min(BATCH, BATCH_OF[c.method] ?? BATCH);
+			if (!last || last.length >= most || units + cost > burstUnits) {
 				chunks.push([i]);
 				units = cost;
 			} else {
@@ -288,7 +318,7 @@ export function createAlchemyReader({
 				const items = Array.isArray(answer) ? answer : [answer];
 				if (pending.length > 1 && !Array.isArray(answer)) {
 					// A batch refused as a whole answers one error object.
-					if (answer?.error?.code === 429) {
+					if (answer?.error?.code === 429 && !quotaUsedUp(answer.error)) {
 						drained();
 						continue;
 					}
@@ -303,7 +333,7 @@ export function createAlchemyReader({
 					if (!item) {
 						throw new WalletError(`Alchemy left ${calls[i].method} unanswered`, 'WALLET_ALCHEMY');
 					}
-					if (item.error?.code === 429) refused.push(i);
+					if (item.error?.code === 429 && !quotaUsedUp(item.error)) refused.push(i);
 					else if (item.error) throw explain(rpcFailure(item.error, calls[i].method), key);
 					else results[i] = item.result;
 				}

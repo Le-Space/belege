@@ -33,6 +33,7 @@ import { fakeMirror, hederaTx } from '../support/fake-hedera.js';
 import { MONERO_ADDRESS, SAMPLE_TRANSFERS, cliExport } from '../support/monero-export.js';
 import { statementNyx } from '../../src/nyx.js';
 import { NYX_SAMPLE, fakeNyxFetch } from '../support/fake-nyx-fetch.js';
+import { answerScenarios } from '../support/answers.js';
 
 /** A fetch that answers NearBlocks' two lists from the fixture, one page each. */
 /** @type {typeof fetch} */
@@ -153,7 +154,9 @@ export default async function scenario() {
 		fetch: nyxNode.fetch,
 		endpoints: nyxNode.endpoints
 	});
+	const answers = await answerScenarios();
 	return {
+		answers,
 		nyx: {
 			closing: nyx.closing,
 			entries: nyx.entries.map((e) => `${e.type} ${e.amount} ${e.asset} ${e.priceAs || '-'}`)

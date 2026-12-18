@@ -12,6 +12,7 @@ import { syncInTurn } from './sync-turn.js';
 import { loadWallets, syncWallet } from './wallet-sync.js';
 import { importedChain, walletChain } from './chains.js';
 import { learnAlephPurchases } from '#lib/aleph/aleph.js';
+import { walletErrorText } from './wallet-error.js';
 
 /** @typedef {import('./wallet-sync.js').Wallet} Wallet */
 
@@ -71,7 +72,8 @@ async function syncOne(wallet, { client = bridgeClient() } = {}) {
 	} catch (e) {
 		walletRun.errors = {
 			...walletRun.errors,
-			[wallet.id]: e instanceof Error ? e.message : String(e)
+			// In words a person can act on: quota, key, throttle (wallet-error.js).
+			[wallet.id]: walletErrorText(e)
 		};
 		throw e;
 	} finally {

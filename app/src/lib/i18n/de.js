@@ -6485,6 +6485,32 @@ export default {
 				syncLabel: 'Alle Wallets auf {chain} synchronisieren',
 				errorOf: 'Wallets mit diesem Fehler: {names}'
 			},
+			errors: {
+				theSource: 'Die Quelle',
+				alchemyQuota:
+					'Alchemy: Das Monatskontingent (Compute Units) dieser App ist aufgebraucht. Im Alchemy-Dashboard bei der App die Nutzung prüfen; bis zum nächsten Monat warten oder den Plan erhöhen.',
+				quota:
+					'{host}: Das Abfragekontingent des Plans ist aufgebraucht. Erst im nächsten Abrechnungszeitraum wieder – oder den Plan erhöhen.',
+				rateLimit:
+					'{host} drosselt die Abfragen gerade. In ein paar Minuten noch einmal synchronisieren.',
+				alchemyAuth:
+					'Alchemy lehnt den API-Key ab (widerrufen oder neu erzeugt?). Den Key im Alchemy-Dashboard prüfen und im Terminal neu einrichten: pnpm setup:alchemy.',
+				alchemyDenied:
+					'Alchemy verweigert den Zugriff. Im Alchemy-Dashboard prüfen, ob das Netz für diese App freigeschaltet ist und ob eine Allowlist Anfragen von hier sperrt.',
+				tooLarge:
+					'{host} hat mehr Daten geschickt, als die Bridge auf einmal liest. Bitte die Bridge aktualisieren; hilft das nicht, ist es ein Fehler in Belege.',
+				notJsonHtml:
+					'{host} hat statt Daten eine Webseite geschickt (HTTP {status}), meist eine Stör- oder Sperrseite. Später noch einmal synchronisieren.',
+				notJsonEmpty:
+					'{host} hat eine leere Antwort geschickt (HTTP {status}). Später noch einmal synchronisieren.',
+				notJson:
+					'{host} hat keine lesbaren Daten geschickt (HTTP {status}). Später noch einmal synchronisieren.',
+				timeout: '{host} hat nicht rechtzeitig geantwortet. Später noch einmal synchronisieren.',
+				unreachable:
+					'{host} ist nicht erreichbar. Netzwerk und Bridge prüfen, dann noch einmal synchronisieren.',
+				nothingRead:
+					'Die Quelle hat keine einzige Bewegung geliefert, obwohl {count} Buchungen dieser Wallet bekannt sind. Nichts wurde geändert; später noch einmal synchronisieren.'
+			},
 			row: {
 				ok: 'In Ordnung',
 				gap: 'Saldo weicht von den Buchungen ab',

@@ -562,6 +562,10 @@ Alchemys interne Überweisung bekommt deshalb eine eigene Kennung, `<hash>:inter
 - 403 → `WALLET_ALCHEMY_DENIED`. Mögliche Gründe: Das Netz ist in der Alchemy-App nicht freigeschaltet, das Kontingent ist aufgebraucht, oder die App ist inaktiv. Die Meldung zitiert Alchemy, ohne Links.
 - HTTP 429, oder ein Eintrag mit Fehlercode 429 im Batch (ein Batch antwortet immer mit 200): Die Bridge wiederholt bis zu sechsmal, wie oben beschrieben. Danach meldet sie 429 `WALLET_ALCHEMY_RATE_LIMIT`.
 - Jede andere Ablehnung → `WALLET_ALCHEMY` mit Alchemys Code.
+- Sagt eine Ablehnung mit 429, dass das Monatskontingent der App aufgebraucht ist (_capacity limit_, _monthly_), wiederholt die Bridge nicht: Warten hilft erst im nächsten Monat. Sie meldet 429 `WALLET_ALCHEMY_QUOTA`.
+- Eine Antwort mit HTTP 200, die kein JSON ist (eine Webseite, ein leerer Körper), ist nie eine leere Antwort. Nach einem zweiten Versuch meldet die Bridge `WALLET_NOT_JSON`, mit der Art (`bodyKind`: `html`, `empty`, `text`, `broken`), nie mit dem Körper selbst.
+- Eine Antwort, die größer ist, als die Bridge auf einmal liest (32 MiB), meldet sie als `WALLET_TOO_LARGE`, ohne erneut zu fragen. Darum fragt die Bridge volle Blöcke (`eth_getBlockByNumber` mit Transaktionen) höchstens vier je Anfrage ab: Ein Block von heute ist bis etwa ein Megabyte groß, und fünfzig davon lagen über der Grenze.
+- In der App steht zu jedem dieser Codes ein Satz, der sagt, was zu tun ist (`integrationen.wallets.errors`). Liefert ein Abruf keine einzige Bewegung, obwohl die Wallet schon Buchungen aus dieser Quelle hat, gilt er als fehlgeschlagen (`WALLET_NOTHING_READ`) und ändert nichts.
 
 **Lücken:**
 

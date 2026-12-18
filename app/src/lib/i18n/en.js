@@ -6404,6 +6404,28 @@ export default {
 				syncLabel: 'Sync all wallets on {chain}',
 				errorOf: 'Wallets with this error: {names}'
 			},
+			errors: {
+				theSource: 'The source',
+				alchemyQuota:
+					"Alchemy: this app's monthly compute units are used up. Check the app's usage in the Alchemy dashboard; wait for the next month or raise the plan.",
+				quota:
+					"{host}: the plan's request volume is used up. It works again in the next billing period, or with a larger plan.",
+				rateLimit: '{host} is throttling requests right now. Sync again in a few minutes.',
+				alchemyAuth:
+					'Alchemy refuses the API key (revoked or rotated?). Check the key in the Alchemy dashboard and set it up again in the terminal: pnpm setup:alchemy.',
+				alchemyDenied:
+					'Alchemy denies access. Check in the Alchemy dashboard that the network is enabled for this app and that no allowlist blocks requests from here.',
+				tooLarge:
+					'{host} sent more data than the bridge reads at once. Please update the bridge; if that does not help, it is a bug in Belege.',
+				notJsonHtml:
+					'{host} sent a web page instead of data (HTTP {status}), usually an error or block page. Sync again later.',
+				notJsonEmpty: '{host} sent an empty answer (HTTP {status}). Sync again later.',
+				notJson: '{host} sent no readable data (HTTP {status}). Sync again later.',
+				timeout: '{host} did not answer in time. Sync again later.',
+				unreachable: '{host} cannot be reached. Check the network and the bridge, then sync again.',
+				nothingRead:
+					'The source returned not a single movement, although {count} bookings of this wallet are known. Nothing was changed; sync again later.'
+			},
 			row: {
 				ok: 'All right',
 				gap: 'Balance differs from the bookings',

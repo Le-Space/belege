@@ -43,6 +43,10 @@ export class BridgeError extends Error {
 		this.name = 'BridgeError';
 		this.status = status;
 		this.code = code;
+		/** @type {string | null} what a chain node sent in place of JSON: empty, html, text, broken */
+		this.bodyKind = null;
+		/** @type {number | null} that node's HTTP status */
+		this.httpStatus = null;
 	}
 }
 
@@ -136,7 +140,13 @@ const withTerms = (body) => ({ ...body, redactTerms: redactTerms().slice(0, 20) 
  */
 function failed(message, status, body, kind = wayOutKind(status, body)) {
 	noteWayOut(message, kind);
-	return new BridgeError(message, status, body?.code ?? null);
+	const error = new BridgeError(message, status, body?.code ?? null);
+	const said = /** @type {{ bodyKind?: unknown, httpStatus?: unknown } | null | undefined} */ (
+		body
+	);
+	if (typeof said?.bodyKind === 'string') error.bodyKind = said.bodyKind.slice(0, 8);
+	if (Number.isInteger(said?.httpStatus)) error.httpStatus = Number(said?.httpStatus);
+	return error;
 }
 
 /**

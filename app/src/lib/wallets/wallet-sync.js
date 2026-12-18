@@ -29,6 +29,7 @@
 // bridge names such ids (`superseded`), and the booking an earlier sync made
 // of one is taken out (`retireSuperseded`): it would count twice otherwise.
 
+import { NothingReadError } from './wallet-error.js';
 import { recordEvent } from '../activity/events.js';
 import { isActive } from '../matching/engine.js';
 import { importTransactions, upsertAccount } from '../bank/import.js';
@@ -878,7 +879,36 @@ export async function syncWallet({ client, store, wallet, now = new Date() }) {
 		endpoints: wallet.endpoints ?? {},
 		...(hashes.length ? { hashes } : {})
 	});
+	await refuseEmptyRead({ store, chain, wallet, result });
 	return bookWalletHistory({ client, store, wallet, result, now });
+}
+
+/**
+ * A full history without a single movement, from a wallet that has bookings
+ * from this source: the source failed without saying so (an indexer that
+ * answers "nothing found" when it is busy). Not taken for "nothing new":
+ * an error, before anything is booked. A pruned node's part of the history
+ * may be empty for a quiet wallet, and is let through.
+ *
+ * @param {object} params
+ * @param {any} params.store
+ * @param {import('./chains.js').WalletChain} params.chain
+ * @param {Wallet} params.wallet
+ * @param {{ entries?: unknown[], history?: { pruned?: boolean } }} params.result
+ */
+export async function refuseEmptyRead({ store, chain, wallet, result }) {
+	if ((result.entries?.length ?? 0) > 0 || result.history?.pruned) return;
+	const accounts = await store.accounts.list({
+		where: (/** @type {Record<string, any>} */ a) =>
+			a.source === chain.id && String(a.sourceAccountId ?? '').startsWith(`${wallet.address}:`)
+	});
+	if (!accounts.length) return;
+	const ids = new Set(accounts.map((/** @type {Record<string, any>} */ a) => a.id));
+	const booked = await store.transactions.list({
+		where: (/** @type {Record<string, any>} */ r) =>
+			ids.has(r.accountId) && r.source === chain.id && !r.deleted
+	});
+	if (booked.length) throw new NothingReadError(booked.length);
 }
 
 /**

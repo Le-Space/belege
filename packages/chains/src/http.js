@@ -1,6 +1,8 @@
 // JSON over HTTPS for the chain clients: a timeout per request, a few
 // retries on what is worth retrying (no answer, 5xx, 429, a body that is no
-// JSON – public RPCs do that now and then), and errors with a code.
+// JSON – public RPCs do that now and then), and errors with a code: a body
+// that is no JSON is never taken for an empty answer, an answer larger than
+// the caller allows is not asked again, a used-up plan is told from a throttle.
 //
 // Error messages name the host at most, never a path or a query: those
 // carry the wallet's address, and the bridge logs error messages.
@@ -16,6 +18,8 @@ export class WalletError extends Error {
 		this.httpStatus = undefined;
 		/** @type {unknown} its JSON body, never sent on or logged */
 		this.body = undefined;
+		/** @type {BodyKind | undefined} what came instead of JSON, in a word: never the body itself */
+		this.bodyKind = undefined;
 	}
 }
 
@@ -153,6 +157,61 @@ export function retryAfterMs(value, now = Date.now()) {
 	return Number.isNaN(at) ? null : Math.max(0, at - now);
 }
 
+/** @typedef {'empty' | 'html' | 'text' | 'broken'} BodyKind what an answer that is no JSON was */
+
+/** @type {Record<BodyKind, string>} */
+const kindWords = {
+	empty: 'with an empty body',
+	html: 'with an HTML page instead of JSON',
+	text: 'without JSON',
+	broken: 'and the answer broke off'
+};
+
+/** Words a provider uses when a plan's volume is used up (Alchemy: "Monthly capacity limit exceeded"). */
+const QUOTA =
+	/capacity limit|monthly (?:limit|capacity|quota)|quota (?:exceeded|reached)|out of (?:compute units|credits)/i;
+/** Words of a throttle page. */
+const THROTTLE = /rate.?limit|too many requests|throttl/i;
+
+/**
+ * An answer's body: JSON when it is, else what it was in a word, and whether
+ * it speaks of a used-up plan or of a throttle. The text is looked at here
+ * and goes nowhere: it may carry anything the host likes (a key echoed back).
+ *
+ * @param {Response} res
+ * @returns {Promise<{ body: any, kind: BodyKind, quota: boolean, throttled: boolean, tooLarge?: true }>}
+ */
+async function readBody(res) {
+	let text;
+	try {
+		text = await res.text();
+	} catch (/** @type {any} */ error) {
+		if (error?.code === 'ANSWER_TOO_LARGE' || error?.cause?.code === 'ANSWER_TOO_LARGE') {
+			return { body: undefined, kind: 'text', quota: false, throttled: false, tooLarge: true };
+		}
+		return { body: undefined, kind: 'broken', quota: false, throttled: false };
+	}
+	/** @type {any} */
+	let body;
+	try {
+		body = text.trim() ? JSON.parse(text) : undefined;
+	} catch {
+		body = undefined;
+	}
+	const said =
+		body === undefined
+			? text.slice(0, 4096)
+			: String(body?.error?.message ?? body?.message ?? body?.error ?? '').slice(0, 1024);
+	/** @type {BodyKind} */
+	const kind = !text.trim()
+		? 'empty'
+		: /^\s*<(?:!doctype|html|head|body)/i.test(text) ||
+			  /text\/html/i.test(res.headers?.get?.('content-type') ?? '')
+			? 'html'
+			: 'text';
+	return { body, kind, quota: QUOTA.test(said), throttled: THROTTLE.test(said) };
+}
+
 /**
  * @param {object} options
  * @param {typeof fetch} options.fetch
@@ -187,33 +246,74 @@ export function createJsonFetcher({
 					redirect: 'error'
 				});
 			} catch (/** @type {any} */ error) {
+				// Refused by its Content-Length before it was read (the bridge's cap).
+				if (error?.code === 'ANSWER_TOO_LARGE') {
+					throw new WalletError(
+						`${host} answered more than may be read at once`,
+						'WALLET_TOO_LARGE'
+					);
+				}
 				last =
 					error?.name === 'TimeoutError' || error?.name === 'AbortError'
 						? new WalletError(`${host} did not answer in time`, 'WALLET_TIMEOUT', 504)
 						: new WalletError(`${host} is not reachable`, 'WALLET_UNREACHABLE');
 				continue;
 			}
-			const body = await res.json().catch(() => undefined);
-			// A refusal in plain text (Aleph's 404 for an empty window): asking
-			// again changes nothing, and the caller may tell it apart by its status.
-			if (body === undefined && res.status >= 400 && res.status < 500 && res.status !== 429) {
-				const error = new WalletError(`${host} answered ${res.status} without JSON`, 'WALLET_NODE');
+			const read = await readBody(res);
+			// More than the caller lets an answer be (the bridge: 32 MiB): asking
+			// again brings the same; only a smaller question helps.
+			if (read.tooLarge) {
+				const error = new WalletError(
+					`${host} answered more than may be read at once`,
+					'WALLET_TOO_LARGE'
+				);
 				error.httpStatus = res.status;
 				throw error;
 			}
-			if (res.status === 429 || res.status >= 500 || body === undefined) {
+			const { body, kind } = read;
+			// A body that says the plan's volume is used up – as JSON or as a page:
+			// asking again before the period ends changes nothing.
+			if ((res.status === 429 || res.status === 402 || body === undefined) && read.quota) {
+				const error = new WalletError(
+					`${host} says the plan's request volume is used up`,
+					'WALLET_QUOTA',
+					429
+				);
+				error.httpStatus = res.status;
+				throw error;
+			}
+			// A refusal in plain text (Aleph's 404 for an empty window): asking
+			// again changes nothing, and the caller may tell it apart by its status.
+			if (body === undefined && res.status >= 400 && res.status < 500 && res.status !== 429) {
+				const error = new WalletError(
+					`${host} answered ${res.status} ${kindWords[kind]}`,
+					'WALLET_NODE'
+				);
+				error.httpStatus = res.status;
+				error.bodyKind = kind;
+				throw error;
+			}
+			// A throttle page in place of JSON is a 429 by another name.
+			const throttled = res.status === 429 || (body === undefined && read.throttled);
+			if (throttled || res.status >= 500 || body === undefined) {
 				// A refusal that says when to come back: wait that long (a minute at
 				// most) before the next try, on top of the usual pause.
 				const after = retryAfterMs(res.headers?.get?.('retry-after'));
 				if (after !== null && attempt < retries) await sleep(Math.min(after, 60_000));
-				last = new WalletError(
-					res.status === 429
-						? `${host} limits requests (HTTP 429)`
-						: `${host} answered ${res.status}${body === undefined ? ' without JSON' : ''}`,
-					res.status === 429 ? 'WALLET_RATE_LIMIT' : 'WALLET_NODE',
-					res.status === 429 ? 429 : 502
-				);
+				last = throttled
+					? new WalletError(
+							`${host} limits requests (HTTP ${res.status})`,
+							'WALLET_RATE_LIMIT',
+							429
+						)
+					: new WalletError(
+							`${host} answered ${res.status}${body === undefined ? ` ${kindWords[kind]}` : ''}`,
+							// A 200 without JSON is no answer at all: never taken for an empty one.
+							body === undefined && res.status < 400 ? 'WALLET_NOT_JSON' : 'WALLET_NODE',
+							502
+						);
 				last.httpStatus = res.status;
+				if (body === undefined) last.bodyKind = kind;
 				continue;
 			}
 			if (retryIf?.(body)) {
