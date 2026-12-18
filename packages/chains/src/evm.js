@@ -488,7 +488,7 @@ export function createEvmClient({
 				body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] })
 			});
 		} catch (/** @type {any} */ error) {
-			if (error?.code !== 'WALLET_NODE') throw error;
+			if (error?.code !== 'WALLET_NODE' && error?.code !== 'WALLET_NOT_JSON') throw error;
 			body = null;
 		}
 		const id =

@@ -217,6 +217,9 @@ export function errorJson(error) {
 			...(error.step ? { step: error.step } : {}),
 			...(error.provider ? { provider: error.provider } : {}),
 			...(error.reason ? { reason: error.reason } : {}),
+			// What a chain node sent in place of JSON, in a word (@le-space/chains http.js), never the body.
+			...(typeof error.bodyKind === 'string' ? { bodyKind: error.bodyKind } : {}),
+			...(Number.isInteger(error.httpStatus) ? { httpStatus: error.httpStatus } : {}),
 			// Why a model's enclave was not reached (llm/confidential.js): a kind, a port, a code.
 			...(error.reach ? { reach: error.reach } : {})
 		},

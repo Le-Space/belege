@@ -147,3 +147,30 @@ test('the default limit is 32 MiB', async () => {
 	const { MAX_ANSWER_BYTES } = await import('../src/public-fetch.js');
 	assert.equal(MAX_ANSWER_BYTES, 32 * 1024 * 1024);
 });
+
+test('a chain reader names an answer over the limit, by its size or as it arrives, and does not ask again', async () => {
+	const { createJsonFetcher } = await import('@le-space/chains/http');
+	for (const declare of [true, false]) {
+		let asked = 0;
+		const f = publicOnlyFetch(
+			/** @type {any} */ (
+				async () => {
+					asked++;
+					const body = JSON.stringify({ result: 'x'.repeat(4096) });
+					return new Response(body, {
+						status: 200,
+						headers: declare ? { 'content-length': String(body.length) } : {}
+					});
+				}
+			),
+			{ lookup: async () => [{ address: '93.184.216.34' }], maxBytes: 1024 }
+		);
+		const get = createJsonFetcher({ fetch: f, sleep: async () => {} });
+		await assert.rejects(get('https://node.example.com/'), (e) => {
+			assert.equal(/** @type {any} */ (e).code, 'WALLET_TOO_LARGE');
+			assert.equal(/** @type {any} */ (e).message.includes('without JSON'), false);
+			return true;
+		});
+		assert.equal(asked, 1);
+	}
+});

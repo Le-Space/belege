@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sameInChromium } from '@le-space/browser-test';
 
-test('addresses, transactions, a NEAR read, an Aleph, a Bitcoin and a Monero statement, a Hedera wallet, a Nyx statement are the same in Chromium and in Node', async (t) => {
+test('addresses, transactions, a NEAR read, an Aleph, a Bitcoin and a Monero statement, a Hedera wallet, a Nyx statement, answers that are no answer are the same in Chromium and in Node', async (t) => {
 	const r = await sameInChromium(t, new URL('./browser/scenario.js', import.meta.url));
 	if (!r) return;
 	assert.equal(r.tx.memo, 'Rechnung 2026-001 Wolkenfabrik');
@@ -33,4 +33,9 @@ test('addresses, transactions, a NEAR read, an Aleph, a Bitcoin and a Monero sta
 	assert.equal(r.aleph.statement.difference, 0);
 	assert.deepEqual(r.evm.closing, { ETH: '0.49988', USDC: '0', ALEPH: '0', XYZ: '200' });
 	assert.ok(r.aleph.entries.some((/** @type {any} */ e) => e.kind === 'usage'));
+	// Answers that are no answer, told apart the same way (support/answers.js).
+	assert.equal(r.answers.fetcher.html.code, 'WALLET_NOT_JSON');
+	assert.equal(r.answers.fetcher.tooLarge.code, 'WALLET_TOO_LARGE');
+	assert.equal(r.answers.alchemy.quota.code, 'WALLET_ALCHEMY_QUOTA');
+	assert.deepEqual(r.answers.blocks, { fees: 10, most: 4 });
 });
