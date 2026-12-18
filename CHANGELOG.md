@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **A purchase of Aleph credits paid in ETH is the ETH that left the wallet**, valued at ETH's rate of the day, like one paid in ALEPH (`@le-space/chains` 0.17.1, `@le-space/rates` 0.13.1; eigenbeleg-agent#64). It was in USD at Aleph's list price. The token amount of a purchase keeps the token's 18 decimals instead of four, so a small purchase in ETH is no longer rounded to nothing. Checked against paying transactions on Ethereum: credits paid for × the row's price is what left the wallet, for ALEPH, USDC and ETH.
+
 ## [0.74.10] – 2026-12-18
 
 ### Fixed

@@ -524,16 +524,16 @@ const CHAIN_CODES = /** @type {Record<string, string>} */ ({
 });
 
 /** Payment tokens with a market rate of the day (@le-space/rates knows them): what was paid is the token. */
-const MARKET_TOKENS = new Set(['ALEPH']);
+const MARKET_TOKENS = new Set(['ALEPH', 'ETH']);
 
 /**
  * The payments behind a month's credit purchases: one `sent` entry per
  * purchase, of kind `swap` – a token for credits; the ledger has no
  * `purchase` kind.
  *
- * A purchase paid in ALEPH is the ALEPH that left the wallet: the entry is in
- * ALEPH (credits paid for × the row's price, which is ALEPH per credit) and
- * `priceAs: 'ALEPH'`, so whoever values it takes the token's market rate of
+ * A purchase paid in ALEPH or ETH is the token that left the wallet: the entry
+ * is in that token (credits paid for × the row's price, which is tokens per
+ * credit) and `priceAs` the token, so whoever values it takes the token's market rate of
  * that day, as for any other payment in a token. The memo names what the
  * credits cost at Aleph's list price, to compare. A purchase in a dollar
  * token is in USD, at the row's price (rates' alephPurchase); one in a token
