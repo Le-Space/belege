@@ -418,6 +418,10 @@ export default {
 				'Ein eigenes Bridge-Image bauen und entsperren können nur die Geräte des Inhabers der Bücher.',
 			ownImageFewCredits:
 				'Für den Build-Dienst verlangt Aleph einen Tag Reserve: {needed} Credits auf dem Aleph-Schlüssel der Bücher, er hat {credits}. Verbraucht wird davon nur etwa eine Viertelstunde.',
+			ownImageBuildingHere:
+				'Das Bridge-Image entsteht schon in einem anderen Tab oder Fenster. Lass es dort offen, bis es fertig ist.',
+			ownImageBuildingElsewhere:
+				'Das Bridge-Image entsteht schon in einem anderen Browser oder auf einem anderen Gerät. Lass es dort fertig bauen. Läuft dort nichts mehr, kannst du spätestens 90 Minuten nach dem Beginn hier neu bauen.',
 			ownImageFailed: 'Das Bridge-Image wurde nicht gebaut: {reason}',
 			ownImageWhy: {
 				refused: 'Aleph hat den Build-Dienst nicht angenommen.',

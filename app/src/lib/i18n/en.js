@@ -401,6 +401,10 @@ export default {
 				'Only the devices of the books’ owner can build and unlock a bridge image of their own.',
 			ownImageFewCredits:
 				'Aleph wants a day of the build service in reserve: {needed} credits on the books’ Aleph key, which holds {credits}. Only about a quarter of an hour of it is used.',
+			ownImageBuildingHere:
+				'The bridge image is already being built in another tab or window. Keep that one open until it is done.',
+			ownImageBuildingElsewhere:
+				'The bridge image is already being built in another browser or on another device. Let it finish there. If nothing runs there any more, you can build here at the latest 90 minutes after it began.',
 			ownImageFailed: 'The bridge image was not built: {reason}',
 			ownImageWhy: {
 				refused: 'Aleph did not take the build service.',

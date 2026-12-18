@@ -575,15 +575,43 @@ async function alephAppKey(key, owner) {
 }
 
 /**
+ * The builder noted in the settings, and how to clear it away: what the build
+ * lock needs to tell a closed window's builder from one that still builds
+ * (@le-space/sealed-image/build-lock). One build per books' key at a time.
+ */
+async function hostedBuildGuard() {
+	const { BUILDER_SETTING } = await import('../integrations/hosted-image.js');
+	const settings = /** @type {any} */ (ctx.session).store.settings;
+	return {
+		name: (await hostedOwner()).owner.toLowerCase(),
+		readNote: async () => {
+			const left = /** @type {any} */ (await getSetting(settings, BUILDER_SETTING));
+			// A note from before the lock has only `startedAt`.
+			return left?.vprogram ? { ...left, at: left.at ?? left.startedAt } : null;
+		},
+		cleanUp: forgetNotedBuilder
+	};
+}
+
+/**
  * A builder a window closed during a build left on Aleph (#777): forgotten
- * now, so it costs no longer than until the card opens again. Quiet: a
+ * now, so it costs no longer than until the card opens again. One that still
+ * builds, in another window or on another device, is left alone. Quiet: a
  * device that may not write the settings leaves it to the next one.
  */
 export async function forgetLeftHostedBuilder() {
 	if (!ctx.session?.store || !ctx.session.online || ctx.app.member || networkPause()) return;
-	const { BUILDER_SETTING, forgetLeftBuilder } = await import('../integrations/hosted-image.js');
+	const { BUILDER_SETTING } = await import('../integrations/hosted-image.js');
+	// Nothing noted, nothing to do: the guard would ask for the books' Aleph key, and make one.
 	const left = /** @type {any} */ (await getSetting(ctx.session.store.settings, BUILDER_SETTING));
 	if (!left?.vprogram) return;
+	const { cleanUpLeftBuild } = await import('@le-space/sealed-image/build-lock');
+	await cleanUpLeftBuild(await hostedBuildGuard());
+}
+
+/** @param {any} left the note of a builder nobody builds on any more */
+async function forgetNotedBuilder(left) {
+	const { BUILDER_SETTING, forgetLeftBuilder } = await import('../integrations/hosted-image.js');
 	const { alephEndpoints } = await import('../backup/keeper.js');
 	const { poster } = await import('@le-space/aleph-vm');
 	const { key, owner } = await hostedOwner();
@@ -595,7 +623,9 @@ export async function forgetLeftHostedBuilder() {
 		post: poster({ api: apiHost, fetch: await alephFetchFor(apiHost, () => {}) })
 	}).catch(() => false);
 	if (forgotten)
-		await setSetting(ctx.session.store.settings, BUILDER_SETTING, null).catch(() => {});
+		await setSetting(/** @type {any} */ (ctx.session).store.settings, BUILDER_SETTING, null).catch(
+			() => {}
+		);
 }
 
 /**
@@ -655,28 +685,47 @@ export async function hostedBuildReserve() {
  * key as payer: a build through Le Space's plan is not offered yet. The next
  * start uses this image and unlocks it without a typed passphrase.
  *
- * @param {{ signal?: AbortSignal, onProgress?: (p: { phase: string, detail?: string, received?: number, total?: number | null, step?: string, data?: Record<string, any> }) => void }} [p]
+ * @param {BuildOptions} [p]
  */
-export async function buildHostedImage({ signal, onProgress = () => {} } = {}) {
+export async function buildHostedImage(p = {}) {
 	refuseWhilePaused();
 	if (!ctx.session?.online || !ctx.session.store) throw new Error(t('messages.bridge.needsSync'));
 	if (!ctx.session.imageBase || ctx.app.member)
 		throw new Error(t('messages.hostedBridge.ownImageOwnerOnly'));
+	const { BuildRunningError, runBuildExclusively } = await import(
+		'@le-space/sealed-image/build-lock'
+	);
+	return runBuildExclusively(await hostedBuildGuard(), () => buildUnderLock(p)).catch((e) => {
+		if (!(e instanceof BuildRunningError)) throw e;
+		throw new Error(
+			t(
+				e.where === 'here'
+					? 'messages.hostedBridge.ownImageBuildingHere'
+					: 'messages.hostedBridge.ownImageBuildingElsewhere'
+			)
+		);
+	});
+}
+
+/** @typedef {{ signal?: AbortSignal, onProgress?: (p: { phase: string, detail?: string, received?: number, total?: number | null, step?: string, data?: Record<string, any> }) => void }} BuildOptions */
+
+/** The build itself, while no other window builds. @param {BuildOptions} [p] */
+async function buildUnderLock({ signal, onProgress = () => {} } = {}) {
+	const session = /** @type {any} */ (ctx.session);
 	const hosted = await import('../integrations/hosted-bridge.js');
 	const image = await import('../integrations/hosted-image.js');
 	const { alephEndpoints } = await import('../backup/keeper.js');
+	const { noteOf } = await import('@le-space/sealed-image/build-lock');
 	const { key, owner } = await hostedOwner();
 	const { apiHost } = alephEndpoints();
-	const settings = ctx.session.store.settings;
+	const settings = session.store.settings;
 	const running = await hostedVmRecord();
-	await forgetLeftHostedBuilder();
 
-	const first = hosted.attestUrlOf(ctx.session.relays ?? []);
+	const first = hosted.attestUrlOf(session.relays ?? []);
 	/** @type {string[]} */
-	const relays = [
-		...(first ? [first] : []),
-		...image.attestUrlsOf(ctx.session.relays ?? [])
-	].filter((u, i, all) => all.indexOf(u) === i);
+	const relays = [...(first ? [first] : []), ...image.attestUrlsOf(session.relays ?? [])].filter(
+		(u, i, all) => all.indexOf(u) === i
+	);
 	if (!relays.length) throw new Error(t('messages.hostedBridge.noRelay'));
 
 	const { credits, needed } = await buildReserve({ owner, apiHost, running });
@@ -715,7 +764,7 @@ export async function buildHostedImage({ signal, onProgress = () => {} } = {}) {
 	};
 	const built = await image
 		.buildBridgeImage({
-			imageBase: ctx.session.imageBase,
+			imageBase: session.imageBase,
 			app: appKey,
 			relays,
 			apiHost,
@@ -738,7 +787,7 @@ export async function buildHostedImage({ signal, onProgress = () => {} } = {}) {
 				await setSetting(settings, image.BUILDER_SETTING, {
 					vprogram,
 					payer: owner,
-					startedAt: isoNow()
+					...noteOf()
 				});
 			},
 			onForgotten: async () => {
