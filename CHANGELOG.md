@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.74.10] – 2026-12-18
+
 ### Fixed
 
 - **The first visit loads about twenty scripts again, not two hundred.** Since 0.74.9 (SvelteKit 3, Vite 8) the start page preloaded 197 modules at once: Rolldown cut what the root layout imports into ~180 small chunks. The IPFS gateway answered the burst with HTTP 429, and a fresh browser could fail to start the app. What every page loads before it shows anything is one chunk again; what is loaded lazily stays lazy. The start page names 22 scripts instead of 197, the build has 170 chunks instead of 348. `scripts/check-chunk-count.mjs` fails the build's checks (unit, E2E, deploy) when a page names more than 40 scripts or the build has more than 260 chunks.
