@@ -58,7 +58,7 @@ describe('the invoice asked for afterwards', () => {
 	});
 
 	it('keeps the kind of income and the draft on the booking', async () => {
-		const { collection: transactions } = memoryCollection('transactions');
+		const transactions = /** @type {any} */ (memoryCollection('transactions').collection);
 		const store = { transactions };
 		const tx = await transactions.put({ ...bank, id: undefined });
 		await setIncomeKind(store, tx.id, 'grant');
