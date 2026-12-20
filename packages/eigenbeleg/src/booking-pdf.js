@@ -28,15 +28,13 @@ export async function bookingPdf(doc, { creator = 'Belege', producer, issuerLogo
 	const { bold, mono } = fonts;
 	const own = await embedIssuerLogo(pdf, issuerLogo);
 	const M = 48;
-	let pageNo = 1;
-	const footer = (/** @type {import('./layout.js').Layout} */ l) =>
-		l.foot(l.page, `${doc.number} · Seite ${pageNo}`);
+	// Each page's foot is drawn at the end, when the number of pages is known.
+	/** @type {import('pdf-lib').PDFPage[]} */
+	const feet = [];
+	const footer = (/** @type {import('./layout.js').Layout} */ l) => feet.push(l.page);
 	const l = pageLayout(pdf, fonts, {
 		margin: M,
-		leavePage: footer,
-		enterPage: () => {
-			pageNo++;
-		}
+		leavePage: footer
 	});
 	const { text, gap, field, label } = l;
 	const width = l.width;
@@ -141,6 +139,7 @@ export async function bookingPdf(doc, { creator = 'Belege', producer, issuerLogo
 	text(bookingNotInvoice(creator), { size: TYPE.table, color: GREY });
 	l.signature('Ort, Datum, Unterschrift');
 	footer(l);
+	feet.forEach((page, i) => l.foot(page, `${doc.number} · Seite ${i + 1} von ${feet.length}`));
 
 	return savePdfA(pdf, {
 		title: `Eigenbeleg ${doc.number}`,

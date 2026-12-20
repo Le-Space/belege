@@ -70,8 +70,23 @@ export async function eigenbelegPdf(
 	let current = doc.number;
 	const footerRight = `${t('Daten', 'Data')}: ${doc.dataSource ?? (L === 'en' ? DATA_SOURCES_EN : DATA_SOURCES)[doc.chain] ?? doc.chainName} · ${t('Kurse: siehe Kursquelle', 'Rates: see rate source')}`;
 
+	// Each page's foot is drawn at the end, when its Eigenbeleg's number of pages is known:
+	// "Seite 2 von 3", counted per Eigenbeleg in a file that holds several.
+	/** @type {{ page: import('pdf-lib').PDFPage, number: string, no: number }[]} */
+	const feet = [];
 	const footer = (/** @type {import('./layout.js').Layout} */ l) =>
-		l.foot(l.page, `${current} · ${t('Seite', 'Page')} ${pageNo}`, footerRight);
+		feet.push({ page: l.page, number: current, no: pageNo });
+	const drawFeet = () => {
+		/** @type {Map<string, number>} */
+		const of = new Map();
+		for (const f of feet) of.set(f.number, Math.max(of.get(f.number) ?? 0, f.no));
+		for (const f of feet)
+			l.foot(
+				f.page,
+				`${f.number} · ${t('Seite', 'Page')} ${f.no} ${t('von', 'of')} ${of.get(f.number)}`,
+				footerRight
+			);
+	};
 	const l = pageLayout(pdf, fonts, {
 		margin: M,
 		leavePage: footer,
@@ -426,6 +441,7 @@ export async function eigenbelegPdf(
 		sourcesAndSignature(doc.excluded, doc.sources);
 	}
 	footer(l);
+	drawFeet();
 
 	return savePdfA(pdf, {
 		title,
