@@ -307,11 +307,13 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 			amountCents: -99
 		});
 	});
-	// Aleph's IPFS host held for a moment: the upload goes on while the person
-	// is elsewhere, and the header shows it. Like Aleph's real host
-	// (aleph-im/pyaleph#1280), this one refuses the preflight an upload with
-	// progress needs: it goes up uncounted, and the header says so in words.
-	aleph.cors.uploadPreflight = false;
+	// Aleph's answer held for a moment: the upload goes on while the person is
+	// elsewhere, and the header shows it. Signed by this browser, the file goes
+	// to Aleph's API node with its STORE (`add_file`, storage bridge 0.28),
+	// which lets the upload be counted: the bytes are out while the answer is
+	// held, so the header counts in per cent. (It said "wird hochgeladen" only until
+	// the browser's first progress event – a race the test lost on a slow
+	// runner. The uncounted upload to the IPFS host is the one without a key.)
 	/** @type {() => void} */ let release = () => {};
 	const holding = new Promise((resolve) => (release = () => resolve(undefined)));
 	aleph.cors.holdUploads = holding;
@@ -320,12 +322,11 @@ test('"Jetzt sichern": sealed in the browser, uploaded from it, kept by the brid
 	await expect(page.getByTestId('backup-badge')).toHaveAttribute('data-step', 'uploading', {
 		timeout: 30_000
 	});
-	await expect(page.getByTestId('backup-badge')).toHaveText(/Backup wird hochgeladen/);
+	await expect(page.getByTestId('backup-badge')).toHaveText(/Backup \d+\s?%/);
 	await expect(page.getByTestId('backup-badge')).not.toContainText('{');
 	release();
 	await expect(page.getByTestId('backup-badge')).toHaveCount(0, { timeout: 30_000 });
 	aleph.cors.holdUploads = null;
-	aleph.cors.uploadPreflight = true;
 	await openIntegration(page, 'backup');
 	await expect(card.getByTestId('backup-row')).toHaveCount(2, { timeout: 30_000 });
 	await expect(card.getByTestId('backup-made')).toContainText('Zuwachs 1 gesichert');

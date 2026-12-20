@@ -68,6 +68,7 @@ function memorySettings() {
  *   the saved pairing, what `/health` says about the bridge's node, and whether a stream to it exists
  */
 async function unlocked({ record, node = null, streamUp = false }) {
+	const libp2p = new EventTarget();
 	const settings = memorySettings();
 	await writeBridgeRecord(settings, record);
 	const http = {
@@ -88,6 +89,7 @@ async function unlocked({ record, node = null, streamUp = false }) {
 		})
 	};
 	mocks.startBridgeConsumer.mockResolvedValue(consumer);
+	const app = { sync: /** @type {any} */ ({ state: { devices: [] } }) };
 	const deviceSync = {
 		bridgeListensAt: vi.fn(async () => {}),
 		expectDevice: vi.fn(),
@@ -97,7 +99,7 @@ async function unlocked({ record, node = null, streamUp = false }) {
 		/** @type {any} */ ({
 			session: {
 				online: true,
-				libp2p: {},
+				libp2p,
 				peerId: '12D3KooWdevice',
 				relays: ['/dns4/relay.example/tcp/443/wss/p2p/12D3KooWExample'],
 				store: { settings },
@@ -105,7 +107,7 @@ async function unlocked({ record, node = null, streamUp = false }) {
 				bridgeAuth: { peerId: null, key: null },
 				deviceGate: { isProved: () => true }
 			},
-			app: { sync: { state: { devices: [] } } },
+			app,
 			deviceSync,
 			deviceLabel: () => 'Test'
 		})
@@ -113,7 +115,16 @@ async function unlocked({ record, node = null, streamUp = false }) {
 	await startBridgeForDevices();
 	// What an unlock starts without waiting for it has run.
 	await new Promise((r) => setTimeout(r, 20));
-	return { settings, http, consumer, deviceSync };
+	return {
+		settings,
+		http,
+		consumer,
+		deviceSync,
+		app,
+		libp2p,
+		/** @param {boolean} now whether the stream is connected */
+		setUp: (now) => (up = now)
+	};
 }
 
 beforeEach(() => {
@@ -154,6 +165,23 @@ describe('a stream to the bridge’s node exists', () => {
 		expect(mocks.createBridgeClient).not.toHaveBeenCalled();
 		expect(http.health).not.toHaveBeenCalled();
 		expect(deviceSync.bridgeListensAt).not.toHaveBeenCalled();
+	});
+});
+
+describe('the stream to the bridge’s node goes', () => {
+	it('the card says "verbindet neu" at once, not at the next look', async () => {
+		const { app, libp2p, setUp } = await unlocked({
+			record: { peerId: NODE, token: null, nodePairedAt: '2026-01-01T00:00:00.000Z' },
+			node: { enabled: true, armed: true, peerId: NODE, addrs: [HERE] },
+			streamUp: true
+		});
+		expect(app.sync.bridgeStreamUp).toBe(true);
+		// The bridge restarted: its connection closed, and it may be back within
+		// the 2 s between two looks – the card must have said so meanwhile.
+		setUp(false);
+		libp2p.dispatchEvent(new Event('connection:close'));
+		expect(app.sync.bridgeStreamUp).toBe(false);
+		expect(app.sync.bridgeReconnecting).toBe(true);
 	});
 });
 
