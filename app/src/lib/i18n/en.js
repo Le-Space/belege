@@ -550,7 +550,10 @@ export default {
 		eigenbeleg: {
 			needWhat: 'What was paid for? That belongs on the Eigenbeleg.',
 			needWhy: 'Why is there no receipt from the other party? One sentence is enough.',
-			exists: 'This payment already has Eigenbeleg {number}.',
+			exists:
+				'This payment already has Eigenbeleg {number}. Replace it with “Create Eigenbeleg again” – the old one is kept, marked replaced – or set it aside in the receipts view.',
+			nothingToReplace:
+				'This payment no longer has a linked Eigenbeleg that could be replaced. Just create a new one.',
 			saveFailed: 'The Eigenbeleg could not be saved.'
 		},
 		aleph: {
@@ -3540,6 +3543,9 @@ export default {
 			duplicate: 'Set aside as duplicate.',
 			notNeeded: 'Set aside – not a receipt.',
 			restore: 'Take back in',
+			replaces: 'Replaces Eigenbeleg {number}.',
+			replaced:
+				'Replaced by Eigenbeleg {number} on {date}. Kept, but no longer in matching and the export.',
 			private: {
 				action: 'Private, not business',
 				title:
@@ -3838,6 +3844,7 @@ export default {
 			'upload-link': 'Receipt uploaded and linked to this payment',
 			'receipt-moved': 'Receipt moved here from another payment',
 			eigenbeleg: 'Eigenbeleg created and linked',
+			'eigenbeleg-replace': 'Eigenbeleg created again; the old one is kept, marked replaced',
 			'aleph-statement': 'Aleph usage proof {number} for {month} created',
 			'aleph-statement-corrected': 'Aleph usage proof {number} for {month} issued, as a correction',
 			'ledger-from-chart': 'Ledger accounts taken from the chart of accounts',
@@ -4827,7 +4834,24 @@ export default {
 				creatingRemote: 'The invoice app is creating it …',
 				doneRemote:
 					'The invoice app has created Eigenbeleg {number}; it is linked to this payment.',
-				done: 'Eigenbeleg {number} created and linked to this payment.'
+				done: 'Eigenbeleg {number} created and linked to this payment.',
+				replace: 'Create Eigenbeleg again',
+				openExisting: 'Open Eigenbeleg {number}',
+				replaceTitle: 'New Eigenbeleg for this payment',
+				replaceCreate: 'Create again and replace the old one',
+				replaceHint:
+					'The new one gets a new number and names the old one; the old one is kept, marked replaced.',
+				replaceDone:
+					'Eigenbeleg {number} created and linked; it replaces {old}, which is kept, marked replaced.',
+				outdated:
+					'Eigenbeleg {number} states {receipt}, the payment now stands at {booking} – for instance because the rate was taken again. Create it again; the old one is kept, marked replaced.',
+				income: {
+					label: 'Kind of income',
+					other: 'Other income',
+					prize: 'Prize money',
+					grant: 'Grant',
+					donation: 'Donation'
+				}
 			},
 			exchangeType: 'Type at the exchange',
 			txRef: 'Reference',

@@ -1598,7 +1598,20 @@
 								>
 							</div>
 						{/if}
-						{#if selected.status === 'ignoriert' && selected.setAside}
+						{#if selected.selfReceipt?.replaces?.number}
+							<p class="mt-3 text-sm text-faint" data-testid="receipt-replaces-note">
+								{t('belege.setAside.replaces', { number: selected.selfReceipt.replaces.number })}
+							</p>
+						{/if}
+						{#if selected.status === 'ignoriert' && selected.replacedBy}
+							<!-- Replaced after a re-valuation: kept, not taken back (the new one stands). -->
+							<p class="mt-3 text-sm text-faint" data-testid="receipt-replaced-note">
+								{t('belege.setAside.replaced', {
+									number: selected.replacedBy.number,
+									date: formatDate(String(selected.replacedBy.at).slice(0, 10))
+								})}
+							</p>
+						{:else if selected.status === 'ignoriert' && selected.setAside}
 							<p class="mt-3 text-sm text-faint" data-testid="receipt-set-aside-note">
 								{selected.setAside.reason === 'private'
 									? selected.setAside.note

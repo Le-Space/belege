@@ -573,7 +573,10 @@ export default {
 		eigenbeleg: {
 			needWhat: 'Was wurde bezahlt? Das gehört auf den Eigenbeleg.',
 			needWhy: 'Warum gibt es keinen Beleg der Gegenseite? Ein Satz genügt.',
-			exists: 'Für diese Zahlung gibt es schon den Eigenbeleg {number}.',
+			exists:
+				'Für diese Zahlung gibt es schon den Eigenbeleg {number}. Mit „Eigenbeleg neu erstellen“ ersetzt du ihn – der alte bleibt als ersetzt aufbewahrt –, oder sortiere ihn in der Belegansicht aus.',
+			nothingToReplace:
+				'Diese Zahlung hat keinen zugeordneten Eigenbeleg mehr, der ersetzt werden könnte. Erstelle einfach einen neuen.',
 			saveFailed: 'Der Eigenbeleg konnte nicht gespeichert werden.'
 		},
 		aleph: {
@@ -3595,6 +3598,9 @@ export default {
 			duplicate: 'Als Duplikat aussortiert.',
 			notNeeded: 'Aussortiert – kein Beleg.',
 			restore: 'Wieder aufnehmen',
+			replaces: 'Ersetzt den Eigenbeleg {number}.',
+			replaced:
+				'Ersetzt durch den Eigenbeleg {number} am {date}. Bleibt aufbewahrt, kommt aber nicht mehr in den Abgleich und den Export.',
 			private: {
 				action: 'Privat, nicht geschäftlich',
 				title:
@@ -3896,6 +3902,7 @@ export default {
 			'upload-link': 'Beleg hochgeladen und dieser Zahlung zugeordnet',
 			'receipt-moved': 'Beleg von einer anderen Zahlung hierher umgehängt',
 			eigenbeleg: 'Eigenbeleg erstellt und zugeordnet',
+			'eigenbeleg-replace': 'Eigenbeleg neu erstellt; der alte bleibt als ersetzt aufbewahrt',
 			'aleph-statement': 'Aleph-Verbrauchsnachweis {number} für {month} erstellt',
 			'aleph-statement-corrected':
 				'Aleph-Verbrauchsnachweis {number} für {month} ausgestellt, als Berichtigung',
@@ -4892,7 +4899,24 @@ export default {
 				creatingRemote: 'Die Rechnungs-App erstellt ihn …',
 				doneRemote:
 					'Die Rechnungs-App hat den Eigenbeleg {number} erstellt; er ist dieser Zahlung zugeordnet.',
-				done: 'Eigenbeleg {number} erstellt und dieser Zahlung zugeordnet.'
+				done: 'Eigenbeleg {number} erstellt und dieser Zahlung zugeordnet.',
+				replace: 'Eigenbeleg neu erstellen',
+				openExisting: 'Eigenbeleg {number} öffnen',
+				replaceTitle: 'Neuer Eigenbeleg für diese Zahlung',
+				replaceCreate: 'Neu erstellen und den alten ersetzen',
+				replaceHint:
+					'Der neue bekommt eine neue Nummer und nennt die alte; der alte bleibt als ersetzt aufbewahrt.',
+				replaceDone:
+					'Eigenbeleg {number} erstellt und zugeordnet; er ersetzt {old}, der als ersetzt aufbewahrt bleibt.',
+				outdated:
+					'Der Eigenbeleg {number} nennt {receipt}, die Zahlung steht jetzt bei {booking} – etwa weil der Kurs neu genommen wurde. Erstelle ihn neu; der alte bleibt als ersetzt aufbewahrt.',
+				income: {
+					label: 'Art des Eingangs',
+					other: 'Sonstiger Eingang',
+					prize: 'Preisgeld',
+					grant: 'Fördermittel',
+					donation: 'Spende'
+				}
 			},
 			exchangeType: 'Art bei der Börse',
 			txRef: 'Referenz',

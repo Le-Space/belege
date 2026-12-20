@@ -1,12 +1,33 @@
 <script>
 	// "Eigenbeleg erstellen" in the detail of a booking without a receipt
 	// (self-receipt.js) — here, or by the paired invoicing app (ucep/consumer.js).
+	// With `replacing`, "Eigenbeleg neu erstellen" for a booking whose linked
+	// Eigenbeleg no longer fits (e.g. after a re-valuation): the new one names
+	// the old number, the old one stays stored, marked replaced.
+	import { resolve } from '$app/paths';
 	import { app, currentBlobs, currentStore, currentUcep, refreshNow } from '#lib/session.svelte.js';
 	import { t } from '#lib/i18n/index.js';
-	import { attachRemoteEigenbeleg, createEigenbeleg, eigenbelegDraft } from './self-receipt.js';
+	import {
+		attachRemoteEigenbeleg,
+		createEigenbeleg,
+		eigenbelegDraft,
+		eigenbelegReason,
+		INCOME_KINDS
+	} from './self-receipt.js';
 
-	/** @type {{ tx: Record<string, any>, account: Record<string, any> | null }} */
-	let { tx, account } = $props();
+	/** @type {{ tx: Record<string, any>, account: Record<string, any> | null, replacing?: Record<string, any> | null }} */
+	let { tx, account, replacing = null } = $props();
+
+	/** Money coming in: the form speaks of the paying side and offers the kind of income. */
+	let incoming = $derived(
+		!(Number(tx.amountCents) < 0 || String(tx.quantity ?? '').startsWith('-'))
+	);
+	/** @type {import('./self-receipt.js').IncomeKind} */
+	let income = $state('other');
+	/** @type {{ number: string, receiptId: string } | null} the Eigenbeleg in force, after the guard said so */
+	let existing = $state(null);
+	/** Replace the Eigenbeleg in force: from the start (`replacing`) or after the guard offered it. */
+	let replace = $derived(Boolean(replacing) || Boolean(existing));
 
 	let open = $state(false);
 	let busy = $state(false);
@@ -20,14 +41,38 @@
 	let reason = $state('');
 
 	function start() {
-		const draft = eigenbelegDraft(tx, app);
+		const draft = eigenbelegDraft(tx, app, { income });
 		counterparty = draft.counterparty;
 		description = draft.description;
 		reason = draft.reason;
 		error = null;
+		existing = null;
 		done = null;
 		open = true;
 	}
+
+	/** A kind of income picked: its reason, in place of the one the form had. */
+	function pickIncome() {
+		reason = eigenbelegReason(tx, income);
+	}
+
+	/** @param {unknown} e */
+	function failed(e) {
+		error = e instanceof Error ? e.message : String(e);
+		const code = /** @type {{ code?: string, number?: string, receiptId?: string }} */ (e ?? {});
+		if (code.code === 'eigenbeleg-exists') {
+			existing = { number: String(code.number ?? ''), receiptId: String(code.receiptId ?? '') };
+		}
+	}
+
+	/** @param {string} number @param {Record<string, any> | null} replaced @param {string} key */
+	const doneText = (number, replaced, key) =>
+		replaced
+			? t('zahlungen.detail.eigenbeleg.replaceDone', {
+					number,
+					old: String(replaced.selfNumber ?? '')
+				})
+			: t(key, { number });
 
 	/** @param {SubmitEvent} event */
 	async function submit(event) {
@@ -38,7 +83,7 @@
 		busy = true;
 		error = null;
 		try {
-			const { number } = await createEigenbeleg({
+			const { number, replaced } = await createEigenbeleg({
 				store,
 				blobs,
 				tx,
@@ -46,13 +91,15 @@
 				input: { counterparty, description, reason },
 				issuer: app.matchingSettings?.companyNames?.[0] ?? '',
 				createdBy: app.did ?? '',
-				books: app
+				books: app,
+				replace
 			});
-			done = t('zahlungen.detail.eigenbeleg.done', { number });
+			done = doneText(number, replaced, 'zahlungen.detail.eigenbeleg.done');
+			existing = null;
 			open = false;
 			await refreshNow();
 		} catch (e) {
-			error = e instanceof Error ? e.message : String(e);
+			failed(e);
 		} finally {
 			busy = false;
 		}
@@ -82,19 +129,21 @@
 				tx,
 				input
 			});
-			const { number } = await attachRemoteEigenbeleg({
+			const { number, replaced } = await attachRemoteEigenbeleg({
 				store,
 				blobs,
 				tx,
 				input,
 				made,
-				appPeerId: app.ucep.app.peerId
+				appPeerId: app.ucep.app.peerId,
+				replace
 			});
-			done = t('zahlungen.detail.eigenbeleg.doneRemote', { number });
+			done = doneText(number, replaced, 'zahlungen.detail.eigenbeleg.doneRemote');
+			existing = null;
 			open = false;
 			await refreshNow();
 		} catch (e) {
-			error = e instanceof Error ? e.message : String(e);
+			failed(e);
 		} finally {
 			busy = false;
 			remote = false;
@@ -109,12 +158,43 @@
 
 <div class="mt-3 border-t border-border pt-3" data-testid="tx-eigenbeleg">
 	{#if !open}
-		<button type="button" class={button} onclick={start} data-testid="tx-eigenbeleg-open"
-			>{t('zahlungen.detail.eigenbeleg.open')}</button
+		<button
+			type="button"
+			class={button}
+			onclick={start}
+			data-testid={replacing ? 'tx-eigenbeleg-replace' : 'tx-eigenbeleg-open'}
+			>{replacing
+				? t('zahlungen.detail.eigenbeleg.replace')
+				: t('zahlungen.detail.eigenbeleg.open')}</button
 		>
-		<p class="mt-1 text-xs text-faint">{t('zahlungen.detail.eigenbeleg.hint')}</p>
+		<p class="mt-1 text-xs text-faint">
+			{replacing
+				? t('zahlungen.detail.eigenbeleg.replaceHint')
+				: t('zahlungen.detail.eigenbeleg.hint')}
+		</p>
 	{:else}
 		<form onsubmit={submit} class="space-y-2" data-testid="tx-eigenbeleg-form">
+			{#if replacing}
+				<p class="text-sm font-medium text-heading">
+					{t('zahlungen.detail.eigenbeleg.replaceTitle')}
+				</p>
+				<p class="text-xs text-faint">{t('zahlungen.detail.eigenbeleg.replaceHint')}</p>
+			{/if}
+			{#if incoming}
+				<label class="block text-sm text-text">
+					{t('zahlungen.detail.eigenbeleg.income.label')}
+					<select
+						class={field}
+						bind:value={income}
+						onchange={pickIncome}
+						data-testid="tx-eigenbeleg-income"
+					>
+						{#each INCOME_KINDS as kind (kind)}
+							<option value={kind}>{t(`zahlungen.detail.eigenbeleg.income.${kind}`)}</option>
+						{/each}
+					</select>
+				</label>
+			{/if}
 			<label class="block text-sm text-text">
 				{t('zahlungen.detail.eigenbeleg.counterparty')}
 				<input class={field} bind:value={counterparty} data-testid="tx-eigenbeleg-counterparty" />
@@ -146,7 +226,9 @@
 					data-testid="tx-eigenbeleg-create"
 					>{busy && !remote
 						? t('zahlungen.detail.eigenbeleg.creating')
-						: t('zahlungen.detail.eigenbeleg.create')}</button
+						: replace
+							? t('zahlungen.detail.eigenbeleg.replaceCreate')
+							: t('zahlungen.detail.eigenbeleg.create')}</button
 				>
 				{#if app.ucep.app}
 					<button
@@ -171,5 +253,19 @@
 	{/if}
 	{#if error}
 		<p class="mt-2 text-sm text-danger" role="alert" data-testid="tx-eigenbeleg-error">{error}</p>
+		{#if existing && open}
+			<!-- Not a dead end: the Eigenbeleg in force can be opened, or replaced by this form. -->
+			<div class="mt-1 flex flex-wrap gap-3 text-sm">
+				{#if existing.receiptId}
+					<a
+						class="underline"
+						href={`${resolve('/belege')}?receipt=${encodeURIComponent(existing.receiptId)}`}
+						data-testid="tx-eigenbeleg-existing"
+						>{t('zahlungen.detail.eigenbeleg.openExisting', { number: existing.number })}</a
+					>
+				{/if}
+				<span class="text-faint">{t('zahlungen.detail.eigenbeleg.replaceHint')}</span>
+			</div>
+		{/if}
 	{/if}
 </div>

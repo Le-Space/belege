@@ -73,6 +73,8 @@ export function nextSelfNumber(receipts, year) {
  * @property {ChainDetails | null} [chain] an own wallet's transaction in full
  * @property {string} createdAt ISO 8601
  * @property {string} createdBy who wrote it (a name, or the identity's DID)
+ * @property {string} [replaces] the number of the Eigenbeleg this one replaces (e.g. after
+ *   the payment was valued again); the old one stays stored, marked replaced
  */
 
 /** The note in the box on top. @param {boolean} onChain */

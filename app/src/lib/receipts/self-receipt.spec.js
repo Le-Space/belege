@@ -8,7 +8,17 @@ import { memoryCollection } from '../bank/test-support.js';
 import { createBlobStore } from './blob-store.js';
 import { nextSelfNumber } from '@le-space/eigenbeleg/booking';
 import { pdfaStructure } from '@le-space/pdf/testing/pdfa-structure';
-import { chainDetails, createEigenbeleg, eigenbelegDraft } from './self-receipt.js';
+import { setAsideReceipt } from '../matching/actions.js';
+import {
+	activeEigenbeleg,
+	attachRemoteEigenbeleg,
+	chainDetails,
+	createEigenbeleg,
+	eigenbelegDocument,
+	eigenbelegDraft,
+	eigenbelegOutdated,
+	eigenbelegReason
+} from './self-receipt.js';
 
 /** @type {any} */
 let store;
@@ -173,6 +183,207 @@ describe('Eigenbeleg', () => {
 			/schon den Eigenbeleg EB-2026-001/
 		);
 		expect(await store.receipts.list()).toHaveLength(1);
+	});
+});
+
+describe('Eigenbeleg: which one stands for the booking', () => {
+	const tx = { id: 'tx-1' };
+	const eb = (/** @type {Record<string, any>} */ extra = {}) => ({
+		id: 'r-1',
+		source: 'eigenbeleg',
+		sourceRef: 'eigenbeleg:tx-1',
+		selfNumber: 'EB-2026-001',
+		status: 'zugeordnet',
+		...extra
+	});
+	const linked = [{ id: 'm-1', receiptId: 'r-1', transactionId: 'tx-1', state: 'confirmed' }];
+
+	it('a linked one blocks a second', () => {
+		expect(activeEigenbeleg([eb()], linked, tx)?.id).toBe('r-1');
+	});
+
+	it('one set aside, deleted, replaced or unlinked does not', () => {
+		const setAside = eb({ status: 'ignoriert', setAside: { reason: 'not-needed' } });
+		expect(activeEigenbeleg([setAside], linked, tx)).toBeNull();
+		expect(activeEigenbeleg([eb({ deleted: true })], linked, tx)).toBeNull();
+		expect(
+			activeEigenbeleg([eb({ replacedBy: { number: 'EB-2026-002' } })], linked, tx)
+		).toBeNull();
+		expect(activeEigenbeleg([eb()], [{ ...linked[0], state: 'rejected' }], tx)).toBeNull();
+		expect(activeEigenbeleg([eb()], [], tx)).toBeNull();
+		// Another booking's Eigenbeleg is none of this one's business.
+		expect(activeEigenbeleg([eb({ sourceRef: 'eigenbeleg:tx-2' })], linked, tx)).toBeNull();
+	});
+
+	it('says when its amount no longer matches the booking', () => {
+		expect(eigenbelegOutdated(eb({ amountCents: 1234 }), { id: 'tx-1', amountCents: -1234 })).toBe(
+			false
+		);
+		expect(eigenbelegOutdated(eb({ amountCents: 1234 }), { id: 'tx-1', amountCents: -1300 })).toBe(
+			true
+		);
+		// An uploaded receipt is not an Eigenbeleg to make again.
+		expect(
+			eigenbelegOutdated({ source: 'upload', amountCents: 1 }, { id: 'tx-1', amountCents: 2 })
+		).toBe(false);
+	});
+});
+
+describe('Eigenbeleg after it was set aside or the payment valued again', () => {
+	const input = {
+		counterparty: 'Stromwerk Test AG',
+		description: 'Rechenzeit für einen Monat (Lease)',
+		reason: 'Die Zahlung erfolgte auf der Blockchain; der Empfänger stellt keine Rechnung aus.'
+	};
+
+	it('a set-aside Eigenbeleg does not block a new one, and stays stored', async () => {
+		const { account, tx } = await leasePayment();
+		const first = await createEigenbeleg({ store, blobs, tx, account, input });
+		await setAsideReceipt(store, first.receipt.id);
+
+		const second = await createEigenbeleg({ store, blobs, tx, account, input });
+		expect(second.number).toBe('EB-2026-002');
+		const old = await store.receipts.get(first.receipt.id);
+		expect(old).toMatchObject({ status: 'ignoriert', selfNumber: 'EB-2026-001' });
+		expect(old.deleted).toBeFalsy();
+		expect((await store.transactions.get(tx.id)).receiptId).toBe(second.receipt.id);
+	});
+
+	it('re-valued: the error offers to replace, and replacing keeps the old one, marked', async () => {
+		const { account, tx } = await leasePayment();
+		const first = await createEigenbeleg({ store, blobs, tx, account, input });
+		// The day's rate was taken again: the booking's EUR amount changed.
+		const revalued = await store.transactions.put({
+			...(await store.transactions.get(tx.id)),
+			amountCents: -1300,
+			valuation: { ...tx.valuation, rate: '3.095238' }
+		});
+		expect(eigenbelegOutdated(first.receipt, revalued)).toBe(true);
+
+		const refused = await createEigenbeleg({ store, blobs, tx: revalued, account, input }).catch(
+			(e) => e
+		);
+		expect(refused).toMatchObject({
+			code: 'eigenbeleg-exists',
+			number: 'EB-2026-001',
+			receiptId: first.receipt.id
+		});
+		expect(refused.message).toMatch(/Eigenbeleg neu erstellen/);
+
+		const next = await createEigenbeleg({
+			store,
+			blobs,
+			tx: revalued,
+			account,
+			input,
+			replace: true
+		});
+		expect(next.number).toBe('EB-2026-002');
+		expect(next.receipt).toMatchObject({
+			amountCents: 1300,
+			selfReceipt: { replaces: { number: 'EB-2026-001', receiptId: first.receipt.id } }
+		});
+		expect(eigenbelegOutdated(next.receipt, revalued)).toBe(false);
+
+		const old = await store.receipts.get(first.receipt.id);
+		expect(old).toMatchObject({
+			status: 'ignoriert',
+			replacedBy: { number: 'EB-2026-002', receiptId: next.receipt.id },
+			setAside: { reason: 'replaced', of: next.receipt.id }
+		});
+		expect(old.deleted).toBeFalsy();
+		expect(old.fileCid).toBe(first.receipt.fileCid);
+
+		const matches = await store.matches.list();
+		expect(matches.find((/** @type {any} */ m) => m.receiptId === first.receipt.id)?.state).toBe(
+			'rejected'
+		);
+		expect(matches.find((/** @type {any} */ m) => m.receiptId === next.receipt.id)?.state).toBe(
+			'confirmed'
+		);
+		expect((await store.transactions.get(tx.id)).receiptId).toBe(next.receipt.id);
+		const events = await store.events.list();
+		expect(events.find((/** @type {any} */ e) => e.action === 'eigenbeleg-replace')).toMatchObject({
+			number: 'EB-2026-002',
+			replaces: 'EB-2026-001'
+		});
+
+		const text = await pdfText(await blobs.get(next.receipt.fileCid));
+		expect(text).toContain('Betrag −13,00 €');
+		expect(text).toContain('Ersetzt Eigenbeleg EB-2026-001');
+	});
+
+	it('replacing when there is nothing in force says so', async () => {
+		const { account, tx } = await leasePayment();
+		await expect(
+			createEigenbeleg({ store, blobs, tx, account, input, replace: true })
+		).rejects.toThrow(/keinen zugeordneten Eigenbeleg/);
+	});
+
+	it('the invoicing app path is guarded and replaces the same way', async () => {
+		const { account, tx } = await leasePayment();
+		const first = await createEigenbeleg({ store, blobs, tx, account, input });
+		const { bookingPdf } = await import('@le-space/eigenbeleg/booking-pdf');
+		const bytes = await bookingPdf(
+			eigenbelegDocument({
+				tx,
+				account,
+				input,
+				number: 'RE-EB-7',
+				issuer: 'Wolkenfabrik Hosting GmbH',
+				createdBy: 'Rechnungs-App',
+				now: new Date('2026-09-27T10:00:00Z'),
+				replaces: 'EB-2026-001'
+			})
+		);
+		const made = { number: 'RE-EB-7', documentId: 'doc-1', bytes, sha256: 'x' };
+		await expect(
+			attachRemoteEigenbeleg({ store, blobs, tx, input, made, appPeerId: 'peer-1' })
+		).rejects.toMatchObject({ code: 'eigenbeleg-exists' });
+
+		const next = await attachRemoteEigenbeleg({
+			store,
+			blobs,
+			tx,
+			input,
+			made,
+			appPeerId: 'peer-1',
+			replace: true
+		});
+		expect(next.receipt.selfReceipt).toMatchObject({
+			createdBy: 'Rechnungs-App',
+			replaces: { number: 'EB-2026-001' }
+		});
+		expect((await store.receipts.get(first.receipt.id)).replacedBy?.number).toBe('RE-EB-7');
+	});
+});
+
+describe('Eigenbeleg for an incoming payment', () => {
+	const incoming = {
+		id: 'tx-in',
+		amountCents: 5000,
+		asset: 'FIL',
+		quantity: '1234000000000000000',
+		decimals: 18
+	};
+
+	it('speaks of the paying side, not of a recipient who issues no invoice', () => {
+		const reason = eigenbelegDraft(incoming).reason;
+		expect(reason).toContain('zahlende Seite');
+		expect(reason).not.toContain('Empfänger');
+		// Outgoing stays as it was.
+		expect(eigenbelegReason({ ...incoming, amountCents: -5000, quantity: '-1' })).toContain(
+			'der Empfänger stellt dafür keine Rechnung aus'
+		);
+	});
+
+	it('the kind of income gives a fitting reason', () => {
+		expect(eigenbelegReason(incoming, 'prize')).toMatch(/^Preisgeld eines Wettbewerbs/);
+		expect(eigenbelegReason(incoming, 'grant')).toMatch(/^Fördermittel/);
+		expect(eigenbelegReason(incoming, 'donation')).toMatch(/Spende/);
+		// A bank payment coming in, kind picked: the reason is there too.
+		expect(eigenbelegReason({ amountCents: 5000 }, 'prize')).toMatch(/Preisgeld/);
+		expect(eigenbelegReason({ amountCents: 5000 })).toBe('');
 	});
 });
 

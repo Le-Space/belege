@@ -95,3 +95,10 @@ test('PDF/A-2b: XMP as the info, the issuer as author, Belege as creator, the sa
 		'eigenbeleg'
 	);
 });
+
+test('an Eigenbeleg that replaces another names its number; without one, no such line', async () => {
+	const replacing = await textOf(await bookingPdf({ ...bankBooking, replaces: 'EB-2026-001' }));
+	assert.match(replacing.replace(/\s+/g, ' '), /Ersetzt Eigenbeleg EB-2026-001/);
+	const plain = await textOf(await bookingPdf(bankBooking));
+	assert.doesNotMatch(plain, /Ersetzt/);
+});
