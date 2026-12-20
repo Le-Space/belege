@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.74.12] – 2026-12-20
+
 ### Fixed
 
 - **An Eigenbeleg that was set aside or unlinked no longer blocks a new one** for the same booking. Only an Eigenbeleg that is linked to the booking and not set aside, deleted or replaced counts as "already there"; the message then says what to do and links to it, in place of a dead end. The invoicing app's path is guarded the same way.
