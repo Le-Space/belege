@@ -97,7 +97,7 @@ test('an unvalued token says so instead of naming a market rate', async () => {
 
 test('a section that does not fit on the rest of the page starts on a new one; short ones follow', async () => {
 	const short = await pagesOf(
-		await statementPdf(await statement(tokenEntries()), { chart: false })
+		await statementPdf(await statement(tokenEntries()), { chart: false, overview: false })
 	);
 	assert.equal(short.length, 1, 'two short sections on one page');
 
@@ -122,4 +122,19 @@ test('a section that does not fit on the rest of the page starts on a new one; s
 		if (!/\(Ende\) [\d,]+ ETH/.test(pages[at])) broke++;
 	}
 	assert.ok(broke > 0, 'at least once the XYZ section started on a page of its own');
+});
+
+test('the overview stands first: per asset opening, in, out and closing, then the values in sums', async () => {
+	const st = await statement(tokenEntries());
+	const [first] = await pagesOf(await statementPdf(st, { chart: false }));
+	const head = first.slice(0, first.indexOf('Buchungstag'));
+	assert.match(head, /Übersicht Anfangsstand Eingänge Ausgänge Endstand/);
+	assert.match(head, /ETH 1 — − 0,5 0,5/);
+	assert.match(head, /XYZ 100 \+ 40 − 100 40/);
+	assert.match(head, /Wert der Eingänge 0,80 €/);
+	assert.match(head, /Wert der Ausgänge 1\.502,00 €/);
+	assert.match(head, /davon Netzwerkgebühren \(Aufwand\) 0,00 €/);
+
+	const [plain] = await pagesOf(await statementPdf(st, { chart: false, overview: false }));
+	assert.ok(!plain.includes('Übersicht'), 'overview: false leaves it out');
 });

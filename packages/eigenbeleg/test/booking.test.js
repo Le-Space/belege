@@ -45,7 +45,7 @@ test('a bank booking: number, amount, counterparty, what and why, a line to sign
 		'berechtigt nicht zum Vorsteuerabzug',
 		'Erstellt mit Belege',
 		'Ort, Datum, Unterschrift',
-		'EB-2026-001 · Seite 1'
+		'EB-2026-001 · Seite 1 von 1'
 	]) {
 		assert.ok(text.includes(expected), expected);
 	}

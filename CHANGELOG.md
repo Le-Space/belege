@@ -6,8 +6,12 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.74.11] – 2026-12-20
+
 ### Changed
 
+- **A Kontoauszug and a Verbrauchsauszug open with an overview** (`@le-space/eigenbeleg` 0.19.0): per asset the opening balance, what came in, what went out and the closing balance, then the value of what came in and went out and the network fees (or the usage) in the statement's currency. The sections with every booking follow as the ledger behind it. Quantities in the statement's tables show six decimals (an amount smaller than that keeps up to twelve); the CSV keeps every digit. `statementPdf(st, { overview: false })` leaves the overview out.
+- **Every page of an Eigenbeleg says how many there are**: "Seite 2 von 3" in the foot, as on a statement, counted per Eigenbeleg in a file that holds several (`@le-space/eigenbeleg` 0.19.0).
 - **A purchase of Aleph credits paid in ETH is the ETH that left the wallet**, valued at ETH's rate of the day, like one paid in ALEPH (`@le-space/chains` 0.17.1, `@le-space/rates` 0.13.1; eigenbeleg-agent#64). It was in USD at Aleph's list price. The token amount of a purchase keeps the token's 18 decimals instead of four, so a small purchase in ETH is no longer rounded to nothing. Checked against paying transactions on Ethereum: credits paid for × the row's price is what left the wallet, for ALEPH, USDC and ETH.
 
 ## [0.74.10] – 2026-12-18

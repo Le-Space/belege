@@ -14,7 +14,7 @@
 // the annex after the sections with its time, hash, amount, value and rate.
 
 import { asset, createPdfA, LOGOS, savePdfA, wrapText } from '@le-space/pdf';
-import { round } from '@le-space/ledger';
+import { round, sum } from '@le-space/ledger';
 
 import { DATA_SOURCES, DATA_SOURCES_EN, conversionText, formats } from './document.js';
 import { localizeSource, say } from './language.js';
@@ -75,9 +75,10 @@ const PROGRESS_EVERY = 250;
 
 /**
  * @param {import('./statement.js').Statement} st
- * @param {{ creator?: string, producer?: string, logo?: boolean, chart?: boolean, onProgress?: (p: { rows: number, of: number }) => void }} [o] logo: the chain's
+ * @param {{ creator?: string, producer?: string, logo?: boolean, chart?: boolean, overview?: boolean, onProgress?: (p: { rows: number, of: number }) => void }} [o] logo: the chain's
  *   mark, larger than on an Eigenbeleg, beside the title (off unless asked for; @le-space/pdf's LOGOS).
- *   chart: the diagram above each list of bookings (on unless switched off). A statement carries no
+ *   chart: the diagram above each list of bookings (on unless switched off). overview: the summary
+ *   above the sections, per asset and in sums (on unless switched off). A statement carries no
  *   issuer's logo: it shows what the account did, it is not the issuer's own receipt.
  *   onProgress: told every few hundred bookings drawn, of how many (#1178); the drawing then gives the
  *   page a moment between them, so a month of tens of thousands of bookings does not freeze it.
@@ -85,7 +86,14 @@ const PROGRESS_EVERY = 250;
  */
 export async function statementPdf(
 	st,
-	{ creator = CREATOR, producer = PRODUCER, logo = false, chart = true, onProgress } = {}
+	{
+		creator = CREATOR,
+		producer = PRODUCER,
+		logo = false,
+		chart = true,
+		overview = true,
+		onProgress
+	} = {}
 ) {
 	const created = new Date(st.issuedAt);
 	// Aleph credits: a Verbrauchsauszug in the same layout, valued by its own rule.
@@ -105,8 +113,16 @@ export async function statementPdf(
 		date: deDate,
 		rate: deRate
 	} = formats(L);
-	/** Quantities in the table: at most 12 decimals, the CSV keeps them all. @param {string} q */
-	const qty = (q) => (q ? deNumber(round(q, 12)) : '');
+	/**
+	 * Quantities in the tables: 6 decimals, as a statement reads; an amount smaller than that keeps
+	 * up to 12, so it never reads as nothing. The CSV keeps them all.
+	 * @param {string} q
+	 */
+	const qty = (q) => {
+		if (!q) return '';
+		const short = round(q, 6);
+		return deNumber(/^-?0(\.0*)?$/.test(short) ? round(q, 12) : short);
+	};
 	const COLS = columns(cur, L);
 	/** @param {string} amount */
 	const money = (amount) => fmtMoney(amount, cur);
@@ -184,7 +200,71 @@ export async function statementPdf(
 	text(st.account, { face: mono, size: TYPE.body });
 	l.y -= 10;
 	l.note(st.note, TYPE.table);
-	l.y -= 18;
+	l.y -= 16;
+
+	// ---- the overview, first: per asset the opening balance, what came in, what went out and the
+	// closing balance, then the values in sums. The sections below are the ledger that proves it.
+	if (overview) {
+		const ASSET = 118;
+		const step = (width - ASSET) / 4;
+		/** The right edge of the overview's figure column `k` (0 to 3). @param {number} k */
+		const at = (k) => M + ASSET + step * (k + 1);
+		const heads = [
+			t('Anfangsstand', 'Opening balance'),
+			t('Eingänge', 'In'),
+			t('Ausgänge', 'Out'),
+			t('Endstand', 'Closing balance')
+		];
+		l.ensure(40 + st.sections.length * 14);
+		l.at(t('Übersicht', 'Overview'), M, TYPE.label, regular, GREY);
+		heads.forEach((h, k) => l.right(h, at(k), TYPE.label, regular, GREY));
+		l.y -= 11;
+		l.strong();
+		l.y -= 5;
+		for (const s of st.sections) {
+			if (l.ensure(14)) l.y -= 2;
+			l.at(wrapText(s.asset, bold, TYPE.body, ASSET - 6)[0] ?? s.asset, M, TYPE.body, bold);
+			l.right(qty(s.opening), at(0), TYPE.body, regular);
+			l.right(
+				s.credit && !/^0(\.0*)?$/.test(s.credit) ? `+ ${qty(s.credit)}` : '—',
+				at(1),
+				TYPE.body,
+				regular
+			);
+			l.right(
+				s.debit && !/^0(\.0*)?$/.test(s.debit) ? `− ${qty(s.debit)}` : '—',
+				at(2),
+				TYPE.body,
+				regular
+			);
+			l.right(qty(s.closing), at(3), TYPE.body, bold);
+			l.y -= 14;
+			l.rule();
+			l.y -= 3;
+		}
+		// The values in the statement's currency, of every asset together.
+		const total = (/** @type {'eurIn' | 'eurOut' | 'eurUsage' | 'eurFees'} */ k) =>
+			sum(st.sections.map((s) => s[k]).filter(Boolean));
+		const consumed = aleph || pay;
+		const cost = total(consumed ? 'eurUsage' : 'eurFees');
+		l.y -= 3;
+		const parts = [
+			[`${t('Wert der Eingänge', 'Value in')}`, money(total('eurIn'))],
+			[`${t('Wert der Ausgänge', 'Value out')}`, money(total('eurOut'))],
+			[
+				consumed
+					? t('davon Verbrauch (Aufwand)', 'of which usage (expense)')
+					: t('davon Netzwerkgebühren (Aufwand)', 'of which network fees (expense)'),
+				money(cost)
+			]
+		];
+		for (const [k, v] of parts) {
+			l.at(k, M, TYPE.small, regular, GREY);
+			l.right(v, at(3), TYPE.small, regular, INK);
+			l.y -= 11;
+		}
+		l.y -= 14;
+	}
 
 	// A transaction's id on a booking's line: in full where it is short (Hedera's transaction id,
 	// 0.0.x@seconds.nanos), else its start and end – the whole hash is in the CSV.
@@ -246,6 +326,8 @@ export async function statementPdf(
 			30 +
 			(shown.length ? shown.reduce((h, r) => h + rowText(r, s.asset).h, 0) : 13) +
 			110;
+		// The first follows the overview: the month in sums and the diagram fill the first page, the
+		// bookings run on from there.
 		if (i > 0 && l.y - (M + 16) < Math.min(tall, pageRoom)) l.newPage();
 		else l.ensure(90);
 		// A section: its head on a hairline. No band, no fill. A token not in the list is named by its

@@ -128,7 +128,7 @@ test('an Eigenbeleg in English: English words, decimal points and ISO dates; no 
 		'Rate source',
 		'Place, date, signature of the payer',
 		'Collective self-issued receipt for payments on NEAR Protocol (mainnet), period 2026-10-01 – 2026-10-31',
-		'Page 1'
+		'Page 1 of 1'
 	])
 		assert.ok(pdf.includes(words), words);
 	for (const german of [
