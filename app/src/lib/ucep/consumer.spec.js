@@ -16,6 +16,9 @@ import {
 	pairByInvitation,
 	pairedApp,
 	requestEigenbeleg,
+	draftArgs,
+	requestDraft,
+	SCOPES,
 	unpair,
 	OLD_CATALOGUE_PREFIX,
 	forgetStoredCatalogue
@@ -122,6 +125,94 @@ describe('eigenbelegArgs', () => {
 		expect(decimalFromUnits(1, 8)).toBe('0.00000001');
 		expect(decimalFromUnits(-1234, 2)).toBe('12.34');
 		expect(decimalFromUnits(5, 0)).toBe('5');
+	});
+});
+
+describe('draftArgs (invoice 0.5.0, #1179)', () => {
+	/** A made-up incoming payment of 4.2 AKT, valued at CoinGecko's rate. */
+	const income = {
+		...tx,
+		id: '01J0000000000000000000000I',
+		bookedOn: '2026-10-18',
+		amountCents: 1234,
+		quantity: '4200000',
+		counterparty: 'Wolkenfabrik Hosting GmbH',
+		purpose: 'nie an die App'
+	};
+	const asked = {
+		customer: ' Beispiel Kunde GmbH ',
+		description: 'Hosting, Oktober 2026',
+		via: 'AKT (Akash)'
+	};
+
+	it('proposes one line at what came in, gross, already paid, keyed by the booking', () => {
+		expect(draftArgs(income, asked)).toEqual({
+			customer: { name: 'Beispiel Kunde GmbH' },
+			prices: 'gross',
+			lines: [
+				{
+					description: 'Hosting, Oktober 2026',
+					quantity: '1',
+					unitPrice: { value: '12.34', currency: 'EUR' },
+					crypto: {
+						chain: 'cosmos:akashnet-2',
+						...eigenbelegArgs(income, input).crypto,
+						quantity: '4.2'
+					}
+				}
+			],
+			paid: { on: '2026-10-18', via: 'AKT (Akash)', reference: '0'.repeat(64) },
+			reference: { system: 'belege', id: '01J0000000000000000000000I' }
+		});
+		// What the bank or the booking says beyond that stays here.
+		expect(JSON.stringify(draftArgs(income, asked))).not.toMatch(/nie an die App|Wolkenfabrik/);
+	});
+
+	it('a bank payment: no crypto part, no reference but the booking', () => {
+		const args = draftArgs(
+			{ id: 'b-1', bookedOn: '2026-10-18', amountCents: 11900, iban: 'DE00 0000' },
+			{ ...asked, via: 'Überweisung' }
+		);
+		expect(args.lines[0]).toEqual({
+			description: 'Hosting, Oktober 2026',
+			quantity: '1',
+			unitPrice: { value: '119', currency: 'EUR' }
+		});
+		expect(args.paid).toEqual({ on: '2026-10-18', via: 'Überweisung' });
+		expect(JSON.stringify(args)).not.toMatch(/DE00/);
+	});
+
+	it('pairing asks for the scope to propose drafts', () => {
+		expect(SCOPES).toContain('invoice:draft:create');
+	});
+
+	it('asks once per booking, and says to pair again without the scope', async () => {
+		/** @type {any[]} */
+		const calls = [];
+		const consumer = {
+			addProvider: async () => ({ reachable: true }),
+			async call(/** @type {any[]} */ ...args) {
+				calls.push(args);
+				return { documentId: 'doc-9', state: 'draft' };
+			}
+		};
+		const app = { peerId: 'app-peer', addrs: ['/memory/app'], pairedAt: '' };
+		expect(await requestDraft({ consumer, app, tx: income, input: asked })).toEqual({
+			documentId: 'doc-9',
+			state: 'draft'
+		});
+		expect(calls[0].slice(1, 3)).toEqual(['invoice', 'create-draft']);
+		expect(calls[0][4]).toEqual({ requestId: 'belege-draft-01J0000000000000000000000I' });
+
+		const old = {
+			...consumer,
+			call: async () => {
+				throw Object.assign(new Error('scope'), { code: 'SCOPE_MISSING' });
+			}
+		};
+		await expect(requestDraft({ consumer: old, app, tx: income, input: asked })).rejects.toThrow(
+			/neu koppeln/
+		);
 	});
 });
 

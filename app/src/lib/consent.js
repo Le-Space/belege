@@ -173,7 +173,10 @@ export const CONSENT_STORAGE_KEY = 'belege.consent';
 //     (mainnet.mirrornode.hedera.com), which sees the account id (or its EVM
 //     address) and the IP address; the testnet's (testnet.mirrornode.hedera.com)
 //     is not asked (#1088).
-export const CONSENT_VERSION = '67';
+// 68: the invoicing app may be asked for an invoice afterwards (#1179): the
+//     paying side's name as typed, the line text, amount, day and way of
+//     payment, for crypto chain, quantity, rate and hash, and the booking's id.
+export const CONSENT_VERSION = '68';
 
 /** @typedef {Pick<Storage, 'getItem' | 'setItem'>} FlagStorage */
 

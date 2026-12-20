@@ -346,3 +346,175 @@ test('issued invoices come in, the matching links the payment, the app learns it
 		await node.stop().catch(() => {});
 	}
 });
+
+test('an incoming payment for a service of ours gets its invoice afterwards (#1179)', async ({
+	page
+}) => {
+	const relay = await relayAddr();
+	const node = await startProviderNode(relay);
+	const bytes = await eigenbelegPdf('RE-2026-0009');
+	/** @type {any[]} */
+	const proposed = [];
+	/** @type {any} the invoice once the person issued the draft in the app */
+	let issued = null;
+	const provider = createProvider({
+		libp2p: node,
+		manifest: {
+			id: 'invoice',
+			name: 'Rechnungen',
+			version: '0.5.0',
+			scopes: [
+				{ name: 'invoice:draft:create', description: 'Entwürfe' },
+				{ name: 'invoice:issued:read', description: 'Ausgestellte' },
+				{ name: 'invoice:payment:record', description: 'Zahlungen' }
+			]
+		},
+		commands: {
+			'create-draft': {
+				scope: 'invoice:draft:create',
+				idempotent: true,
+				handler: async ({ argsJson }) => {
+					proposed.push(argsJson);
+					return { documentId: 'doc-9', state: 'draft' };
+				}
+			},
+			'list-issued': {
+				scope: 'invoice:issued:read',
+				handler: async () => ({ invoices: issued ? [structuredClone(issued)] : [], next: null })
+			},
+			'get-pdf': {
+				scope: 'invoice:issued:read',
+				handler: async ({ limited }) => ({
+					mime: 'application/pdf',
+					size: bytes.length,
+					sha256: await sha256(bytes),
+					...(limited ? {} : { base64: Buffer.from(bytes).toString('base64') })
+				})
+			},
+			'record-payment': {
+				scope: 'invoice:payment:record',
+				idempotent: true,
+				handler: async ({ argsJson }) => ({ documentId: argsJson.documentId, state: 'paid' })
+			}
+		}
+	});
+	try {
+		await provider.start();
+		const { uri } = await provider.createInvitation({
+			scopes: ['invoice:draft:create', 'invoice:issued:read', 'invoice:payment:record']
+		});
+		await addVirtualAuthenticator(page);
+		await page.goto('/');
+		await acceptConsent(page);
+		await page.getByTestId('passkey-label').fill('E2E');
+		await page.getByRole('button', { name: 'Passkey anlegen' }).click();
+		await expect(page.getByTestId('own-did')).toBeVisible();
+
+		// A made-up crypto income without any receipt: 4.2 AKT, 12,34 €.
+		await page.evaluate(async () => {
+			await /** @type {any} */ (window).__belegeE2E.addTransaction({
+				bookedOn: '2026-10-18',
+				counterparty: 'Wolkenfabrik Hosting GmbH',
+				purpose: 'Eingang',
+				amountCents: 1234,
+				currency: 'EUR',
+				movement: 'transfer',
+				txRef: 'DEF456',
+				asset: 'AKT',
+				quantity: '4200000',
+				decimals: 6,
+				valuation: {
+					rate: '2.938095',
+					currency: 'EUR',
+					source: 'coingecko',
+					at: '2026-10-18T00:00:00Z'
+				}
+			});
+		});
+
+		await openIntegration(page, 'rechnungs-app');
+		const card = page.getByTestId('invoice-app-card');
+		await card.getByTestId('invoice-app-start').click();
+		await card.getByTestId('invoice-app-invitation').fill(uri);
+		await card.getByTestId('invoice-app-pair').click();
+		await expect(card.getByTestId('invoice-app-paired')).toBeVisible();
+
+		const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });
+		await nav.getByRole('link', { name: 'Zahlungen' }).click();
+		// Among the incoming payments that may lack our invoice.
+		await page.getByTestId('filter-incoming-to-check').click();
+		await expect(page.getByTestId('filter-incoming-to-check')).toContainText('(1)');
+		await page.getByTestId('transaction').filter({ hasText: 'Wolkenfabrik' }).click();
+		await page.getByTestId('tx-alt-toggle').click();
+		// The kind of income: a service of ours leads to the invoice, not an Eigenbeleg.
+		await page.getByTestId('tx-eigenbeleg-open').click();
+		await page.getByTestId('tx-eigenbeleg-income').selectOption('service');
+		await expect(page.getByTestId('tx-eigenbeleg-service')).toBeVisible();
+		await expect(page.getByTestId('tx-eigenbeleg-create')).toHaveCount(0);
+		await page.getByTestId('tx-invoice-afterwards-customer').fill('Beispiel Kunde GmbH');
+		await page.getByTestId('tx-invoice-afterwards-description').fill('Hosting, Oktober 2026');
+		await page.getByTestId('tx-invoice-afterwards-send').click();
+		await expect(page.getByTestId('tx-invoice-afterwards-requested').first()).toBeVisible({
+			timeout: 60_000
+		});
+
+		// What the app was asked for: gross, paid, keyed by the booking – nothing of the bank.
+		expect(proposed[0]).toMatchObject({
+			customer: { name: 'Beispiel Kunde GmbH' },
+			prices: 'gross',
+			lines: [
+				{
+					description: 'Hosting, Oktober 2026',
+					unitPrice: { value: '12.34', currency: 'EUR' },
+					crypto: { chain: 'cosmos:akashnet-2', symbol: 'AKT', quantity: '4.2', txRef: 'DEF456' }
+				}
+			],
+			paid: { on: '2026-10-18', reference: 'DEF456' },
+			reference: { system: 'belege' }
+		});
+		expect(JSON.stringify(proposed)).not.toMatch(/Wolkenfabrik|Eingang/);
+
+		// The person issues the draft in the app; it lists it, paid under the booking's id.
+		issued = {
+			documentId: 'doc-9',
+			number: 'RE-2026-0009',
+			state: 'issued',
+			issuedOn: '2026-11-02',
+			customer: { name: 'Beispiel Kunde GmbH' },
+			total: { value: '12.34', currency: 'EUR' },
+			paid: { value: '12.34', currency: 'EUR' },
+			payments: [
+				{
+					paidOn: '2026-10-18',
+					amount: { value: '12.34', currency: 'EUR' },
+					reference: proposed[0].reference
+				}
+			]
+		};
+		await page.getByTestId('tx-detail-close').click();
+		await openIntegration(page, 'rechnungs-app');
+		await expect
+			.poll(
+				async () => {
+					await card.getByTestId('invoice-app-sync').click();
+					await expect(card.getByTestId('invoice-app-sync-result')).toBeVisible({
+						timeout: 30_000
+					});
+					return card.getByTestId('invoice-app-sync-requested').count();
+				},
+				{ timeout: 90_000, intervals: [3_000] }
+			)
+			.toBe(1);
+
+		// Linked: the invoice is the payment's receipt, and the filter is empty now.
+		await nav.getByRole('link', { name: 'Zahlungen' }).click();
+		await page.getByTestId('filter-incoming-to-check').click();
+		await expect(page.getByTestId('filter-incoming-to-check')).toContainText('(0)');
+		await page.getByTestId('filter-all').click();
+		await page.getByTestId('transaction').filter({ hasText: 'Wolkenfabrik' }).click();
+		await expect(page.getByRole('dialog')).toContainText('RE-2026-0009.pdf');
+	} finally {
+		await provider.stop().catch(() => {});
+		await node.stop().catch(() => {});
+	}
+});

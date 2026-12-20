@@ -61,6 +61,7 @@
 	import { createBridgeClient, pairedWith } from '#lib/bridge/client.js';
 	import { readBridgeRecord } from '#lib/bridge-connection/record.js';
 	import { keepView, startView } from '#lib/zahlungen/view.js';
+	import { incomingToCheck } from '#lib/receipts/invoice-afterwards.js';
 
 	/** @typedef {{ id: string, bookedOn: string, counterparty?: string, purpose?: string, amountCents?: number, currency?: string, accountId?: string, source?: string, receiptId?: string | null, noReceipt?: any, booking?: any, importChange?: any }} Tx */
 
@@ -191,6 +192,19 @@
 	let listedWithoutAccount = $derived(
 		searched.filter((tx) => !itemConfirmed(tx, isBookingConfirmed) || feeGroupUndos[tx.id])
 	);
+	// Incoming payments that may still lack our invoice (#1179): without a
+	// receipt, or with an Eigenbeleg standing in for one.
+	let receiptsById = $derived(new Map(app.receipts.map((r) => [String(r.id), r])));
+	let incomingOpen = $derived(
+		searched.filter(
+			(tx) =>
+				!isFeeGroup(tx) &&
+				incomingToCheck(tx, {
+					covered: (/** @type {any} */ t) => covered(t),
+					receiptOf: (id) => receiptsById.get(id)
+				}) !== null
+		)
+	);
 	// Changed in what they are on a re-import, not yet looked at (bank/import.js).
 	let changed = $derived(searched.filter((tx) => tx.importChange));
 	let filtered = $derived(
@@ -200,7 +214,9 @@
 				? listedWithoutAccount
 				: receiptFilter === 'geaendert'
 					? changed
-					: searched
+					: receiptFilter === 'eingaenge'
+						? incomingOpen
+						: searched
 	);
 	// Coverage per month counts all bookings of the search, not only the filtered ones.
 	let coverageByMonth = $derived(
@@ -509,6 +525,16 @@
 				onclick={() => (receiptFilter = 'konto')}
 				data-testid="filter-without-account"
 				>{t('zahlungen.withoutAccount', { count: withoutAccount.length })}</button
+			>
+			<button
+				type="button"
+				class="rounded px-3 py-1 {receiptFilter === 'eingaenge'
+					? 'bg-cyan-800 text-white dark:bg-cyan dark:text-bg'
+					: 'text-text hover:text-heading'}"
+				aria-pressed={receiptFilter === 'eingaenge'}
+				onclick={() => (receiptFilter = 'eingaenge')}
+				data-testid="filter-incoming-to-check"
+				>{t('zahlungen.incomingToCheck', { count: incomingOpen.length })}</button
 			>
 			{#if changed.length || receiptFilter === 'geaendert'}
 				<button

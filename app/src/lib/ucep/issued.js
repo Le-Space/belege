@@ -17,7 +17,7 @@
 // because the app said so.
 
 import { isActive } from '../matching/engine.js';
-import { setAsideReceipt } from '../matching/actions.js';
+import { confirmMatch, setAsideReceipt } from '../matching/actions.js';
 import { importFile } from '../receipts/import.js';
 import { INVOICE_EXTENSION, decimalFromUnits, reach } from './consumer.js';
 import { t } from '../i18n/index.js';
@@ -263,6 +263,7 @@ async function fetchXRechnung(consumer, app, inv) {
  * @property {number} reported payments recorded in the app
  * @property {number} removed payments taken back in the app
  * @property {number} paid invoices the app now counts as paid
+ * @property {number} requested invoices Belege asked for afterwards, linked to their booking now
  */
 
 /**
@@ -300,7 +301,8 @@ export async function syncIssuedInvoices({ consumer, app, store, blobs, match })
 		xmlRefused: 0,
 		reported: 0,
 		removed: 0,
-		paid: 0
+		paid: 0,
+		requested: 0
 	};
 
 	const receipts = await store.receipts.list({ includeDeleted: true });
@@ -382,6 +384,7 @@ export async function syncIssuedInvoices({ consumer, app, store, blobs, match })
 		}
 	}
 
+	result.requested = await linkRequested(store, byRef);
 	await match();
 
 	const matches = (await store.matches.list()).filter(isActive);
@@ -424,4 +427,42 @@ export async function syncIssuedInvoices({ consumer, app, store, blobs, match })
 		}
 	}
 	return result;
+}
+
+/**
+ * The invoices Belege asked for afterwards (#1179, receipts/invoice-afterwards.js),
+ * linked to the booking they were asked for. Not because the app says so:
+ * the booking names the app's draft (`invoiceRequest.documentId`) since the
+ * person proposed it from there, and the invoice the app issued from that
+ * draft is the receipt the person asked for. An Eigenbeleg that stood in for
+ * it is unlinked (it stays stored); a booking the person linked to something
+ * else since is left alone.
+ *
+ * @param {import('../matching/engine.js').MatchingStore} store
+ * @param {Map<string, Record<string, any>>} byRef the invoices' receipts by source ref
+ * @returns {Promise<number>} links made
+ */
+export async function linkRequested(store, byRef) {
+	const requested = await store.transactions.list({
+		where: (tx) => Boolean(tx.invoiceRequest?.documentId)
+	});
+	if (requested.length === 0) return 0;
+	const matches = (await store.matches.list()).filter(isActive);
+	let linked = 0;
+	for (const tx of requested) {
+		const receipt = byRef.get(sourceRefOf(String(tx.invoiceRequest.documentId)));
+		if (!receipt || receipt.deleted || receipt.setAside) continue;
+		if (matches.some((m) => m.receiptId === receipt.id)) continue;
+		const others = matches.filter((m) => m.transactionId === tx.id);
+		const receipts = await Promise.all(others.map((m) => store.receipts.get(m.receiptId)));
+		if (receipts.some((r) => r && r.source !== 'eigenbeleg')) continue;
+		for (const m of others) await store.matches.put({ ...m, state: 'rejected' });
+		await confirmMatch(store, {
+			receiptId: receipt.id,
+			transactionId: String(tx.id),
+			reasons: ['manual', 'invoice-afterwards']
+		});
+		linked++;
+	}
+	return linked;
 }

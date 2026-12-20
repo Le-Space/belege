@@ -162,6 +162,11 @@
 						{t('integrationen.invoiceApp.issued.xmlLater', { count: synced.xmlLater })}
 					</p>
 				{/if}
+				{#if synced.requested}
+					<p class="mt-1 text-sm text-heading" data-testid="invoice-app-sync-requested">
+						{t('integrationen.invoiceApp.issued.requested', { count: synced.requested })}
+					</p>
+				{/if}
 				{#if synced.xmlRefused}
 					<p class="mt-1 text-sm text-warning" data-testid="invoice-app-sync-xml-refused">
 						{t('integrationen.invoiceApp.issued.xmlRefused', { count: synced.xmlRefused })}

@@ -14,6 +14,8 @@
 		eigenbelegReason,
 		INCOME_KINDS
 	} from './self-receipt.js';
+	import { setIncomeKind } from './invoice-afterwards.js';
+	import InvoiceAfterwards from './InvoiceAfterwards.svelte';
 
 	/** @type {{ tx: Record<string, any>, account: Record<string, any> | null, replacing?: Record<string, any> | null }} */
 	let { tx, account, replacing = null } = $props();
@@ -41,6 +43,8 @@
 	let reason = $state('');
 
 	function start() {
+		// The kind said before, unless it was a service (that one is the invoice's).
+		income = tx.incomeKind && tx.incomeKind !== 'service' ? tx.incomeKind : 'other';
 		const draft = eigenbelegDraft(tx, app, { income });
 		counterparty = draft.counterparty;
 		description = draft.description;
@@ -94,6 +98,7 @@
 				books: app,
 				replace
 			});
+			if (incoming) await setIncomeKind(store, String(tx.id), income);
 			done = doneText(number, replaced, 'zahlungen.detail.eigenbeleg.done');
 			existing = null;
 			open = false;
@@ -138,6 +143,7 @@
 				appPeerId: app.ucep.app.peerId,
 				replace
 			});
+			if (incoming) await setIncomeKind(store, String(tx.id), income);
 			done = doneText(number, replaced, 'zahlungen.detail.eigenbeleg.doneRemote');
 			existing = null;
 			open = false;
@@ -172,6 +178,10 @@
 				? t('zahlungen.detail.eigenbeleg.replaceHint')
 				: t('zahlungen.detail.eigenbeleg.hint')}
 		</p>
+		{#if incoming}
+			<!-- Income for a service of ours: our own invoice, written afterwards (#1179). -->
+			<InvoiceAfterwards {tx} />
+		{/if}
 	{:else}
 		<form onsubmit={submit} class="space-y-2" data-testid="tx-eigenbeleg-form">
 			{#if replacing}
@@ -195,58 +205,68 @@
 					</select>
 				</label>
 			{/if}
-			<label class="block text-sm text-text">
-				{t('zahlungen.detail.eigenbeleg.counterparty')}
-				<input class={field} bind:value={counterparty} data-testid="tx-eigenbeleg-counterparty" />
-			</label>
-			<label class="block text-sm text-text">
-				{t('zahlungen.detail.eigenbeleg.description')}
-				<input
-					class={field}
-					required
-					bind:value={description}
-					data-testid="tx-eigenbeleg-description"
-				/>
-			</label>
-			<label class="block text-sm text-text">
-				{t('zahlungen.detail.eigenbeleg.reason')}
-				<textarea
-					class={field}
-					rows="2"
-					required
-					bind:value={reason}
-					data-testid="tx-eigenbeleg-reason"
-				></textarea>
-			</label>
-			<div class="flex flex-wrap gap-2">
-				<button
-					type="submit"
-					class="rounded-md bg-coral-700 px-4 py-1.5 text-sm font-medium text-white hover:bg-coral-800 disabled:cursor-not-allowed disabled:opacity-50"
-					disabled={busy}
-					data-testid="tx-eigenbeleg-create"
-					>{busy && !remote
-						? t('zahlungen.detail.eigenbeleg.creating')
-						: replace
-							? t('zahlungen.detail.eigenbeleg.replaceCreate')
-							: t('zahlungen.detail.eigenbeleg.create')}</button
-				>
-				{#if app.ucep.app}
+			{#if incoming && income === 'service'}
+				<p class="text-xs text-faint" data-testid="tx-eigenbeleg-service">
+					{t('zahlungen.detail.eigenbeleg.income.serviceHint')}
+				</p>
+			{:else}
+				<label class="block text-sm text-text">
+					{t('zahlungen.detail.eigenbeleg.counterparty')}
+					<input class={field} bind:value={counterparty} data-testid="tx-eigenbeleg-counterparty" />
+				</label>
+				<label class="block text-sm text-text">
+					{t('zahlungen.detail.eigenbeleg.description')}
+					<input
+						class={field}
+						required
+						bind:value={description}
+						data-testid="tx-eigenbeleg-description"
+					/>
+				</label>
+				<label class="block text-sm text-text">
+					{t('zahlungen.detail.eigenbeleg.reason')}
+					<textarea
+						class={field}
+						rows="2"
+						required
+						bind:value={reason}
+						data-testid="tx-eigenbeleg-reason"
+					></textarea>
+				</label>
+				<div class="flex flex-wrap gap-2">
 					<button
-						type="button"
-						class={button}
+						type="submit"
+						class="rounded-md bg-coral-700 px-4 py-1.5 text-sm font-medium text-white hover:bg-coral-800 disabled:cursor-not-allowed disabled:opacity-50"
 						disabled={busy}
-						onclick={viaInvoiceApp}
-						data-testid="tx-eigenbeleg-remote"
-						>{remote
-							? t('zahlungen.detail.eigenbeleg.creatingRemote')
-							: t('zahlungen.detail.eigenbeleg.createRemote')}</button
+						data-testid="tx-eigenbeleg-create"
+						>{busy && !remote
+							? t('zahlungen.detail.eigenbeleg.creating')
+							: replace
+								? t('zahlungen.detail.eigenbeleg.replaceCreate')
+								: t('zahlungen.detail.eigenbeleg.create')}</button
 					>
-				{/if}
-				<button type="button" class={button} onclick={() => (open = false)} disabled={busy}
-					>{t('zahlungen.detail.eigenbeleg.cancel')}</button
-				>
-			</div>
+					{#if app.ucep.app}
+						<button
+							type="button"
+							class={button}
+							disabled={busy}
+							onclick={viaInvoiceApp}
+							data-testid="tx-eigenbeleg-remote"
+							>{remote
+								? t('zahlungen.detail.eigenbeleg.creatingRemote')
+								: t('zahlungen.detail.eigenbeleg.createRemote')}</button
+						>
+					{/if}
+					<button type="button" class={button} onclick={() => (open = false)} disabled={busy}
+						>{t('zahlungen.detail.eigenbeleg.cancel')}</button
+					>
+				</div>
+			{/if}
 		</form>
+		{#if incoming && income === 'service'}
+			<!-- Its own form, beside this one: forms do not nest. -->
+			<InvoiceAfterwards {tx} startOpen />
+		{/if}
 	{/if}
 	{#if done}
 		<p class="mt-2 text-sm text-heading" role="status" data-testid="tx-eigenbeleg-done">{done}</p>
