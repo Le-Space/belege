@@ -133,6 +133,10 @@ export async function bookingPdf(doc, { creator = 'Belege', producer, issuerLogo
 	field('Warum kein Fremdbeleg', doc.reason);
 	gap(2);
 	field('Erstellt', `${deDate(doc.createdAt)}${doc.createdBy ? ` von ${doc.createdBy}` : ''}`);
+	if (doc.replaces) {
+		gap(2);
+		field('Ersetzt', `Eigenbeleg ${doc.replaces}; der ersetzte Beleg bleibt aufbewahrt.`);
+	}
 
 	// ---- what it is not, and the line to sign
 	gap(8);

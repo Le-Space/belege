@@ -60,6 +60,7 @@
 	import { instalmentOf, settlement as invoiceSettlement } from './matching/instalments.js';
 	import { attachUpload, moveReceipt } from './receipts/attach.js';
 	import EigenbelegForm from './receipts/EigenbelegForm.svelte';
+	import { eigenbelegOutdated } from './receipts/self-receipt.js';
 	import ConsumptionHint from './export/ConsumptionHint.svelte';
 	import { folderSupported, savedFolder } from './receipts/folder.js';
 	import { createBridgeClient, pairedWith } from './bridge/client.js';
@@ -3468,6 +3469,21 @@
 							disabled={busy}
 							data-testid="tx-unlink">{t('zahlungen.detail.unlink')}</button
 						>
+						{#if eigenbelegOutdated(r, tx)}
+							<!-- The booking was valued again: its Eigenbeleg still says the old amount. -->
+							<p
+								class="mt-3 rounded-md border border-l-4 border-border border-l-coral-700 bg-surface-2 px-3 py-2 text-sm text-heading"
+								role="status"
+								data-testid="tx-eigenbeleg-outdated"
+							>
+								{t('zahlungen.detail.eigenbeleg.outdated', {
+									number: r.selfNumber ?? '',
+									receipt: formatMoney(Math.abs(Number(r.amountCents ?? 0)), 'EUR'),
+									booking: formatMoney(Math.abs(Number(tx.amountCents ?? 0)), 'EUR')
+								})}
+							</p>
+							<EigenbelegForm {tx} {account} replacing={r} />
+						{/if}
 					</div>
 				{:else}
 					{#if !classification && !tx.noReceipt}

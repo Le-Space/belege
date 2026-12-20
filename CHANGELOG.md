@@ -6,6 +6,15 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **An Eigenbeleg that was set aside or unlinked no longer blocks a new one** for the same booking. Only an Eigenbeleg that is linked to the booking and not set aside, deleted or replaced counts as "already there"; the message then says what to do and links to it, in place of a dead end. The invoicing app's path is guarded the same way.
+- **An incoming payment's Eigenbeleg speaks of the paying side**: the reason to start from no longer says that "the recipient" issues no invoice, since for money coming in we are the recipient. For an incoming payment the form offers the kind of income (prize money, grant, donation, other), each with a fitting reason to start from.
+
+### Added
+
+- **"Eigenbeleg neu erstellen" after a re-valuation**: when a booking's EUR amount no longer matches its linked Eigenbeleg (e.g. the day's rate was taken again), the booking says so and offers to make it again. The new one gets a new number and says on the PDF which one it replaces ("Ersetzt Eigenbeleg EB-…"; `BookingEigenbeleg.replaces`, `@le-space/eigenbeleg` 0.20.0). The old one stays stored, marked replaced, with the number that replaces it, in the receipts view and in the Verlauf; it is out of the matching and the export, and is never deleted.
+
 ## [0.74.11] – 2026-12-20
 
 ### Changed

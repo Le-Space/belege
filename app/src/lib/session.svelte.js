@@ -1594,6 +1594,17 @@ function installE2EHooks() {
 			};
 		},
 		addTransaction: (/** @type {Record<string, any>} */ tx) => session?.store.transactions.put(tx),
+		/** A booking changed in place, e.g. valued again at another rate; the app reads it again. */
+		updateTransaction: async (
+			/** @type {string} */ id,
+			/** @type {Record<string, any>} */ patch
+		) => {
+			const tx = await session?.store.transactions.get(id);
+			if (!tx) return null;
+			const record = await session?.store.transactions.put({ ...tx, ...patch });
+			await refresh();
+			return record;
+		},
 		/** A backup in the books' history, as one made with Aleph leaves it (#1053). */
 		rememberBackup: async (/** @type {Record<string, any>} */ record) => {
 			if (!session?.store) return;
