@@ -391,3 +391,83 @@ test('Bitcoin and Doichain statements name their chain and data source; a caller
 	assert.equal(doi.chainName, 'Doichain');
 	assert.equal(doi.dataSource, 'ElectrumX-Server des Doichain-Netzes');
 });
+
+test('Filecoin Pay: a month of 300 rails and 3000 bookings is drawn, telling its progress (#1178)', async () => {
+	const PAYER = `0x${'1a'.repeat(20)}`;
+	const USDFC = FILECOIN_PAY.token.contract;
+	const WARM = Object.keys(FILECOIN_PAY.services)[0];
+	const RAILS = 300;
+	/** @type {object[]} */
+	const events = [
+		{ at: '2026-07-01T10:00:00Z', deposit: '1000', token: USDFC, from: PAYER, to: PAYER }
+	];
+	// Made up: 300 rails to 18 providers, two settlements and eight one-time payments on each in August.
+	for (let rail = 1; rail <= RAILS; rail++) {
+		events.push({
+			at: '2026-07-02T10:00:00Z',
+			rail,
+			payer: PAYER,
+			payee: `0x${(rail % 18).toString(16).padStart(40, 'a')}`,
+			token: USDFC,
+			operator: WARM
+		});
+		for (let k = 0; k < 10; k++) {
+			const at = `2026-08-${String(1 + ((rail + k * 3) % 30)).padStart(2, '0')}T${String(k + 8).padStart(2, '0')}:${String(rail % 60).padStart(2, '0')}:00Z`;
+			events.push(
+				k < 2
+					? {
+							at,
+							settled: '0.01',
+							railId: rail,
+							toPayee: '0.0099',
+							commission: '0',
+							fee: '0.0001',
+							upTo: at
+						}
+					: { at, oneTime: '0.001', railId: rail }
+			);
+		}
+	}
+	const client = createFilecoinPayClient({
+		fetch: filecoinPayFetch({
+			contract: FILECOIN_PAY.contract,
+			token: USDFC,
+			funds: { [PAYER]: '992.4' },
+			events
+		}),
+		sleep: async () => {},
+		pauseMs: 0,
+		now: () => new Date('2026-09-10T00:00:00Z')
+	});
+	const month = await client.statement({ address: PAYER, month: '2026-08' });
+	const entries = await valueEntries(filecoinPayEntries(month), fixedRates({ USDC: '0.9' }));
+	const st = buildStatement({
+		payer,
+		account: PAYER,
+		chain: 'filecoin-pay',
+		network: 'mainnet',
+		period: { from: '2026-08-01', to: '2026-08-31' },
+		entries,
+		opening: { USDFC: month.opening },
+		closing: { USDFC: month.closing },
+		method: 'derived',
+		number: 'VA-2026-08-01',
+		issuedAt: '2026-09-10T08:00:00.000Z'
+	});
+	const [s] = st.sections;
+	assert.equal(s.rows.length, RAILS * 10);
+	assert.equal(s.monthly.usage.length, RAILS);
+	/** @type {{ rows: number, of: number }[]} */
+	const told = [];
+	const started = performance.now();
+	const bytes = await statementPdf(st, { onProgress: (p) => told.push(p) });
+	const ms = performance.now() - started;
+	assert.deepEqual(
+		told.map((p) => p.rows),
+		Array.from({ length: 12 }, (_, i) => (i + 1) * 250)
+	);
+	assert.ok(told.every((p) => p.of === RAILS * 10));
+	assert.deepEqual(pdfaStructure(bytes).pdfaid, { part: '2', conformance: 'B' });
+	// Shaping every line anew took about a minute here; by its words, a few seconds (a slow runner gets room).
+	assert.ok(ms < 30000, `${Math.round(ms)} ms`);
+});

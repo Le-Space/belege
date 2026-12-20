@@ -70,17 +70,22 @@ const columns = (currency, language = 'de') =>
 				{ title: `Wert ${currency}`, width: 56, right: true }
 			];
 
+/** How many bookings are drawn between two reports to onProgress. */
+const PROGRESS_EVERY = 250;
+
 /**
  * @param {import('./statement.js').Statement} st
- * @param {{ creator?: string, producer?: string, logo?: boolean, chart?: boolean }} [o] logo: the chain's
+ * @param {{ creator?: string, producer?: string, logo?: boolean, chart?: boolean, onProgress?: (p: { rows: number, of: number }) => void }} [o] logo: the chain's
  *   mark, larger than on an Eigenbeleg, beside the title (off unless asked for; @le-space/pdf's LOGOS).
  *   chart: the diagram above each list of bookings (on unless switched off). A statement carries no
  *   issuer's logo: it shows what the account did, it is not the issuer's own receipt.
+ *   onProgress: told every few hundred bookings drawn, of how many (#1178); the drawing then gives the
+ *   page a moment between them, so a month of tens of thousands of bookings does not freeze it.
  * @returns {Promise<Uint8Array>}
  */
 export async function statementPdf(
 	st,
-	{ creator = CREATOR, producer = PRODUCER, logo = false, chart = true } = {}
+	{ creator = CREATOR, producer = PRODUCER, logo = false, chart = true, onProgress } = {}
 ) {
 	const created = new Date(st.issuedAt);
 	// Aleph credits: a Verbrauchsauszug in the same layout, valued by its own rule.
@@ -215,6 +220,10 @@ export async function statementPdf(
 	/** What a page holds below its running head, above the footer. */
 	const pageRoom = l.page.getHeight() - 2 * M - 18 - 16;
 
+	// Bookings drawn so far, of all sections', for onProgress.
+	const rowsOf = st.sections.reduce((n, s) => n + (s.lines ?? s.rows).length, 0);
+	let rowsDrawn = 0;
+
 	// ---- one section per asset
 	for (const [i, s] of st.sections.entries()) {
 		// What the table shows: each collective line of network fees in place of its fees (#1044).
@@ -326,6 +335,10 @@ export async function statementPdf(
 		l.rule();
 		l.y -= 2;
 		for (const r of shown) {
+			if (onProgress && ++rowsDrawn % PROGRESS_EVERY === 0) {
+				onProgress({ rows: rowsDrawn, of: rowsOf });
+				await new Promise((resolve) => setTimeout(resolve, 0));
+			}
 			const { lines, sub, h } = rowText(r, s.asset);
 			if (l.ensure(h)) head();
 			const y = l.y;
