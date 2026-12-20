@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.75.0] – 2026-12-20
+
 ### Added
 
 - Invoice afterwards for an incoming payment (#1179): the kind of income "Leistung von uns" proposes our own invoice to the paired invoicing app (UCEP invoice 0.5.0 `create-draft`, gross, already paid, keyed by the booking); "Rechnungen abgleichen" links the issued invoice to the booking, in place of an Eigenbeleg that stood there. The kind of income is kept on the booking. New filter "Eingänge mit Eigenbeleg / ohne Beleg". Pairing asks for `invoice:draft:create`: an app paired before is paired again. Consent screen version 68.
