@@ -23,7 +23,9 @@ export const SCOPES = Object.freeze([
 	'invoice:document:read',
 	// invoice 0.2.0 (issue #8): the issued invoices, and which of them were paid
 	'invoice:issued:read',
-	'invoice:payment:record'
+	'invoice:payment:record',
+	// invoice 0.5.0 (#1179): propose an invoice for an incoming payment, issued afterwards
+	'invoice:draft:create'
 ]);
 /** The settings key of the paired invoicing app: `{ peerId, addrs, pairedAt }`. */
 export const PROVIDER_SETTING = 'ucepInvoiceApp';
@@ -118,6 +120,92 @@ export function eigenbelegArgs(tx, input) {
 		...(input.counterparty.trim() ? { counterparty: { name: input.counterparty.trim() } } : {}),
 		reference: { system: 'belege', id: String(tx.id) }
 	};
+}
+
+/**
+ * The arguments of `create-draft` (invoice 0.5.0) for an incoming payment
+ * that was for a service of ours (#1179): the paying side, one line at the
+ * amount that came in – in EUR at the booking's rate, with the coin, its
+ * quantity and the rate for a crypto payment – and that it was paid, when
+ * and how. `prices: 'gross'` because Belege knows what came in, not the
+ * invoicing app's tax treatment; the app works out the net. The booking's
+ * id is the reference: the payment comes back under it in `list-issued`.
+ *
+ * What the bank says stays here: no account, no IBAN, no purpose text. A
+ * crypto payment names its transaction, which is public on its chain.
+ *
+ * @param {Record<string, any>} tx an incoming payment
+ * @param {{ customer: string, description: string, via: string }} input
+ */
+export function draftArgs(tx, input) {
+	const cents = Number(tx.amountCents ?? 0);
+	const known = hasQuantity(tx) ? assetOf(tx.asset) : null;
+	const v = tx.valuation;
+	const hash = String(tx.chainTxRef || tx.txRef || '').trim();
+	const crypto =
+		known?.chain && v?.rate
+			? {
+					chain: known.chain,
+					...(known.caip19 ? { asset: known.caip19 } : {}),
+					symbol: known.symbol,
+					quantity: decimalFromUnits(
+						tx.quantity,
+						Number.isInteger(tx.decimals) ? tx.decimals : known.decimals
+					),
+					...(hash ? { txRef: hash } : {}),
+					valuation: {
+						rate: String(v.rate),
+						rateCurrency: 'EUR',
+						source: String(v.source ?? ''),
+						at: String(v.at ?? '')
+					}
+				}
+			: null;
+	return {
+		customer: { name: input.customer.trim() },
+		prices: 'gross',
+		lines: [
+			{
+				description: input.description.trim(),
+				quantity: '1',
+				unitPrice: { value: decimalFromUnits(cents, 2), currency: 'EUR' },
+				...(crypto ? { crypto } : {})
+			}
+		],
+		paid: {
+			on: String(tx.bookedOn),
+			via: input.via.trim(),
+			...(crypto && hash ? { reference: hash } : {})
+		},
+		reference: { system: 'belege', id: String(tx.id) }
+	};
+}
+
+/**
+ * Propose the invoice for an incoming payment to the paired app
+ * (`create-draft`). The app keeps it as a draft for the person to complete
+ * and issue; the issued invoice comes back with "Rechnungen abgleichen"
+ * (issued.js). Asking again for the same booking gives the same draft, or
+ * the invoice made from it.
+ *
+ * @param {{ consumer: any, app: PairedApp, tx: Record<string, any>, input: { customer: string, description: string, via: string } }} params
+ * @returns {Promise<{ documentId: string, state: string }>}
+ */
+export async function requestDraft({ consumer, app, tx, input }) {
+	if (!(await reach(consumer, app.addrs))) {
+		throw new Error(t('messages.ucep.unreachable'));
+	}
+	return consumer
+		.call(app.peerId, INVOICE_EXTENSION, 'create-draft', draftArgs(tx, input), {
+			requestId: `belege-draft-${tx.id}`
+		})
+		.catch((/** @type {any} */ e) => {
+			if (e?.code === 'UNKNOWN_COMMAND') throw new Error(t('messages.ucep.oldVersion'));
+			if (e?.code === 'SCOPE_MISSING' || e?.code === 'PAIRING_REQUIRED') {
+				throw new Error(t('messages.ucep.draftScopeMissing'));
+			}
+			throw e;
+		});
 }
 
 /** @param {Collection} settings @returns {Promise<PairedApp | null>} */

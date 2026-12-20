@@ -144,7 +144,7 @@ Was Le Space Belege heute kann, nach Themen geordnet. Eine kürzere Fassung dies
 
   Du kannst ein Mitglied jederzeit herausnehmen. Siehe [keys.de.md](keys.de.md#mitglieder).
 
-- **Rechnungs-App (UCEP):** Sie erstellt Eigenbelege für Belege und erfährt, welche ihrer Rechnungen bezahlt sind. Eine Rechnung, die sie als XRechnung ausgestellt hat, kommt mit ihrem XML. Das XML liegt als Original neben dem PDF und geht mit in den Export ([#515](https://github.com/Le-Space/belege/issues/515)).
+- **Rechnungs-App (UCEP):** Sie erstellt Eigenbelege für Belege und erfährt, welche ihrer Rechnungen bezahlt sind. Für einen Eingang aus einer Leistung von dir schlägt Belege ihr eine Rechnung vor („Rechnung nachträglich erstellen“, schon als bezahlt, in EUR zum Kurs der Buchung, bei Krypto mit Coin und Menge); du stellst sie dort aus, und beim Abgleichen ordnet Belege sie der Zahlung zu. Der Filter „Eingänge mit Eigenbeleg / ohne Beleg“ zeigt die Eingänge, denen noch eine eigene Rechnung fehlen kann ([#1179](https://github.com/Le-Space/belege/issues/1179)). Eine Rechnung, die sie als XRechnung ausgestellt hat, kommt mit ihrem XML. Das XML liegt als Original neben dem PDF und geht mit in den Export ([#515](https://github.com/Le-Space/belege/issues/515)).
 - **Einblick für einen KI-Assistenten** auf diesem Rechner, zum Beispiel Claude Code: Er sieht Zahlungen, Belege und Rückfragen eines Jahres, statt mit Bildschirmfotos zu arbeiten. Du wählst, was er sieht und wie lange. Die Bridge hält die Freigabe nur im Arbeitsspeicher und zählt jeden Abruf. Was er liest, geht als Gesprächsinhalt an seinen Anbieter.
 
 ## Sprache

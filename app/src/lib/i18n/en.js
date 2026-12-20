@@ -539,6 +539,8 @@ export default {
 				'This version of the invoice app does not know matching yet. Please update the invoice app.',
 			scopeMissing:
 				'The pairing does not allow this yet: please pair the invoice app again (unpair, then connect again) so that Belege may read issued invoices and report payments.',
+			draftScopeMissing:
+				'The pairing does not allow this yet: please pair the invoice app again (unpair, then connect again) so that Belege may propose invoices to it. The invoice app needs version 0.4 or later for this.',
 			invoicePdfMismatch: 'The PDF of invoice {number} does not match what the app states.',
 			invoiceXmlMismatch: 'The XRechnung of invoice {number} does not match what the app states.',
 			notInvoiceApp: 'This invitation is not from an invoice app.',
@@ -1111,9 +1113,9 @@ export default {
 			},
 			ucep: {
 				name: 'Invoice app (UCEP via a relay)',
-				text: 'Only if you pair Le Space Belege with your invoice app under Integrations: Le Space Belege connects to it via a relay to have an Eigenbeleg (self-made receipt) created for a payment without a receipt, and – on your click on “Sync invoices” – to fetch the invoices you have issued and tell it which ones are paid.',
+				text: 'Only if you pair Le Space Belege with your invoice app under Integrations: Le Space Belege connects to it via a relay to have an Eigenbeleg (self-made receipt) created for a payment without a receipt, to propose an invoice for an income from a service of yours, which you issue there, and – on your click on “Sync invoices” – to fetch the invoices you have issued and tell it which ones are paid.',
 				leaves:
-					'The IP address of this device and Le Space Belege’s peer ID – to the operator of the relay (one of the Le Space relays, see below). For an Eigenbeleg, the details of this one payment (date, amount, description, reason, the counterparty as you enter it, the payment’s internal identifier in Le Space Belege, and for crypto the chain, quantity, rate with source and time, and the transaction hash). For a paid invoice only: on which day, which amount and the payment’s internal identifier – never account, IBAN or payment reference. Both to your invoice app, no one else; never the rest of your books.',
+					'The IP address of this device and Le Space Belege’s peer ID – to the operator of the relay (one of the Le Space relays, see below). For an Eigenbeleg, the details of this one payment (date, amount, description, reason, the counterparty as you enter it, the payment’s internal identifier in Le Space Belege, and for crypto the chain, quantity, rate with source and time, and the transaction hash). For an invoice afterwards, the details of this one income (the paying side’s name and the line text as you enter them, amount, day and way of payment, the payment’s internal identifier, and for crypto the chain, quantity, rate with source and time, and the transaction hash). For a paid invoice only: on which day, which amount and the payment’s internal identifier – never account, IBAN or payment reference. Both to your invoice app, no one else; never the rest of your books.',
 				technical:
 					'libp2p with WebSocket to the relay (Circuit Relay v2) and WebRTC for the direct connection; Noise encrypts every connection end to end, the relay sees only ciphertext. This node tells a relay, and whoever connects to it, which protocols it serves (identify, the relay protocols, UCEP and its extensions) and calls itself js-libp2p – nothing of your books. The peer ID comes from a key that is derived from your passkey and never stored. The pairing (UCEP, Le-Space/ucep-spec) grants Le Space Belege only the rights “create Eigenbelege”, “read own documents”, “read issued invoices” and “report payments”. Without pairing, Le Space Belege establishes no connection.'
 			},
@@ -4634,6 +4636,7 @@ export default {
 		},
 		receiptFilter: 'Receipt filter',
 		withoutReceipt: 'Only without receipt ({count})',
+		incomingToCheck: 'Incoming with Eigenbeleg / without receipt ({count})',
 		withoutAccount: 'Without account ({count})',
 		changedFilter: 'Changed on fetch ({count})',
 		relatedMark: 'Belongs together with {count} other booking(s)',
@@ -4847,11 +4850,31 @@ export default {
 					'Eigenbeleg {number} states {receipt}, the payment now stands at {booking} – for instance because the rate was taken again. Create it again; the old one is kept, marked replaced.',
 				income: {
 					label: 'Kind of income',
+					service: 'A service of ours',
+					serviceHint:
+						'For a service of ours the receipt is our own invoice, not an Eigenbeleg: Belege proposes it to the invoice app.',
 					other: 'Other income',
 					prize: 'Prize money',
 					grant: 'Grant',
 					donation: 'Donation'
 				}
+			},
+			invoiceAfterwards: {
+				open: 'Create invoice afterwards',
+				hint: 'For an income from a service of ours: the invoice app creates a draft, already marked paid; you complete and issue it there.',
+				formHint:
+					'Belege takes amount, day and way of payment from the booking. You add the delivery date, address and VAT ID in the invoice app.',
+				customer: 'Customer (paying side)',
+				description: 'What we delivered (line text)',
+				via: 'Paid via',
+				viaBank: 'bank transfer',
+				send: 'Send to the invoice app',
+				sending: 'Sending …',
+				needFields: 'Customer and line text are missing.',
+				requested:
+					'Invoice requested: the draft is in the invoice app. Complete and issue it there, then “Sync invoices” under Integrations – the invoice is linked to this payment.',
+				unpaired: 'Creating an invoice afterwards works with the paired invoice app.',
+				pair: 'Pair the invoice app'
 			},
 			exchangeType: 'Type at the exchange',
 			txRef: 'Reference',
@@ -5457,7 +5480,9 @@ export default {
 				xmlLater:
 					'{count} XRechnungen have not arrived yet: they are too large for the relay and only travel over a direct connection. Try again at the next sync.',
 				xmlRefused:
-					'{count} XRechnungen for invoices taken over earlier were not delivered by the app, or delivered wrong. The receipts stay; try again at the next sync.'
+					'{count} XRechnungen for invoices taken over earlier were not delivered by the app, or delivered wrong. The receipts stay; try again at the next sync.',
+				requested:
+					'{count} invoices requested afterwards linked to their payments; an Eigenbeleg that stood there is unlinked and stays stored.'
 			},
 			offHint:
 				'Only when you click here does Belege go online: it asks api.aleph.im for the Le Space relays and connects to one; after that only while an invoice app is paired; after unpairing, Belege goes offline again. Who sees what in the process is in the privacy dialog under “Le Space relays”.',

@@ -125,14 +125,26 @@ const isOutgoing = (tx) => Number(tx.amountCents) < 0 || String(tx.quantity).sta
  * payment, each with a reason to start from. The texts go on the Eigenbeleg,
  * a German document (#192); the labels of the choice are in the catalogue
  * (`zahlungen.detail.eigenbeleg.income.*`).
+ *
+ * `service`, a service of ours (#1179), needs no Eigenbeleg but our own
+ * invoice, written afterwards in the invoicing app (invoice-afterwards.js);
+ * the form offers that instead.
  */
-export const INCOME_KINDS = /** @type {const} */ (['other', 'prize', 'grant', 'donation']);
+export const INCOME_KINDS = /** @type {const} */ ([
+	'service',
+	'prize',
+	'grant',
+	'donation',
+	'other'
+]);
 
 /** @typedef {typeof INCOME_KINDS[number]} IncomeKind */
 
 /* eslint-disable belege/no-german -- text of the Eigenbeleg, a German document (#192) */
 /** @type {Record<IncomeKind, (onChain: boolean) => string>} */
 const INCOME_REASONS = {
+	// Not an Eigenbeleg's case; should one be written all the same, it says what any income says.
+	service: (onChain) => INCOME_REASONS.other(onChain),
 	other: (onChain) =>
 		onChain
 			? 'Die Zahlung ging auf der Blockchain ein; die zahlende Seite stellt dafür keinen Beleg aus.'

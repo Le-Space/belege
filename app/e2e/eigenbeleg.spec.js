@@ -153,7 +153,9 @@ test('an incoming payment valued again gets its Eigenbeleg made again, the old o
 	await expect(page.getByTestId('tx-eigenbeleg-outdated')).toContainText('45,00');
 
 	await page.getByTestId('tx-eigenbeleg-replace').click();
-	await expect(page.getByTestId('tx-eigenbeleg-reason')).toHaveValue(/zahlende Seite/);
+	// The kind of income said for the first one is kept on the booking (#1179): the new one starts from it.
+	await expect(page.getByTestId('tx-eigenbeleg-income')).toHaveValue('prize');
+	await expect(page.getByTestId('tx-eigenbeleg-reason')).toHaveValue(/Preisgeld eines Wettbewerbs/);
 	await page.getByTestId('tx-eigenbeleg-description').fill('Preisgeld eines Wettbewerbs');
 	await page.getByTestId('tx-eigenbeleg-create').click();
 	// The flag and its form are gone with the old link; the new one is linked in its place.

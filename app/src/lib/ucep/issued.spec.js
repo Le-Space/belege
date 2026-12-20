@@ -450,3 +450,81 @@ describe('Rechnungen abgleichen', () => {
 		await expect(sync(app)).rejects.toThrow(/neu koppeln/);
 	});
 });
+
+describe('an invoice asked for afterwards (#1179)', () => {
+	it('comes back linked to its booking, in place of the Eigenbeleg, and nothing more is reported', async () => {
+		const app = fakeApp();
+		// A made-up crypto income nothing in the purpose ties to an invoice.
+		const tx = await incoming({
+			amountCents: 123400,
+			counterparty: '',
+			purpose: '',
+			invoiceRequest: { documentId: 'doc-9', requestedAt: '2026-11-02T09:00:00Z' },
+			incomeKind: 'service'
+		});
+		const eigenbeleg = await store.receipts.put({ source: 'eigenbeleg', status: 'ausgelesen' });
+		await store.matches.put({
+			transactionId: tx.id,
+			receiptId: eigenbeleg.id,
+			state: 'confirmed',
+			reasons: ['manual', 'eigenbeleg']
+		});
+		// Issued in the app from Belege's proposal: paid already, under the booking's id.
+		const payment = {
+			paidOn: '2026-09-12',
+			amount: { value: '1234.00', currency: 'EUR' },
+			reference: { system: 'belege', id: tx.id }
+		};
+		app.add(
+			invoice({
+				documentId: 'doc-9',
+				number: 'RE-2026-0009',
+				issuedOn: '2026-11-02',
+				dueOn: undefined,
+				customer: { name: 'Beispiel Kunde GmbH' },
+				total: { value: '1234.00', currency: 'EUR' },
+				paid: { value: '1234.00', currency: 'EUR' },
+				payments: [payment]
+			})
+		);
+
+		const result = await sync(app);
+		expect(result).toMatchObject({ added: 1, requested: 1, reported: 0, removed: 0, paid: 1 });
+		const receipt = (await store.receipts.list()).find(
+			(/** @type {any} */ r) => r.source === 'invoice-app'
+		);
+		const active = (await store.matches.list()).filter(
+			(/** @type {any} */ m) => m.state !== 'rejected'
+		);
+		expect(active.map((/** @type {any} */ m) => [m.transactionId, m.receiptId])).toEqual([
+			[tx.id, receipt.id]
+		]);
+		expect(active[0].reasons).toEqual(['manual', 'invoice-afterwards']);
+		// The Eigenbeleg stays stored, unlinked.
+		expect(await store.receipts.get(eigenbeleg.id)).toBeTruthy();
+		expect(app.get('doc-9').payments).toEqual([payment]);
+
+		// Again: already linked, nothing to do.
+		expect(await sync(app)).toMatchObject({ added: 0, requested: 0, reported: 0 });
+	});
+
+	it('leaves a booking the person linked to a receipt of its own since', async () => {
+		const app = fakeApp();
+		const tx = await incoming({
+			invoiceRequest: { documentId: 'doc-9', requestedAt: '2026-11-02T09:00:00Z' }
+		});
+		const upload = await store.receipts.put({ source: 'upload', status: 'ausgelesen' });
+		await store.matches.put({
+			transactionId: tx.id,
+			receiptId: upload.id,
+			state: 'confirmed',
+			reasons: ['manual']
+		});
+		app.add(invoice({ documentId: 'doc-9', number: 'RE-2026-0009', customer: { name: 'X' } }));
+		expect(await sync(app)).toMatchObject({ requested: 0 });
+		const forTx = (await store.matches.list()).filter(
+			(/** @type {any} */ m) => m.transactionId === tx.id && m.state !== 'rejected'
+		);
+		expect(forTx.map((/** @type {any} */ m) => m.receiptId)).toContain(upload.id);
+	});
+});

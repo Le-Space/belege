@@ -7,10 +7,10 @@
 // A link that says what to show (`?tx=` from Home and the other pages,
 // `?fluss=` from Home's sums) wins: it starts from the default as before.
 
-/** @typedef {'ohne' | 'alle' | 'konto' | 'geaendert'} ReceiptFilter */
+/** @typedef {'ohne' | 'alle' | 'konto' | 'geaendert' | 'eingaenge'} ReceiptFilter */
 /** @typedef {{ receiptFilter: ReceiptFilter, accountId: string, chosenMonth: string | null, query: string }} PaymentsView */
 
-const FILTERS = /** @type {const} */ (['ohne', 'alle', 'konto', 'geaendert']);
+const FILTERS = /** @type {const} */ (['ohne', 'alle', 'konto', 'geaendert', 'eingaenge']);
 /** URL parameters that set what Zahlungen shows. */
 export const VIEW_PARAMS = /** @type {const} */ (['tx', 'fluss']);
 

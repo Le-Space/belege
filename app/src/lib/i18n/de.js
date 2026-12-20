@@ -559,6 +559,8 @@ export default {
 				'Diese Version der Rechnungs-App kennt das Abgleichen noch nicht. Bitte die Rechnungs-App aktualisieren.',
 			scopeMissing:
 				'Die Kopplung erlaubt das noch nicht: Bitte die Rechnungs-App neu koppeln (Entkoppeln, dann wieder verbinden), damit Belege ausgestellte Rechnungen lesen und Zahlungen melden darf.',
+			draftScopeMissing:
+				'Die Kopplung erlaubt das noch nicht: Bitte die Rechnungs-App neu koppeln (Entkoppeln, dann wieder verbinden), damit Belege ihr Rechnungen vorschlagen darf. Die Rechnungs-App braucht dafür Version 0.4 oder neuer.',
 			invoicePdfMismatch:
 				'Das PDF der Rechnung {number} stimmt nicht mit dem überein, was die App angibt.',
 			invoiceXmlMismatch:
@@ -1140,9 +1142,9 @@ export default {
 			},
 			ucep: {
 				name: 'Rechnungs-App (UCEP über ein Relay)',
-				text: 'Nur wenn du Belege unter Integrationen mit deiner Rechnungs-App koppelst: Le Space Belege verbindet sich über ein Relay mit ihr, um für eine Zahlung ohne Beleg einen Eigenbeleg erstellen zu lassen, und – auf deinen Klick „Rechnungen abgleichen“ – um deine ausgestellten Rechnungen zu holen und ihr zu sagen, welche bezahlt sind.',
+				text: 'Nur wenn du Belege unter Integrationen mit deiner Rechnungs-App koppelst: Le Space Belege verbindet sich über ein Relay mit ihr, um für eine Zahlung ohne Beleg einen Eigenbeleg erstellen zu lassen, für einen Eingang aus einer Leistung von dir eine Rechnung vorzuschlagen, die du dort ausstellst, und – auf deinen Klick „Rechnungen abgleichen“ – um deine ausgestellten Rechnungen zu holen und ihr zu sagen, welche bezahlt sind.',
 				leaves:
-					'Die IP-Adresse dieses Geräts und die Peer-ID von Le Space Belege – an den Betreiber des Relays (eines der Le-Space-Relays, siehe unten). Für einen Eigenbeleg die Angaben dieser einen Zahlung (Datum, Betrag, Beschreibung, Grund, die Gegenpartei, wie du sie einträgst, die interne Kennung der Zahlung in Le Space Belege, bei Krypto Chain, Menge, Kurs mit Quelle und Zeitpunkt und den Hash der Transaktion). Für eine bezahlte Rechnung nur: an welchem Tag, welcher Betrag und die interne Kennung der Zahlung – nie Konto, IBAN oder Verwendungszweck. Beides an deine Rechnungs-App, sonst niemanden; deine übrigen Bücher nie.',
+					'Die IP-Adresse dieses Geräts und die Peer-ID von Le Space Belege – an den Betreiber des Relays (eines der Le-Space-Relays, siehe unten). Für einen Eigenbeleg die Angaben dieser einen Zahlung (Datum, Betrag, Beschreibung, Grund, die Gegenpartei, wie du sie einträgst, die interne Kennung der Zahlung in Le Space Belege, bei Krypto Chain, Menge, Kurs mit Quelle und Zeitpunkt und den Hash der Transaktion). Für eine nachträgliche Rechnung die Angaben dieses einen Eingangs (der Name der zahlenden Seite und der Text der Position, wie du sie einträgst, Betrag, Tag und Art der Zahlung, die interne Kennung der Zahlung, bei Krypto Chain, Menge, Kurs mit Quelle und Zeitpunkt und den Hash der Transaktion). Für eine bezahlte Rechnung nur: an welchem Tag, welcher Betrag und die interne Kennung der Zahlung – nie Konto, IBAN oder Verwendungszweck. Beides an deine Rechnungs-App, sonst niemanden; deine übrigen Bücher nie.',
 				technical:
 					'libp2p mit WebSocket zum Relay (Circuit Relay v2) und WebRTC für die direkte Verbindung; Noise verschlüsselt jede Verbindung Ende zu Ende, das Relay sieht nur Chiffretext. Dieser Knoten nennt einem Relay und jedem, der sich mit ihm verbindet, die Protokolle, die er bedient (identify, die Relay-Protokolle, UCEP und seine Erweiterungen), und nennt sich js-libp2p – nichts aus deinen Büchern. Die Peer-ID kommt aus einem Schlüssel, der aus deinem Passkey abgeleitet und nie gespeichert wird. Die Kopplung (UCEP, Le-Space/ucep-spec) gibt Le Space Belege nur die Rechte „Eigenbelege erstellen“, „eigene Dokumente lesen“, „ausgestellte Rechnungen lesen“ und „Zahlungen melden“. Ohne Kopplung baut Le Space Belege keine Verbindung auf.'
 			},
@@ -4703,6 +4705,7 @@ export default {
 		},
 		receiptFilter: 'Belegfilter',
 		withoutReceipt: 'Nur ohne Beleg ({count})',
+		incomingToCheck: 'Eingänge mit Eigenbeleg / ohne Beleg ({count})',
 		withoutAccount: 'Ohne Konto ({count})',
 		changedFilter: 'Beim Abruf geändert ({count})',
 		relatedMark: 'Gehört mit {count} anderen Buchung(en) zusammen',
@@ -4912,11 +4915,31 @@ export default {
 					'Der Eigenbeleg {number} nennt {receipt}, die Zahlung steht jetzt bei {booking} – etwa weil der Kurs neu genommen wurde. Erstelle ihn neu; der alte bleibt als ersetzt aufbewahrt.',
 				income: {
 					label: 'Art des Eingangs',
+					service: 'Leistung von uns',
+					serviceHint:
+						'Für eine Leistung von uns ist der Beleg unsere eigene Rechnung, kein Eigenbeleg: Belege schlägt sie der Rechnungs-App vor.',
 					other: 'Sonstiger Eingang',
 					prize: 'Preisgeld',
 					grant: 'Fördermittel',
 					donation: 'Spende'
 				}
+			},
+			invoiceAfterwards: {
+				open: 'Rechnung nachträglich erstellen',
+				hint: 'Für einen Eingang aus einer Leistung von uns: Die Rechnungs-App legt einen Entwurf an, schon als bezahlt; du ergänzt und stellst ihn dort aus.',
+				formHint:
+					'Betrag, Tag und Art der Zahlung übernimmt Belege aus der Buchung. Leistungsdatum, Anschrift und USt-IdNr. ergänzt du in der Rechnungs-App.',
+				customer: 'Kunde (zahlende Seite)',
+				description: 'Was wir geleistet haben (Text der Position)',
+				via: 'Bezahlt per',
+				viaBank: 'Überweisung',
+				send: 'An die Rechnungs-App senden',
+				sending: 'Sende …',
+				needFields: 'Kunde und Text der Position fehlen.',
+				requested:
+					'Rechnung angefragt: Der Entwurf liegt in der Rechnungs-App. Dort ergänzen und ausstellen, dann unter Integrationen „Rechnungen abgleichen“ – die Rechnung wird dieser Zahlung zugeordnet.',
+				unpaired: 'Eine Rechnung nachträglich erstellen geht mit der gekoppelten Rechnungs-App.',
+				pair: 'Rechnungs-App koppeln'
 			},
 			exchangeType: 'Art bei der Börse',
 			txRef: 'Referenz',
@@ -5531,7 +5554,9 @@ export default {
 				xmlLater:
 					'{count} XRechnungen kamen noch nicht: Sie sind zu groß für das Relay und gehen nur über eine direkte Verbindung. Beim nächsten Abgleich noch einmal.',
 				xmlRefused:
-					'{count} XRechnungen zu früher übernommenen Rechnungen hat die App nicht oder falsch geliefert. Die Belege bleiben; beim nächsten Abgleich noch einmal.'
+					'{count} XRechnungen zu früher übernommenen Rechnungen hat die App nicht oder falsch geliefert. Die Belege bleiben; beim nächsten Abgleich noch einmal.',
+				requested:
+					'{count} nachträglich angefragte Rechnungen ihren Zahlungen zugeordnet; ein Eigenbeleg, der dort stand, ist abgehängt und bleibt gespeichert.'
 			},
 			offHint:
 				'Erst wenn du hier klickst, geht Belege ins Netz: Es fragt api.aleph.im nach den Le-Space-Relays und verbindet sich mit einem; danach nur, solange eine Rechnungs-App gekoppelt ist; nach dem Entkoppeln geht Belege wieder vom Netz. Was dabei wer sieht, steht im Datenschutz-Dialog unter „Le-Space-Relays“.',
