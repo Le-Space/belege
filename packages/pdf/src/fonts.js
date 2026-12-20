@@ -57,6 +57,10 @@ const NUMBER = /(\p{Nd}+(?:[.,:/-]\p{Nd}+)*)/u;
 const NUMBER_ONLY = /^\p{Nd}+(?:[.,:/-]\p{Nd}+)*$/u;
 /** Spaces, punctuation, digits and the minus sign: they take the font of what stands around them. */
 const NEUTRAL = /[\s\p{P}\p{N}−]/u;
+/** How many measured texts a face keeps: enough for a long document's words, bounded for any. */
+const WIDTHS_KEPT = 20000;
+/** How many shaped words a font keeps. */
+const SHAPINGS_KEPT = 20000;
 
 /**
  * What any face draws: one line, no-break spaces as spaces, no control or
@@ -71,6 +75,52 @@ export const pdfText = (text) =>
 		.replace(/[  ]/g, ' ')
 		.replace(/[\r\n\t]+/g, ' ')
 		.replace(/[\p{Cc}\p{Cf}]/gu, '');
+
+/** Text whose words are shaped alone as they are in a line: left to right, no script that joins across a space. */
+const BY_WORD =
+	/^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Common}\p{Script=Inherited}]*$/u;
+
+/**
+ * Shaping (fontkit's layout: the glyphs of a text) kept, per word, for as long
+ * as the document is drawn (#1178). pdf-lib shapes a text each time it is
+ * measured and each time it is drawn, some 30 µs a letter; a statement of a
+ * month with tens of thousands of bookings drew for many minutes, the same
+ * words over and over. pdf-lib takes only the glyphs of a layout (their ids
+ * for the text, their advance widths for its width), so a left-to-right
+ * line's glyphs are its words' glyphs with the space's between them: the same
+ * glyphs, so the same file. Right-to-left text (Arabic) is kept whole: there
+ * the words stand in the other order.
+ *
+ * @param {PDFFont} pdfFont
+ */
+function keepShaping(pdfFont) {
+	const font = /** @type {any} */ (pdfFont).embedder?.font;
+	if (typeof font?.layout !== 'function') return;
+	const layout = font.layout.bind(font);
+	/** @type {Map<string, any[]>} */
+	const kept = new Map();
+	/** @param {string} text @param {unknown} features */
+	const glyphs = (text, features) => {
+		let g = kept.get(text);
+		if (!g) {
+			g = /** @type {any[]} */ (layout(text, features).glyphs);
+			if (kept.size >= SHAPINGS_KEPT) kept.clear();
+			kept.set(text, g);
+		}
+		return g;
+	};
+	font.layout = (/** @type {string} */ text, /** @type {unknown} */ features) => {
+		if (!text.includes(' ') || !BY_WORD.test(text)) return { glyphs: glyphs(text, features) };
+		const space = glyphs(' ', features);
+		/** @type {any[]} */
+		const out = [];
+		text.split(' ').forEach((word, i) => {
+			if (i) out.push(...space);
+			if (word) out.push(...glyphs(word, features));
+		});
+		return { glyphs: out };
+	};
+}
 
 /**
  * @typedef {object} Face
@@ -102,6 +152,7 @@ export async function pdfFonts(pdf) {
 		mono: await pdf.embedFont(files.mono.bytes, { subset: true }),
 		arabic: await pdf.embedFont(files.arabic.bytes, { subset: true })
 	};
+	for (const font of Object.values(embedded)) keepShaping(font);
 
 	/**
 	 * A face: its main font, Arabic beside it, and – for mono – DejaVu Sans
@@ -130,6 +181,19 @@ export async function pdfFonts(pdf) {
 			const fallback = isMono ? 'mono' : 'main';
 			/** @type {(Key | null)[]} the strong font of each letter; null: neutral */
 			const strong = chars.map((c) => (NEUTRAL.test(c) ? null : (fontFor(c) ?? fallback)));
+			// The strong font before and after each letter, in one pass each way (not a search per letter).
+			/** @type {(Key | null)[]} */
+			const before = [];
+			/** @type {(Key | null)[]} */
+			const after = [];
+			for (let i = 0, k = /** @type {Key | null} */ (null); i < chars.length; i++) {
+				before[i] = k;
+				k = strong[i] ?? k;
+			}
+			for (let i = chars.length - 1, k = /** @type {Key | null} */ (null); i >= 0; i--) {
+				after[i] = k;
+				k = strong[i] ?? k;
+			}
 			/** @type {{ key: Key, text: string }[]} */
 			const out = [];
 			chars.forEach((c, i) => {
@@ -139,11 +203,9 @@ export async function pdfFonts(pdf) {
 				if (key === null) {
 					// A space, a comma, a digit: Arabic only between Arabic letters, so a phrase is
 					// shaped and turned as one, and "950,00 AED" after it stays left to right.
-					const before = strong.slice(0, i).findLast((k) => k !== null) ?? null;
-					const after = strong.slice(i + 1).find((k) => k !== null) ?? null;
 					/** @type {Key} */
 					let k =
-						before === 'arabic' && after === 'arabic'
+						before[i] === 'arabic' && after[i] === 'arabic'
 							? 'arabic'
 							: isMono && canDraw('mono', code)
 								? 'mono'
@@ -179,9 +241,21 @@ export async function pdfFonts(pdf) {
 			}
 			return drawn;
 		};
+		// Measuring is shaping (fontkit's layout, some tenths of a millisecond a call), and a document
+		// measures the same words over and over: kept per face, for as long as the document is drawn.
+		/** @type {Map<string, number>} */
+		const widths = new Map();
 		return {
-			width: (text, size) =>
-				runs(text).reduce((w, r) => w + r.font.widthOfTextAtSize(r.text, size), 0),
+			width(text, size) {
+				const key = `${size}\u0000${text}`;
+				let w = widths.get(key);
+				if (w === undefined) {
+					w = runs(text).reduce((sum, r) => sum + r.font.widthOfTextAtSize(r.text, size), 0);
+					if (widths.size >= WIDTHS_KEPT) widths.clear();
+					widths.set(key, w);
+				}
+				return w;
+			},
 			draw(page, text, { x, y, size, color }) {
 				let at = x;
 				for (const r of runs(text)) {
@@ -199,6 +273,14 @@ export async function pdfFonts(pdf) {
  * Text wrapped to a width: paragraphs at line breaks, words at spaces, and a
  * word wider than the line (a hash, an address) broken anywhere, never cut.
  *
+ * Each word is measured once and a line's width summed from its words (#1178):
+ * measuring every longer line anew made a statement of a few thousand bookings
+ * take minutes. Where the sum and the line's own width could disagree (a
+ * space in Arabic text is Arabic's, alone it is the main font's), the line's
+ * own width decides: at the word that does not fit, and for every line before
+ * it is kept. So no line is wider than `max`, and the lines are the ones
+ * measuring each longer line would give.
+ *
  * @param {unknown} text
  * @param {Face} face
  * @param {number} size
@@ -208,28 +290,76 @@ export async function pdfFonts(pdf) {
 export function wrapText(text, face, size, max) {
 	/** @type {string[]} */
 	const lines = [];
+	const space = face.width(' ', size);
 	// Split first: pdfText turns a line break into a space.
 	for (const paragraph of String(text ?? '')
 		.split(/\r\n?|\n/)
 		.map(pdfText)) {
-		let line = '';
-		for (const word of paragraph.split(/\s+/).filter(Boolean)) {
-			const next = line ? `${line} ${word}` : word;
-			if (face.width(next, size) <= max) {
-				line = next;
-				continue;
+		/** @type {string[]} */
+		let words = [];
+		let width = 0;
+		/** Keeps the line so far, its words taken back while its own width is over `max`; the taken back start the next. */
+		const keep = () => {
+			/** @type {string[]} */
+			const back = [];
+			while (words.length > 1 && face.width(words.join(' '), size) > max)
+				back.unshift(/** @type {string} */ (words.pop()));
+			lines.push(words.join(' '));
+			words = [];
+			width = 0;
+			for (const w of back) add(w);
+		};
+		/** @param {string} word */
+		const add = (word) => {
+			const w = face.width(word, size);
+			if (words.length) {
+				const sum = width + space + w;
+				// The sum says it fits: taken, checked when the line is kept. Else the line's own width decides.
+				const exact = sum <= max ? sum : face.width(`${words.join(' ')} ${word}`, size);
+				if (exact <= max) {
+					words.push(word);
+					width = exact;
+					return;
+				}
+				keep();
+				// Words taken back from the kept line may stand on the new one already.
+				if (words.length) return add(word);
 			}
-			if (line) lines.push(line);
+			if (w <= max) {
+				words.push(word);
+				width = w;
+				return;
+			}
+			// Wider than a line: as many letters as fit on each line, the rest on the next.
 			let rest = [...word];
 			while (rest.length > 1 && face.width(rest.join(''), size) > max) {
-				let n = rest.length - 1;
-				while (n > 1 && face.width(rest.slice(0, n).join(''), size) > max) n--;
+				const n = fitting(rest, face, size, max);
 				lines.push(rest.slice(0, n).join(''));
 				rest = rest.slice(n);
 			}
-			line = rest.join('');
-		}
-		lines.push(line);
+			words = [rest.join('')];
+			width = face.width(words[0], size);
+		};
+		for (const word of paragraph.split(/\s+/).filter(Boolean)) add(word);
+		if (words.length) keep();
+		else lines.push('');
 	}
 	return lines;
+}
+
+/**
+ * How many of the letters fit on a line, at least one: the most whose width is
+ * at most `max`, found by halving (widths grow with every letter added).
+ *
+ * @param {string[]} letters @param {Face} face @param {number} size @param {number} max
+ */
+function fitting(letters, face, size, max) {
+	let lo = 1;
+	let hi = letters.length - 1;
+	while (lo < hi) {
+		const mid = Math.ceil((lo + hi) / 2);
+		if (face.width(letters.slice(0, mid).join(''), size) <= max) lo = mid;
+		else hi = mid - 1;
+	}
+	return lo;
 }
