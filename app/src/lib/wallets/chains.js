@@ -201,6 +201,19 @@ export function walletChain(id) {
 	return typeof id === 'string' && Object.hasOwn(WALLET_CHAINS, id) ? WALLET_CHAINS[id] : null;
 }
 
+/**
+ * The chains for a picker, by their names in the reader's language. The
+ * table's own order stays as it is: `cosmosChainOf` tries the Cosmos
+ * prefixes in it.
+ *
+ * @param {string} locale a BCP 47 tag, `intlLocale()` in the app
+ * @returns {WalletChain[]}
+ */
+export const chainsByName = (locale) =>
+	Object.values(WALLET_CHAINS).sort((a, b) =>
+		a.name.localeCompare(b.name, locale, { sensitivity: 'base' })
+	);
+
 /** Whether an account or booking comes from an own wallet. @param {unknown} source */
 export const isWalletSource = (source) => walletChain(source) !== null;
 

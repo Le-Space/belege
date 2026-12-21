@@ -4,8 +4,8 @@
 	// endpoints it will be read from. Moved out of WalletsCard (#1019) as it was.
 	import WayOut from '#lib/help/WayOut.svelte';
 	import { app, currentStore } from '#lib/session.svelte.js';
-	import { t } from '#lib/i18n/index.js';
-	import { WALLET_CHAINS, looksLikeAddress, walletChain } from './chains.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
+	import { chainsByName, looksLikeAddress, walletChain } from './chains.js';
 	import { addWallet } from './wallet-sync.js';
 	import { cleanChart } from '#lib/booking/chart.js';
 	import { suggestWalletLedger, walletLedgerCandidates } from '#lib/booking/ledger-match.js';
@@ -38,6 +38,7 @@
 
 	// A wallet offered from a payment: the form opens with its chain and
 	// address; nothing is added before the person presses the button.
+	// Otherwise Nym (Nyx) stays preselected, as before the list was sorted.
 	const proposedChain = walletChain(proposed?.chain);
 	let chainId = $state(proposedChain?.id ?? 'nyx');
 	let address = $state(proposedChain ? (proposed?.address ?? '') : '');
@@ -154,7 +155,7 @@
 			onchange={() => (custom = {})}
 			data-testid="wallet-chain"
 		>
-			{#each Object.values(WALLET_CHAINS) as c (c.id)}
+			{#each chainsByName(intlLocale()) as c (c.id)}
 				<option value={c.id}>{c.name}</option>
 			{/each}
 		</select>
