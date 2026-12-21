@@ -34,6 +34,26 @@ const books = (page) =>
 		};
 	});
 
+/**
+ * The pairs of the phrase's neighbouring words that stand side by side in
+ * `text` too, as words (anything that is no letter between them).
+ *
+ * @param {string} text
+ * @param {string[]} words the phrase, in order
+ * @returns {string[]}
+ */
+function leaksPhrase(text, words) {
+	// JSON's escapes (`\n`, `\u00e4`, nested `\\n`) are no letters of a word.
+	const plain = text.replace(/\\+(?:u[0-9a-fA-F]{4}|[nrtbf])/g, ' ');
+	const tokens = plain.toLowerCase().split(/[^a-z]+/);
+	const pairs = new Set(tokens.slice(1).map((t, i) => `${tokens[i]} ${t}`));
+	const phrase = words.map((w) => w.trim().toLowerCase());
+	return phrase
+		.slice(1)
+		.map((w, i) => `${phrase[i]} ${w}`)
+		.filter((p) => pairs.has(p));
+}
+
 test('recovery words open the same books when every passkey is gone', async ({ page }) => {
 	await page.addInitScript((url) => localStorage.setItem('belege.e2e.alephUrl', url), aleph.url);
 	const cdp = await addVirtualAuthenticator(page);
@@ -105,14 +125,15 @@ test('recovery words open the same books when every passkey is gone', async ({ p
 	await expect(keys.getByTestId('keys-slot')).toHaveCount(1);
 	// Index M of the books, P of A and W of the words; no word on Aleph, nor in this browser.
 	expect(aleph.kept.size).toBe(3);
-	// Field names out first: some BIP39 words ("label", "version") are field names too.
-	const values = (/** @type {string} */ json) => json.replace(/\\*"[A-Za-z]+\\*"\s*:/g, '');
-	const onAleph = values(JSON.stringify([...aleph.kept.values()]));
-	const kept = values(await page.evaluate(() => JSON.stringify({ ...localStorage })));
-	for (const w of words) {
-		expect(onAleph).not.toMatch(new RegExp(`\\b${w}\\b`));
-		expect(kept).not.toMatch(new RegExp(`\\b${w}\\b`));
-	}
+	// Not word by word: a single BIP39 word is also a name the app writes
+	// ("vault" in `belege-vault`, "salt" in `belege.device-salt`, "label",
+	// "device"), and a draw that held one failed this test now and then. The
+	// words leak as a phrase – spaced, numbered, in a list, in any case – so no
+	// two that follow each other in it may stand side by side there.
+	expect(leaksPhrase(JSON.stringify([...aleph.kept.values()]), words)).toEqual([]);
+	expect(
+		leaksPhrase(await page.evaluate(() => JSON.stringify({ ...localStorage })), words)
+	).toEqual([]);
 
 	// Passkey A is gone, and so is everything this browser had.
 	const { credentials } = await cdp.send('WebAuthn.getCredentials', {

@@ -223,3 +223,29 @@ describe('the account list’s budget by the request limit (#972, #976)', () => 
 		expect(maxAssistBytes(Number.NaN)).toBe(MAX_ASSIST_BYTES);
 	});
 });
+
+describe('a bridge just restarted: connected and proved, the extension not named yet', () => {
+	it('the call waits for its identify within the while it was given, and goes over the stream', async () => {
+		setBridgeNode({ peerId: BRIDGE });
+		const c = await startBridgeConsumer({ libp2p: node(), devices: () => [] });
+		let unnamed = 2;
+		bridge.fail = () => {
+			// Thrown before anything is sent: the catalogue does not list the extension yet.
+			if (unnamed-- > 0) throw new UcepError('UNKNOWN_EXTENSION', `${BRIDGE} does not serve it`);
+			return { status: 200, json: { read: true } };
+		};
+		const res = await c.streamFetch('http://127.0.0.1:8765/health', {}, { waitMs: 5_000 });
+		expect(await res.json()).toEqual({ read: true });
+		await c.stop();
+	});
+
+	it('with no while to wait, it says so at once', async () => {
+		setBridgeNode({ peerId: BRIDGE });
+		const c = await startBridgeConsumer({ libp2p: node(), devices: () => [] });
+		bridge.fail = () => {
+			throw new UcepError('UNKNOWN_EXTENSION', `${BRIDGE} does not serve it`);
+		};
+		await expect(c.streamFetch('http://127.0.0.1:8765/health')).rejects.toThrow(/does not serve/);
+		await c.stop();
+	});
+});

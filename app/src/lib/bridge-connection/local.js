@@ -229,7 +229,7 @@ async function startLoopbackBridgeHeld(saved, createBridgeClient, setBridgeTrans
 		bridgeKey: () => ctx.session?.bridgeAuth.key ?? null
 	});
 	bridgeConsumer = consumer;
-	watchStream(consumer, keepDialling);
+	watchStream(consumer, keepDialling, node.libp2p);
 	setBridgeTransport(
 		bridgeFetch({
 			// HTTP no longer carries the bridge's functions: a call waits a while for
@@ -259,6 +259,8 @@ async function startLoopbackBridgeHeld(saved, createBridgeClient, setBridgeTrans
 
 /** The look at the stream to the bridge's node that runs now. @type {ReturnType<typeof setInterval> | undefined} */
 let streamWatch;
+/** Stops listening for the connections the look above follows. @type {(() => void) | null} */
+let stopStreamWatch = null;
 /** How often the card's state of the stream is looked at. */
 const STREAM_LOOK_MS = 2_000;
 
@@ -269,15 +271,26 @@ const STREAM_LOOK_MS = 2_000;
  * node and the stream is not up, `redial` is asked to find it, with growing
  * pauses: a bridge restarted while this page stayed open listens elsewhere.
  *
+ * Looked at every 2 s, and at once when a connection goes: a bridge
+ * restarted on this machine is dialled again within about a second, and a
+ * look every 2 s alone missed the gap – the card never said "verbindet neu …",
+ * and the person never saw that the bridge had been away.
+ *
  * @param {{ streamServer: () => string | null }} consumer
  * @param {() => Promise<unknown>} redial
+ * @param {{ addEventListener?: Function, removeEventListener?: Function } | null | undefined} libp2p the node the stream runs over
  */
-function watchStream(consumer, redial) {
+function watchStream(consumer, redial, libp2p) {
 	clearInterval(streamWatch);
+	stopStreamWatch?.();
 	let pause = 5_000;
 	let next = Date.now() + pause;
 	const look = () => {
-		if (bridgeConsumer !== consumer) return clearInterval(id);
+		if (bridgeConsumer !== consumer) {
+			clearInterval(id);
+			if (streamWatch === id) stopStreamWatch?.();
+			return;
+		}
 		const up = Boolean(consumer.streamServer());
 		if (ctx.app.sync.bridgeStreamUp !== up) ctx.app.sync.bridgeStreamUp = up;
 		// Dialled again by itself, unless the network is paused: "verbindet neu …".
@@ -294,6 +307,9 @@ function watchStream(consumer, redial) {
 	};
 	const id = setInterval(look, STREAM_LOOK_MS);
 	streamWatch = id;
+	const gone = () => look();
+	libp2p?.addEventListener?.('connection:close', gone);
+	stopStreamWatch = () => libp2p?.removeEventListener?.('connection:close', gone);
 	look();
 }
 
@@ -384,10 +400,14 @@ export async function startBridgeForDevices() {
 	});
 	bridgeConsumer = consumer;
 	// Not up while the books know a node: where it listens on this machine now, if it runs here.
-	watchStream(consumer, async () => {
-		const saved = await readBridgeRecord(settings);
-		if (saved?.peerId) await findBridgeNodeHere(saved);
-	});
+	watchStream(
+		consumer,
+		async () => {
+			const saved = await readBridgeRecord(settings);
+			if (saved?.peerId) await findBridgeNodeHere(saved);
+		},
+		libp2p
+	);
 	setBridgeTransport(
 		bridgeFetch({
 			stream: () => consumer.streamFetch,

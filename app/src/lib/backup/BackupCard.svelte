@@ -447,7 +447,9 @@
 		const stop = store.settings.onChange(() => {
 			if (owner && key) return;
 			clearTimeout(again);
-			again = setTimeout(() => untrack(() => load(paired)), 500);
+			// Not when this card's own load wrote them (the key, the account) and
+			// has them by now: a second load meanwhile is only another question.
+			again = setTimeout(() => untrack(() => (owner && key ? undefined : load(paired))), 500);
 		});
 		return () => {
 			clearTimeout(again);
@@ -511,15 +513,20 @@
 		key = await ensureBackupKey(store.settings, { create: !app.member });
 		address = key ? await backupAddressOf(key) : null;
 		owner = (await loadOwner(store.settings)) ?? pointedOwner();
-		status = null;
+		// The bridge's answer replaces the last one only once it is here: set to
+		// null meanwhile, "Jetzt sichern" went disabled for the moment of the
+		// question, and a click in that moment did nothing.
+		/** @type {any} */
+		let next = null;
 		if (withToken) {
 			try {
-				status = (await client.backupStatus()).aleph;
+				next = (await client.backupStatus()).aleph;
 				bridgeError = null;
 			} catch (e) {
 				bridgeError = e instanceof Error ? e.message : String(e);
 			}
 		}
+		status = next;
 		// The bridge's account is the one that pays: kept, so that this browser
 		// knows it without the bridge.
 		if (!owner && status?.configured && isAddress(status.address)) {
