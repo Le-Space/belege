@@ -128,6 +128,15 @@ const notConnected = (error) =>
 	error instanceof TypeError && /not connected|no bridge node is known/.test(error.message);
 
 /**
+ * The node is connected, but this device does not know yet that it serves
+ * the extension (UCEP's catalogue, filled from identify): nothing was sent.
+ * @param {unknown} error
+ */
+const unidentified = (error) =>
+	/** @type {any} */ (error)?.name === 'UcepError' &&
+	/** @type {any} */ (error).code === 'UNKNOWN_EXTENSION';
+
+/**
  * The node was reached and refused the call itself (a command that takes
  * bytes, one not offered over the stream): no transport failure.
  * @param {unknown} error
@@ -842,7 +851,24 @@ export async function startBridgeConsumer({
 			peerId = streamServer();
 		}
 		if (!peerId) throw new TypeError('the bridge’s node is not connected');
-		return callThrough(peerId, input, init, { takesBlocks: true });
+		for (;;) {
+			try {
+				return await callThrough(peerId, input, init, { takesBlocks: true });
+			} catch (error) {
+				// Connected and proved, but not yet told the extension: the bridge's
+				// quiet identify names it only after the proof, a moment later (a
+				// bridge just restarted). The call never left – it waits for that
+				// too, within the same while, rather than fail at once.
+				if (!unidentified(error) || Date.now() >= until) throw error;
+				await new Promise((r) => setTimeout(r, 250));
+				peerId = streamServer();
+				while (!peerId && Date.now() < until) {
+					await new Promise((r) => setTimeout(r, 250));
+					peerId = streamServer();
+				}
+				if (!peerId) throw new TypeError('the bridge’s node is not connected');
+			}
+		}
 	}
 
 	/**
