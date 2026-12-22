@@ -3,7 +3,10 @@
 // from the CEN Schematron that KoSIT runs (XRechnung configuration
 // v2026-08-31, resources/cii/16b/xsl/EN16931-CII-validation.xsl).
 
-/** ISO 3166-1 alpha-2 as BR-CL-14 has it: with `1A` for Kosovo, `EL` for Greece and `XI` for Northern Ireland. */
+/**
+ * ISO 3166-1 alpha-2 as BR-CL-14 has it: with `1A` for Kosovo and `XI` for
+ * Northern Ireland. Greece is `GR` here; `EL` is only the prefix of its VAT ids.
+ */
 export const COUNTRY_CODES = new Set(
 	(
 		'1A AD AE AF AG AI AL AM AN AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BL BJ BM BN BO ' +

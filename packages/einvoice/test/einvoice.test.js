@@ -238,3 +238,15 @@ test('units and addresses', () => {
 test('an invoice without a number is refused', () => {
 	assert.throws(() => ciiXml({ ...sample('01-domestic-19'), number: ' ' }), /number/);
 });
+
+test('country codes are those KoSIT checks: GR for Greece, not the VAT prefix EL', async () => {
+	const { isCountryCode } = await import('../src/index.js');
+	assert.deepEqual(
+		['DE', 'AT', 'GR', 'XI', '1A'].map((code) => isCountryCode(code)),
+		[true, true, true, true, true]
+	);
+	assert.deepEqual(
+		['EL', 'de', 'D', 'XX', ''].map((code) => isCountryCode(code)),
+		[false, false, false, false, false]
+	);
+});
