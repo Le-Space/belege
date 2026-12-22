@@ -1,0 +1,47 @@
+{
+	"name": "@le-space/einvoice",
+	"version": "0.1.0",
+	"description": "E-invoices for Le Space's tools: the CII XML of an XRechnung 3.0 or a ZUGFeRD / Factur-X (EN 16931), the Factur-X PDF/A-3b around a drawn page, the checks KoSIT would otherwise reject it for, and the totals. VAT modes: 19 %, reverse charge, not taxable, exempt and more. Browser and Node.",
+	"license": "AGPL-3.0-or-later",
+	"type": "module",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Le-Space/belege.git",
+		"directory": "packages/einvoice"
+	},
+	"homepage": "https://github.com/Le-Space/belege/tree/main/packages/einvoice#readme",
+	"sideEffects": false,
+	"exports": {
+		".": "./src/index.js",
+		"./cii": "./src/cii.js",
+		"./facturx": "./src/facturx.js",
+		"./rules": "./src/rules.js",
+		"./tax-modes": "./src/tax-modes.js",
+		"./totals": "./src/totals.js"
+	},
+	"files": [
+		"src"
+	],
+	"engines": {
+		"node": ">=22"
+	},
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	},
+	"scripts": {
+		"test": "node --test --test-reporter=spec \"test/*.test.js\"",
+		"lint": "prettier --check src test scripts",
+		"samples": "node scripts/samples.js",
+		"kosit": "scripts/kosit.sh"
+	},
+	"dependencies": {
+		"@noble/hashes": "2.4.0",
+		"pdf-lib": "1.17.1"
+	},
+	"devDependencies": {
+		"@le-space/browser-test": "workspace:*",
+		"@le-space/pdf": "workspace:^",
+		"prettier": "3.6.2"
+	}
+}

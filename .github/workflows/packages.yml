@@ -8,8 +8,9 @@ name: Package tests
 # them (pnpm's `...[since]` filter); a push to main, a release (ci.yml) and
 # a run by hand test every package. Where @le-space/eigenbeleg is among them,
 # veraPDF checks one of each document it draws (on @le-space/pdf) against
-# PDF/A-2b. The bridge and the app, which use the packages, have their own
-# workflows.
+# PDF/A-2b; where @le-space/einvoice is, KoSIT checks its made-up e-invoices
+# (EN 16931, XRechnung) and veraPDF its Factur-X samples against PDF/A-3b.
+# The bridge and the app, which use the packages, have their own workflows.
 
 permissions:
   contents: read
@@ -103,3 +104,28 @@ jobs:
           out="$RUNNER_TEMP/pdfa"
           pnpm --filter @le-space/eigenbeleg run pdfa-samples "$out"
           docker run --rm -v "$out:/data:ro" "$VERAPDF" --flavour 2b --format text /data/
+      # E-invoices: the made-up samples of @le-space/einvoice
+      # (packages/einvoice/test/support/samples.js) through the KoSIT validator,
+      # each as an XRechnung and the XML of each Factur-X by its profile
+      # (packages/einvoice/scripts/kosit.sh, validator and configuration pinned
+      # by SHA-256; Java is on the runner), and every Factur-X through veraPDF
+      # against PDF/A-3b. A sample either rejects fails.
+      - name: E-invoices (KoSIT, veraPDF)
+        timeout-minutes: 8
+        env:
+          FILTER: ${{ steps.which.outputs.filter }}
+          VERAPDF: verapdf/cli:v1.30.3@sha256:d74b7026c18a0f171e73c153b617fe6520e1511feb24ca98a348b2bb897669fb
+        run: |
+          if ! pnpm --filter "$FILTER" ls --depth -1 --json | grep -q '"name": "@le-space/einvoice"'; then
+            echo "@le-space/einvoice is not in this run: no e-invoices to check"
+            exit 0
+          fi
+          java -version
+          KOSIT_CACHE="$RUNNER_TEMP/kosit" packages/einvoice/scripts/kosit.sh
+          docker run --rm -v "$RUNNER_TEMP/kosit/samples/pdf:/data:ro" "$VERAPDF" --flavour 3b --format text /data/ | tee "$RUNNER_TEMP/verapdf-3b.txt"
+          pdfs=$(find "$RUNNER_TEMP/kosit/samples/pdf" -name '*.pdf' | wc -l)
+          passed=$(grep -c '^PASS ' "$RUNNER_TEMP/verapdf-3b.txt" || true)
+          if [ "$pdfs" -eq 0 ] || [ "$passed" -ne "$pdfs" ]; then
+            echo "$passed of $pdfs Factur-X samples are PDF/A-3b" >&2
+            exit 1
+          fi
