@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **`@le-space/chains`: three wrong figures on statements, found in the audit of Eigenbeleg's amounts ([eigenbeleg-agent#64](https://github.com/Le-Space/eigenbeleg-agent/issues/64)).** An emptied Akash or Nyx wallet now has its opening and closing balance: the node leaves a zero balance out, and the statement had none at all. A NEAR token nobody lists that calls itself USDC, USDT, wNEAR or NEAR is named with its contract (`USDC (some-airdrop.near)`), so it no longer lands in the listed asset's section and its balance. A Monero CLI export with two transfers in one block takes the opening and closing balance from the wallet's own last row, not from the one whose hash sorts last.
+
 ## [0.75.1] – 2026-12-21
 
 ## [0.75.0] – 2026-12-20

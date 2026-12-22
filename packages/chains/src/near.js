@@ -95,6 +95,20 @@ export const TOKENS = {
 	}
 };
 
+/**
+ * What an unlisted token is called: its own symbol, or – where that is the native coin's or a listed token's,
+ * in any case – the symbol and its contract. An airdropped token calling itself USDC or NEAR is no such
+ * asset, and under that name a statement booked it into the listed asset's section (eigenbeleg-agent#64).
+ *
+ * @param {'mainnet' | 'testnet'} network @param {string} symbol @param {string} contract
+ */
+function unlistedAsset(network, symbol, contract) {
+	const taken = new Set(
+		['NEAR', ...Object.values(TOKENS[network]).map((t) => t.symbol)].map((x) => x.toUpperCase())
+	);
+	return taken.has(symbol.trim().toUpperCase()) ? `${symbol} (${contract})` : symbol;
+}
+
 /** Methods whose attached NEAR is not a payment for something but a token or storage mechanic. */
 const FT_METHODS = new Set([
 	'ft_transfer',
@@ -375,7 +389,7 @@ export function mapRaw({
 				time: iso(String(f.block_timestamp ?? f.block?.block_timestamp)),
 				type: delta < 0n ? 'sent' : 'received',
 				kind: 'transfer',
-				asset: listed?.symbol ?? String(meta.symbol ?? contract),
+				asset: listed?.symbol ?? unlistedAsset(network, String(meta.symbol ?? contract), contract),
 				priceAs: listed?.priceAs ?? '',
 				contract,
 				decimals,

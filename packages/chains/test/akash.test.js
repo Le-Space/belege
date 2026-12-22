@@ -147,3 +147,49 @@ test('the live check wants the node of Akash’s own chain', async () => {
 	assert.deepEqual(ok, { sample: 'https://node.example status', entries: 1 });
 	await assert.rejects(akash.probe({ fetch: status('other-1') }), /belongs to another chain/);
 });
+
+test("an emptied wallet: the balance the node leaves out is zero, and the statement derives the period's from it (eigenbeleg-agent#64)", async () => {
+	const { cosmosTx, fakeCosmosAddress, startFakeCosmos } = await import('./support/fake-cosmos.js');
+	const wallet = fakeCosmosAddress('akash emptied', 'akash');
+	const other = fakeCosmosAddress('akash someone', 'akash');
+	// Height 1000 is 2026-09-01, a block a minute: 10 AKT come in on 1 September, all of it leaves on 4 October.
+	const node = await startFakeCosmos({
+		network: 'akashnet-2',
+		txs: [
+			cosmosTx({
+				seed: 'in',
+				height: 1100,
+				prefix: 'akash',
+				fee: { payer: other, amount: '2500uakt' },
+				transfers: [{ sender: other, recipient: wallet, amount: '10000000uakt' }]
+			}),
+			cosmosTx({
+				seed: 'out',
+				height: 50_000,
+				prefix: 'akash',
+				fee: { payer: wallet, amount: '2500uakt' },
+				transfers: [{ sender: wallet, recipient: other, amount: '9997500uakt' }]
+			})
+		],
+		// The bank REST answers a zero balance by leaving the denom out.
+		balances: { [wallet]: [] }
+	});
+	try {
+		const september = await akash.statementAkash({
+			account: wallet,
+			from: '2026-09-01',
+			to: '2026-09-30',
+			endpoints: node.endpoints
+		});
+		assert.deepEqual([september.opening, september.closing], [{ AKT: '0' }, { AKT: '10' }]);
+		const october = await akash.statementAkash({
+			account: wallet,
+			from: '2026-10-01',
+			to: '2026-10-31',
+			endpoints: node.endpoints
+		});
+		assert.deepEqual([october.opening, october.closing], [{ AKT: '10' }, { AKT: '0' }]);
+	} finally {
+		await node.close();
+	}
+});
