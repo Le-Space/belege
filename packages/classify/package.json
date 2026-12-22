@@ -1,0 +1,40 @@
+{
+	"name": "@le-space/classify",
+	"version": "0.1.0",
+	"description": "What a blockchain movement is for the books, shared by Le Space's tools: the kinds the account statement documents (fees, rewards, own transfers, swaps, deposits), and the contract heuristic that finds a payment for a service consumed (an Eigenbeleg) on EVM chains and NEAR, with the reason for every line. Known contracts as an MIT data list. Browser and Node; lookups handed in.",
+	"license": "AGPL-3.0-or-later AND MIT",
+	"type": "module",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Le-Space/belege.git",
+		"directory": "packages/classify"
+	},
+	"homepage": "https://github.com/Le-Space/belege/tree/main/packages/classify#readme",
+	"sideEffects": false,
+	"exports": {
+		".": "./src/index.js",
+		"./classify": "./src/classify.js",
+		"./known-contracts": "./src/known-contracts.js",
+		"./code": "./src/code.js",
+		"./known-contracts/*.json": "./known-contracts/*.json"
+	},
+	"files": ["src", "known-contracts"],
+	"engines": {
+		"node": ">=22"
+	},
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	},
+	"scripts": {
+		"test": "node --test --test-reporter=spec \"test/*.test.js\"",
+		"lint": "prettier --check src test known-contracts"
+	},
+	"dependencies": {
+		"@le-space/ledger": "workspace:^"
+	},
+	"devDependencies": {
+		"@le-space/browser-test": "workspace:*",
+		"prettier": "3.6.2"
+	}
+}

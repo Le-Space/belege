@@ -1,0 +1,102 @@
+{
+	"chain": "base",
+	"network": "mainnet",
+	"contracts": [
+		{
+			"address": "0x4200000000000000000000000000000000000006",
+			"name": "WETH",
+			"kind": "wrap",
+			"project": "https://base.org",
+			"source": "https://docs.base.org/base-chain/network-information/base-contracts (Base mainnet, WETH9)",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "0x4200000000000000000000000000000000000010",
+			"name": "Base (L2 Standard Bridge)",
+			"kind": "bridge",
+			"project": "https://base.org",
+			"source": "https://docs.base.org/base-chain/network-information/base-contracts (Base mainnet)",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "0x3fc91a3afd70395cd496c647d5a6cc9d4b2b7fad",
+			"name": "Uniswap (Universal Router 1.2)",
+			"kind": "swap",
+			"project": "https://uniswap.org",
+			"source": "https://github.com/Uniswap/universal-router/blob/main/deploy-addresses/base.json",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "0xec8b0f7ffe3ae75d7ffab09429e3675bb63503e4",
+			"name": "Uniswap (Universal Router 1.2, no V2)",
+			"kind": "swap",
+			"project": "https://uniswap.org",
+			"source": "https://github.com/Uniswap/universal-router/blob/main/deploy-addresses/base.json",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "0x6ff5693b99212da76ad316178a184ab56d299b43",
+			"name": "Uniswap (Universal Router 2.0)",
+			"kind": "swap",
+			"project": "https://uniswap.org",
+			"source": "https://github.com/Uniswap/docs/blob/main/content/protocols/v4/deployments.mdx (Base: 8453)",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "0xfdf682f51fe81aa4898f0ae2163d8a55c127fbc7",
+			"name": "Uniswap (Universal Router 2.1.1)",
+			"kind": "swap",
+			"project": "https://uniswap.org",
+			"source": "https://github.com/Uniswap/universal-router/blob/main/deploy-addresses/base.json",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "0xd6145b2d3f379919e8cdeda7b97e37c4b2ca9c40",
+			"name": "Uniswap (Universal Router 2.1.2)",
+			"kind": "swap",
+			"project": "https://uniswap.org",
+			"source": "https://github.com/Uniswap/docs/blob/main/content/protocols/v4/deployments.mdx (Base: 8453)",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "0x0000000000f3c8b616435bd4cf6fd1486afd02c8",
+			"name": "Uniswap (Universal Router 2.3.1)",
+			"kind": "swap",
+			"project": "https://uniswap.org",
+			"source": "https://github.com/Uniswap/universal-router/blob/main/deploy-addresses/base.json",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "0x2626664c2603336e57b271c5c0b26f421741e481",
+			"name": "Uniswap V3 (Router 2)",
+			"kind": "swap",
+			"project": "https://uniswap.org",
+			"source": "https://github.com/Uniswap/docs/blob/main/content/protocols/v3/deployments/v3-base-deployments.mdx",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "0x111111125421ca6dc452d289314280a0f8842a65",
+			"name": "1inch (Router v6)",
+			"kind": "swap",
+			"project": "https://1inch.io",
+			"source": "https://github.com/1inch/limit-order-protocol/blob/master/README.md (Base)",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "0x9008d19f58aabd9ed0d60971565aa8510560ab41",
+			"name": "CoW Protocol (Settlement)",
+			"kind": "swap",
+			"project": "https://cow.fi",
+			"source": "https://raw.githubusercontent.com/cowprotocol/contracts/main/networks.json (GPv2Settlement.\"8453\")",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "0x09aea4b2242abc8bb4bb78d537a67a245a7bec64",
+			"name": "Across (Spoke Pool)",
+			"kind": "bridge",
+			"project": "https://across.to",
+			"source": "https://raw.githubusercontent.com/across-protocol/contracts/master/broadcast/deployed-addresses.md (Base (8453))",
+			"checked": "2026-12-22"
+		}
+	]
+}

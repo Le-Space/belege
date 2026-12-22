@@ -1,0 +1,14 @@
+{
+	"chain": "filecoin",
+	"network": "mainnet",
+	"contracts": [
+		{
+			"address": "f410feoy6aghqro4yenelcwug52jg527x6tnkxl36cyi",
+			"name": "Filecoin Pay",
+			"kind": "payment-account",
+			"project": "https://filoz.org",
+			"source": "https://github.com/FilOzone/synapse-sdk/blob/master/packages/synapse-core/src/abis/generated.ts (filecoinPayV1Address[314], 0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa), in its f410 form",
+			"checked": "2026-12-22"
+		}
+	]
+}
