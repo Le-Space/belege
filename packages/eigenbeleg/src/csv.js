@@ -144,7 +144,8 @@ export function eigenbelegCsv(doc, { collectFees = true } = {}) {
 		why,
 		groupOf.get(e) ?? ''
 	];
-	for (const p of doc.positions) rows.push(line(p.entry, p.pos, true, ''));
+	// A position says why too, where a decision gave its reason (document.js `decide`).
+	for (const p of doc.positions) rows.push(line(p.entry, p.pos, true, p.why ?? ''));
 	// A month's consumption (consumption.js): every usage entry it sums, under its own number; the position is its line.
 	for (const r of doc.consumption ?? [])
 		r.lines.forEach((l, i) => {

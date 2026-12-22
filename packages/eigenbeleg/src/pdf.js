@@ -367,12 +367,24 @@ export async function eigenbelegPdf(
 	if (doc.layout === 'single' && (doc.transactions.length > 0 || consumption.length > 0)) {
 		doc.transactions.forEach((t, i) => {
 			if (i > 0) nextReceipt();
+			// A payment whose reason a decision gave (document.js `decide`) names its recipient and that
+			// reason, not the chain's usual "peer-to-peer network".
+			const decided = t.why
+				? {
+						recipient: t.to.label ? `${t.to.label} (${t.to.address})` : t.to.address,
+						note: tr(
+							`Eigenbeleg. Für diese Zahlung gibt es keinen Fremdbeleg: ${t.why}. Ausgestellt vom Zahlenden auf Grundlage der öffentlichen Transaktion; jede Position ist über ihren Transaktions-Hash in einem öffentlichen Block-Explorer nachprüfbar.`,
+							`Self-issued receipt. There is no receipt from the other side for this payment: ${t.why}. Issued by the payer from the public transaction; every position can be checked by its transaction hash in a public block explorer.`
+						)
+					}
+				: {};
 			head(
 				t.number,
 				tr(
 					`Eigenbeleg für eine Zahlung auf ${doc.chainName} (${doc.network}) am ${deDate(t.time)}`,
 					`Self-issued receipt for a payment on ${doc.chainName} (${doc.network}) on ${deDate(t.time)}`
-				)
+				),
+				decided
 			);
 			transaction(t, { big: true });
 			const what = [...new Set(t.movements.filter((m) => m.onIt).map((m) => m.what))].join(', ');
@@ -390,7 +402,7 @@ export async function eigenbelegPdf(
 			gap(2);
 			field(
 				tr('Warum kein Fremdbeleg', 'Why no invoice'),
-				noInvoice(doc.chain, doc.chainName, L).why
+				t.why || noInvoice(doc.chain, doc.chainName, L).why
 			);
 			sourcesAndSignature([], sourcesOf([t]));
 		});
