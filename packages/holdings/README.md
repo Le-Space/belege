@@ -28,6 +28,7 @@ It prepares figures from the books. Which method counts, and which rate, is for 
 - What goes out is a disposal: a payment, a swap's outgoing side, a network fee.
 - An **own transfer moves cost**: the sending side's lots travel to the receiving side, whatever value the receiving booking carries. The sides are paired by asset in time order. A send not received by the date is reported (`unpaired-out`) and is in no pool; a receipt without a send (`unpaired-in`) comes in at its booked value.
 - More going out than came in is reported (`negative`): a booking is missing or wrong. Nothing is made up for it.
+- An acquisition the books hold without a euro value (`costMissing: true`, a rate not found) comes in at nothing and is reported (`cost-missing`).
 
 Both methods are computed side by side:
 
@@ -45,6 +46,10 @@ The result has `rows` (account, asset, `units`, `cost: { fifo, average }`), `poo
 For each pool and both methods: `cost`, `market` (quantity × rate), `value` = the lower of the two (strict lower of cost or market, as for current assets), `writeDown` = cost − value, `carried` (the write-down of the earlier date still on what is held from it) and `change` = value − (cost − carried): below zero a write-down to book now, above zero a write-up, which never goes beyond cost. `method` (`average` by default) picks the figures of `total` and the per-asset `assets`; `byMethod` has both. Without a rate there is no value (`no-rate`) and the totals say they are incomplete.
 
 `previous` is the earlier date's `carry`. `valuationSeries({ movements, dates: [{ cutoff, rates }, …], method?, scope? })` runs several dates, oldest first, carrying each to the next.
+
+## Checked against a reported balance
+
+`checkBalances({ movements, balances })`, each balance `{ account, asset, units, at, source, ref? }` as a chain, an explorer or an exchange reports it at an instant: the bookings are summed up to that same instant and the difference given (`reported`, `booked`, `difference`, `ok`). A balance a little after the balance-sheet date (the end of a UTC month, today) checks the books as well; a difference means a booking is missing or wrong before it.
 
 ```bash
 pnpm --filter @le-space/holdings test   # Node, and the same scenario in Chromium

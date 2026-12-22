@@ -15,7 +15,8 @@
 		".": "./src/index.js",
 		"./cutoff": "./src/cutoff.js",
 		"./holdings": "./src/holdings.js",
-		"./value": "./src/value.js"
+		"./value": "./src/value.js",
+		"./balance-check": "./src/balance-check.js"
 	},
 	"files": [
 		"src"

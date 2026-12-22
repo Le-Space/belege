@@ -41,14 +41,17 @@ import { countsBy } from './cutoff.js';
  * @property {string} [at] ISO 8601 with time, where the booking has one
  * @property {string} [day] YYYY-MM-DD, the booking's day, where it has no time
  * @property {boolean} [transfer] an own transfer between two accounts of the books
+ * @property {boolean} [costMissing] what came in has no euro value in the books (a rate not found):
+ *   it comes in at nothing, and is reported
  */
 
 /**
  * @typedef {object} Warning
- * @property {'invalid' | 'negative' | 'unpaired-out' | 'unpaired-in' | 'decimals'} code
+ * @property {'invalid' | 'negative' | 'unpaired-out' | 'unpaired-in' | 'decimals' | 'cost-missing'} code
  *   `negative`: more went out than came in (a booking missing or wrong);
  *   `unpaired-out`: an own transfer sent but not received by the date;
- *   `unpaired-in`: received without a send, booked as an acquisition at its value
+ *   `unpaired-in`: received without a send, booked as an acquisition at its value;
+ *   `cost-missing`: an acquisition without a euro value, at nothing
  * @property {string} [asset]
  * @property {string} [account]
  * @property {string} [id]
@@ -360,6 +363,8 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
 
 		if (units > 0n) {
 			const cost = BigInt(Math.abs(Math.round(Number(m.costCents ?? 0))));
+			if (m.costMissing && !m.transfer)
+				warnings.push({ code: 'cost-missing', asset: m.asset, account: m.account, id: m.id });
 			if (m.transfer) {
 				const { lots, shares, short } = receive(m.asset, units);
 				for (const l of lots) fifo.put(key, l);
