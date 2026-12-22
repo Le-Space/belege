@@ -18,9 +18,11 @@
 //
 // How a transaction becomes entries:
 //   - gas: every transaction this address sent costs gasUsed × gasPrice,
-//     also a failed one; an entry of its own (type fee). On rollups
-//     (Optimism, Base, Arbitrum) the L1 data fee is not in this API and is
-//     missing – see docs/crypto.md#own-wallets.
+//     also a failed one; an entry of its own (type fee). On an OP Stack
+//     rollup (Base, Optimism) the L1 data fee is added: Alchemy's receipt
+//     gives it (`l1Fee`). Blockscout's list does not, nor does anything
+//     here for Arbitrum, so read without Alchemy it is missing – see
+//     docs/crypto.md#own-wallets.
 //   - a failed transaction (isError 1 or txreceipt_status 0) moved nothing
 //     but its gas.
 //   - value out or in: an entry sent or received; to itself: none.
@@ -180,7 +182,11 @@ export function normalizeEvm(
 			if (gasUsed === null || gasPrice === null) {
 				throw new WalletError('a transaction without gas figures', 'WALLET_DATA');
 			}
-			const fee = gasUsed * gasPrice;
+			// A rollup's L1 data fee, where the source gives it (Alchemy's receipt, `l1Fee`).
+			const l1Fee = raw.l1Fee === undefined ? 0n : bigintOf(raw.l1Fee);
+			if (l1Fee === null)
+				throw new WalletError('a transaction with an unreadable L1 fee', 'WALLET_DATA');
+			const fee = gasUsed * gasPrice + l1Fee;
 			if (fee > 0n) {
 				push(raw, hash, `${order}:0`, `${hash}:fee`, {
 					type: 'fee',

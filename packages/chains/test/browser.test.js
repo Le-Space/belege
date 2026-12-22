@@ -32,6 +32,14 @@ test('addresses, transactions, a NEAR read, an Aleph, a Bitcoin and a Monero sta
 	assert.equal(r.near.first.schema, 'le-space.ledger/1');
 	assert.equal(r.aleph.statement.difference, 0);
 	assert.deepEqual(r.evm.closing, { ETH: '0.49988', USDC: '0', ALEPH: '0', XYZ: '200' });
+	// Base: each gas entry 0.000001 ETH more than Ethereum's, the receipt's L1 data fee.
+	assert.ok(r.evm.fees.length > 0);
+	assert.deepEqual(
+		r.baseFees,
+		r.evm.fees.map((/** @type {string} */ f) =>
+			(Number(f) - 0.000001).toFixed(8).replace(/0+$/, '')
+		)
+	);
 	assert.ok(r.aleph.entries.some((/** @type {any} */ e) => e.kind === 'usage'));
 	// Answers that are no answer, told apart the same way (support/answers.js).
 	assert.equal(r.answers.fetcher.html.code, 'WALLET_NOT_JSON');

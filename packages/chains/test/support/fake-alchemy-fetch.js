@@ -175,12 +175,15 @@ function transfers() {
 	return out;
 }
 
-/** @param {string} method @param {any[]} params */
-function answer(method, params) {
+/**
+ * @param {string} method @param {any[]} params
+ * @param {{ l1Fee: bigint, chainId: number }} o l1Fee: in every receipt, as on Base
+ */
+function answer(method, params, { l1Fee, chainId }) {
 	const byHash = (/** @type {string} */ h) => TXS.find((t) => t.hash === h);
 	switch (method) {
 		case 'eth_chainId':
-			return '0x1';
+			return hex(chainId);
 		case 'eth_blockNumber':
 			return hex(HEAD);
 		case 'eth_getTransactionCount': {
@@ -208,7 +211,8 @@ function answer(method, params) {
 						blockNumber: hex(t.block),
 						transactionIndex: '0x0',
 						gasUsed: hex(t.gasUsed),
-						effectiveGasPrice: hex(t.gasPrice)
+						effectiveGasPrice: hex(t.gasPrice),
+						...(l1Fee ? { l1Fee: hex(l1Fee) } : {})
 					}
 				: null;
 		}
@@ -229,9 +233,13 @@ function answer(method, params) {
 
 /**
  * The fake as a fetch; every alchemy_getTokenBalances call's contracts are
- * kept in `asked`, so a test can see which balances were read.
+ * kept in `asked`, so a test can see which balances were read. `l1Fee`: an
+ * L1 data fee in every receipt, as an OP Stack rollup's (Base); `chainId`:
+ * the chain it serves (Ethereum's by default).
+ *
+ * @param {{ l1Fee?: bigint, chainId?: number }} [options]
  */
-export function fakeAlchemyFetch() {
+export function fakeAlchemyFetch({ l1Fee = 0n, chainId = 1 } = {}) {
 	/** @type {string[][]} */
 	const asked = [];
 	/** @type {typeof fetch} */
@@ -240,7 +248,7 @@ export function fakeAlchemyFetch() {
 		const calls = Array.isArray(body) ? body : [body];
 		const results = calls.map((c) => {
 			if (c.method === 'alchemy_getTokenBalances') asked.push(c.params[1]);
-			return { jsonrpc: '2.0', id: c.id, result: answer(c.method, c.params) };
+			return { jsonrpc: '2.0', id: c.id, result: answer(c.method, c.params, { l1Fee, chainId }) };
 		});
 		return new Response(JSON.stringify(Array.isArray(body) ? results : results[0]), {
 			headers: { 'content-type': 'application/json' }
