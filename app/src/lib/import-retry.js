@@ -5,7 +5,7 @@
 // is kit's own `updated.check()` (it fetches `_app/version.json`), the same
 // check kit makes before it reloads for a route that is gone.
 import { updated } from '$app/state';
-import { version } from '$app/environment';
+import { version } from '$app/env';
 import { retryLoad, reloadOnce, isChunkLoadError, reimporter } from './chunk-retry.js';
 import { t } from './i18n/index.js';
 

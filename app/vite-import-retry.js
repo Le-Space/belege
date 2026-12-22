@@ -72,7 +72,8 @@ export function importRetry() {
 		name: 'belege:import-retry',
 		apply: 'build',
 		transform(code, id, options) {
-			if (options?.ssr || !isOwnModule(id) || !code.includes('import(')) return null;
+			const server = options?.ssr || this.environment?.config.consumer === 'server';
+			if (server || !isOwnModule(id) || !code.includes('import(')) return null;
 			const wrapped = wrapImports(code, dynamicImports(this.parse(code)));
 			return wrapped === null ? null : { code: wrapped, map: null };
 		}
