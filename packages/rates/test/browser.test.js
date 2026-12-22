@@ -29,6 +29,17 @@ test('rates from every kind of source are the same in Chromium and in Node', asy
 		source: 'ecb',
 		at: '2026-08-28T00:00:00Z'
 	});
+	assert.deepEqual(
+		[
+			r.closing.BTC.rate,
+			r.closing.BTC.basis,
+			r.closing.BTC.askedAt,
+			r.closing.USDC.rate,
+			r.closing.USDC.basis,
+			r.closing.USDC.via?.perEur
+		],
+		['52000.5', 'market', '2026-09-25T20:05:59Z', '0.909090909091', 'peg', '1.1']
+	);
 	assert.deepEqual(r.keys, ['demo-key-for-tests']);
 	assert.equal(r.alephEur, '0');
 	assert.match(r.pool, /^0x[0-9a-f]{64}$/);

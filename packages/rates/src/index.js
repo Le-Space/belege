@@ -39,6 +39,8 @@ export {
 	plain
 } from './aleph-credits.js';
 export { referenceRate, withReferenceRates } from './reference-rate.js';
+// The closing rate at a balance-sheet date: by hand, a stablecoin's peg, or the market at the cut-off minute.
+export { USD_PEGGED, closingRate, closingRates } from './closing-rate.js';
 // Rates already found, for completed days (#1106). Kept in a file by
 // `@le-space/rates/rate-store-file` (Node only, not exported here).
 export {
