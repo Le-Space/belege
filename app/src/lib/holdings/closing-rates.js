@@ -1,6 +1,6 @@
 // The closing rates of the crypto holdings at a balance-sheet date (#1193):
 // asked through the bridge, which asks the rate sources it already uses
-// (Kraken, CoinGecko, the ECB) – no new host. @le-space/rates decides what
+// (Kraken, CoinGecko, the ECB) – no new host. The rate package decides what
 // to ask: a rate set by hand (with its reason) asks nobody, a stablecoin is
 // 1 USD at the ECB's rate of the date, anything else the market price at the
 // cut-off minute.
