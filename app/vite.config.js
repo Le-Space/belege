@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 // vitest 4 types the `test` block only through its own defineConfig (a superset of Vite's).
 import { defineConfig } from 'vitest/config';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
+import { importRetry } from './vite-import-retry.js';
 
 import { cspDirectives } from './csp.js';
 
@@ -189,6 +190,8 @@ export default defineConfig({
 				directives: /** @type {any} */ (cspDirectives({ e2e: process.env.VITE_E2E === 'true' }))
 			}
 		}),
+		// A chunk that does not arrive is fetched again.
+		importRetry(),
 		// libp2p, Helia and the identity provider still reach for Node's
 		// `Buffer`, `process` and friends in a browser. Node has them already.
 		...(isVitest

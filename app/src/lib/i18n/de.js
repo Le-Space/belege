@@ -12,6 +12,14 @@ export default {
 		product: 'Belege',
 		tagline: 'Zahlungen und Belege, nur auf diesem Gerät'
 	},
+	// A part of the app that did not arrive (lib/import-retry.js): after
+	// a few tries on a bad connection, or when a new version replaced it.
+	chunk: {
+		offline:
+			'Ein Teil der App kam auch nach mehreren Versuchen nicht an. Prüfe die Verbindung und lade dann die Seite neu – vorher lädt der Browser ihn nicht noch einmal.',
+		replaced:
+			'Belege wurde inzwischen aktualisiert, und ein Teil der alten Version ist nicht mehr da. Lade die Seite neu.'
+	},
 	nav: {
 		label: 'Hauptnavigation',
 		home: 'Home',
