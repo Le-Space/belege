@@ -315,7 +315,8 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
 	const list = [];
 	for (const [i, m] of movements.entries()) {
 		if (!valid(m)) {
-			warnings.push({ code: 'invalid', id: typeof m?.id === 'string' ? m.id : String(i) });
+			const id = /** @type {any} */ (m)?.id;
+			warnings.push({ code: 'invalid', id: typeof id === 'string' ? id : String(i) });
 			continue;
 		}
 		const known = decimalsOf.get(m.asset);
