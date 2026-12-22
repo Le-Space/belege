@@ -141,7 +141,7 @@ export function cosmosLedger({
 		// The bank REST leaves a zero balance out: an asset the account moved and holds none of today is at zero
 		// now, and its balances before and after the period are derived from that (eigenbeleg-agent#64). Without
 		// it, an emptied wallet's statement had no opening or closing balance at all, and nothing said so.
-		const held = new Set(balances.map((b) => b.asset));
+		const held = new Set(balances.map((/** @type {{ asset: string }} */ b) => b.asset));
 		const emptied = [...new Set(all.map((e) => e.asset))]
 			.filter((asset) => !held.has(asset))
 			.map((asset) => ({ asset, amount: '0' }));
