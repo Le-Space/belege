@@ -4675,8 +4675,112 @@ export default {
 		delete: 'Diese Reise löschen',
 		deleteConfirm: 'Diese Reise löschen? Ihre Belege bleiben und sind ihr nicht mehr zugeordnet.'
 	},
+	// Krypto-Bestände zum Stichtag (#1193, routes/bestaende): prepared from the books, the tax adviser decides.
+	bestaende: {
+		title: 'Krypto-Bestände zum Stichtag',
+		back: 'Zu den Zahlungen',
+		intro:
+			'Jede Wallet und jedes Börsenkonto mit der Menge zum Stichtag, dem Stichtagskurs mit Quelle und Zeitpunkt, den Anschaffungskosten und dem Wert, der anzusetzen ist (strenges Niederstwertprinzip, Umlaufvermögen). Aus den Buchungen vorbereitet – die Entscheidung trifft die Steuerberatung.',
+		year: 'Geschäftsjahr',
+		date: 'Stichtag',
+		compute: 'Neu berechnen',
+		computing: 'Berechne …',
+		cutoff: 'Stichtag: {local} ({zone}) = {utc}',
+		methodLine: 'Methode: {method} · Bestandsliste {number}',
+		method: { average: 'gleitender Durchschnitt', fifo: 'FIFO (first in, first out)' },
+		methodShort: { average: 'Ø', fifo: 'FIFO' },
+		scope: {
+			asset: 'je Asset über alle Konten',
+			wallet: 'je Konto (Wallet) einzeln'
+		},
+		settings: {
+			open: 'Einstellungen',
+			title: 'Einstellungen für den Stichtag',
+			intro:
+				'Was das Unternehmen mit der Steuerberatung festlegt. Gilt für diese Bücher auf allen Geräten.',
+			method: 'Methode der Anschaffungskosten',
+			scope: 'Bewertungseinheit',
+			timeZone: 'Zeitzone der Bücher',
+			cutoffTime: 'Uhrzeit des Stichtags',
+			yearEnd: 'Ende des Geschäftsjahres (MM-TT)',
+			pegged: 'Stablecoins zu 1 USD (kommagetrennt)',
+			zoneNote:
+				'Zeitzone und Uhrzeit gelten für den Stichtag: welche Buchungen zählen, der Kurs und der Abgleich. Monatsexport und Kontoauszüge rechnen weiter mit deutscher Zeit.',
+			save: 'Speichern',
+			cancel: 'Abbrechen'
+		},
+		blocked: {
+			paused:
+				'Das Netzwerk ist pausiert: Es wurden keine Kurse abgefragt. Von Hand gesetzte Kurse gelten.',
+			'no-bridge':
+				'Keine Bridge verbunden: Es wurden keine Kurse abgefragt. Von Hand gesetzte Kurse gelten.'
+		},
+		failed: 'Die Berechnung ist fehlgeschlagen: {error}',
+		warnings: 'Hinweise',
+		difference:
+			'{account}: Die Buchungen weichen um {difference} vom Saldo laut {source} ({at}) ab – eine Buchung fehlt oder ist falsch.',
+		missingRate: '{asset}: kein Stichtagskurs ({error}). Setze ihn unten von Hand mit Begründung.',
+		missingEarlierRate:
+			'{what}: kein Kurs zum früheren Stichtag ({error}); eine Abschreibung von damals fehlt.',
+		warning: {
+			negative: '{account}: mehr {asset} abgegangen als zugegangen – eine Buchung fehlt.',
+			'unpaired-out':
+				'{account}: Umbuchung in {asset} versandt, aber bis zum Stichtag nicht empfangen.',
+			'unpaired-in':
+				'{account}: Umbuchung in {asset} empfangen ohne Versand – zum gebuchten Wert als Zugang gezählt.',
+			'cost-missing':
+				'{account}: Zugang in {asset} ohne Euro-Wert – mit 0 € Anschaffungskosten gezählt.',
+			invalid: 'Eine Buchung ohne gültige Menge wurde übergangen.',
+			decimals: '{asset}: Buchungen mit unterschiedlichen Nachkommastellen wurden übergangen.',
+			'no-rate': '{asset}: kein Kurs.',
+			'bad-rate': '{asset}: Kurs ungültig.',
+			'carry-mismatch': 'Die Abschreibungen des Vorjahrs passen nicht zur Bewertungseinheit.'
+		},
+		empty: 'Zum Stichtag gibt es keine Krypto-Bestände in den Büchern.',
+		col: {
+			account: 'Konto',
+			quantity: 'Menge',
+			rate: 'Kurs EUR',
+			market: 'Marktwert',
+			cost: 'Anschaffungskosten',
+			value: 'Ansatz',
+			change: 'Ab-/Zuschreibung',
+			check: 'Abgleich'
+		},
+		basis: { market: 'Markt', peg: '1 USD', manual: 'von Hand' },
+		sources: {
+			kraken: 'Kraken',
+			coingecko: 'CoinGecko',
+			ecb: 'EZB',
+			manual: 'von Hand',
+			explorer: 'Explorer',
+			history: 'Wallet-Historie',
+			sync: 'letztem Abruf',
+			chain: 'Chain'
+		},
+		writeDown: 'Abschreibung {amount}',
+		writeUp: 'Zuschreibung {amount}',
+		check: { ok: 'stimmt', off: 'Differenz', none: 'kein Saldo' },
+		assetTotal: 'Summe {asset}',
+		total: 'Gesamt',
+		bothMethods: 'Ansatz nach gleitendem Durchschnitt: {average} · nach FIFO: {fifo}',
+		earlier: 'Abschreibungen fortgeführt über die Stichtage {dates}.',
+		manual: {
+			title: 'Kurs von Hand',
+			intro:
+				'Für diesen Stichtag einen Kurs setzen, etwa die Zahl der Steuerberatung. Eine Begründung ist nötig; sie steht in der Bestandsliste.',
+			asset: 'Asset',
+			rate: 'Kurs EUR',
+			reason: 'Begründung',
+			save: 'Kurs setzen',
+			remove: 'entfernen'
+		},
+		adviser:
+			'Aus den Buchungen vorbereitet. Methode, Kurs und Ansatz mit der Steuerberatung abstimmen – keine Steuerberatung.'
+	},
 	zahlungen: {
 		title: 'Zahlungen',
+		holdingsLink: 'Krypto-Bestände zum Stichtag',
 		statement: {
 			button: 'Kontoauszug (PDF)',
 			busy: 'Erstelle …',

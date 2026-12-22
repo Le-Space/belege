@@ -1,0 +1,140 @@
+// Crypto holdings at the balance-sheet date (#1193), end to end: two made-up
+// wallets in the books – Wallet A with 12,5 FIL, Wallet B with 1.000 USDC –
+// the page "Krypto-Bestände zum Stichtag" from the link on Zahlungen. No
+// bridge in this run, so no rate is asked: the page says so, the rates are
+// set by hand with a reason (made-up figures), and the table shows the
+// quantity, the value to recognise (lower of cost and market) and the
+// write-down. The FIFO setting is kept in the sealed settings and survives a
+// reload. Every address, amount and rate is made up.
+import { test, expect } from '@playwright/test';
+import { addVirtualAuthenticator } from './webauthn.js';
+import { acceptConsent } from './consent.js';
+
+const FIL_ADDRESS = 'f1madeupwalletaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const EVM = '0x00000000000000000000000000000000000000b0';
+
+test('the holdings at the balance-sheet date with rates set by hand', async ({ page }) => {
+	await addVirtualAuthenticator(page);
+	await page.goto('/');
+	await acceptConsent(page);
+	await page.getByTestId('passkey-label').fill('E2E');
+	await page.getByRole('button', { name: 'Passkey anlegen' }).click();
+	await expect(page.getByTestId('own-did')).toBeVisible();
+
+	await page.evaluate(
+		async ({ FIL_ADDRESS, EVM }) => {
+			const e2e = /** @type {any} */ (window).__belegeE2E;
+			const common = { currency: 'EUR', counterpartyIban: '', endToEndId: '', bankCode: '' };
+			const a = await e2e.addAccount({
+				source: 'filecoin',
+				sourceAccountId: `${FIL_ADDRESS}:FIL`,
+				ibanLast4: '',
+				name: 'Wallet A',
+				currency: 'EUR',
+				kind: 'wallet',
+				asset: 'FIL',
+				decimals: 18,
+				walletAddress: FIL_ADDRESS
+			});
+			const b = await e2e.addAccount({
+				source: 'base',
+				sourceAccountId: `${EVM}:USDC`,
+				ibanLast4: '',
+				name: 'Wallet B',
+				currency: 'EUR',
+				kind: 'wallet',
+				asset: 'USDC',
+				decimals: 6,
+				walletAddress: EVM
+			});
+			await e2e.addTransaction({
+				...common,
+				accountId: a.id,
+				source: 'filecoin',
+				sourceId: 'made-up-fil-1',
+				bookedOn: '2025-03-01',
+				bookedAt: '2025-03-01T10:00:00Z',
+				amountCents: 5000,
+				counterparty: 'f1madeupsender',
+				purpose: 'Eingang',
+				movement: 'transfer',
+				asset: 'FIL',
+				quantity: '12500000000000000000',
+				decimals: 18,
+				valuation: { rate: '4', currency: 'EUR', source: 'kraken', at: '2025-03-01T10:00:00Z' },
+				rateMissing: null
+			});
+			await e2e.addTransaction({
+				...common,
+				accountId: b.id,
+				source: 'base',
+				sourceId: 'made-up-usdc-1',
+				bookedOn: '2025-06-01',
+				bookedAt: '2025-06-01T09:00:00Z',
+				amountCents: 92000,
+				counterparty: '0x00000000000000000000000000000000000000c0',
+				purpose: 'Eingang',
+				movement: 'transfer',
+				asset: 'USDC',
+				quantity: '1000000000',
+				decimals: 6,
+				valuation: {
+					rate: '0.92',
+					currency: 'EUR',
+					source: 'coingecko',
+					at: '2025-06-01T00:00:00Z'
+				},
+				rateMissing: null
+			});
+			await e2e.runMatching();
+		},
+		{ FIL_ADDRESS, EVM }
+	);
+
+	await page.getByTestId('tab-zahlungen').click();
+	await page.getByTestId('holdings-link').click();
+	await expect(page).toHaveURL(/\/bestaende/);
+
+	// The year whose balance-sheet date has passed; Berlin's end of the day, also in UTC.
+	await page.getByTestId('holdings-year').selectOption('2025');
+	await expect(page.getByTestId('holdings-cutoff')).toContainText('2025-12-31T22:59:59Z');
+	await expect(page.getByTestId('holdings-cutoff')).toContainText('Europe/Berlin');
+	await expect(page.getByTestId('holdings-blocked')).toContainText('Keine Bridge');
+	await expect(page.getByTestId('holdings-row')).toHaveCount(2);
+	await expect(page.getByTestId('holdings-missing-rate')).toHaveCount(2);
+	await expect(page.getByTestId('holdings-quantity').first()).toContainText('12,5');
+
+	// Made-up rates by hand, each with its reason.
+	const manual = page.getByTestId('holdings-manual');
+	await manual.getByTestId('holdings-manual-asset').selectOption('FIL');
+	await manual.getByTestId('holdings-manual-rate-input').fill('3,20');
+	await manual.getByTestId('holdings-manual-reason').fill('erfundener Kurs für den Test');
+	await manual.getByTestId('holdings-manual-save').click();
+	await manual.getByTestId('holdings-manual-asset').selectOption('USDC');
+	await manual.getByTestId('holdings-manual-rate-input').fill('0,95');
+	await manual.getByTestId('holdings-manual-reason').fill('erfundener Kurs für den Test');
+	await manual.getByTestId('holdings-manual-save').click();
+	await expect(page.getByTestId('holdings-manual-rate')).toHaveCount(2);
+	await expect(page.getByTestId('holdings-missing-rate')).toHaveCount(0);
+
+	// FIL: cost 50,00 €, market 12,5 × 3,20 = 40,00 € → value 40,00 €, write-down 10,00 €.
+	// USDC: cost 920,00 €, market 950,00 € → stays at cost.
+	const values = page.getByTestId('holdings-value');
+	await expect(values.nth(0)).toContainText('40,00');
+	await expect(values.nth(1)).toContainText('920,00');
+	await expect(page.getByTestId('holdings-change').first()).toContainText('Abschreibung 10,00');
+	await expect(page.getByTestId('holdings-total-value')).toContainText('960,00');
+	await expect(page.getByTestId('holdings-rate-source').first()).toContainText('von Hand');
+	await expect(page.getByTestId('holdings-adviser')).toContainText('Steuerberatung');
+
+	// FIFO by the settings: kept in the books, there after a reload.
+	await page.getByTestId('holdings-settings-open').click();
+	await page.getByTestId('holdings-method-select').selectOption('fifo');
+	await page.getByTestId('holdings-settings-save').click();
+	await expect(page.getByTestId('holdings-method')).toContainText('FIFO');
+	await page.reload();
+	await page.getByRole('button', { name: 'Mit gespeichertem Passkey entsperren' }).click();
+	await expect(page.getByTestId('holdings-method')).toContainText('FIFO');
+	await page.getByTestId('holdings-year').selectOption('2025');
+	await expect(page.getByTestId('holdings-total-value')).toContainText('960,00');
+});

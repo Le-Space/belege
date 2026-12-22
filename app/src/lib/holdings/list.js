@@ -1,0 +1,129 @@
+// The Bestandsliste (#1193): the crypto holdings at a balance-sheet date as
+// one list, the same for the page, the PDF/A and the CSV, so their numbers
+// agree. Numbered like a receipt (`BL-2026-12-31`). Every rate with its
+// source and moment; the method, the books' time zone and the cut-off, also
+// in UTC. Prepared from the books – the tax adviser decides.
+//
+// Pure: from a holdings report (report.js).
+
+import { accountLabel } from '../bank/format.js';
+import { ledgerOf } from '../booking/settings.js';
+
+/** @typedef {Record<string, any>} Rec */
+
+/**
+ * @typedef {object} ListLine one account and asset
+ * @property {number} position 1, 2, …
+ * @property {string} accountId
+ * @property {string} account its label
+ * @property {string} ledger its ledger account, '' when none
+ * @property {string} asset
+ * @property {number} decimals
+ * @property {string} units
+ * @property {import('@le-space/rates/closing-rate').ClosingRate | null} rate
+ * @property {number | null} market cents
+ * @property {number} costFifo
+ * @property {number} costAverage
+ * @property {number} cost of the method that counts
+ * @property {number | null} value the value to recognise
+ * @property {number | null} writeDown everything written down at the date
+ * @property {number | null} change < 0 a write-down to book now, > 0 a write-up
+ * @property {import('@le-space/holdings/balance-check').BalanceCheck | null} check
+ *   the reported balance nearest after the date, compared with the bookings
+ */
+
+/**
+ * @typedef {object} AssetTotal
+ * @property {string} asset
+ * @property {number} decimals
+ * @property {string} units
+ * @property {import('@le-space/rates/closing-rate').ClosingRate | null} rate
+ * @property {number} cost
+ * @property {number} market
+ * @property {number} value
+ * @property {number} writeDown
+ * @property {number} writeDownNow
+ * @property {number} writeUp
+ * @property {boolean} complete
+ */
+
+/**
+ * @typedef {object} HoldingsList
+ * @property {string} number `BL-<date>`
+ * @property {import('@le-space/holdings/cutoff').Cutoff} cutoff
+ * @property {'average' | 'fifo'} method
+ * @property {'asset' | 'wallet'} scope
+ * @property {ListLine[]} lines
+ * @property {AssetTotal[]} assets
+ * @property {import('@le-space/holdings/value').Totals} total
+ * @property {{ fifo: import('@le-space/holdings/value').Totals, average: import('@le-space/holdings/value').Totals }} byMethod
+ * @property {{ asset: string, error: string }[]} missingRates at the date
+ * @property {string[]} earlier the earlier dates write-downs were carried through
+ * @property {Record<string, string>} rateErrors the earlier dates' missing rates
+ * @property {import('@le-space/holdings/balance-check').BalanceCheck[]} differences checks that do not add up
+ * @property {Array<Record<string, any>>} warnings what the computation reports
+ */
+
+/** `BL-2026-12-31` @param {string} date */
+export const listNumber = (date) => `BL-${date}`;
+
+/**
+ * @param {import('./report.js').HoldingsReport} report
+ * @returns {HoldingsList}
+ */
+export function holdingsList(report) {
+	const { valuation: v, cutoff } = report;
+	const m = v.method;
+	/** The check whose balance is nearest after the date, else the latest before it. */
+	const checkOf = (/** @type {string} */ account, /** @type {string} */ asset) => {
+		const mine = report.checks
+			.filter((c) => c.account === account && c.asset === asset)
+			.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+		return mine.find((c) => Date.parse(c.at) >= cutoff.ms) ?? mine[mine.length - 1] ?? null;
+	};
+	const lines = v.rows.map((r, i) => {
+		const a = report.accounts.get(r.account) ?? { id: r.account, name: r.account };
+		const rate = report.rates[r.asset];
+		return {
+			position: i + 1,
+			accountId: r.account,
+			account: accountLabel(a),
+			ledger: String(ledgerOf(a) ?? ''),
+			asset: r.asset,
+			decimals: r.decimals,
+			units: r.units,
+			rate: rate && !('error' in rate) ? rate : null,
+			market: r[m].market,
+			costFifo: r.fifo.cost,
+			costAverage: r.average.cost,
+			cost: r[m].cost,
+			value: r[m].value,
+			writeDown: r[m].writeDown,
+			change: r[m].change,
+			check: checkOf(r.account, r.asset)
+		};
+	});
+	const assets = Object.entries(v.assets)
+		.sort(([a], [b]) => (a < b ? -1 : 1))
+		.map(([asset, t]) => {
+			const rate = report.rates[asset];
+			return { asset, ...t, rate: rate && !('error' in rate) ? rate : null };
+		});
+	return {
+		number: listNumber(cutoff.date),
+		cutoff,
+		method: m,
+		scope: v.scope,
+		lines,
+		assets,
+		total: v.total,
+		byMethod: v.byMethod,
+		missingRates: Object.entries(report.rates)
+			.filter(([, r]) => 'error' in r)
+			.map(([asset, r]) => ({ asset, error: /** @type {{ error: string }} */ (r).error })),
+		earlier: report.earlier,
+		rateErrors: report.rateErrors,
+		differences: lines.map((l) => l.check).filter((c) => c !== null && !c.ok),
+		warnings: v.warnings
+	};
+}
