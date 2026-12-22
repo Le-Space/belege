@@ -1,0 +1,539 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What is held at the balance-sheet date, and what it cost: from the
+// movements as the books record them, never from a chain or an exchange.
+//
+// Each movement is one booking on one account in one asset: a signed
+// quantity in the asset's smallest unit and, on what comes in, its euro
+// value on its day – the acquisition cost as the books have it (a purchase,
+// the incoming side of a swap valued by the outgoing one, a reward at its
+// market value). What goes out (a payment, a swap's outgoing side, a network
+// fee) is a disposal and takes cost away by the method.
+//
+// An own transfer moves cost, it does not create it: what one account sends
+// to another is taken off the sender's lots and put on the receiver's, at the
+// cost it had. Its two sides are paired by asset, in time order; a side
+// without its counterpart is reported.
+//
+// Both methods are computed side by side, which one counts is the tax
+// adviser's choice (value.js takes it):
+//
+// - `fifo`: first in, first out – lots in the order they were acquired;
+// - `average`: the moving weighted average – each disposal at the pool's
+//   cost per unit at that moment.
+//
+// The pool a method runs in is the asset across all accounts (`scope:
+// 'asset'`, one item of the balance sheet; an account's share of the cost is
+// in proportion to its quantity) or each account on its own (`scope:
+// 'wallet'`).
+//
+// Integers only: quantities as BigInt of the smallest unit, cost in cents.
+
+import { countsBy } from './cutoff.js';
+
+/**
+ * @typedef {object} Movement
+ * @property {string} id
+ * @property {string} account
+ * @property {string} asset
+ * @property {number} decimals
+ * @property {string} units signed integer of the smallest unit
+ * @property {number} [costCents] on what comes in: its euro value, in cents (the sign is ignored)
+ * @property {string} [at] ISO 8601 with time, where the booking has one
+ * @property {string} [day] YYYY-MM-DD, the booking's day, where it has no time
+ * @property {boolean} [transfer] an own transfer between two accounts of the books
+ * @property {boolean} [costMissing] what came in has no euro value in the books (a rate not found):
+ *   it comes in at nothing, and is reported
+ */
+
+/**
+ * @typedef {object} Warning
+ * @property {'invalid' | 'negative' | 'unpaired-out' | 'unpaired-in' | 'decimals' | 'cost-missing'} code
+ *   `negative`: more went out than came in (a booking missing or wrong);
+ *   `unpaired-out`: an own transfer sent but not received by the date;
+ *   `unpaired-in`: received without a send, booked as an acquisition at its value;
+ *   `cost-missing`: an acquisition without a euro value, at nothing
+ * @property {string} [asset]
+ * @property {string} [account]
+ * @property {string} [id]
+ * @property {string} [units]
+ */
+
+/**
+ * @typedef {object} Costs
+ * @property {number} fifo cents
+ * @property {number} average cents
+ */
+
+/**
+ * @typedef {object} Row one account and asset
+ * @property {string} account
+ * @property {string} asset
+ * @property {number} decimals
+ * @property {string} units the quantity the bookings give at the date
+ * @property {Costs} cost of that quantity
+ * @property {string} pool the pool's key: the asset, or `<account>|<asset>`
+ */
+
+/**
+ * @typedef {object} Pool
+ * @property {string} key
+ * @property {string} asset
+ * @property {number} decimals
+ * @property {string} units
+ * @property {Costs} cost
+ * @property {{ fifo: string, average: string }} fromPrevious units still held from the
+ *   earlier balance-sheet date (`since`), by method; '0' without one
+ */
+
+/**
+ * @typedef {object} Holdings
+ * @property {import('./cutoff.js').Cutoff} cutoff
+ * @property {'asset' | 'wallet'} scope
+ * @property {Row[]} rows by asset, then account
+ * @property {Pool[]} pools
+ * @property {Warning[]} warnings
+ */
+
+const INT = /^-?\d+$/;
+
+/** round(a × b / c), half away from zero, for a, b ≥ 0 and c > 0. */
+function mulDiv(/** @type {bigint} */ a, /** @type {bigint} */ b, /** @type {bigint} */ c) {
+	const p = a * b;
+	let q = p / c;
+	if ((p % c) * 2n >= c) q += 1n;
+	return q;
+}
+
+/**
+ * Split a whole into parts in proportion to weights, so the parts add up to
+ * the whole exactly (largest remainder; ties to the earlier).
+ *
+ * @param {bigint} whole
+ * @param {bigint[]} weights ≥ 0
+ * @returns {bigint[]}
+ */
+export function allocate(whole, weights) {
+	const total = weights.reduce((s, w) => s + w, 0n);
+	if (total === 0n) return weights.map(() => 0n);
+	const neg = whole < 0n;
+	const abs = neg ? -whole : whole;
+	const parts = weights.map((w) => (abs * w) / total);
+	let rest = abs - parts.reduce((s, p) => s + p, 0n);
+	const order = weights
+		.map((w, i) => ({ i, r: (abs * w) % total }))
+		.sort((a, b) => (a.r === b.r ? a.i - b.i : a.r > b.r ? -1 : 1));
+	for (const { i } of order) {
+		if (rest === 0n) break;
+		parts[i] += 1n;
+		rest -= 1n;
+	}
+	return neg ? parts.map((p) => -p) : parts;
+}
+
+/**
+ * @typedef {object} Lot
+ * @property {bigint} units
+ * @property {bigint} cost cents
+ * @property {number} seq the order of acquisition
+ * @property {boolean} prev held at the earlier date
+ */
+
+/** A part of a lot: the lot's cost in proportion, the whole rest when it is all. */
+function splitLot(/** @type {Lot} */ lot, /** @type {bigint} */ units) {
+	if (units >= lot.units) return { taken: { ...lot }, left: null };
+	const cost = mulDiv(lot.cost, units, lot.units);
+	return {
+		taken: { ...lot, units, cost },
+		left: { ...lot, units: lot.units - units, cost: lot.cost - cost }
+	};
+}
+
+/** First in, first out: each pool a list of lots by acquisition. */
+class Fifo {
+	constructor() {
+		/** @type {Map<string, Lot[]>} */
+		this.pools = new Map();
+	}
+	/** @param {string} key */
+	lots(key) {
+		let l = this.pools.get(key);
+		if (!l) this.pools.set(key, (l = []));
+		return l;
+	}
+	/** @param {string} key @param {Lot} lot */
+	put(key, lot) {
+		const lots = this.lots(key);
+		let i = lots.length;
+		while (i > 0 && lots[i - 1].seq > lot.seq) i--;
+		lots.splice(i, 0, lot);
+	}
+	/**
+	 * @param {string} key @param {bigint} units
+	 * @returns {{ parts: Lot[], short: bigint }}
+	 */
+	take(key, units) {
+		const lots = this.lots(key);
+		/** @type {Lot[]} */
+		const parts = [];
+		let need = units;
+		while (need > 0n && lots.length) {
+			const { taken, left } = splitLot(lots[0], need);
+			parts.push(taken);
+			need -= taken.units;
+			if (left) lots[0] = left;
+			else lots.shift();
+		}
+		return { parts, short: need };
+	}
+	markPrevious() {
+		for (const lots of this.pools.values()) for (const l of lots) l.prev = true;
+	}
+	/** @param {string} key */
+	state(key) {
+		const lots = this.pools.get(key) ?? [];
+		return {
+			units: lots.reduce((s, l) => s + l.units, 0n),
+			cost: lots.reduce((s, l) => s + l.cost, 0n),
+			prev: lots.filter((l) => l.prev).reduce((s, l) => s + l.units, 0n)
+		};
+	}
+}
+
+/**
+ * @typedef {object} Share what moves out of an average pool
+ * @property {bigint} units
+ * @property {bigint} cost
+ * @property {bigint} prev
+ */
+
+/** The moving weighted average: each pool its quantity and its cost. */
+class Average {
+	constructor() {
+		/** @type {Map<string, Share>} */
+		this.pools = new Map();
+	}
+	/** @param {string} key */
+	pool(key) {
+		let p = this.pools.get(key);
+		if (!p) this.pools.set(key, (p = { units: 0n, cost: 0n, prev: 0n }));
+		return p;
+	}
+	/** @param {string} key @param {Share} s */
+	put(key, s) {
+		const p = this.pool(key);
+		p.units += s.units;
+		p.cost += s.cost;
+		p.prev += s.prev;
+	}
+	/**
+	 * @param {string} key @param {bigint} units
+	 * @returns {{ part: Share, short: bigint }}
+	 */
+	take(key, units) {
+		const p = this.pool(key);
+		if (p.units <= 0n) return { part: { units: 0n, cost: 0n, prev: 0n }, short: units };
+		if (units >= p.units) {
+			const part = { ...p };
+			p.units = p.cost = p.prev = 0n;
+			return { part, short: units - part.units };
+		}
+		const part = {
+			units,
+			cost: mulDiv(p.cost, units, p.units),
+			prev: (p.prev * units) / p.units
+		};
+		p.units -= part.units;
+		p.cost -= part.cost;
+		p.prev -= part.prev;
+		return { part, short: 0n };
+	}
+	markPrevious() {
+		for (const p of this.pools.values()) p.prev = p.units;
+	}
+	/** @param {string} key */
+	state(key) {
+		const p = this.pools.get(key) ?? { units: 0n, cost: 0n, prev: 0n };
+		return { ...p };
+	}
+}
+
+/** @param {any} m @returns {m is Movement} */
+function valid(m) {
+	return (
+		m &&
+		typeof m.id === 'string' &&
+		typeof m.account === 'string' &&
+		m.account !== '' &&
+		typeof m.asset === 'string' &&
+		m.asset !== '' &&
+		Number.isInteger(m.decimals) &&
+		m.decimals >= 0 &&
+		typeof m.units === 'string' &&
+		INT.test(m.units) &&
+		(m.costCents === undefined || Number.isFinite(Number(m.costCents))) &&
+		(typeof m.at === 'string' || typeof m.day === 'string')
+	);
+}
+
+/** A movement's moment for ordering: its instant, else noon UTC of its day. */
+function momentOf(/** @type {Movement} */ m) {
+	if (typeof m.at === 'string' && m.at.includes('T')) {
+		const ms = Date.parse(m.at);
+		if (Number.isFinite(ms)) return ms;
+	}
+	return Date.parse(`${String(m.day ?? m.at).slice(0, 10)}T12:00:00Z`);
+}
+
+/**
+ * Within one moment: what comes in before what goes out, a transfer's
+ * sending side before its receiving side.
+ *
+ * @param {Movement} m
+ */
+function rankOf(m) {
+	const inflow = BigInt(m.units) > 0n;
+	if (m.transfer) return inflow ? 2 : 1;
+	return inflow ? 0 : 3;
+}
+
+/**
+ * What is held at the cut-off, and its cost by both methods.
+ *
+ * @param {object} p
+ * @param {Movement[]} p.movements every booking with a quantity, in any order
+ * @param {import('./cutoff.js').Cutoff} p.cutoff
+ * @param {import('./cutoff.js').Cutoff} [p.since] the earlier balance-sheet date, for
+ *   what is still held from it (value.js needs it for a write-up)
+ * @param {'asset' | 'wallet'} [p.scope] the pool a method runs in; `asset` by default
+ * @returns {Holdings}
+ */
+export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
+	/** @type {Warning[]} */
+	const warnings = [];
+	/** @type {Map<string, number>} */
+	const decimalsOf = new Map();
+	const list = [];
+	for (const [i, m] of movements.entries()) {
+		if (!valid(m)) {
+			const id = /** @type {any} */ (m)?.id;
+			warnings.push({ code: 'invalid', id: typeof id === 'string' ? id : String(i) });
+			continue;
+		}
+		const known = decimalsOf.get(m.asset);
+		if (known !== undefined && known !== m.decimals) {
+			warnings.push({ code: 'decimals', asset: m.asset, id: m.id });
+			continue;
+		}
+		decimalsOf.set(m.asset, m.decimals);
+		if (!countsBy(m, cutoff)) continue;
+		if (BigInt(m.units) === 0n) continue;
+		list.push({ m, i, t: momentOf(m), r: rankOf(m) });
+	}
+	list.sort((a, b) => a.t - b.t || a.r - b.r || a.i - b.i);
+
+	const fifo = new Fifo();
+	const avg = new Average();
+	/** @type {Map<string, Lot[]>} lots on their way, by asset */
+	const fifoTransit = new Map();
+	/** @type {Map<string, Share[]>} */
+	const avgTransit = new Map();
+	/** @type {Map<string, { m: Movement, units: bigint }[]>} which sends the transit holds */
+	const sends = new Map();
+	/** @type {Map<string, { account: string, asset: string, units: bigint }>} */
+	const quantities = new Map();
+	let seq = 0;
+	let marked = !since;
+
+	const keyOf = (/** @type {Movement} */ m) =>
+		scope === 'wallet' ? `${m.account}|${m.asset}` : m.asset;
+
+	for (const { m } of list) {
+		if (!marked && since && !countsBy(m, since)) {
+			fifo.markPrevious();
+			avg.markPrevious();
+			for (const lots of fifoTransit.values()) for (const l of lots) l.prev = true;
+			for (const s of avgTransit.values()) for (const x of s) x.prev = x.units;
+			marked = true;
+		}
+		const units = BigInt(m.units);
+		const q = `${m.account}|${m.asset}`;
+		const held = quantities.get(q) ?? { account: m.account, asset: m.asset, units: 0n };
+		held.units += units;
+		quantities.set(q, held);
+		const key = keyOf(m);
+
+		if (units > 0n) {
+			const cost = BigInt(Math.abs(Math.round(Number(m.costCents ?? 0))));
+			if (m.costMissing && !m.transfer)
+				warnings.push({ code: 'cost-missing', asset: m.asset, account: m.account, id: m.id });
+			if (m.transfer) {
+				const { lots, shares, short } = receive(m.asset, units);
+				for (const l of lots) fifo.put(key, l);
+				for (const s of shares) avg.put(key, s);
+				if (short > 0n) {
+					warnings.push({
+						code: 'unpaired-in',
+						asset: m.asset,
+						account: m.account,
+						id: m.id,
+						units: short.toString()
+					});
+					const part = mulDiv(cost, short, units);
+					fifo.put(key, { units: short, cost: part, seq: seq++, prev: false });
+					avg.put(key, { units: short, cost: part, prev: 0n });
+				}
+			} else {
+				fifo.put(key, { units, cost, seq: seq++, prev: false });
+				avg.put(key, { units, cost, prev: 0n });
+			}
+			continue;
+		}
+
+		const out = -units;
+		const f = fifo.take(key, out);
+		const a = avg.take(key, out);
+		if (m.transfer) {
+			fifoTransit.set(m.asset, [...(fifoTransit.get(m.asset) ?? []), ...f.parts]);
+			avgTransit.set(m.asset, [...(avgTransit.get(m.asset) ?? []), a.part]);
+			sends.set(m.asset, [...(sends.get(m.asset) ?? []), { m, units: out }]);
+		}
+	}
+
+	/**
+	 * What an own transfer received takes from what was sent, oldest send first.
+	 *
+	 * @param {string} asset @param {bigint} units
+	 */
+	function receive(asset, units) {
+		const lots = [];
+		const shares = [];
+		const ft = fifoTransit.get(asset) ?? [];
+		let need = units;
+		while (need > 0n && ft.length) {
+			const { taken, left } = splitLot(ft[0], need);
+			lots.push(taken);
+			need -= taken.units;
+			if (left) ft[0] = left;
+			else ft.shift();
+		}
+		const at = avgTransit.get(asset) ?? [];
+		let needA = units;
+		while (needA > 0n && at.length) {
+			const s = at[0];
+			if (s.units <= needA) {
+				shares.push(s);
+				needA -= s.units;
+				at.shift();
+			} else {
+				const part = {
+					units: needA,
+					cost: mulDiv(s.cost, needA, s.units),
+					prev: (s.prev * needA) / s.units
+				};
+				shares.push(part);
+				at[0] = { units: s.units - part.units, cost: s.cost - part.cost, prev: s.prev - part.prev };
+				needA = 0n;
+			}
+		}
+		const sent = sends.get(asset) ?? [];
+		let needS = units;
+		while (needS > 0n && sent.length) {
+			if (sent[0].units <= needS) {
+				needS -= sent[0].units;
+				sent.shift();
+			} else {
+				sent[0].units -= needS;
+				needS = 0n;
+			}
+		}
+		// A send of more than its account held carried fewer lots than units:
+		// what it sent beyond them arrives without cost.
+		const covered = units - needS;
+		if (covered > units - need)
+			lots.push({ units: covered - (units - need), cost: 0n, seq: seq++, prev: false });
+		if (covered > units - needA)
+			shares.push({ units: covered - (units - needA), cost: 0n, prev: 0n });
+		return { lots, shares, short: needS };
+	}
+
+	if (!marked) {
+		fifo.markPrevious();
+		avg.markPrevious();
+	}
+	// What is still on its way stays out of every pool (reported below).
+
+	for (const [asset, sent] of sends) {
+		for (const s of sent) {
+			if (s.units > 0n)
+				warnings.push({
+					code: 'unpaired-out',
+					asset,
+					account: s.m.account,
+					id: s.m.id,
+					units: s.units.toString()
+				});
+		}
+	}
+
+	const held = [...quantities.values()]
+		.filter((h) => h.units !== 0n)
+		.sort((a, b) =>
+			a.asset === b.asset ? (a.account < b.account ? -1 : 1) : a.asset < b.asset ? -1 : 1
+		);
+	for (const h of held) {
+		if (h.units < 0n)
+			warnings.push({
+				code: 'negative',
+				asset: h.asset,
+				account: h.account,
+				units: h.units.toString()
+			});
+	}
+
+	/** @type {Map<string, typeof held>} */
+	const byPool = new Map();
+	for (const h of held) {
+		const key = scope === 'wallet' ? `${h.account}|${h.asset}` : h.asset;
+		byPool.set(key, [...(byPool.get(key) ?? []), h]);
+	}
+
+	/** @type {Row[]} */
+	const rows = [];
+	/** @type {Pool[]} */
+	const pools = [];
+	for (const [key, members] of byPool) {
+		const asset = members[0].asset;
+		const decimals = /** @type {number} */ (decimalsOf.get(asset));
+		const fs = fifo.state(key);
+		const as = avg.state(key);
+		const weights = members.map((h) => (h.units > 0n ? h.units : 0n));
+		const fifoParts = allocate(fs.cost, weights);
+		const avgParts = allocate(as.cost, weights);
+		members.forEach((h, i) =>
+			rows.push({
+				account: h.account,
+				asset,
+				decimals,
+				units: h.units.toString(),
+				cost: { fifo: Number(fifoParts[i]), average: Number(avgParts[i]) },
+				pool: key
+			})
+		);
+		pools.push({
+			key,
+			asset,
+			decimals,
+			units: members.reduce((s, h) => s + h.units, 0n).toString(),
+			cost: { fifo: Number(fs.cost), average: Number(as.cost) },
+			fromPrevious: {
+				fifo: since ? fs.prev.toString() : '0',
+				average: since ? as.prev.toString() : '0'
+			}
+		});
+	}
+	rows.sort((a, b) =>
+		a.asset === b.asset ? (a.account < b.account ? -1 : 1) : a.asset < b.asset ? -1 : 1
+	);
+	pools.sort((a, b) => (a.key < b.key ? -1 : 1));
+	return { cutoff, scope, rows, pools, warnings };
+}
