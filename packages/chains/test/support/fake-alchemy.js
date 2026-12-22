@@ -29,6 +29,7 @@ import { EVM, fakeEvmAddress } from './fake-blockscout.js';
  * @property {bigint} gasPrice the effective one
  * @property {boolean} ok
  * @property {boolean} [preByzantium] its receipt carries no `status`
+ * @property {bigint} [l1Fee] an OP Stack rollup's L1 data fee, in its receipt (Base, Optimism)
  * @property {FakeInternal[]} internal Alchemy's trace address and Blockscout's index of each
  * @property {FakeLog[]} logs ERC-20 Transfer events
  */
@@ -373,6 +374,10 @@ export async function startFakeAlchemy({
 		gasUsed: hex(t.gasUsed),
 		cumulativeGasUsed: hex(t.gasUsed),
 		effectiveGasPrice: hex(t.gasPrice),
+		// An OP Stack receipt names the L1 data fee and what it was made of.
+		...(t.l1Fee === undefined
+			? {}
+			: { l1Fee: hex(t.l1Fee), l1GasUsed: hex(1600), l1GasPrice: hex(t.l1Fee / 1600n) }),
 		logs: [],
 		type: '0x2'
 	});

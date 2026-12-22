@@ -17,7 +17,9 @@
 //   eth_getTransactionReceipt   address as its sender: who sent it (a token
 //                               can leave by transferFrom in someone else's
 //                               transaction), its nonce, and the gas it
-//                               cost: gasUsed × effectiveGasPrice;
+//                               cost: gasUsed × effectiveGasPrice, and
+//                               on an OP Stack rollup (Base, Optimism)
+//                               the receipt's l1Fee, the L1 data fee;
 //                               for value received, the receipt only: a
 //                               reverted transaction books nothing
 //   eth_blockNumber,            what the transfers cannot show: a transaction
@@ -530,6 +532,8 @@ export function createAlchemyReader({
 				value: dec(tx.value),
 				gasUsed: dec(receipt.gasUsed),
 				gasPrice: dec(receipt.effectiveGasPrice ?? tx.gasPrice),
+				// A rollup's L1 data fee (OP Stack: Base, Optimism), on top of gasUsed × gasPrice.
+				...(receipt.l1Fee ? { l1Fee: dec(receipt.l1Fee) } : {}),
 				isError: ok ? '0' : '1',
 				txreceipt_status: ok ? '1' : '0'
 			});

@@ -120,6 +120,20 @@ export default async function scenario() {
 		alchemyKey: 'fakeAlchemyKey_0123456789abcdef',
 		fetch: fakeAlchemyFetch().fetch
 	});
+	// Base through a fake Alchemy: the receipt's L1 data fee is in the gas (#93).
+	const baseFees = (
+		await evmReader(/** @type {import('../../src/registry.js').EvmChain} */ (CHAINS.base), {
+			baseUrl: () => 'https://alchemy.example/v2'
+		}).read({
+			account: TOKENS_WALLET,
+			from: '2026-10-01',
+			to: '2026-10-31',
+			alchemyKey: 'fakeAlchemyKey_0123456789abcdef',
+			fetch: fakeAlchemyFetch({ l1Fee: 1_000_000_000_000n, chainId: 8453 }).fetch
+		})
+	)
+		.filter((e) => e.type === 'fee')
+		.map((e) => e.amount);
 	const monero = statementMonero({
 		account: MONERO_ADDRESS,
 		history: cliExport(SAMPLE_TRANSFERS),
@@ -166,7 +180,12 @@ export default async function scenario() {
 			balance: hedera.balances[0]
 		},
 		monero: { closing: monero.closing.XMR, method: monero.method, entries: monero.entries.length },
-		evm: { closing: evm.closing, entries: evm.entries.length },
+		evm: {
+			closing: evm.closing,
+			entries: evm.entries.length,
+			fees: evm.entries.filter((e) => e.type === 'fee').map((e) => e.amount)
+		},
+		baseFees,
 		aleph: { statement: aleph, entries: alephEntries(aleph) },
 		btcWallet: {
 			closing: btcWallet.closing.BTC,
