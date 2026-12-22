@@ -457,7 +457,10 @@ test('no swap: wrapped NEAR without its token, a token that comes back, a token 
 	const gave = spam.find((e) => e.type === 'sent');
 	const got = spam.find((e) => e.type === 'received');
 	assert.equal(gave.kind, 'swap');
-	assert.deepEqual(gave.swap.got, [{ asset: 'USDC', amount: '5.67', listed: false }]);
+	// It calls itself USDC: named by its contract, not taken for USDC (eigenbeleg-agent#64).
+	assert.deepEqual(gave.swap.got, [
+		{ asset: 'USDC (usdc-gratis.near)', amount: '5.67', listed: false }
+	]);
 	assert.deepEqual([got.kind, got.priceAs], ['transfer', '']);
 });
 
@@ -475,4 +478,54 @@ test("a DEX's registration for several tokens is a storage deposit", () => {
 		ftTxns: []
 	}).filter((e) => e.type === 'sent');
 	assert.deepEqual([paid.kind, paid.amount], ['storage', '-0.015']);
+});
+
+test('an unlisted token calling itself by a listed symbol is named by its contract, never taken for that asset (eigenbeleg-agent#64)', () => {
+	const account = 'wolkenfabrik-example.near';
+	const ft = (
+		/** @type {string} */ contract,
+		/** @type {string} */ symbol,
+		/** @type {string} */ delta,
+		/** @type {string} */ id
+	) => ({
+		affected_account_id: account,
+		involved_account_id: 'someone-example.near',
+		delta_amount: delta,
+		transaction_hash: `H${id}`,
+		contract_account_id: contract,
+		meta: { symbol, decimals: 6 },
+		receipt_id: id,
+		event_index: 0,
+		block_timestamp: '1767225600000000000',
+		block: { block_height: 1 },
+		cause: 'TRANSFER'
+	});
+	const entries = mapRaw({
+		account,
+		network: 'mainnet',
+		txns: [],
+		ftTxns: [
+			ft(
+				'17208628f84f5d6ad33f0da3bbbeb27ffcb398eac501a31bd6ad2011e36133a1',
+				'USDC',
+				'1000000',
+				'a'
+			),
+			ft('usdc-airdrop-example.near', 'USDC', '5000000000', 'b'),
+			ft('near-airdrop-example.near', 'NEAR', '7000000', 'c'),
+			ft('wnear-airdrop-example.near', 'wnear', '1000000', 'd'),
+			ft('token-example.near', 'EXMPL', '2000000', 'e')
+		]
+	});
+	assert.deepEqual(
+		entries.map((e) => [e.asset, e.priceAs, e.amount]),
+		[
+			['USDC', 'USDC', '1'],
+			['USDC (usdc-airdrop-example.near)', '', '5000'],
+			['NEAR (near-airdrop-example.near)', '', '7'],
+			['wnear (wnear-airdrop-example.near)', '', '1'],
+			// A symbol no listed asset has stays as it is.
+			['EXMPL', '', '2']
+		]
+	);
 });

@@ -177,9 +177,14 @@ export function parseMoneroExport(text) {
 	return { format, transfers, skipped };
 }
 
-/** Oldest first: by height, then by hash. @param {MoneroTransfer[]} transfers */
-const inOrder = (transfers) =>
-	[...transfers].sort((a, b) => a.height - b.height || (a.hash < b.hash ? -1 : 1));
+/**
+ * Oldest first: by height, and within a block in the export's own order (the sort is stable). The CLI's running
+ * balance follows the wallet's order of its rows; sorted by hash inside a block, the opening or closing balance
+ * was taken from the wrong row (eigenbeleg-agent#64).
+ *
+ * @param {MoneroTransfer[]} transfers
+ */
+const inOrder = (transfers) => [...transfers].sort((a, b) => a.height - b.height);
 
 /** What a transfer did to the balance, its fee included where the wallet paid it. @param {MoneroTransfer} t */
 const effect = (t) => (t.direction === 'out' ? -t.amount - t.fee : t.amount);

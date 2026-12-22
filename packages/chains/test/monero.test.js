@@ -211,3 +211,62 @@ test('nothing is read without an address and an export', async () => {
 		['2.5']
 	);
 });
+
+test("two transfers in one block: the balances follow the wallet's own order of its rows, not their hashes (eigenbeleg-agent#64)", () => {
+	const h = (/** @type {string} */ c) => c.repeat(64);
+	// In block 100 the wallet booked b (in 1, balance 11) before a (out 2 and its fee, balance 8.99); a's hash sorts first.
+	const text = cliExport([
+		{
+			hash: h('0'),
+			height: 90,
+			time: '2025-04-01T00:00:00Z',
+			direction: 'in',
+			amount: '10',
+			running: '10'
+		},
+		{
+			hash: h('b'),
+			height: 100,
+			time: '2025-04-30T12:00:00Z',
+			direction: 'in',
+			amount: '1',
+			running: '11'
+		},
+		{
+			hash: h('a'),
+			height: 100,
+			time: '2025-04-30T12:00:00Z',
+			direction: 'out',
+			amount: '2',
+			fee: '0.01',
+			running: '8.99',
+			destination: `8${'B'.repeat(94)}`
+		},
+		{
+			hash: h('c'),
+			height: 200,
+			time: '2025-05-05T00:00:00Z',
+			direction: 'in',
+			amount: '1',
+			running: '9.99'
+		}
+	]);
+	const st = statementMonero({
+		account: MONERO_ADDRESS,
+		history: text,
+		from: '2025-05-01',
+		to: '2025-05-31'
+	});
+	assert.deepEqual(
+		[st.opening, st.entries.map((e) => e.amount), st.closing],
+		[{ XMR: '8.99' }, ['1'], { XMR: '9.99' }]
+	);
+	// April ends with the same row: its closing is May's opening.
+	const april = statementMonero({
+		account: MONERO_ADDRESS,
+		history: text,
+		from: '2025-04-01',
+		to: '2025-04-30'
+	});
+	assert.deepEqual(april.closing, { XMR: '8.99' });
+});
