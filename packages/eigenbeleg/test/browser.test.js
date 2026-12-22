@@ -17,6 +17,7 @@ test('every document is the same file in Chromium and in Node', async (t) => {
 		'booking-bank.pdf',
 		'statement-sheet.pdf',
 		'eigenbeleg-collective-chf.pdf',
+		'kontoauszug-control.pdf',
 		'kontoauszug-rub.pdf',
 		'verbrauchsauszug-usd.pdf',
 		'kontoauszug-token.pdf'

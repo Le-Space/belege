@@ -124,7 +124,9 @@ test('the rate package: its tests, the bridge, the unit tests and the specs that
 		'packages/chains/README.md',
 		'packages/pdf/README.md',
 		'packages/eigenbeleg/README.md',
-		'packages/browser-test/src/index.js'
+		'packages/browser-test/src/index.js',
+		'packages/control/src/near.js',
+		'packages/control/README.md'
 	]) {
 		assert.deepEqual(pr(file), { unit: false, bridge: false, e2e: 'none' }, file);
 	}

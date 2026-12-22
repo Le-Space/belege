@@ -202,6 +202,55 @@ export async function statementPdf(
 	l.note(st.note, TYPE.table);
 	l.y -= 16;
 
+	// ---- whether the requester showed control of the account (eigenbeleg-agent#145): what was shown,
+	// with the QR code to check it again without trusting the issuer; or plainly that it was not.
+	if (st.control?.shown) {
+		const c = st.control;
+		const side = 140;
+		l.ensure(side + 28);
+		label(t('Kontrolle des Kontos', 'Control of the account'));
+		const top = l.y;
+		const column = width - side - 18;
+		const when = `${deDate(c.at)}, ${c.at.slice(11, 16)} UTC`;
+		text(t(`Nachgewiesen am ${when}`, `Shown on ${when}`), {
+			face: bold,
+			size: TYPE.body,
+			max: column
+		});
+		l.y -= 2;
+		text(
+			t(
+				`durch eine Signatur nach ${c.standard} über eine Challenge zu diesem Auszug (SHA-256 ${c.challengeHash}). Geprüft von ${c.verifiedBy} gegen den Schlüssel, den die Chain für das Konto führt. Das zeigt, dass der Anfordernde den Schlüssel kontrollierte – nicht, wem das Konto rechtlich gehört.`,
+				`by a signature (${c.standard}) over a challenge for this statement (SHA-256 ${c.challengeHash}). Checked by ${c.verifiedBy} against the key the chain holds for the account. This shows that the requester controlled the key – not who owns the account in law.`
+			),
+			{ size: TYPE.table, max: column }
+		);
+		l.y -= 4;
+		label(t('Öffentlicher Schlüssel', 'Public key'), { max: column });
+		text(c.publicKey, { face: mono, size: TYPE.small, max: column });
+		l.y -= 4;
+		text(
+			t(
+				'Der QR-Code enthält die Challenge, die Signatur und den Schlüssel: nachprüfbar mit jedem Werkzeug für den genannten Standard.',
+				'The QR code holds the challenge, the signature and the key: checkable with any tool for the standard named.'
+			),
+			{ size: TYPE.small, color: GREY, max: column }
+		);
+		l.qr(c.proof, M + width - side, top, side);
+		l.y = Math.min(l.y, top - side) - 16;
+	} else if (st.control) {
+		label(t('Kontrolle des Kontos', 'Control of the account'));
+		text(t('Nicht nachgewiesen.', 'Not shown.'), { face: bold, size: TYPE.body });
+		text(
+			t(
+				'Die Daten der Chain sind öffentlich: ein Kontoauszug kann für jedes Konto angefordert werden. Der Kontoinhaber oben ist die Angabe des Anfordernden.',
+				'Chain data is public: a statement can be ordered for any account. The account holder above is what the requester stated.'
+			),
+			{ size: TYPE.table, color: GREY }
+		);
+		l.y -= 16;
+	}
+
 	// ---- the overview, first: per asset the opening balance, what came in, what went out and the
 	// closing balance, then the values in sums. The sections below are the ledger that proves it.
 	if (overview) {

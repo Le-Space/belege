@@ -32,6 +32,15 @@ An Eigenbeleg is issued by the payer, so the logo that belongs on it is the paye
 
 The file goes through [`@le-space/pdf`](../pdf)'s `pdfImage` first: at most 512 kB and 2048 pixels a side, no wider than six times its height and no taller than twice its width (`IMAGE_LIMITS`); a PNG is laid on white and written again without transparency, text chunks or a colour profile, a JPEG loses EXIF, comments and its other application segments. SVG is refused, as is a JPEG in CMYK. A file that does not pass is an `ImageError` with a sentence for the person, never a document without its logo.
 
+## Control of the account on a statement
+
+Chain data is public, so anyone can order a statement for any account and write any holder on it ([eigenbeleg-agent#145](https://github.com/Le-Space/eigenbeleg-agent/issues/145)). `buildStatement({ …, control })` says whether the requester showed control of the account; left out, the statement says nothing about it, as before.
+
+- `control: { shown: false }`: below the account, _Kontrolle des Kontos: Nicht nachgewiesen._ and that the holder above is what the requester stated.
+- `control: { shown: true, standard, publicKey, at, challengeHash, verifiedBy, proof }`: _Nachgewiesen am …_ by a signature after `standard` (`EIP-191`, `NEP-413`, `BIP-322` …) over a challenge for this statement, named by its SHA-256 (`challengeHash`), checked by `verifiedBy` against the key the chain holds for the account; the public key; and a QR code of `proof` (the challenge, the signature and the key, at most `MAX_CONTROL_PROOF` characters), so it can be checked again without trusting the issuer. The text says that control of the key was shown, not who owns the account in law.
+
+The checking is not done here: [`@le-space/control`](../control) issues the challenge and checks the signature; this package prints what the caller hands in.
+
 ```bash
 pnpm --filter @le-space/eigenbeleg test           # Node, and every document byte for byte in Chromium
 pnpm --filter @le-space/eigenbeleg pdfa-samples out/   # one of each, for veraPDF (CI runs it)
