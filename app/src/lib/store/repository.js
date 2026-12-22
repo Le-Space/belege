@@ -24,6 +24,7 @@ import { retryLostHeads } from './heads-retry.js';
 import { passOnHeads } from './pass-on-heads.js';
 import { ulid, isUlid } from './ids.js';
 import SealedDocuments from './sealed-documents.js';
+import { sealRestrictedSettings, withRestrictedSettings } from './restricted-settings.js';
 
 export const COLLECTIONS = /** @type {const} */ ([
 	'transactions',
@@ -298,6 +299,9 @@ export async function oldBooksNames(prfOutput) {
  *   OrbitDB's identity when absent
  * @param {string} [params.formerWriter] the passkey's DID the earlier databases were written by
  * @param {boolean} [params.moveFromPasskey] move the passkey's sealed databases in (needs `formerWriter`)
+ * @param {import('./restricted-settings.js').RestrictedSettingsKeys} [params.settingsKeys] the keys of the
+ *   settings not every member gets (restricted-settings.js) this device may open; none when absent. With
+ *   the owner's, what was written in the clear before is sealed at open.
  * @returns {Promise<{ transactions: Collection, receipts: Collection, partners: Collection, accounts: Collection, settings: Collection, matches: Collection, questions: Collection, events: Collection, travel: Collection, moved: Record<string, { total: number, moved: number }>, movedFromPasskey: Record<string, { total: number, moved: number }>, databases: () => Record<string, any>, resync: () => Promise<void>, close: () => Promise<void> }>}
  */
 export async function openStore({
@@ -315,7 +319,8 @@ export async function openStore({
 	accessController,
 	author: writtenBy,
 	formerWriter,
-	moveFromPasskey = false
+	moveFromPasskey = false,
+	settingsKeys = {}
 }) {
 	if (!(encryptionKey instanceof Uint8Array) || encryptionKey.length !== 32) {
 		throw new Error('The store cannot be opened without its 32-byte encryption key.');
@@ -365,6 +370,9 @@ export async function openStore({
 		passOnHeads(db);
 		collections[name] = createCollection(dbs[name], name, { author });
 	}
+	// Settings not every member gets are sealed once more, under their tier's key.
+	const plainSettings = collections.settings;
+	collections.settings = withRestrictedSettings(plainSettings, settingsKeys);
 
 	/** @type {Record<string, { total: number, moved: number }>} */
 	const moved = {};
@@ -413,6 +421,9 @@ export async function openStore({
 			}
 		}
 	}
+
+	// Only the owner's device seals what was kept in the clear: a member's write would count as theirs.
+	if (settingsKeys.owner) await sealRestrictedSettings(collections.settings, plainSettings);
 
 	return {
 		transactions: collections.transactions,

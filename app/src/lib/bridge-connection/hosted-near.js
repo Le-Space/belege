@@ -75,6 +75,8 @@ export async function nearBridgeStatus() {
  */
 export async function startNearHostedBridge({ onPhase = () => {} } = {}) {
 	refuseWhilePaused();
+	// It signs with the books' NEAR key and hands the bridge its accounts: the owner's alone (restricted-settings.js).
+	if (ctx.app.member) throw new Error(t('messages.hostedBridge.unlockOwnerOnly'));
 	if (
 		!ctx.session?.online ||
 		!ctx.session.bridgeAuthBase ||

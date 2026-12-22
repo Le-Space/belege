@@ -88,6 +88,7 @@ import {
 	SIGNING_KEY_TYPE
 } from './session-identities.js';
 import { openStore } from './store/repository.js';
+import { restrictedSettingsKeys } from './store/restricted-settings.js';
 import { booksAccessController, sealAccessLists } from './store/books-access.js';
 import { sealedEncryption } from './entry-encryption.js';
 import { createBlobStore } from './receipts/blob-store.js';
@@ -612,6 +613,13 @@ export async function startSession(
 			}
 			await helia.blockstore.put(cid, bytes);
 		}
+		// Settings not every member gets (restricted-settings.js): the owner opens
+		// every tier; a member those its bundle's keys give.
+		const settingsKeys = await restrictedSettingsKeys(
+			membership
+				? { backup: bundleKeys?.backup ?? null, bridgeAuth: bundleKeys?.bridgeAuth ?? null }
+				: { root: /** @type {Uint8Array} */ (prfOutput) }
+		);
 		const store = membership
 			? await openStore({
 					orbitdb,
@@ -623,6 +631,7 @@ export async function startSession(
 					// What a member writes names them by their write identity – the one
 					// the owner's member list knows them by (#614).
 					author: booksIdentity.id,
+					settingsKeys,
 					// Every index built from this browser's blockstore, many blocks at once (#1110).
 					readBlocks: levelBlockReader(blockstore),
 					onOpen: (collection) => onStatus?.({ step: 'open', collection })
@@ -641,6 +650,7 @@ export async function startSession(
 								moveFromPasskey: !flagSet(booksFlag)
 							}),
 					move: !flagSet(moveFlag),
+					settingsKeys,
 					// Every index built from this browser's blockstore, many blocks at once (#1110).
 					readBlocks: levelBlockReader(blockstore),
 					onOpen: (collection) => onStatus?.({ step: 'open', collection }),

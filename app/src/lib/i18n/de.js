@@ -424,6 +424,8 @@ export default {
 			noPassphrase: 'Ohne die Passphrase des Images lässt sich die VM nicht entsperren.',
 			ownImageOwnerOnly:
 				'Ein eigenes Bridge-Image bauen und entsperren können nur die Geräte des Inhabers der Bücher.',
+			unlockOwnerOnly:
+				'Eine gehostete Bridge starten und entsperren kann nur ein Gerät des Inhabers der Bücher: Es übergibt ihr die Zugänge, die für sie aufbewahrt sind.',
 			ownImageFewCredits:
 				'Für den Build-Dienst verlangt Aleph einen Tag Reserve: {needed} Credits auf dem Aleph-Schlüssel der Bücher, er hat {credits}. Verbraucht wird davon nur etwa eine Viertelstunde.',
 			ownImageBuildingHere:

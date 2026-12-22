@@ -132,7 +132,8 @@ export async function ensureBackupKey(settings, { create } = {}) {
 		const key = fromHex(value);
 		if (isAlephKey(key)) return key;
 	}
-	if (create === false) return null;
+	// A key this device may not open (restricted-settings.js) is still the books': none made beside it.
+	if (create === false || records.some((r) => r.locked)) return null;
 	const key = newAlephKey();
 	await settings.put({ key: KEY_SETTING, value: toHex(key) });
 	return key;

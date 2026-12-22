@@ -72,6 +72,7 @@ HKDF-SHA-256 derives each key from R under a label of its own (`app/src/lib/data
 | Books' secret    | `belege/books-secret/v1`                 | the books' own identity, the writer of every collection (#496)                     |
 | Device proof     | `belege/device-auth/v1`                  | own devices proving they hold the books' keys ([device-proof.md](device-proof.md)) |
 | Bridge key       | `belege/bridge-auth/v1` and a generation | the one key that leaves the browser: the bridge proves itself with it (below)      |
+| Owner settings   | `belege/owner-settings/v1`               | sealing the settings only the owner opens (below, [Members](#members))             |
 
 One key reveals nothing about another.
 
@@ -146,7 +147,17 @@ So both sides compare a check before anything is written or kept ([#640](https:/
 - **Writes along** – the bookkeeping, or an assistant who works in the books: reads, writes under their own name (a DID from their own root, which the books' access lists allow), backs up and restores. Reaching the owner's bridge (bank, mailbox, AI) is a tick when admitting; without it the bundle holds no bridge key.
 - **Reads along** – an assistant who follows the books: the keys to read and sync only – no write access in any access list, no backup key, no bridge key. Their session opens the books read-only; every write is refused there, and by every device.
 
-**What stays with the owner:** passkeys and recovery words of the books, moving the books, letting members in and taking them out.
+**What stays with the owner:** passkeys and recovery words of the books, moving the books, letting members in and taking them out, starting and unlocking a hosted bridge.
+
+**Settings not every member opens** (`app/src/lib/store/restricted-settings.js`): every record is sealed with the database key, which a member holds; some settings are sealed once more, before they are written, under a key of their own:
+
+| Settings                                                                  | Sealed under a key from                             | Opened by                              |
+| ------------------------------------------------------------------------- | --------------------------------------------------- | -------------------------------------- |
+| the accounts kept for a hosted bridge, its node keys, the books' NEAR key | R (`belege/owner-settings/v1`)                      | the owner                              |
+| the Aleph key the backups are signed with                                 | the backup key (`belege/backup-settings/v1`)        | the owner, a member who writes         |
+| the bridge's HTTP token                                                   | the bridge key's base (`belege/bridge-settings/v1`) | the owner, a member allowed the bridge |
+
+What is no secret of them – the bridge's peer, a hosted VM's name and times, the integrations' settings – stays readable for every member. A member's device writes none of these settings it cannot open. Records kept in the clear by an earlier version are sealed at the owner's next unlock.
 
 **The member vault** works like the books' vault: the bundle and the member's own root, sealed under a vault key, with a slot for the member's passkey. It lies in the member's browser (`belege.memberships.v1`) and, after the member's first backup, at the memberships' index on Aleph – sealed, without names. On an empty device the member's passkey finds it there ([backup.md](backup.md#members-back-up-and-restore)).
 

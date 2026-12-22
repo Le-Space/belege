@@ -405,6 +405,8 @@ export default {
 			noPassphrase: 'Without the image’s passphrase the VM cannot be unlocked.',
 			ownImageOwnerOnly:
 				'Only the devices of the books’ owner can build and unlock a bridge image of their own.',
+			unlockOwnerOnly:
+				'Only a device of the books’ owner starts and unlocks a hosted bridge: it hands the bridge the accounts kept for it.',
 			ownImageFewCredits:
 				'Aleph wants a day of the build service in reserve: {needed} credits on the books’ Aleph key, which holds {credits}. Only about a quarter of an hour of it is used.',
 			ownImageBuildingHere:
