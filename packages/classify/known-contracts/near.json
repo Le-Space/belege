@@ -1,0 +1,54 @@
+{
+	"chain": "near",
+	"network": "mainnet",
+	"contracts": [
+		{
+			"address": "wrap.near",
+			"name": "wNEAR",
+			"kind": "wrap",
+			"project": "https://near.org",
+			"source": "https://github.com/near/docs/blob/master/primitives/dex.mdx",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "v2.ref-finance.near",
+			"name": "Rhea Finance (formerly Ref Finance)",
+			"kind": "swap",
+			"project": "https://rhea.finance",
+			"source": "https://guide.rhea.finance/developers/contracts (Exchange Contract)",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "intents.near",
+			"name": "NEAR Intents (Verifier)",
+			"kind": "swap",
+			"project": "https://near-intents.org",
+			"source": "https://docs.near-intents.org/integration/verifier-contract/introduction",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "aurora",
+			"name": "Aurora (Engine)",
+			"kind": "bridge",
+			"project": "https://aurora.dev",
+			"source": "https://github.com/aurora-is-near/doc.aurora.dev/blob/master/docs/dev-reference/network-endpoints.md (Mainnet)",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "factory.bridge.near",
+			"name": "Rainbow Bridge (Token Factory)",
+			"kind": "bridge",
+			"project": "https://near.org",
+			"source": "https://github.com/Near-One/omni-bridge/blob/main/README.md (Mainnet helper contracts)",
+			"checked": "2026-12-22"
+		},
+		{
+			"address": "omni.bridge.near",
+			"name": "Omni Bridge",
+			"kind": "bridge",
+			"project": "https://near.org",
+			"source": "https://github.com/Near-One/omni-bridge/blob/main/README.md (Bridge contracts, NEAR)",
+			"checked": "2026-12-22"
+		}
+	]
+}
