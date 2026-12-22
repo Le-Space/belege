@@ -32,6 +32,7 @@
 	import { WARN_BELOW_DAYS } from '#lib/backup/credits-watch.js';
 	import { onMount } from 'svelte';
 	import { answerOtherWindows } from '#lib/other-windows.js';
+	import { reloadOnReplacedChunks } from '#lib/import-retry.js';
 	import { resolve } from '$app/paths';
 	import { afterNavigate, replaceState } from '$app/navigation';
 	import { captureReturn } from '#lib/enablebanking/return.js';
@@ -85,6 +86,8 @@
 	}
 	// Another window of Belege can ask whether this one is open (other-windows.js).
 	onMount(answerOtherWindows);
+	// A chunk a new version replaced: reload once.
+	onMount(reloadOnReplacedChunks);
 	onMount(async () => {
 		if (!resetting) return;
 		const report = await wipeBrowser();

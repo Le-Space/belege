@@ -8,6 +8,12 @@ export default {
 		product: 'Belege',
 		tagline: 'Payments and receipts, only on this device'
 	},
+	chunk: {
+		offline:
+			'A part of the app did not arrive, even after several tries. Check the connection, then reload the page – until then the browser will not fetch it again.',
+		replaced:
+			'Belege has been updated in the meantime, and a part of the old version is gone. Reload the page.'
+	},
 	nav: {
 		label: 'Main navigation',
 		home: 'Home',
