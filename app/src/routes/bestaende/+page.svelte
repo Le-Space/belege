@@ -23,6 +23,9 @@
 	import { fiscalYears, holdingsReport } from '#lib/holdings/report.js';
 	import { holdingsList } from '#lib/holdings/list.js';
 	import { fetchClosingRates } from '#lib/holdings/closing-rates.js';
+	import { holdingsCsv } from '#lib/holdings/list-csv.js';
+	import { cleanMatchingSettings } from '#lib/matching/classify.js';
+	import { saveFile } from '#lib/ui/save-file.js';
 
 	/** @type {import('#lib/holdings/settings.js').HoldingsSettings} */
 	let settings = $state(holdingsSettings(null));
@@ -39,6 +42,7 @@
 	/** @type {string | null} */
 	let failed = $state(null);
 	let run = 0;
+	let downloading = $state(false);
 	let manualAsset = $state('');
 	let manualRate = $state('');
 	let manualReason = $state('');
@@ -164,6 +168,27 @@
 		await save(withManualRate($state.snapshot(settings), date, asset, null));
 	}
 
+	async function downloadPdf() {
+		if (!list) return;
+		downloading = true;
+		try {
+			const { holdingsPdf } = await import('#lib/holdings/list-pdf.js');
+			const company = cleanMatchingSettings(app.matchingSettings).companyNames[0] ?? '';
+			const { bytes, fileName } = await holdingsPdf($state.snapshot(list), { company });
+			saveFile(new Blob([/** @type {BlobPart} */ (bytes)], { type: 'application/pdf' }), fileName);
+		} finally {
+			downloading = false;
+		}
+	}
+
+	function downloadCsv() {
+		if (!list) return;
+		saveFile(
+			new Blob([holdingsCsv($state.snapshot(list))], { type: 'text/csv;charset=utf-8' }),
+			`Bestandsliste_${list.cutoff.date}.csv`
+		);
+	}
+
 	let manualHere = $derived(Object.entries(settings.manualRates[date] ?? {}));
 
 	/** @param {number | null} cents */
@@ -190,6 +215,11 @@
 		const name = t(key);
 		return name === key ? source : name;
 	};
+	/** @param {import('@le-space/rates/closing-rate').ClosingRate} r */
+	const rateLabel = (r) =>
+		r.basis === 'manual'
+			? t('bestaende.basis.manual')
+			: `${t(`bestaende.basis.${r.basis}`)} · ${sourceName(r.source)}`;
 	/** @param {Record<string, any>} w */
 	const warningText = (w) => {
 		const key = `bestaende.warning.${w.code}`;
@@ -255,6 +285,22 @@
 				utc: list.cutoff.instant
 			})}
 		</p>
+		<div class="mt-3 flex flex-wrap gap-2">
+			<button
+				type="button"
+				class={button}
+				onclick={downloadPdf}
+				disabled={downloading || busy || !list.lines.length}
+				data-testid="holdings-pdf">{t('bestaende.download.pdf')}</button
+			>
+			<button
+				type="button"
+				class={button}
+				onclick={downloadCsv}
+				disabled={busy || !list.lines.length}
+				data-testid="holdings-csv">{t('bestaende.download.csv')}</button
+			>
+		</div>
 		<p class="mt-1 text-sm text-text" data-testid="holdings-method">
 			{t('bestaende.methodLine', {
 				method: t(`bestaende.method.${list.method}`),
@@ -429,9 +475,7 @@
 								{#if l.rate}
 									<span data-testid="holdings-rate">{formatRate(l.rate.rate)}</span>
 									<span class="block text-xs text-faint" data-testid="holdings-rate-source">
-										{t(`bestaende.basis.${l.rate.basis}`)} · {sourceName(l.rate.source)} · {when(
-											l.rate.at
-										)}
+										{rateLabel(l.rate)} · {when(l.rate.at)}
 									</span>
 									{#if l.rate.reason}<span class="block text-xs text-faint">{l.rate.reason}</span
 										>{/if}
@@ -478,7 +522,7 @@
 							>
 							<td class="py-1 pr-3 text-right tabular-nums">
 								{#if a.writeDownNow}{t('bestaende.writeDown', {
-										amount: money(-a.writeDownNow)
+										amount: money(a.writeDownNow)
 									})}{/if}
 								{#if a.writeUp}{t('bestaende.writeUp', { amount: money(a.writeUp) })}{/if}
 							</td>
@@ -503,7 +547,7 @@
 							{#if list.total.writeDownNow}<span
 									class="block"
 									data-testid="holdings-total-write-down"
-									>{t('bestaende.writeDown', { amount: money(-list.total.writeDownNow) })}</span
+									>{t('bestaende.writeDown', { amount: money(list.total.writeDownNow) })}</span
 								>{/if}
 							{#if list.total.writeUp}<span class="block" data-testid="holdings-total-write-up"
 									>{t('bestaende.writeUp', { amount: money(list.total.writeUp) })}</span

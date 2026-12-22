@@ -237,3 +237,26 @@ describe('the Bestandsliste', () => {
 		});
 	});
 });
+
+describe('the Bestandsliste as PDF/A', () => {
+	it('draws every page with the number and the note, as PDF/A', async () => {
+		const { holdingsList } = await import('./list.js');
+		const { holdingsPdf } = await import('./list-pdf.js');
+		const { pdfaStructure } = await import('@le-space/pdf/testing/pdfa-structure');
+		const report = await holdingsReport({
+			books: BOOKS,
+			settings: holdingsSettings({}),
+			date: '2026-12-31',
+			fetchRates
+		});
+		const { bytes, fileName } = await holdingsPdf(holdingsList(report), {
+			created: new Date('2027-01-10T09:00:00Z')
+		});
+		expect(fileName).toBe('Bestandsliste_2026-12-31.pdf');
+		const s = pdfaStructure(bytes);
+		expect(s.pdfaid).toEqual({ part: '2', conformance: 'B' });
+		expect(s.xmp.title).toBe('Bestandsliste BL-2026-12-31');
+		expect(s.outputIntent).toBe(true);
+		expect(s.standardFonts).toEqual([]);
+	});
+});

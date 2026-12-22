@@ -7,6 +7,7 @@
 // write-down. The FIFO setting is kept in the sealed settings and survives a
 // reload. Every address, amount and rate is made up.
 import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { addVirtualAuthenticator } from './webauthn.js';
 import { acceptConsent } from './consent.js';
 
@@ -126,6 +127,40 @@ test('the holdings at the balance-sheet date with rates set by hand', async ({ p
 	await expect(page.getByTestId('holdings-total-value')).toContainText('960,00');
 	await expect(page.getByTestId('holdings-rate-source').first()).toContainText('von Hand');
 	await expect(page.getByTestId('holdings-adviser')).toContainText('Steuerberatung');
+
+	// The Bestandsliste: the CSV has the table's numbers, the PDF its number in the name.
+	const [csv] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByTestId('holdings-csv').click()
+	]);
+	expect(csv.suggestedFilename()).toBe('Bestandsliste_2025-12-31.csv');
+	const rows = (await readFile(/** @type {string} */ (await csv.path()), 'utf8'))
+		.replace('\uFEFF', '')
+		.trimEnd()
+		.split('\r\n')
+		.map((r) => r.split(';'));
+	const head = rows[0];
+	const fil = Object.fromEntries(rows[1].map((v, i) => [head[i], v]));
+	expect(fil).toMatchObject({
+		bestandsliste: 'BL-2025-12-31',
+		stichtag_utc: '2025-12-31T22:59:59Z',
+		konto: 'Wallet A',
+		menge: '12,5',
+		kurs_eur: '3,20',
+		kurs_grundlage: 'manual',
+		kurs_begruendung: 'erfundener Kurs für den Test',
+		ak_eur: '50,00',
+		ansatz_eur: '40,00',
+		abschreibung_jetzt_eur: '10,00'
+	});
+	const [pdf] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByTestId('holdings-pdf').click()
+	]);
+	expect(pdf.suggestedFilename()).toBe('Bestandsliste_2025-12-31.pdf');
+	const bytes = await readFile(/** @type {string} */ (await pdf.path()));
+	expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+	expect(bytes.toString('latin1')).toContain('pdfaid:part');
 
 	// FIFO by the settings: kept in the books, there after a reload.
 	await page.getByTestId('holdings-settings-open').click();

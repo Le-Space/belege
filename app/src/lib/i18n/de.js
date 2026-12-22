@@ -4775,6 +4775,7 @@ export default {
 			save: 'Kurs setzen',
 			remove: 'entfernen'
 		},
+		download: { pdf: 'Bestandsliste (PDF/A)', csv: 'Bestandsliste (CSV)' },
 		adviser:
 			'Aus den Buchungen vorbereitet. Methode, Kurs und Ansatz mit der Steuerberatung abstimmen – keine Steuerberatung.'
 	},

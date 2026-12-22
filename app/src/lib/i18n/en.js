@@ -4701,6 +4701,7 @@ export default {
 			save: 'Set rate',
 			remove: 'remove'
 		},
+		download: { pdf: 'Holdings list (PDF/A)', csv: 'Holdings list (CSV)' },
 		adviser:
 			'Prepared from the bookings. Agree method, rate and value with your tax adviser – this is not tax advice.'
 	},
