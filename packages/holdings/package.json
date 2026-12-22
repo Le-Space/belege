@@ -1,0 +1,38 @@
+{
+	"name": "@le-space/holdings",
+	"version": "0.1.0",
+	"description": "Holdings at a balance-sheet date from the bookings: quantity per account and asset up to a cut-off instant in the books' time zone, acquisition cost by FIFO and by the moving average (own transfers move cost, swaps and fees as booked), the lower of cost and market, and the write-down or write-up against the earlier date. Integers only. Browser and Node; rates handed in.",
+	"license": "AGPL-3.0-or-later",
+	"type": "module",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Le-Space/belege.git",
+		"directory": "packages/holdings"
+	},
+	"homepage": "https://github.com/Le-Space/belege/tree/main/packages/holdings#readme",
+	"sideEffects": false,
+	"exports": {
+		".": "./src/index.js",
+		"./cutoff": "./src/cutoff.js",
+		"./holdings": "./src/holdings.js",
+		"./value": "./src/value.js"
+	},
+	"files": [
+		"src"
+	],
+	"engines": {
+		"node": ">=22"
+	},
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	},
+	"scripts": {
+		"test": "node --test --test-reporter=spec \"test/*.test.js\"",
+		"lint": "prettier --check src test"
+	},
+	"devDependencies": {
+		"@le-space/browser-test": "workspace:*",
+		"prettier": "3.6.2"
+	}
+}

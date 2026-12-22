@@ -1,0 +1,53 @@
+# @le-space/holdings
+
+Holdings at a balance-sheet date, from the bookings: what each account holds of each asset, what it cost, and the value to recognise. For the annual accounts of a company that holds crypto ([belege#1193](https://github.com/Le-Space/belege/issues/1193)); the [Eigenbeleg](https://github.com/Le-Space/eigenbeleg-agent) web app can use the same code for a statement of holdings per address. Browser and Node; no dependency, no network, rates handed in. Integers only: quantities as `BigInt` of the smallest unit, money in cents.
+
+It prepares figures from the books. Which method counts, and which rate, is for the company and its tax adviser to decide; this is not tax advice.
+
+## The balance-sheet date
+
+`cutoffAt({ date, time?, timeZone? })` turns the date into one instant: `time` the cut-off on that day (`23:59:59` by default, the end of the day), `timeZone` the books' time zone as an IANA name (`Europe/Berlin` by default). The result carries `date`, `time`, `timeZone`, `instant` (UTC, `2026-12-31T22:59:59Z`) and `ms`, the last millisecond that counts. A wall time the clock skips is read with the offset before the change; one it passes twice, with the earlier.
+
+- `countsBy(movement, cutoff)`: a movement with a time (`at`) counts by its instant, one with only a day (`day`, a bank booking) by that day.
+- `earlierDates('2026-06-30', 2024)` → `['2025-06-30', '2024-06-30']`: the dates before, for a fiscal year that ends on any day (29 Feb falls back to 28 Feb).
+- `localDay(instant, timeZone)`, `isTimeZone(name)`.
+
+## Holdings and cost
+
+`holdingsAt({ movements, cutoff, since?, scope? })`. A movement is one booking:
+
+```js
+{ id, account: 'Wallet A', asset: 'FIL', decimals: 18,
+  units: '12500000000000000000',     // signed, smallest unit
+  costCents: 4013,                   // on what comes in: its euro value as booked
+  at: '2026-05-01T08:00:00Z',        // or day: '2026-05-01'
+  transfer: false }                  // true: an own transfer between two accounts
+```
+
+- What comes in is an acquisition at its booked value: a purchase, the incoming side of a swap, a reward.
+- What goes out is a disposal: a payment, a swap's outgoing side, a network fee.
+- An **own transfer moves cost**: the sending side's lots travel to the receiving side, whatever value the receiving booking carries. The sides are paired by asset in time order. A send not received by the date is reported (`unpaired-out`) and is in no pool; a receipt without a send (`unpaired-in`) comes in at its booked value.
+- More going out than came in is reported (`negative`): a booking is missing or wrong. Nothing is made up for it.
+
+Both methods are computed side by side:
+
+- `fifo`: first in, first out, lots in the order they were acquired (a lot that travelled keeps its place);
+- `average`: the moving weighted average, each disposal at the pool's cost per unit at its moment.
+
+`scope: 'asset'` (default) runs one pool per asset across all accounts, one item of the balance sheet; an account's share of the cost is in proportion to its quantity. `scope: 'wallet'` runs a pool per account and asset.
+
+The result has `rows` (account, asset, `units`, `cost: { fifo, average }`), `pools` (the same per pool, and `fromPrevious`: what is still held from the date `since`, by method) and `warnings`.
+
+## Value
+
+`valueHoldings({ holdings, rates, method?, previous? })`, `rates` by asset: `{ rate: '3.21', source: 'kraken', at: '2026-12-31T22:59:00Z', ref?, reason?, via? }`, EUR per whole unit.
+
+For each pool and both methods: `cost`, `market` (quantity × rate), `value` = the lower of the two (strict lower of cost or market, as for current assets), `writeDown` = cost − value, `carried` (the write-down of the earlier date still on what is held from it) and `change` = value − (cost − carried): below zero a write-down to book now, above zero a write-up, which never goes beyond cost. `method` (`average` by default) picks the figures of `total` and the per-asset `assets`; `byMethod` has both. Without a rate there is no value (`no-rate`) and the totals say they are incomplete.
+
+`previous` is the earlier date's `carry`. `valuationSeries({ movements, dates: [{ cutoff, rates }, …], method?, scope? })` runs several dates, oldest first, carrying each to the next.
+
+```bash
+pnpm --filter @le-space/holdings test   # Node, and the same scenario in Chromium
+```
+
+AGPL-3.0-or-later.
