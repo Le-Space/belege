@@ -358,6 +358,7 @@ export const dataSourceOf = (chain, chainName, given, language = 'de') =>
  * @property {import('./value.js').ValuedEntry} entry
  * @property {string} what
  * @property {string} recipient
+ * @property {string} why why it is on the Eigenbeleg, where `decide` said ('' otherwise)
  */
 
 /**
@@ -379,6 +380,8 @@ export const dataSourceOf = (chain, chainName, given, language = 'de') =>
  * @property {{ address: string, label: string }} to who received the payment
  * @property {Movement[]} movements every movement of the transaction the period has
  * @property {string} eurExact what is on the Eigenbeleg, in the document's currency, positive
+ * @property {string} why why there is no invoice, where `decide` said for its payment ('' : the chain's
+ *   usual reason, `noInvoice`)
  */
 
 /**
@@ -390,6 +393,11 @@ export const dataSourceOf = (chain, chainName, given, language = 'de') =>
  * @param {import('./value.js').ValuedEntry[]} p.entries every entry of the period, all own addresses
  * @param {string} [p.number] the Eigenbeleg's number in the payer's range, e.g. EB-2026-007
  * @param {string[]} [p.includeKinds]
+ * @param {(e: import('./value.js').ValuedEntry) => { onIt: boolean, why: string } | null | undefined} [p.decide]
+ *   a decision per entry that stands before the kinds (`includeKinds`) and the rules below, e.g. a
+ *   classification's (`@le-space/classify`): on the Eigenbeleg or not, and why – the reason is kept for a
+ *   position too, printed in the CSV and as the Eigenbeleg's "why no invoice". An entry without a reliable
+ *   rate stays off whatever it says. null or undefined: the kinds decide
  * @param {string} [p.issuedAt] ISO; now when not given
  * @param {'collective' | 'single'} [p.layout]
  * @param {string} [p.dataSource] where the entries were read from, when not the chain's usual source
@@ -416,7 +424,8 @@ export function buildDocument({
 	dataSource,
 	currency: asked,
 	language: askedLanguage,
-	consumption = []
+	consumption = [],
+	decide
 }) {
 	if (layout !== 'collective' && layout !== 'single')
 		throw new Error('layout: collective or single');
@@ -441,8 +450,15 @@ export function buildDocument({
 	const excluded = [];
 	for (const e of entries) {
 		if (consumed.has(e)) continue;
-		const why =
-			e.type === 'received'
+		const decided = decide?.(e) ?? null;
+		const noRate = !e.eur
+			? say(L, 'kein verlässlicher Kurs (unbekannter Token)', 'no reliable rate (unknown token)')
+			: '';
+		const why = decided
+			? decided.onIt
+				? noRate
+				: String(decided.why ?? '') || say(L, 'nicht auf dem Eigenbeleg', 'not on the Eigenbeleg')
+			: e.type === 'received'
 				? say(L, 'Eingang, keine Zahlung', 'incoming, no payment')
 				: !e.success
 					? say(L, 'fehlgeschlagen, nichts gezahlt', 'failed, nothing paid')
@@ -481,7 +497,8 @@ export function buildDocument({
 				pos: 0,
 				entry: e,
 				what: kindText(e, L),
-				recipient: localizeLabel(e.counterpartyLabel, L) || e.counterparty
+				recipient: localizeLabel(e.counterpartyLabel, L) || e.counterparty,
+				why: decided ? String(decided.why ?? '') : ''
 			});
 	}
 	const first = number || `EB-${period.to.slice(0, 4)}-001`;
@@ -511,7 +528,9 @@ export function buildDocument({
 						why: x?.why ?? ''
 					};
 				}),
-				eurExact: '0'
+				eurExact: '0',
+				// The payment's own reason, where a decision gave one; else the first position's.
+				why: positions.find((x) => x.entry === main)?.why || p.why
 			};
 			transactions.push(t);
 		}
