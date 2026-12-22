@@ -1,0 +1,45 @@
+{
+	"name": "@le-space/control",
+	"version": "0.1.0",
+	"description": "Proof that someone controls a blockchain account: a challenge bound to one request (a nonce the issuer can check without storing it, an expiry), and the check of a signature over it by the chain's own standard: EIP-191 (EVM), NEP-413 (NEAR), Hedera's signed message, BIP-322 and BIP-137 (Bitcoin). Browser and Node; fetch and endpoints handed in.",
+	"license": "AGPL-3.0-or-later",
+	"type": "module",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Le-Space/belege.git",
+		"directory": "packages/control"
+	},
+	"homepage": "https://github.com/Le-Space/belege/tree/main/packages/control#readme",
+	"sideEffects": false,
+	"exports": {
+		".": "./src/index.js",
+		"./challenge": "./src/challenge.js",
+		"./evm": "./src/evm.js",
+		"./near": "./src/near.js",
+		"./hedera": "./src/hedera.js",
+		"./bitcoin": "./src/bitcoin.js"
+	},
+	"files": [
+		"src"
+	],
+	"engines": {
+		"node": ">=22"
+	},
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	},
+	"scripts": {
+		"test": "node --test --test-reporter=spec \"test/*.test.js\"",
+		"lint": "prettier --check src test"
+	},
+	"dependencies": {
+		"@noble/curves": "2.4.0",
+		"@noble/hashes": "2.4.0",
+		"@scure/base": "2.4.0"
+	},
+	"devDependencies": {
+		"@le-space/browser-test": "workspace:*",
+		"prettier": "3.6.2"
+	}
+}

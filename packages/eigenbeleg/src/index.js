@@ -64,8 +64,10 @@ export {
 	USAGE_NOTE,
 	USAGE_NOTES,
 	FILECOIN_PAY_USAGE_NOTE,
+	MAX_CONTROL_PROOF,
 	usageNote
 } from './statement.js';
+/** @typedef {import('./statement.js').StatementControl} StatementControl */
 /** @typedef {import('./statement.js').MonthlyLine} MonthlyLine */
 /** @typedef {import('./statement.js').FeeGroupLine} FeeGroupLine */
 export { statementPdf } from './statement-pdf.js';

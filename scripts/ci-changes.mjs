@@ -65,10 +65,12 @@ export function needsOf(file) {
 	// everything. The day's rate runs in the bridge only: its tests, the
 	// unit tests and the specs that pair a bridge – ci-changes.test.mjs checks
 	// that nothing else in the app imports it. The browser-test helper is
-	// only for the packages' own tests (packages.yml).
-	if (/^packages\/(chains|ledger|rates|pdf|eigenbeleg|browser-test)\/.*\.md$/.test(file)) return {};
+	// only for the packages' own tests (packages.yml), and so is the proof of
+	// control: Eigenbeleg's API uses it, the app and the bridge do not
+	// (eigenbeleg-agent#145).
+	if (/^packages\/(chains|ledger|rates|pdf|eigenbeleg|browser-test|control)\/.*\.md$/.test(file)) return {};
 	if (/^packages\/rates\//.test(file)) return { unit: true, bridge: true, e2e: 'bridge' };
-	if (/^packages\/browser-test\//.test(file)) return {};
+	if (/^packages\/(browser-test|control)\//.test(file)) return {};
 	// The demo films' kit: used by app/e2e-video, which no workflow records.
 	if (/^packages\/video-kit\//.test(file)) return {};
 

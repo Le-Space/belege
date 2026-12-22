@@ -383,6 +383,45 @@ function collectFeeRows(rows, opening, currency, L) {
 }
 
 /**
+ * Whether the requester showed control of the account (eigenbeleg-agent#145). The checking is the
+ * issuer's (@le-space/control); the statement prints what was shown, and no more.
+ *
+ * @typedef {{ shown: false } | { shown: true, standard: string, publicKey: string, at: string, challengeHash: string, verifiedBy: string, proof: string }} StatementControl
+ *   shown false: the statement says that control was not shown. shown true:
+ *   standard: the signature's standard as printed (`EIP-191`, `NEP-413`, `BIP-322`, …);
+ *   publicKey: the key that signed, as the chain writes it; at: when the signature was checked (ISO);
+ *   challengeHash: the SHA-256 of the signed challenge, 64 hex digits; verifiedBy: who checked it;
+ *   proof: the text of the QR code (the challenge, the signature, the key), for checking it again
+ */
+
+/** The longest QR text a statement prints. */
+export const MAX_CONTROL_PROOF = 1600;
+
+/** @param {StatementControl | undefined | null} c @returns {StatementControl | null} */
+function statementControl(c) {
+	if (c === undefined || c === null) return null;
+	if (c.shown === false) return { shown: false };
+	if (c.shown !== true) throw new TypeError('control: { shown: false } or { shown: true, … }');
+	for (const k of /** @type {const} */ (['standard', 'publicKey', 'verifiedBy', 'proof']))
+		if (typeof c[k] !== 'string' || !c[k]) throw new TypeError(`control.${k}: a text`);
+	if (!/^[0-9a-f]{64}$/.test(c.challengeHash))
+		throw new TypeError('control.challengeHash: 64 hex digits');
+	if (Number.isNaN(Date.parse(c.at))) throw new TypeError('control.at: an ISO time');
+	if (c.proof.length > MAX_CONTROL_PROOF)
+		throw new TypeError(`control.proof: at most ${MAX_CONTROL_PROOF} characters`);
+	const { standard, publicKey, at, challengeHash, verifiedBy, proof } = c;
+	return {
+		shown: true,
+		standard,
+		publicKey,
+		at: new Date(at).toISOString(),
+		challengeHash,
+		verifiedBy,
+		proof
+	};
+}
+
+/**
  * @param {object} p
  * @param {{ name: string, address: string }} p.payer the account holder
  * @param {string} p.account the own address
@@ -409,6 +448,8 @@ function collectFeeRows(rows, opening, currency, L) {
  * @param {boolean} [p.collectFees] a wallet's network fees of a month as one line, from two fees on,
  *   each listed in the annex (#1044); on unless switched off. `rows` keeps every fee either way,
  *   `lines` is what the table shows
+ * @param {StatementControl} [p.control] whether the requester showed control of the account
+ *   (eigenbeleg-agent#145): left out, the statement says nothing about it (as before)
  */
 export function buildStatement({
 	payer,
@@ -428,7 +469,8 @@ export function buildStatement({
 	currency: asked,
 	contracts = {},
 	language: askedLanguage,
-	collectFees = true
+	collectFees = true,
+	control
 }) {
 	const currency = documentCurrency(asked);
 	const L = documentLanguage(askedLanguage);
@@ -554,6 +596,7 @@ export function buildStatement({
 		at,
 		sections,
 		unlisted: mine.filter((e) => !e.priceAs && !assets.includes(e.asset)).length,
+		control: statementControl(control),
 		note: usage
 			? usageNote(chain, currency, L)
 			: L === 'en'

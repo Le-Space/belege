@@ -6,6 +6,11 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`@le-space/control` 0.1.0**, a new package: proof that someone controls a blockchain account (eigenbeleg-agent#145, #124). A challenge bound to one request, whose nonce the issuer checks without storing it, and the check of a signature over it by the chain's own standard: EIP-191 (Ethereum, Base), NEP-413 with a full-access key (NEAR), Hedera's signed message (ED25519 and ECDSA keys, from the Mirror Node), BIP-322 and BIP-137 (Bitcoin). Browser and Node; not used by the app or the bridge.
+- **A statement can say whether the requester showed control of the account** (`@le-space/eigenbeleg` 0.22.0, `buildStatement({ control })`): shown, when, by which standard, the challenge's hash, the public key and a QR code to check it again; not shown, it says so. Left out, nothing changes.
+
 ### Fixed
 
 - **`@le-space/chains`: three wrong figures on statements, found in the audit of Eigenbeleg's amounts ([eigenbeleg-agent#64](https://github.com/Le-Space/eigenbeleg-agent/issues/64)).** An emptied Akash or Nyx wallet now has its opening and closing balance: the node leaves a zero balance out, and the statement had none at all. A NEAR token nobody lists that calls itself USDC, USDT, wNEAR or NEAR is named with its contract (`USDC (some-airdrop.near)`), so it no longer lands in the listed asset's section and its balance. A Monero CLI export with two transfers in one block takes the opening and closing balance from the wallet's own last row, not from the one whose hash sorts last.

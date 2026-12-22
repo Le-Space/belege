@@ -386,6 +386,29 @@ export async function samples() {
 		number: 'KA-2026-10',
 		issuedAt
 	});
+	// The same statement with control of the account shown (eigenbeleg-agent#145): a made-up key and signature.
+	const kontoauszugControl = buildStatement({
+		payer,
+		account: 'wolkenfabrik.testnet',
+		chain: 'near',
+		network: 'testnet',
+		period,
+		entries: near,
+		opening: { NEAR: '10' },
+		closing: { NEAR: '12.998303634875' },
+		method: 'archive',
+		number: 'KA-2026-10',
+		issuedAt,
+		control: {
+			shown: true,
+			standard: 'NEP-413',
+			publicKey: 'ed25519:11111111111111111111111111111111',
+			at: issuedAt,
+			challengeHash: '0f'.repeat(32),
+			verifiedBy: 'api.example.com',
+			proof: `api.example.com asks you to sign this message to show that you control the account below.\nAccount: wolkenfabrik.testnet\nNonce: ${'ab'.repeat(32)}\n\nSignature (NEP-413): ${'A'.repeat(86)}==`
+		}
+	});
 	const verbrauch = buildStatement({
 		payer,
 		account: ACCOUNT,
@@ -477,6 +500,7 @@ export async function samples() {
 			'booking-bank.pdf': await bookingPdf(bankBooking),
 			'statement-sheet.pdf': await sheet(),
 			'eigenbeleg-collective-chf.pdf': await eigenbelegPdf(chf),
+			'kontoauszug-control.pdf': await statementPdf(kontoauszugControl),
 			'kontoauszug-rub.pdf': await statementPdf(rub),
 			'verbrauchsauszug-usd.pdf': await statementPdf(usd),
 			'kontoauszug-token.pdf': await statementPdf(token)
