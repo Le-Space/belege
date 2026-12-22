@@ -255,6 +255,8 @@ export function classifyEntries(entries, { own = [], contracts = {}, network = '
 					step: 'kind',
 					reason: MINED.has(e.chain) ? MINING_REWARD : KIND_REASONS.reward
 				});
+			// From an own address: the other side of an own transfer.
+			else if (isOwn(e)) set(e, { eigenbeleg: false, step: 'own', reason: REASONS.own });
 			continue; // decided below, once every payment had its chance to take it as a refund
 		}
 		if (!isPayment(e)) {

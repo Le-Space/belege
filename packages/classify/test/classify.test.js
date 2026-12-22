@@ -59,9 +59,11 @@ test('fees, rewards, swaps and deposits are the statement’s, whatever the coun
 test('1. to an own address: an own transfer, also to another account of the same request', () => {
 	const a = e({ counterparty: OWN2 });
 	const b = e({ counterparty: OWN.toUpperCase().replace('0X', '0x') });
-	const v = classifyEntries([a, b], { own: [OWN, OWN2] });
+	const c = e({ account: OWN2, type: 'received', amount: '0.1', counterparty: OWN });
+	const v = classifyEntries([a, b, c], { own: [OWN, OWN2] });
 	assert.equal(v.get(a.id)?.step, 'own');
 	assert.equal(v.get(b.id)?.step, 'own');
+	assert.equal(v.get(c.id)?.step, 'own', 'the receiving side too');
 });
 
 test('2. another asset back in the same transaction: a swap, wrap or deposit; both sides say so', () => {
