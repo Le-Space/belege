@@ -124,8 +124,8 @@ const REASONS = Object.freeze({
 		'not checked whether the recipient is a contract: ask for its receipt or include it on purpose'
 	),
 	contract: say(
-		'Verbrauch vermutet: Wert ging an einen Vertrag, nichts kam zurück; niemand stellt eine Rechnung',
-		'consumption assumed: value went to a contract and nothing came back; nobody invoices'
+		'Verbrauch vermutet: Wert ging an einen Vertrag, nichts kam zurück – niemand stellt eine Rechnung',
+		'consumption assumed: value went to a contract and nothing came back – nobody invoices'
 	)
 });
 
@@ -154,8 +154,8 @@ function knownReason(c) {
 			);
 		default:
 			return say(
-				`Verbrauch: Zahlung an ${c.name} für eine Leistung; niemand stellt eine Rechnung`,
-				`consumption: payment to ${c.name} for a service; nobody invoices`
+				`Verbrauch: Zahlung an ${c.name} für eine Leistung – niemand stellt eine Rechnung`,
+				`consumption: payment to ${c.name} for a service – nobody invoices`
 			);
 	}
 }
