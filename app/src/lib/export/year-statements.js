@@ -1,0 +1,112 @@
+// The year's statements of the accounts (#1193): for the balance sheet, one
+// statement per account with the balance at the start and the end of the
+// year – also for an account without a booking in the year, where it
+// confirms the balance – as one ZIP of all accounts, or one account's file.
+//
+// The Beleg column names what the month's statement names: each month is
+// planned as the export plans it by default, and its receipt numbers and
+// stand-ins taken over, so a line here points to the same receipt as in the
+// month's ZIP. Bookings of a fake token stay out, as there.
+
+import { zipSync } from 'fflate';
+import { planMonth } from './plan.js';
+import { statementPath } from './build.js';
+import { periodMonths, yearPeriod, yearStatements } from './statement.js';
+
+/** @typedef {Record<string, any>} Rec */
+
+/**
+ * @typedef {object} Books
+ * @property {Rec[]} transactions
+ * @property {Rec[]} accounts
+ * @property {Rec[]} receipts
+ * @property {Rec[]} matches
+ * @property {Record<string, any>} classifications
+ */
+
+/** @param {string | number} year */
+const isYear = (year) => /^\d{4}$/.test(String(year));
+
+/**
+ * The year's statements of every account that existed by its end. The year
+ * is the fiscal year (the DATEV settings' start month), named by the calendar
+ * year it starts in.
+ *
+ * @param {{ year: string | number, startMonth?: number } & Books} p
+ * @returns {import('./statement.js').Statement[]}
+ */
+export function statementsOfYear({ year, startMonth = 1, ...books }) {
+	if (!isYear(year)) return [];
+	/** @type {Map<string, string>} */
+	const receiptNumbers = new Map();
+	for (const month of periodMonths(yearPeriod(year, startMonth))) {
+		const plan = planMonth({ month, ...books });
+		for (const statement of plan.statements)
+			for (const line of statement.lines)
+				if (line.receipt && line.receipt !== '—')
+					receiptNumbers.set(String(line.tx.id), line.receipt);
+	}
+	const { classifications } = books;
+	return yearStatements({
+		year,
+		startMonth,
+		accounts: books.accounts,
+		transactions: books.transactions.filter((t) => classifications[t.id]?.kind !== 'token-spam'),
+		classifications,
+		receiptNumbers
+	});
+}
+
+/**
+ * One account's statement of the year, or null when the account did not exist by its end.
+ *
+ * @param {{ year: string | number, startMonth?: number, accountId: string } & Books} p
+ */
+export function accountYearStatement({ accountId, ...rest }) {
+	if (!accountId) return null;
+	return statementsOfYear(rest).find((s) => s.account.id === accountId) ?? null;
+}
+
+/**
+ * The file name of a year's statement: `Jahresauszug_KJ-2026-1210_<account>.pdf`.
+ *
+ * @param {import('./statement.js').Statement} statement
+ */
+export function yearStatementFileName(statement) {
+	const name = statementPath(statement).split('/').pop() ?? `${statement.number}.pdf`;
+	return `Jahresauszug_${name}`;
+}
+
+/**
+ * One year's statement drawn.
+ *
+ * @param {import('./statement.js').Statement} statement
+ * @param {{ created?: Date }} [o]
+ * @returns {Promise<{ bytes: Uint8Array, fileName: string }>}
+ */
+export async function yearStatementFile(statement, { created = new Date() } = {}) {
+	const { statementPdf } = await import('./statement-pdf.js');
+	return {
+		bytes: await statementPdf(statement, { created }),
+		fileName: yearStatementFileName(statement)
+	};
+}
+
+/**
+ * Every account's statement of the year in one ZIP: `Jahresauszuege_2026.zip`
+ * (`Jahresauszuege_2025-26.zip` for a fiscal year from July).
+ *
+ * @param {import('./statement.js').Statement[]} statements
+ * @param {string | number} year
+ * @param {{ created?: Date }} [o]
+ * @returns {Promise<{ zip: Uint8Array, fileName: string, paths: string[] }>}
+ */
+export async function yearStatementsZip(statements, year, { created = new Date() } = {}) {
+	const { statementPdf } = await import('./statement-pdf.js');
+	/** @type {Record<string, Uint8Array>} */
+	const files = {};
+	for (const s of statements) files[yearStatementFileName(s)] = await statementPdf(s, { created });
+	const zip = zipSync(files, { level: 6, mtime: created });
+	const key = statements[0]?.period.key ?? String(year);
+	return { zip, fileName: `Jahresauszuege_${key}.zip`, paths: Object.keys(files) };
+}

@@ -4684,6 +4684,19 @@ export default {
 				'Der Kontoauszug dieses Kontos für den gewählten Monat, mit derselben Nummer wie im Export',
 			none: 'In diesem Monat hat das Konto keine Buchung: kein Kontoauszug.'
 		},
+		export: {
+			button: 'Export',
+			title: 'Jahresauszüge der Konten herunterladen',
+			year: 'Geschäftsjahr',
+			all: 'Jahresauszüge aller Konten (ZIP)',
+			one: 'Jahresauszug {account} (PDF)',
+			what: 'Ein Auszug je Konto mit Anfangs- und Endbestand des Geschäftsjahres – auch für Konten ohne Buchung, als Saldenbestätigung.',
+			busy: 'Erstelle …',
+			doneAll: '{count} Jahresauszüge heruntergeladen: {file}',
+			doneOne: 'Heruntergeladen: {file}',
+			noneAll: 'In diesem Geschäftsjahr gab es noch kein Konto.',
+			noneOne: 'Das Konto bestand in diesem Geschäftsjahr noch nicht: kein Jahresauszug.'
+		},
 		tests: {
 			title: '{count} Testbuchung(en) in den Büchern.',
 			what: 'Angelegt mit „Testbuchung anlegen“ (nur in der Entwicklungsversion) – keine echten Zahlungen. Sie blockieren den Export ihres Monats.',

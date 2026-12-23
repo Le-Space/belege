@@ -15,6 +15,11 @@
 // booking; `shown` is what the table shows. The statement number and each
 // fee's Belegfeld 1 stay as they are.
 //
+// The same statement for a whole year (#1193): every booking of the year,
+// the balance at its start and its end – also for an account without a
+// booking in it, where the statement confirms the balance. The month's
+// statement stays as it was.
+//
 // Pure: from the records the export already has. statement-pdf.js draws it.
 
 /* eslint-disable belege/no-german -- the monthly export for German bookkeeping stays German (#192) */
@@ -75,9 +80,21 @@ const STANDS_IN = /** @type {Record<string, string>} */ ({
  */
 
 /**
+ * @typedef {object} Period
+ * @property {'month' | 'year'} kind
+ * @property {string} key `2026-09` or `2026`
+ * @property {string} from YYYY-MM-DD, the first day
+ * @property {string} to YYYY-MM-DD, the last day
+ * @property {string} first YYYY-MM, the first month
+ * @property {string} last YYYY-MM, the last month
+ */
+
+/**
  * @typedef {object} Statement
- * @property {string} number `KA-2026-09-1210`: Belegfeld 1 for bookings without a receipt
- * @property {string} month
+ * @property {string} number `KA-2026-09-1210`: Belegfeld 1 for bookings without a receipt;
+ *   a year's statement `KJ-2026-1210`
+ * @property {string} month YYYY-MM; '' for a year's statement
+ * @property {Period} period
  * @property {Rec} account
  * @property {string} label
  * @property {string} ledger '' when none is set
@@ -123,17 +140,80 @@ export function lastDay(month) {
 	return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
 }
 
+/** A month as a period. @param {string} month YYYY-MM @returns {Period} */
+export function monthPeriod(month) {
+	return {
+		kind: 'month',
+		key: month,
+		from: `${month}-01`,
+		to: lastDay(month),
+		first: month,
+		last: month
+	};
+}
+
+/**
+ * A fiscal year as a period, named by the calendar year it starts in
+ * (year/year.js): with a start in July, 2025 runs from 1 July 2025 to 30 June
+ * 2026, its key `2025-26`.
+ *
+ * @param {string | number} year
+ * @param {number} [startMonth] 1–12, the month the fiscal year starts in (DATEV settings)
+ * @returns {Period}
+ */
+export function yearPeriod(year, startMonth = 1) {
+	const y = Number(year);
+	const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
+	const first = `${y}-${pad(startMonth)}`;
+	const last = startMonth === 1 ? `${y}-12` : `${y + 1}-${pad(startMonth - 1)}`;
+	return {
+		kind: 'year',
+		key: startMonth === 1 ? String(y) : `${y}-${String(y + 1).slice(-2)}`,
+		from: `${first}-01`,
+		to: lastDay(last),
+		first,
+		last
+	};
+}
+
+/** The months of a period, oldest first. @param {Period} period */
+export function periodMonths(period) {
+	const out = [];
+	let [y, m] = period.first.split('-').map(Number);
+	for (;;) {
+		const month = `${y}-${String(m).padStart(2, '0')}`;
+		out.push(month);
+		if (month >= period.last) return out;
+		m++;
+		if (m > 12) {
+			m = 1;
+			y++;
+		}
+	}
+}
+
+/** @param {string | Period} p */
+const periodOf = (p) => (typeof p === 'string' ? monthPeriod(p) : p);
+
+/** Booked in the period. @param {Rec} tx @param {Period} period */
+const inPeriod = (tx, period) => {
+	const day = String(tx.bookedOn ?? '').slice(0, 10);
+	return day >= period.from && day <= period.to;
+};
+
 /**
  * The statement number of an account in a month: `KA-<month>-<ledger>`, or
- * the account's position when it has no ledger account yet.
+ * the account's position when it has no ledger account yet; in a year
+ * `KJ-<year>-<ledger>`.
  *
- * @param {string} month
+ * @param {string} key the month, or the year
  * @param {Rec} account
  * @param {number} index
+ * @param {'KA' | 'KJ'} [prefix]
  */
-export function statementNumber(month, account, index) {
+export function statementNumber(key, account, index, prefix = 'KA') {
 	const ledger = ledgerOf(account);
-	return `KA-${month}-${/^\d{1,9}$/.test(String(ledger ?? '')) ? ledger : index + 1}`;
+	return `${prefix}-${key}-${/^\d{1,9}$/.test(String(ledger ?? '')) ? ledger : index + 1}`;
 }
 
 /** @param {Rec} tx */
@@ -144,7 +224,8 @@ function lineText(tx) {
 
 /**
  * @param {object} params
- * @param {string} params.month YYYY-MM
+ * @param {string} [params.month] YYYY-MM
+ * @param {Period} [params.period] in place of the month: a year (yearPeriod)
  * @param {Rec} params.account
  * @param {number} params.index the account's position among the month's accounts
  * @param {Rec[]} params.transactions all of them; the account's month is taken out
@@ -155,6 +236,7 @@ function lineText(tx) {
  */
 export function buildStatement({
 	month,
+	period: given,
 	account,
 	index,
 	transactions,
@@ -162,10 +244,11 @@ export function buildStatement({
 	receiptNumbers,
 	collectFees = true
 }) {
-	const number = statementNumber(month, account, index);
+	const period = given ?? monthPeriod(String(month));
+	const number = statementNumber(period.key, account, index, period.kind === 'year' ? 'KJ' : 'KA');
 	const own = transactions.filter((tx) => !tx.deleted && tx.accountId === account.id);
 	const inMonth = own
-		.filter((tx) => String(tx.bookedOn ?? '').slice(0, 7) === month)
+		.filter((tx) => inPeriod(tx, period))
 		.sort((a, b) =>
 			a.bookedOn === b.bookedOn ? (a.id < b.id ? -1 : 1) : a.bookedOn < b.bookedOn ? -1 : 1
 		);
@@ -199,7 +282,8 @@ export function buildStatement({
 
 	return {
 		number,
-		month,
+		month: period.kind === 'month' ? period.key : '',
+		period,
 		account,
 		label: accountLabel(account),
 		ledger: String(ledgerOf(account) ?? ''),
@@ -207,7 +291,7 @@ export function buildStatement({
 		shown,
 		feeGroups,
 		totals: { inCents, outCents, netCents: inCents + outCents, quantity },
-		balances: balancesOf(account, own, month)
+		balances: balancesOf(account, own, period)
 	};
 }
 
@@ -272,7 +356,7 @@ function collectFeeLines(lines, collect) {
 const euroText = (cents) => `${cents < 0 ? '−' : ''}${amount(cents)} €`;
 
 /**
- * The balance at the start and the end of the month.
+ * The balance at the start and the end of the month (or the year).
  *
  * Where the source gives it, from the source (#287): Kraken's ledger carries
  * the balance after every entry, a wallet's explorer or its own history the
@@ -290,12 +374,13 @@ const euroText = (cents) => `${cents < 0 ? '−' : ''}${amount(cents)} €`;
  *
  * @param {Rec} account
  * @param {Rec[]} own the account's live transactions
- * @param {string} month
+ * @param {string | Period} month
  * @returns {Balances | null}
  */
 export function balancesOf(account, own, month) {
-	const balances = fromSource(account, own, month) ?? derived(account, own, month);
-	return balances && { ...balances, check: reconcile(account, own, month, balances) };
+	const period = periodOf(month);
+	const balances = fromSource(account, own, period) ?? derived(account, own, period);
+	return balances && { ...balances, check: reconcile(account, own, period, balances) };
 }
 
 /**
@@ -318,11 +403,12 @@ export function balancesOf(account, own, month) {
  *
  * @param {Rec} account
  * @param {Rec[]} own
- * @param {string} month
+ * @param {string | Period} month
  * @param {{ opening: Balance, closing: Balance }} balances
  * @returns {Reconciliation | null}
  */
 export function reconcile(account, own, month, { opening, closing }) {
+	const period = periodOf(month);
 	const crypto = closing.units !== null;
 	/** @type {Rec[]} */
 	let counted;
@@ -331,7 +417,7 @@ export function reconcile(account, own, month, { opening, closing }) {
 	let start = { cents: 0, units: '0' };
 	if (opening.source !== 'derived' && closing.source !== 'derived') {
 		by = 'month';
-		counted = own.filter((tx) => String(tx.bookedOn ?? '').slice(0, 7) === month);
+		counted = own.filter((tx) => inPeriod(tx, period));
 		start = { cents: opening.cents, units: opening.units ?? '0' };
 	} else if (
 		closing.source === 'derived' &&
@@ -339,7 +425,7 @@ export function reconcile(account, own, month, { opening, closing }) {
 		account.fullHistory === true
 	) {
 		by = 'history';
-		const end = lastDay(month);
+		const end = period.to;
 		counted = own.filter((tx) => String(tx.bookedOn ?? '') <= end);
 	} else {
 		return null;
@@ -371,18 +457,25 @@ export function reconcile(account, own, month, { opening, closing }) {
  * the start, where the read did not cover the whole month, as the end minus
  * the month's bookings.
  *
+ * A year's: its end is the end of the year's last month the source knows,
+ * or of the last before the year – a month the source has no entry for
+ * changed nothing (Kraken keeps months with entries, an explorer every
+ * month); its start the end of the last month before the year, or the
+ * start of its first month.
+ *
  * @param {Rec} account
  * @param {Rec[]} own
- * @param {string} month
+ * @param {Period} period
  * @returns {{ opening: Balance, closing: Balance } | null}
  */
-function fromSource(account, own, month) {
-	const known = account.monthBalances?.[month];
+function fromSource(account, own, period) {
+	const known =
+		period.kind === 'month' ? account.monthBalances?.[period.key] : yearKnown(account, period);
 	if (!known || !/^-?\d+$/.test(String(known.closing ?? '')) || !Number.isInteger(account.decimals))
 		return null;
 	const decimals = /** @type {number} */ (account.decimals);
 	const closing = BigInt(known.closing);
-	const during = own.filter((tx) => String(tx.bookedOn ?? '').slice(0, 7) === month);
+	const during = own.filter((tx) => inPeriod(tx, period));
 	const crypto = Boolean(account.asset && account.asset !== 'EUR');
 	const units = (/** @type {bigint} */ u) => (crypto ? u.toString() : null);
 	const cents = (/** @type {bigint} */ u) => (crypto ? 0 : valueCents(u.toString(), decimals, '1'));
@@ -407,13 +500,44 @@ function fromSource(account, own, month) {
 }
 
 /**
+ * A year's start and end from the months the source knows, as one month's
+ * record; null when it knows none up to the year's end.
+ *
+ * @param {Rec} account
+ * @param {Period} period
+ * @returns {{ opening?: string, closing: string, source?: string } | null}
+ */
+function yearKnown(account, period) {
+	/** @type {Record<string, Rec>} */
+	const all = account.monthBalances ?? {};
+	const months = Object.keys(all)
+		.filter((m) => /^\d{4}-\d{2}$/.test(m) && /^-?\d+$/.test(String(all[m]?.closing ?? '')))
+		.sort();
+	const upTo = months.filter((m) => m <= period.last);
+	if (!upTo.length) return null;
+	const end = all[upTo[upTo.length - 1]];
+	const before = months.filter((m) => m < period.first);
+	const firstIn = upTo.find((m) => m >= period.first);
+	const opening = before.length
+		? String(all[before[before.length - 1]].closing)
+		: firstIn !== undefined && /^-?\d+$/.test(String(all[firstIn]?.opening ?? ''))
+			? String(all[firstIn].opening)
+			: undefined;
+	return {
+		...(opening === undefined ? {} : { opening }),
+		closing: String(end.closing),
+		source: end.source
+	};
+}
+
+/**
  * @param {Rec} account
  * @param {Rec[]} own
- * @param {string} month
+ * @param {Period} period
  * @returns {{ opening: Balance, closing: Balance } | null}
  */
-function derived(account, own, month) {
-	const end = lastDay(month);
+function derived(account, own, period) {
+	const end = period.to;
 	if (typeof account.balance !== 'string' || !Number.isInteger(account.decimals)) return null;
 	if (!account.balanceOn || String(account.balanceOn) < end) return null;
 	const decimals = /** @type {number} */ (account.decimals);
@@ -424,7 +548,7 @@ function derived(account, own, month) {
 		return null;
 	}
 	const after = own.filter((tx) => String(tx.bookedOn ?? '') > end);
-	const during = own.filter((tx) => String(tx.bookedOn ?? '').slice(0, 7) === month);
+	const during = own.filter((tx) => inPeriod(tx, period));
 
 	if (account.asset && account.asset !== 'EUR') {
 		const sum = (/** @type {Rec[]} */ txs) =>
@@ -489,4 +613,71 @@ export function monthStatements({
 			collectFees
 		})
 	);
+}
+
+/**
+ * The statements of a year (#1193): one for every account that existed by
+ * its end – also without a booking in it, as the confirmation of its balance –
+ * ordered by ledger account. An account whose first booking and first known
+ * balance are after the year has none.
+ *
+ * @param {object} params
+ * @param {string | number} params.year the calendar year the fiscal year starts in
+ * @param {number} [params.startMonth] 1–12, the month the fiscal year starts in
+ * @param {Rec[]} params.accounts
+ * @param {Rec[]} params.transactions
+ * @param {Record<string, any>} params.classifications
+ * @param {Map<string, string>} params.receiptNumbers transaction id → what the month's
+ *   statement names in its Beleg column
+ * @param {boolean} [params.collectFees]
+ * @returns {Statement[]}
+ */
+export function yearStatements({
+	year,
+	startMonth = 1,
+	accounts,
+	transactions,
+	classifications,
+	receiptNumbers,
+	collectFees = true
+}) {
+	const period = yearPeriod(year, startMonth);
+	const live = transactions.filter((tx) => !tx.deleted);
+	const existed = (/** @type {Rec} */ a) =>
+		live.some((tx) => tx.accountId === a.id && String(tx.bookedOn ?? '') <= period.to) ||
+		Object.keys(a.monthBalances ?? {}).some((m) => m <= period.last) ||
+		(typeof a.balance === 'string' &&
+			String(a.balanceOn ?? '') >= period.to &&
+			existedBy(a, period));
+	const sorted = accounts.filter((a) => !a.deleted && existed(a)).sort(byLedger);
+	return sorted.map((account, index) =>
+		buildStatement({
+			period,
+			account,
+			index,
+			transactions: live,
+			classifications,
+			receiptNumbers,
+			collectFees
+		})
+	);
+}
+
+/**
+ * An account without bookings or month balances by the year's end counts only
+ * when it was set up before the year ended.
+ *
+ * @param {Rec} account
+ * @param {Period} period
+ */
+function existedBy(account, period) {
+	const created = String(account.createdAt ?? '').slice(0, 10);
+	return /^\d{4}-\d{2}-\d{2}$/.test(created) && created <= period.to;
+}
+
+/** By ledger account, then name. @param {Rec} a @param {Rec} b */
+function byLedger(a, b) {
+	const la = String(ledgerOf(a) ?? '');
+	const lb = String(ledgerOf(b) ?? '');
+	return la === lb ? (a.name < b.name ? -1 : 1) : la < lb ? -1 : 1;
 }
