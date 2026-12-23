@@ -16,6 +16,7 @@
 	import AlephCard from '#lib/aleph/AlephCard.svelte';
 	import CreditsCard from '#lib/credits/CreditsCard.svelte';
 	import BackupCard from '#lib/backup/BackupCard.svelte';
+	import LocalBackupCard from '#lib/backup/LocalBackupCard.svelte';
 	import MoveCard from '#lib/move/MoveCard.svelte';
 	import DevicesCard from '#lib/sync/DevicesCard.svelte';
 	import ShareCard from '#lib/share/ShareCard.svelte';
@@ -110,6 +111,7 @@
 			<DevicesCard />
 		{:else if id === 'backup'}
 			<BackupCard url={bridge.url} token={bridge.token} paired={bridgePaired()} />
+			<LocalBackupCard />
 			<MoveCard />
 		{:else if id === 'assistent'}
 			<ShareCard url={bridge.url} token={bridge.token} />

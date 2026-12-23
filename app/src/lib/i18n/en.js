@@ -1327,6 +1327,67 @@ export default {
 		moving: 'Belege is moving the books …',
 		building: 'Belege is building your bridge image …'
 	},
+	localBackup: {
+		title: 'Free backup: a file or a folder',
+		intro:
+			'The same sealed file as the backup on Aleph, onto your own disk – free, and nothing is sent anywhere. Put the folder into a cloud drive (iCloud Drive, Dropbox, OneDrive, Nextcloud) or onto an external disk, and the backup is off this computer too.',
+		passkey:
+			'Only a passkey of these books opens the file. Whoever finds it opens nothing; whoever loses every passkey cannot restore it either.',
+		reader:
+			'You read along in these books: backing up is for the owner and members who write along.',
+		fileType: 'Belege backup',
+		download: 'Download backup',
+		downloadFull: 'Download a full backup',
+		downloadHint:
+			'The first file is a full backup; each one after it holds only what is new since the one before, and a restore needs them all. Keep the files of a chain together.',
+		save: 'Save file …',
+		saveHint: 'Ready: {name} ({size}). Your browser asks where to save it.',
+		discard: 'Discard',
+		building: 'Packing the backup …',
+		nothingNew: 'Nothing new since the last file.',
+		made: 'Saved: {name} ({size}).',
+		lastDownload: 'Last download: {when} – {name}',
+		never: 'No backup yet – neither on Aleph nor as a file. Without one, nothing can be restored.',
+		folder: {
+			title: 'Back up into a folder by itself',
+			hint: 'Pick a folder once. While Belege is open, it writes a full backup there and then what is new, at most every {minutes} minutes – when the books are opened and after changes. Nothing is written while the app is closed.',
+			unsupported:
+				'This browser cannot write into a folder (only Chrome, Edge and other Chromium browsers on a computer can). Use “Download backup”, or the bridge.',
+			choose: 'Choose folder …',
+			change: 'Another folder …',
+			stop: 'Stop using the folder',
+			stopHint: 'The files in the folder stay.',
+			now: 'Back up into the folder now',
+			name: 'Folder: {name}',
+			allow: 'Allow writing into the folder',
+			allowHint:
+				'Your browser asks once per visit. In Chrome you can choose “Allow on every visit” – then it writes without a click.',
+			denied:
+				'Your browser does not let Belege write into this folder. Allow it in the site settings, or choose another folder.',
+			last: 'Last backup in the folder: {when} – {name}',
+			none: 'No backup in the folder yet.',
+			next: 'Next backup into the folder in about {minutes} min.',
+			writing: 'Writing into the folder …',
+			keep: 'Chains kept in the folder',
+			keepHint:
+				'Older chains are deleted from the folder once a new one begins (every {days} days, or sooner).',
+			failed: 'Could not write into the folder: {error}'
+		},
+		reminder: {
+			label: 'Remind me after (days, 0: never)',
+			badge: 'Last backup {days} days ago',
+			title: 'Your last backup – on Aleph, in a folder or downloaded – is older than {days} days.'
+		},
+		restore: {
+			title: 'Restore from a file',
+			hint: 'Choose the full backup and the files after it (the same chain). Checked as on Aleph: the passkey first, then every piece as it is read. What is here stays; what the backup holds is added. The page reloads at the end.',
+			pick: 'Choose files …',
+			reading: 'Reading file {file} of {files}: {read} of {total} MB',
+			restoring: 'Putting the books back …',
+			done: 'Restored. The page reloads …',
+			doneIncrements: 'Files after the full backup: {count}.'
+		}
+	},
 	restore: {
 		leaves:
 			'Goes out: the account’s address to the Aleph API, to list its backups, and the backup’s CID to Aleph’s gateway (both see this computer’s IP address). The file comes back sealed and is opened here.',
@@ -5470,7 +5531,7 @@ export default {
 			},
 			backup: {
 				what: 'A backup of the books and every receipt file, sealed with a key from your passkey, on Aleph Cloud, paid by the bridge’s Aleph account. You get it back on any device with two things: the same passkey and that account’s address (or the backup’s CID).',
-				how: 'Have the bridge make its backup key once, put credits on the address it shows, then click “Back up now” here; once you allow this browser’s key (command below), it backs up without the bridge running. On an empty device: “Restore with existing passkey” and pick the backup. With the vault kept on Aleph (asked after the first backup, or Settings → Keys), the passkey alone finds the books and backups; otherwise enter the account’s address here.'
+				how: 'Have the bridge make its backup key once, put credits on the address it shows, then click “Back up now” here; once you allow this browser’s key (command below), it backs up without the bridge running. On an empty device: “Restore with existing passkey” and pick the backup. With the vault kept on Aleph (asked after the first backup, or Settings → Keys), the passkey alone finds the books and backups; otherwise enter the account’s address here. Free, without Aleph: “Download backup”, or, in Chrome and Edge on a computer, into a folder by itself – that runs only while the app is open. Back with “Restore from a file”, which also needs a passkey of these books.'
 			},
 			portale: {
 				what: 'Some invoices exist only in a customer portal. The bridge fetches them with a browser of its own on this computer.',

@@ -4,6 +4,8 @@ _English: [backup.md](backup.md)_
 
 Ein Backup enthält alles, was Belege in diesem Browser hält: die Datenbanken der Bücher und jede Belegdatei, auch die, die per Mail kamen. Es ist eine einzige Datei. Belege versiegelt sie mit einem Schlüssel aus dem Tresor der Bücher ([keys.de.md](keys.de.md)), und Aleph Cloud bewahrt sie auf. Öffnen kann sie nur ein Passkey dieser Bücher. Aleph kann es nicht.
 
+Dieselbe Datei kann auch kostenlos auf deine eigene Festplatte: heruntergeladen oder von selbst in einen Ordner geschrieben ([Kostenloses Backup](#kostenloses-backup-als-datei-oder-in-einen-ordner)).
+
 ## Ohne Backup lässt sich nichts wiederherstellen
 
 Belege ist keine Cloud-App. Die Bücher liegen in diesem Browser und auf deinen eigenen Geräten. Le Space hat keine Kopie und kann nichts wiederherstellen. Ein verlorenes Gerät oder gelöschte Websitedaten nehmen die Bücher mit, wenn es kein Backup und kein zweites eigenes Gerät gibt.
@@ -158,9 +160,26 @@ So oder so sagt die Karte, was geliefert hat (der Host des Gateways oder wie vie
 
 Ein Backup anderer Bücher lässt sich nicht öffnen („gehört zu einem anderen Tresor“), denn sein Schlüssel kommt aus der Wurzel jenes Tresors. Hinein kommst du nur mit einem Passkey, der ein Fach in jenem Tresor hat (hinzugefügt auf dem Gerät mit jenen Büchern), oder mit den Wiederherstellungswörtern jener Bücher.
 
+## Kostenloses Backup: als Datei oder in einen Ordner
+
+Neben dem Backup bei Aleph schreibt die Karte _Kostenloses Backup_ unter _Integrationen → Backup_ **dieselbe versiegelte Datei** auf deine eigene Festplatte ([#1198](https://github.com/Le-Space/belege/issues/1198)) – kostenlos, und nichts wird irgendwohin geschickt: kein Host, kein Konto, keine Credits. Liegt der Ordner in einem Cloud-Laufwerk (iCloud Drive, Dropbox, OneDrive, Nextcloud) oder auf einer externen Platte, ist das Backup auch außerhalb des Computers. Das Backup bei Aleph bleibt die bezahlte Möglichkeit, die ohne deine Festplatte auskommt.
+
+**Wiederherstellen braucht einen Passkey dieser Bücher.** Die Datei ist mit dem Backup-Schlüssel der Bücher versiegelt, wie die bei Aleph. Wer sie findet, öffnet nichts – und wer alle Passkeys und die Wiederherstellungswörter verloren hat, öffnet sie auch nicht.
+
+- **„Backup herunterladen“** (jeder Browser). Die erste Datei ist ein volles Backup; jede weitere enthält nur, was seit der vorigen neu ist (ein Zuwachs), wie bei Aleph. Eine Wiederherstellung braucht das volle Backup und jede Datei danach – halte die Dateien einer Kette zusammen. „Ein volles Backup herunterladen“ beginnt eine neue Kette. Wo der Browser einen Speichern-Dialog hat (Chromium), fragt er, wohin; dauerte das Packen länger, als der Klick gilt, öffnet ihn ein zweiter Knopf „Datei speichern …“. Sonst landet die Datei bei den Downloads.
+- **„Automatisch in einen Ordner sichern“** (Chrome, Edge und andere Chromium-Browser auf dem Computer). Wähle einmal einen Ordner. Solange Belege offen ist, schreibt es dort ein volles Backup hinein, danach das Neue: beim Öffnen der Bücher und ein paar Sekunden nach einer Änderung, sobald der Kette im Ordner etwas fehlt – höchstens alle 15 Minuten. **Es läuft nur, solange die App offen ist**; ein geschlossener Tab schreibt nichts. Nach 30 Tagen oder 50 Zuwächsen beginnt eine neue Kette; im Ordner bleiben die neuesten Ketten (voreingestellt 3, in der Karte einstellbar), ältere werden gelöscht – nur Dateien mit Belege-Namen, nie etwas anderes im Ordner. Die Karte zeigt das letzte Backup im Ordner.
+  - Ob Belege schreiben darf, entscheidet der Browser. Chrome behält die Erlaubnis über Besuche hinweg, wenn du „Bei jedem Besuch zulassen“ wählst (ab Chrome 122); sonst fragt er einmal pro Besuch wieder, und nur nach einem Klick: Die Karte zeigt dann einen Knopf, „Schreiben in den Ordner erlauben“. Wurde die Erlaubnis verweigert, lässt sie sich in den Website-Einstellungen ändern, oder du wählst einen anderen Ordner.
+  - Safari, Firefox und Browser auf Android und iOS haben keine Ordnerauswahl: Dort blendet die Karte den Ordner aus und verweist auf den Download (oder auf eine Bridge, die in einen Ordner schreibt – ein späterer Schritt).
+  - Der Zugriff auf den Ordner liegt im Speicher dieses Browsers (`belege/backup-folder` in IndexedDB) – das Erlaubnis-Token des Browsers für diesen Ordner, kein Geheimnis und nichts aus den Büchern.
+- **Dateinamen verraten nicht, wessen Bücher es sind:** `Belege-Backup_<Tag>_<Kette>.belege` für das volle Backup, `…_<Kette>_<n>.belege` für den n-ten Zuwachs. `<Kette>` ist das Ende der Root-CID des vollen Backups.
+- **Jedes Gerät führt eigene Ketten**, eine für den Ordner und eine für Downloads, in den versiegelten Einstellungen der Bücher: Ein Zuwachs nützt nur neben den Dateien davor, und die liegen auf der Festplatte dieses Geräts.
+- **Erinnerung:** Ist das neueste Backup jeder Art – bei Aleph, im Ordner, heruntergeladen, auf irgendeinem Gerät der Bücher – älter als eine Zahl von Tagen (voreingestellt 7, 0 für nie; in der Karte einstellbar), sagt der Kopf „Letztes Backup vor … Tagen“.
+
+**„Aus Datei wiederherstellen“**: Wähle das volle Backup und die Dateien danach, in beliebiger Reihenfolge. Geprüft wird wie bei einer Wiederherstellung von Aleph: zuerst der Schlüssel, bevor etwas gespeichert wird; jeder Frame, sobald er gelesen ist, sodass eine beschädigte oder abgeschnittene Datei an diesem Frame abgelehnt wird; wessen Backup es ist, an seinem ersten Block; und jeder Zuwachs gegen die Root seines vollen Backups – eine Datei einer anderen Kette bleibt draußen, eine Kette mit Lücke wird abgelehnt. Welche Datei das volle Backup ist, zeigt sich beim Öffnen; die Namen sortieren nur. Danach dieselbe Übernahme: in die Bücher zusammengeführt, die Seite lädt neu, der Passkey öffnet sie. Eine Datei wird in Stücken gelesen, nie ganz im Speicher gehalten.
+
 ## Mitglieder sichern und stellen wieder her
 
-Ein Mitglied der Bücher, das mitschreibt, zum Beispiel die Buchhaltung, macht Backups und stellt sie wieder her wie der Inhaber ([#613](https://github.com/Le-Space/belege/issues/613)). Ein Mitglied, das nur mitliest, macht keine Backups. In seinem Schlüsselbund steckt der Backup-Schlüssel der Bücher. Das Backup ist also genauso versiegelt und geht an dasselbe Aleph-Konto, unterschrieben mit dem Browser-Schlüssel, den die Bücher freigegeben haben. In der Liste der Backups steht, wer es gemacht hat („von Buchhaltung“).
+Ein Mitglied der Bücher, das mitschreibt, zum Beispiel die Buchhaltung, macht Backups und stellt sie wieder her wie der Inhaber ([#613](https://github.com/Le-Space/belege/issues/613)). Ein Mitglied, das nur mitliest, macht keine Backups. Das gilt genauso für das kostenlose Backup: Ein Mitglied, das mitschreibt, lädt herunter und sichert in einen Ordner, eines, das nur mitliest, nicht. In seinem Schlüsselbund steckt der Backup-Schlüssel der Bücher. Das Backup ist also genauso versiegelt und geht an dasselbe Aleph-Konto, unterschrieben mit dem Browser-Schlüssel, den die Bücher freigegeben haben. In der Liste der Backups steht, wer es gemacht hat („von Buchhaltung“).
 
 Mit jedem Backup geht auch der Tresor des Mitglieds zu Aleph. Er liegt an einer eigenen Adresse, abgeleitet vom Passkey des Mitglieds und getrennt von dessen eigenen Büchern. Veröffentlicht werden der versiegelte Tresor, seine Fächer ohne Namen und das zahlende Konto, versiegelt mit einem Schlüssel, den nur der Tresor des Mitglieds öffnet. Es steht kein Name der Bücher und kein Name des Mitglieds dabei.
 
@@ -214,6 +233,8 @@ Einträge behalten ihre IDs, Verknüpfungen und Zeiten. Belegdateien werden mit 
 **Wenn beide Bücher nicht zugleich offen sind:** In den alten Büchern unter _In andere Bücher umziehen …_ den Punkt _Mit einer Passphrase umziehen …_ öffnen und _Umzugsdatei mit Passphrase erstellen_ wählen. Belege erzeugt eine Passphrase aus 20 Zeichen in Fünfergruppen (100 Bit Zufall) und zeigt sie einmal. Schreib sie auf. Die Datei wird damit versiegelt (scrypt, dann AES-256-GCM). In den neuen Büchern _Bücher übernehmen …_ wählen und die Datei auswählen. Belege fragt dann nach der Passphrase. Groß- und Kleinschreibung, Leerzeichen und Bindestriche spielen keine Rolle, ebenso wenig O/0 oder I/L/1. Wer Datei und Passphrase hat, kann die Bücher lesen. Bewahre beides getrennt auf. Die Passphrase lässt sich nicht selbst wählen, also auch nicht zu schwach.
 
 ## Was hinausgeht
+
+Das kostenlose Backup (Datei oder Ordner) schickt nichts: Die Datei geht nur auf die Festplatte dieses Computers.
 
 ![Wo das Geheimnis sitzt: Passkey, HKDF und Datenschlüssel bleiben auf dem Gerät; Belegdateien und das OrbitDB-Log liegen dort verschlüsselt; über die Gerätegrenze geht nur Chiffretext zu eigenen Geräten, eingeladenen Peers und ins Backup](media/belege-schichten.svg)
 

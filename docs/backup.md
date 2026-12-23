@@ -4,6 +4,8 @@ _Deutsch: [backup.de.md](backup.de.md)_
 
 A backup holds everything Belege keeps in this browser: the databases of the books and every receipt file, including those that came by mail. It is one file, sealed with a key from the books' vault ([keys.md](keys.md)). Aleph Cloud keeps it. Only a passkey of these books can open it, not even Aleph.
 
+The same file can also go onto your own disk, free: downloaded, or written into a folder by itself ([Free backup](#free-backup-a-file-or-a-folder)).
+
 ## Without a backup, nothing can be restored
 
 Belege is not a cloud app. The books live in this browser and on your own devices; Le Space has no copy and cannot restore anything. A lost device or cleared site data takes the books along, unless there is a backup or a second own device.
@@ -112,9 +114,26 @@ The books are only touched after all of that: until the last frame has opened, n
 
 A backup of other books cannot be opened ("gehört zu einem anderen Tresor"): its key comes from that vault's root. The way in is a passkey with a slot in that vault – added on the device with those books – or those books' recovery words.
 
+## Free backup: a file or a folder
+
+Next to the backup on Aleph, the card _Kostenloses Backup_ in _Integrationen → Backup_ writes **the same sealed file** onto your own disk ([#1198](https://github.com/Le-Space/belege/issues/1198)) – free, and nothing is sent anywhere: no host, no account, no credits. Put the folder into a cloud drive (iCloud Drive, Dropbox, OneDrive, Nextcloud) or onto an external disk, and the backup is off the computer as well. The Aleph backup stays the paid option that runs without your disk.
+
+**Restoring needs a passkey of these books.** The file is sealed with the books' backup key, like the one on Aleph. Whoever finds it opens nothing – and whoever has lost every passkey and the recovery words cannot open it either.
+
+- **"Backup herunterladen"** (every browser). The first file is a full backup; each one after it holds only what is new since the one before (an increment), as on Aleph. A restore needs the full backup and every file after it, so keep a chain's files together. "Ein volles Backup herunterladen" starts a new chain. Where the browser has a save dialog (Chromium), it asks where to save; when packing took longer than the click stays valid, a second button "Datei speichern …" opens it. Elsewhere the file goes to the downloads.
+- **"Automatisch in einen Ordner sichern"** (Chrome, Edge and other Chromium browsers on a computer). Choose a folder once. While Belege is open, it writes a full backup there, then what is new: when the books are opened, and a few seconds after a change whenever the folder's chain lacks something – at most every 15 minutes. **It runs only while the app is open**; a closed tab writes nothing. A new chain starts after 30 days or 50 increments; the folder keeps the newest chains (3 by default, set in the card) and deletes older ones – only files whose names are Belege's, never anything else in the folder. The card shows the folder's last backup.
+  - The browser decides whether Belege may write. Chrome keeps the permission across visits when you choose "Bei jedem Besuch zulassen" (Chrome 122 and later); otherwise it asks again once per visit, and only from a click: the card then shows one button, "Schreiben in den Ordner erlauben". If the permission was refused, the site settings let you change it, or choose another folder.
+  - Safari, Firefox, and browsers on Android and iOS have no folder picker: there the card hides the folder and points to the download (or a bridge that writes into a folder, a later step).
+  - The folder's handle is kept in this browser's storage (`belege/backup-folder` in IndexedDB) – the browser's permission token for that folder, not a secret, and nothing of the books.
+- **File names say nothing about whose books:** `Belege-Backup_<day>_<chain>.belege` for the full backup, `…_<chain>_<n>.belege` for the n-th increment. `<chain>` is the end of the full backup's root CID.
+- **Each device keeps its own chains**, one for the folder and one for downloads, in the books' sealed settings: an increment is only useful next to the files before it, and those are on this device's disk.
+- **Reminder:** when the newest backup of any kind – on Aleph, in a folder, downloaded, on any device of the books – is older than a number of days (7 by default, 0 for never; set in the card), the header says "Letztes Backup vor … Tagen".
+
+**"Aus Datei wiederherstellen"**: choose the full backup and the files after it, in any order. The checks are the ones of a restore from Aleph: the key first, before anything is stored; every frame as it is read, so a damaged or cut-off file is refused at that frame; whose backup it is, at its first block; and each increment against its full backup's root – a file of another chain is left out, a chain with a hole refused. Which file is the full one is found by opening them; the names only sort them. Then the same takeover: merged into the books, the page reloads, the passkey opens them. A file is read in pieces, never held whole.
+
 ## Members back up and restore
 
-A member of the books who writes along – the bookkeeping, say – backs up and restores like the owner ([#613](https://github.com/Le-Space/belege/issues/613)); a member who only reads along does not back up. Their key bundle holds the books' backup key, so the backup is sealed the same way and goes to the same Aleph account, signed with the browser key the books allowed. The list of backups says who made each one ("von Buchhaltung").
+A member of the books who writes along – the bookkeeping, say – backs up and restores like the owner ([#613](https://github.com/Le-Space/belege/issues/613)); a member who only reads along does not back up. The same holds for the free backup: a writing member downloads and backs up into a folder, a reading member does not. Their key bundle holds the books' backup key, so the backup is sealed the same way and goes to the same Aleph account, signed with the browser key the books allowed. The list of backups says who made each one ("von Buchhaltung").
 
 With each backup, the member's vault goes to Aleph too: at an address of its own, derived from the member's passkey, apart from the passkey's own books. Published are the sealed vault, its slots without names, and the paying account, sealed under a key only the member's vault opens. No name of the books, no member's name.
 
@@ -166,6 +185,8 @@ Records keep their ids, links and times; receipt files are sealed anew with the 
 **When both books are not open at once:** in the old books, under _In andere Bücher umziehen …_, open _Mit einer Passphrase umziehen …_ and _Umzugsdatei mit Passphrase erstellen_. Belege makes a passphrase – 20 characters in groups of five, 100 random bits – and shows it once: write it down. The file is sealed with it (scrypt, then AES-256-GCM). In the new books, _Bücher übernehmen …_, choose the file; it asks for the passphrase (case, spaces and dashes do not matter, nor O/0 or I/L/1). Whoever has both the file and the passphrase can read the books: keep them apart. A passphrase cannot be chosen, so it cannot be a weak one.
 
 ## What leaves
+
+The free backup (a file or a folder) sends nothing: the file goes to this computer's disk only.
 
 ![Where the secret lives: passkey, HKDF and the data key stay on the device; receipt files and the OrbitDB log are encrypted there; only ciphertext crosses the device boundary to own devices, invited peers and the backup](media/belege-layers-en.svg)
 

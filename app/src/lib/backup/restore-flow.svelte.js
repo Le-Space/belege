@@ -236,25 +236,7 @@ export async function runRestore({ owner, endpoints, known = [], sizes = {} }) {
 		// Failed after the books were closed for it: they open again only on a reload.
 		if (/** @type {any} */ (e)?.booksClosed) setTimeout(() => location.reload(), 4000);
 		const name = e instanceof Error ? e.name : '';
-		/** @type {number[]} increments a chain lacks (ChainGapError) */
-		const missing = e instanceof Error && 'missing' in e ? /** @type {any} */ (e).missing : [];
-		restoreRun.error =
-			name === 'WrongPasskeyError'
-				? t('restore.wrongPasskey')
-				: name === 'IncrementWithoutBaseError'
-					? t('restore.isIncrement')
-					: name === 'ChainGapError'
-						? t('restore.gap', { missing: missing.join(', ') })
-						: name === 'MissingHeadsError'
-							? t('restore.incomplete')
-							: name === 'BlocksNotStoredError'
-								? t('restore.noSpace')
-								: // A frame that does not open (FrameError): the file is damaged or cut short.
-									name === 'BackendError' || name === 'FrameError'
-									? t('restore.notFetched')
-									: e instanceof Error
-										? e.message
-										: String(e);
+		restoreRun.error = restoreErrorText(e);
 		// The step's own words beside the explanation: which gateway, how many
 		// bytes, which CID. What a person reports, and what a maintainer needs.
 		restoreRun.detail =
@@ -273,6 +255,34 @@ export async function runRestore({ owner, endpoints, known = [], sizes = {} }) {
 		const node = /** @type {import('./restore-peers.js').RestorePeers | null} */ (peers);
 		if (node) await node.stop().catch(() => {});
 	}
+}
+
+/**
+ * Why a restore failed, in words: the same for a backup from Aleph and from
+ * a file (local/run.svelte.js).
+ *
+ * @param {unknown} e
+ */
+export function restoreErrorText(e) {
+	const name = e instanceof Error ? e.name : '';
+	/** @type {number[]} increments a chain lacks (ChainGapError) */
+	const missing = e instanceof Error && 'missing' in e ? /** @type {any} */ (e).missing : [];
+	return name === 'WrongPasskeyError'
+		? t('restore.wrongPasskey')
+		: name === 'IncrementWithoutBaseError'
+			? t('restore.isIncrement')
+			: name === 'ChainGapError'
+				? t('restore.gap', { missing: missing.join(', ') })
+				: name === 'MissingHeadsError'
+					? t('restore.incomplete')
+					: name === 'BlocksNotStoredError'
+						? t('restore.noSpace')
+						: // A frame that does not open (FrameError): the file is damaged or cut short.
+							name === 'BackendError' || name === 'FrameError'
+							? t('restore.notFetched')
+							: e instanceof Error
+								? e.message
+								: String(e);
 }
 
 /** The restore's step in words, or ''. */

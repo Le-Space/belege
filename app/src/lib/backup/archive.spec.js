@@ -39,7 +39,9 @@ import {
 	IncrementWithoutBaseError,
 	MAGIC,
 	MAGIC_FRAMED,
+	ROOT_OF_FULL,
 	WrongPasskeyError,
+	backupRoot,
 	buildBackup,
 	buildIncrement,
 	openBackup,
@@ -898,6 +900,44 @@ describe('backup archive (real OrbitDB + Helia)', () => {
 					(await books.receipts.list()).find((r) => r.fileName === 'zweiter.pdf')
 				);
 				expect(await blobs.get(receipt.fileCid)).toEqual(second);
+				await books.close();
+			} finally {
+				await b.stop();
+			}
+		}, 120_000);
+
+		it('a chain named by its full backup’s root (#1198): increments of another chain are left out', async () => {
+			const root = await backupRoot(backup.manifest);
+			// The root is the CID of the manifest block, as the backup itself carries it.
+			expect(root).toMatch(/^bafyrei[a-z2-7]+$/);
+			const opened = await openBackup(backup.sealed, backupKey);
+			expect(opened.blocks.has(root)).toBe(true);
+			await a.store.transactions.put({
+				bookedOn: '2026-10-24',
+				counterparty: 'Wurzel-Probe-Stromwerk',
+				amountCents: -1234
+			});
+			const rooted = await increment(chainFromBase(backup.manifest, root));
+			const foreign = await increment(chainFromBase(backup.manifest, BASE));
+			expect(rooted?.manifest).toMatchObject({ base: root, sequence: 1 });
+			const b = await diskNode();
+			try {
+				const empty = await b.open();
+				const addresses = addressesOf(empty);
+				await empty.close();
+				const result = await restoreBackup({
+					orbitdb: b.orbitdb,
+					sealed: backup.sealed,
+					increments: [/** @type {any} */ (foreign).sealed, /** @type {any} */ (rooted).sealed],
+					base: ROOT_OF_FULL,
+					key: backupKey,
+					targets: [{ name: 'sealed', addresses, open: await b.options() }]
+				});
+				expect(result.increments).toBe(1);
+				const books = await b.open();
+				expect((await books.transactions.list()).map((t) => t.counterparty)).toContain(
+					'Wurzel-Probe-Stromwerk'
+				);
 				await books.close();
 			} finally {
 				await b.stop();
