@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.76.0] – 2026-12-23
+
 ### Added
 
 - **Krypto-Bestände zum Stichtag** (#1193): a page, from _Zahlungen → Export_, with every wallet's and exchange account's quantity at the balance-sheet date, its cost by FIFO and by moving average side by side (the average by default), the market value at the closing rate and the value by the lower of cost or market, with the write-down carried from earlier dates and a write-up up to cost. Closing rates from Kraken in the minute of the cut-off through the bridge, stablecoins as 1 USD × ECB, or set by hand with a reason. Cut-off time and time zone are settings; the balance-sheet date is the end of the books' fiscal year. Bookings are checked against the balances the sources report. The **Bestandsliste** downloads as PDF/A and CSV: numbered, every rate with basis, source and time, the method, the cut-off in local time and UTC, and the note to check it with the tax adviser. docs/crypto.md says what is computed and what the tax adviser decides.
