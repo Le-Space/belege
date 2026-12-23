@@ -40,6 +40,7 @@
 	} from '#lib/sample/test-bookings.js';
 	import { upsertAccount } from '#lib/bank/import.js';
 	import AiMark from '#lib/AiMark.svelte';
+	import ExportMenu from '#lib/zahlungen/ExportMenu.svelte';
 	import AiCostHint from '#lib/AiCostHint.svelte';
 	import AccountSuggestRow from '#lib/booking/AccountSuggestRow.svelte';
 	import FeeGroupRow from '#lib/booking/FeeGroupRow.svelte';
@@ -393,14 +394,19 @@
 
 <div class="flex flex-wrap items-center justify-between gap-4">
 	<h1 class="text-2xl font-bold text-heading">{t('zahlungen.title')}</h1>
-	{#if showTestButton}
-		<button
-			type="button"
-			class="rounded-md border border-dashed border-faint px-3 py-1.5 text-sm text-text hover:bg-surface-2 hover:text-heading"
-			onclick={addTestTransaction}
-			data-testid="add-test-transaction">{t('zahlungen.addTest')}</button
-		>
-	{/if}
+	<div class="flex flex-wrap items-center gap-3">
+		{#if showTestButton}
+			<button
+				type="button"
+				class="rounded-md border border-dashed border-faint px-3 py-1.5 text-sm text-text hover:bg-surface-2 hover:text-heading"
+				onclick={addTestTransaction}
+				data-testid="add-test-transaction">{t('zahlungen.addTest')}</button
+			>
+		{/if}
+		{#if app.accounts.some((a) => !a.deleted)}
+			<ExportMenu {accountId} />
+		{/if}
+	</div>
 </div>
 
 {#if tests.length}

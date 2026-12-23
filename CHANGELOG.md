@@ -10,6 +10,7 @@ All notable changes to Le Space Belege. The format follows
 
 - **`@le-space/control` 0.1.0**, a new package: proof that someone controls a blockchain account (eigenbeleg-agent#145, #124). A challenge bound to one request, whose nonce the issuer checks without storing it, and the check of a signature over it by the chain's own standard: EIP-191 (Ethereum, Base), NEP-413 with a full-access key (NEAR), Hedera's signed message (ED25519 and ECDSA keys, from the Mirror Node), BIP-322 and BIP-137 (Bitcoin). Browser and Node; not used by the app or the bridge.
 - **A statement can say whether the requester showed control of the account** (`@le-space/eigenbeleg` 0.22.0, `buildStatement({ control })`): shown, when, by which standard, the challenge's hash, the public key and a QR code to check it again; not shown, it says so. Left out, nothing changes.
+- **Yearly statements of the accounts** (#1193): an export icon on Zahlungen gives the statements of every account for a fiscal year as one ZIP (`Jahresauszuege_2025.zip`), or the chosen account's alone. Each lists the year's bookings with the balance at its start and its end – also for an account without a booking in the year, as the confirmation of its balance; where the source reports no balance, the statement says so. The fiscal year is the one in the DATEV settings. The monthly statement is unchanged.
 
 ### Fixed
 

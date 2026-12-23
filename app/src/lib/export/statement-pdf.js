@@ -1,4 +1,4 @@
-// Draws a monthly statement (statement.js) as an A4 PDF, in the browser, with
+// Draws a monthly or yearly statement (statement.js) as an A4 PDF, in the browser, with
 // pdf-lib. Loaded lazily by build.js. Text in any script the fonts have
 // (@le-space/pdf): a Russian counterparty, a Turkish purpose. A wallet's
 // network fees stand as one collective line (#1044); the annex after the
@@ -13,7 +13,7 @@ import { DOCUMENT_LOCALE } from '../i18n/index.js';
 import { formatQuantity } from '../assets/quantity.js';
 import { formatRate } from '../assets/valuation.js';
 import { amount } from './datev.js';
-import { lastDay } from './statement.js';
+import { monthPeriod } from './statement.js';
 import { pdfFonts, pdfText } from '@le-space/pdf';
 
 const A4 = /** @type {[number, number]} */ ([595.28, 841.89]);
@@ -68,8 +68,13 @@ const euros = (cents) => `${cents < 0 ? '-' : ''}${amount(cents)}`;
  * @returns {Promise<Uint8Array>}
  */
 export async function statementPdf(statement, { created }) {
+	const period = statement.period ?? monthPeriod(statement.month);
+	const year = period.kind === 'year';
+	// A year's statement (#1193) says so, and speaks of the year where a month's speaks of the month.
+	const title = year ? 'Jahresauszug' : 'Kontoauszug';
+	const span = year ? 'des Jahres' : 'des Monats';
 	const pdf = await PDFDocument.create();
-	pdf.setTitle(pdfText(`Kontoauszug ${statement.number}`));
+	pdf.setTitle(pdfText(`${title} ${statement.number}`));
 	pdf.setCreator('Belege');
 	pdf.setProducer('Belege');
 	pdf.setCreationDate(created);
@@ -144,7 +149,7 @@ export async function statementPdf(statement, { created }) {
 		if (y - rows * ROW > MARGIN + 40) return;
 		page = pdf.addPage(A4);
 		y = A4[1] - MARGIN;
-		cell(`Kontoauszug ${statement.number} · ${statement.label}`, MARGIN, 400, 'left', bold);
+		cell(`${title} ${statement.number} · ${statement.label}`, MARGIN, 400, 'left', bold);
 		y -= ROW * 2;
 		tableHeader();
 	}
@@ -166,14 +171,13 @@ export async function statementPdf(statement, { created }) {
 		units === null ? '' : formatQuantity(units, decimals, '', { locale: DOCUMENT_LOCALE });
 
 	// Head of the first page.
-	bold.draw(page, 'Kontoauszug', { x: MARGIN, y: y - 14, size: 16 });
+	bold.draw(page, title, { x: MARGIN, y: y - 14, size: 16 });
 	cell('Belege', A4[0] - MARGIN - 150, 150, 'right', bold, 10);
 	y -= 30;
-	const [yy, mm] = statement.month.split('-');
 	const head = [
 		statement.label,
 		statement.ledger ? `Sachkonto ${statement.ledger}` : '',
-		`Zeitraum ${formatDate(`${yy}-${mm}-01`, DOCUMENT_LOCALE)} – ${formatDate(lastDay(statement.month), DOCUMENT_LOCALE)}`,
+		`Zeitraum ${formatDate(period.from, DOCUMENT_LOCALE)} – ${formatDate(period.to, DOCUMENT_LOCALE)}`,
 		`Auszug-Nr. ${statement.number}`
 	].filter(Boolean);
 	for (const line of head) {
@@ -223,7 +227,13 @@ export async function statementPdf(statement, { created }) {
 			y -= ROW - 2;
 		}
 	}
-	if (!statement.lines.length) row({ text: 'Keine Buchungen in diesem Monat.' });
+	if (!statement.lines.length)
+		row({ text: year ? 'Keine Buchungen in diesem Jahr.' : 'Keine Buchungen in diesem Monat.' });
+	// A year's statement is the confirmation of the balance: where none is known, it says so.
+	if (year && !statement.balances)
+		row({
+			text: 'Bestand unbekannt: Die Quelle meldet für dieses Konto keinen Saldo.'
+		});
 	if (statement.balances) {
 		row(
 			{
@@ -271,7 +281,7 @@ export async function statementPdf(statement, { created }) {
 	row({ text: 'Ausgänge', amount: euros(statement.totals.outCents) });
 	row(
 		{
-			text: 'Summe des Monats',
+			text: `Summe ${span}`,
 			quantity: statement.totals.quantity === null ? '' : qty(statement.totals.quantity),
 			amount: euros(statement.totals.netCents)
 		},
@@ -283,7 +293,7 @@ export async function statementPdf(statement, { created }) {
 	if (check?.status === 'open') {
 		const why =
 			check.by === 'month'
-				? 'Nicht abgestimmt: Anfangs- und Endbestand sind die der Quelle; Anfangsbestand und Buchungen des Monats ergeben einen anderen Endbestand. Im Monat fehlt eine Bewegung, oder eine Buchung wurde gelöscht.'
+				? `Nicht abgestimmt: Anfangs- und Endbestand sind die der Quelle; Anfangsbestand und Buchungen ${span} ergeben einen anderen Endbestand. ${year ? 'Im Jahr' : 'Im Monat'} fehlt eine Bewegung, oder eine Buchung wurde gelöscht.`
 				: 'Nicht abgestimmt: Der Endbestand ist aus dem heutigen Bestand zurückgerechnet; alle Buchungen seit Beginn ergeben einen anderen. Seitdem fehlt eine Bewegung, etwa eine Gebühr, die die Quelle nicht meldet, oder eine Buchung wurde gelöscht.';
 		/** @type {string[]} */
 		const wrapped = [''];

@@ -4613,6 +4613,19 @@ export default {
 			title: 'This account’s statement for the chosen month, with the same number as in the export',
 			none: 'The account has no booking in this month: no statement.'
 		},
+		export: {
+			button: 'Export',
+			title: 'Download the accounts’ yearly statements',
+			year: 'Fiscal year',
+			all: 'Yearly statements of all accounts (ZIP)',
+			one: 'Yearly statement {account} (PDF)',
+			what: 'One statement per account with the balance at the start and the end of the fiscal year – also for accounts without a booking, as a balance confirmation.',
+			busy: 'Making …',
+			doneAll: '{count} yearly statements downloaded: {file}',
+			doneOne: 'Downloaded: {file}',
+			noneAll: 'There was no account yet in this fiscal year.',
+			noneOne: 'The account did not exist yet in this fiscal year: no yearly statement.'
+		},
 		tests: {
 			title: '{count} test booking(s) in the books.',
 			what: 'Made with “Testbuchung anlegen” (development build only) – no real payments. They block the export of their month.',
