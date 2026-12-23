@@ -26,6 +26,8 @@
 	import { holdingsCsv } from '#lib/holdings/list-csv.js';
 	import { cleanMatchingSettings } from '#lib/matching/classify.js';
 	import { saveFile } from '#lib/ui/save-file.js';
+	import { startMonth } from '#lib/year/year.svelte.js';
+	import { yearLabel } from '#lib/year/year.js';
 
 	/** @type {import('#lib/holdings/settings.js').HoldingsSettings} */
 	let settings = $state(holdingsSettings(null));
@@ -60,7 +62,7 @@
 				accounts: app.accounts,
 				classifications: app.classifications
 			}),
-			settings.yearEnd
+			startMonth()
 		)
 	);
 	let timeZones = $derived.by(() => {
@@ -74,14 +76,14 @@
 	/** The latest fiscal year whose balance-sheet date has passed, else the current one. */
 	function defaultYear() {
 		const today = new Date().toISOString().slice(0, 10);
-		return years.find((y) => balanceSheetDate(y, settings.yearEnd) <= today) ?? years[0];
+		return years.find((y) => balanceSheetDate(y, startMonth()) <= today) ?? years[0];
 	}
 
 	onMount(async () => {
 		const store = currentStore();
 		if (store) settings = holdingsSettings(await getSetting(store.settings, SETTINGS_KEY));
 		year = defaultYear();
-		date = balanceSheetDate(year, settings.yearEnd);
+		date = balanceSheetDate(year, startMonth());
 		await compute();
 	});
 
@@ -121,7 +123,7 @@
 	}
 
 	async function chooseYear() {
-		date = balanceSheetDate(year, settings.yearEnd);
+		date = balanceSheetDate(year, startMonth());
 		await compute();
 	}
 
@@ -139,9 +141,7 @@
 	}
 
 	async function saveSettings() {
-		const yearEndChanged = draft.yearEnd !== settings.yearEnd;
 		settingsOpen = false;
-		if (yearEndChanged) date = balanceSheetDate(year, draft.yearEnd);
 		await save($state.snapshot(draft));
 	}
 
@@ -252,7 +252,7 @@
 				onchange={chooseYear}
 				data-testid="holdings-year"
 			>
-				{#each years as y (y)}<option value={y}>{y}</option>{/each}
+				{#each years as y (y)}<option value={y}>{yearLabel(y, startMonth())}</option>{/each}
 			</select>
 		</label>
 		<label class="text-sm text-faint">
@@ -355,18 +355,6 @@
 					class="mt-1 block {input}"
 					bind:value={draft.cutoffTime}
 					data-testid="holdings-time-input"
-				/>
-			</label>
-			<label class="text-sm text-faint">
-				{t('bestaende.settings.yearEnd')}
-				<input
-					type="text"
-					inputmode="numeric"
-					pattern={'\\d{2}-\\d{2}'}
-					placeholder="12-31"
-					class="mt-1 block {input}"
-					bind:value={draft.yearEnd}
-					data-testid="holdings-year-end-input"
 				/>
 			</label>
 			<label class="text-sm text-faint">

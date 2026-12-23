@@ -15,7 +15,7 @@ import {
 	valuationSeries
 } from '@le-space/holdings';
 import { movementsOf, reportedBalances } from './books.js';
-import { balanceSheetDate } from './settings.js';
+import { fiscalYearOf } from '../year/year.js';
 
 /** @typedef {Record<string, any>} Rec */
 /** @typedef {import('@le-space/rates/closing-rate').ClosingRate} ClosingRate */
@@ -35,22 +35,18 @@ import { balanceSheetDate } from './settings.js';
 
 /**
  * The fiscal years of the books with crypto: from the first crypto booking's
- * to the current one.
+ * to the current one, named as the year switch names them (year/year.js).
  *
  * @param {Rec[]} movements
- * @param {string} yearEnd MM-DD
+ * @param {number} [startMonth] 1–12, the month the fiscal year starts in
  * @param {Date} [now]
  * @returns {number[]} newest first
  */
-export function fiscalYears(movements, yearEnd, now = new Date()) {
+export function fiscalYears(movements, startMonth = 1, now = new Date()) {
 	const days = movements.map((m) => String(m.at ?? m.day).slice(0, 10)).sort();
-	const year = now.getUTCFullYear();
-	if (!days.length) return [year];
-	const first = Number(days[0].slice(0, 4));
-	/** A day belongs to the fiscal year whose end is on or after it. */
-	const firstYear = days[0] > balanceSheetDate(first, yearEnd) ? first + 1 : first;
-	const today = now.toISOString().slice(0, 10);
-	const lastYear = today > balanceSheetDate(year, yearEnd) ? year + 1 : year;
+	const lastYear = /** @type {number} */ (fiscalYearOf(now.toISOString(), startMonth));
+	if (!days.length) return [lastYear];
+	const firstYear = /** @type {number} */ (fiscalYearOf(days[0], startMonth));
 	const out = [];
 	for (let y = lastYear; y >= firstYear; y--) out.push(y);
 	return out;

@@ -4632,7 +4632,6 @@ export default {
 			scope: 'Unit of valuation',
 			timeZone: 'Time zone of the books',
 			cutoffTime: 'Cut-off time',
-			yearEnd: 'End of the fiscal year (MM-DD)',
 			pegged: 'Stablecoins at 1 USD (comma-separated)',
 			zoneNote:
 				'Time zone and cut-off apply to the balance-sheet date: which bookings count, the rate and the check. The monthly export and statements still use German time.',

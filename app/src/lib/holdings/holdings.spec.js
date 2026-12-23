@@ -97,7 +97,6 @@ describe('settings', () => {
 		expect(holdingsSettings(undefined)).toEqual({
 			timeZone: 'Europe/Berlin',
 			cutoffTime: '23:59:59',
-			yearEnd: '12-31',
 			method: 'average',
 			scope: 'asset',
 			pegged: ['USDC', 'USDT'],
@@ -106,7 +105,6 @@ describe('settings', () => {
 		const s = holdingsSettings({
 			timeZone: 'Mars/Olympus',
 			cutoffTime: '18:00',
-			yearEnd: '06-30',
 			method: 'fifo',
 			manualRates: {
 				'2026-12-31': { FIL: { rate: '3', reason: '' }, XYZ: { rate: '0.4', reason: 'made up' } }
@@ -115,7 +113,6 @@ describe('settings', () => {
 		expect(s).toMatchObject({
 			timeZone: 'Europe/Berlin',
 			cutoffTime: '18:00:00',
-			yearEnd: '06-30',
 			method: 'fifo'
 		});
 		expect(s.manualRates).toEqual({ '2026-12-31': { XYZ: { rate: '0.4', reason: 'made up' } } });
@@ -131,17 +128,18 @@ describe('settings', () => {
 	});
 
 	it('the balance-sheet date of a fiscal year', () => {
-		expect(balanceSheetDate(2026, '12-31')).toBe('2026-12-31');
-		expect(balanceSheetDate(2026, '06-30')).toBe('2026-06-30');
-		expect(balanceSheetDate(2027, '02-29')).toBe('2027-02-28');
+		expect(balanceSheetDate(2026)).toBe('2026-12-31');
+		// Named by the year it starts in, as the year switch names it.
+		expect(balanceSheetDate(2025, 7)).toBe('2026-06-30');
+		expect(balanceSheetDate(2026, 3)).toBe('2027-02-28');
 	});
 });
 
 describe('the report', () => {
 	it('the fiscal years from the first crypto booking', () => {
 		const m = movementsOf(BOOKS);
-		expect(fiscalYears(m, '12-31', new Date('2026-12-22T12:00:00Z'))).toEqual([2026, 2025]);
-		expect(fiscalYears(m, '06-30', new Date('2026-12-22T12:00:00Z'))).toEqual([2027, 2026, 2025]);
+		expect(fiscalYears(m, 1, new Date('2026-12-22T12:00:00Z'))).toEqual([2026, 2025]);
+		expect(fiscalYears(m, 7, new Date('2026-12-22T12:00:00Z'))).toEqual([2026, 2025, 2024]);
 	});
 
 	it('values the holdings, carries the write-down of 2025 and checks against the chain', async () => {

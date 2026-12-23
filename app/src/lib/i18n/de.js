@@ -4702,7 +4702,6 @@ export default {
 			scope: 'Bewertungseinheit',
 			timeZone: 'Zeitzone der Bücher',
 			cutoffTime: 'Uhrzeit des Stichtags',
-			yearEnd: 'Ende des Geschäftsjahres (MM-TT)',
 			pegged: 'Stablecoins zu 1 USD (kommagetrennt)',
 			zoneNote:
 				'Zeitzone und Uhrzeit gelten für den Stichtag: welche Buchungen zählen, der Kurs und der Abgleich. Monatsexport und Kontoauszüge rechnen weiter mit deutscher Zeit.',

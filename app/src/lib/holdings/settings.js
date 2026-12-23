@@ -16,7 +16,6 @@ export const SETTINGS_KEY = 'holdings';
  * @typedef {object} HoldingsSettings
  * @property {string} timeZone IANA name
  * @property {string} cutoffTime HH:MM:SS
- * @property {string} yearEnd MM-DD, the last day of the fiscal year
  * @property {'average' | 'fifo'} method
  * @property {'asset' | 'wallet'} scope
  * @property {string[]} pegged stablecoins valued as 1 USD
@@ -28,7 +27,6 @@ export const SETTINGS_KEY = 'holdings';
 export const DEFAULTS = Object.freeze({
 	timeZone: 'Europe/Berlin',
 	cutoffTime: '23:59:59',
-	yearEnd: '12-31',
 	method: 'average',
 	scope: 'asset',
 	pegged: ['USDC', 'USDT'],
@@ -36,7 +34,6 @@ export const DEFAULTS = Object.freeze({
 });
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
-const YEAR_END = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const RATE = /^\d+(\.\d+)?$/;
 const ASSET = /^[A-Za-z0-9.-]{1,20}$/;
@@ -63,7 +60,6 @@ export function holdingsSettings(raw) {
 	return {
 		timeZone: isTimeZone(r.timeZone) ? r.timeZone : DEFAULTS.timeZone,
 		cutoffTime: time.length === 5 ? `${time}:00` : time,
-		yearEnd: YEAR_END.test(String(r.yearEnd ?? '')) ? String(r.yearEnd) : DEFAULTS.yearEnd,
 		method: r.method === 'fifo' ? 'fifo' : 'average',
 		scope: r.scope === 'wallet' ? 'wallet' : 'asset',
 		pegged: Array.isArray(r.pegged)
@@ -74,16 +70,19 @@ export function holdingsSettings(raw) {
 }
 
 /**
- * The balance-sheet date of a fiscal year: the year it ends in, on the
- * month and day of `yearEnd` (29 Feb falls back to 28 Feb).
+ * The balance-sheet date of a fiscal year: its last day. The fiscal year is
+ * the books' own (the DATEV settings' start month, year/year.js), named by
+ * the calendar year it starts in: with a start in July, 2025 ends on
+ * 30 June 2026.
  *
  * @param {number} year
- * @param {string} yearEnd MM-DD
+ * @param {number} [startMonth] 1–12
  */
-export function balanceSheetDate(year, yearEnd) {
-	const [m, d] = yearEnd.split('-').map(Number);
-	const last = new Date(Date.UTC(year, m, 0)).getUTCDate();
-	return `${year}-${String(m).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+export function balanceSheetDate(year, startMonth = 1) {
+	const endYear = startMonth === 1 ? year : year + 1;
+	const endMonth = startMonth === 1 ? 12 : startMonth - 1;
+	const last = new Date(Date.UTC(endYear, endMonth, 0)).getUTCDate();
+	return `${endYear}-${String(endMonth).padStart(2, '0')}-${String(last).padStart(2, '0')}`;
 }
 
 /**
