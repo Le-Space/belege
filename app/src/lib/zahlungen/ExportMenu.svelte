@@ -1,9 +1,11 @@
 <script>
-	// The export icon on Zahlungen (#1193): the year's statements of every
+	// The export icon on Zahlungen (#1193): the holdings list at the
+	// balance-sheet date (the page /bestaende), the year's statements of every
 	// account as one ZIP, and the chosen account's statement of the year –
 	// each with the balance at the start and the end of the fiscal year, also
 	// for an account without a booking in it. The statement code and the PDF
 	// are loaded on the click.
+	import { resolve } from '$app/paths';
 	import { app } from '#lib/session.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { accountLabel } from '#lib/bank/format.js';
@@ -24,6 +26,9 @@
 
 	let years = $derived(yearChoices());
 	let year = $derived(picked ?? shownYear());
+	let crypto = $derived(
+		app.accounts.some((a) => !a.deleted && (a.kind === 'wallet' || a.kind === 'exchange'))
+	);
 	let account = $derived(app.accounts.find((a) => a.id === accountId && !a.deleted) ?? null);
 
 	/** @param {MouseEvent} event */
@@ -127,6 +132,16 @@
 		hidden={!open}
 		data-testid="payments-export-menu"
 	>
+		{#if crypto}
+			<a
+				role="menuitem"
+				class={item}
+				href={resolve('/bestaende')}
+				onclick={() => (open = false)}
+				data-testid="payments-export-holdings">{t('zahlungen.export.holdings')}</a
+			>
+			<hr class="my-1 border-border" />
+		{/if}
 		<label class="flex items-center justify-between gap-2 px-3 py-1 text-sm text-text">
 			<span>{t('zahlungen.export.year')}</span>
 			<select

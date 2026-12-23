@@ -4605,6 +4605,105 @@ export default {
 		delete: 'Delete this trip',
 		deleteConfirm: 'Delete this trip? Its receipts stay and are no longer assigned to it.'
 	},
+	// Crypto holdings at the balance-sheet date (#1193, routes/bestaende).
+	bestaende: {
+		title: 'Crypto holdings at the balance-sheet date',
+		back: 'To payments',
+		intro:
+			'Every wallet and exchange account with its quantity at the balance-sheet date, the closing rate with its source and moment, the acquisition cost and the value to recognise (strict lower of cost or market, current assets). Prepared from the bookings – the tax adviser decides.',
+		year: 'Fiscal year',
+		date: 'Balance-sheet date',
+		compute: 'Compute again',
+		computing: 'Computing …',
+		cutoff: 'Cut-off: {local} ({zone}) = {utc}',
+		methodLine: 'Method: {method} · holdings list {number}',
+		method: { average: 'moving average', fifo: 'FIFO (first in, first out)' },
+		methodShort: { average: 'avg.', fifo: 'FIFO' },
+		scope: {
+			asset: 'per asset across all accounts',
+			wallet: 'per account (wallet)'
+		},
+		settings: {
+			open: 'Settings',
+			title: 'Settings for the balance-sheet date',
+			intro:
+				'What the company decides with its tax adviser. Applies to these books on every device.',
+			method: 'Acquisition cost method',
+			scope: 'Unit of valuation',
+			timeZone: 'Time zone of the books',
+			cutoffTime: 'Cut-off time',
+			pegged: 'Stablecoins at 1 USD (comma-separated)',
+			zoneNote:
+				'Time zone and cut-off apply to the balance-sheet date: which bookings count, the rate and the check. The monthly export and statements still use German time.',
+			save: 'Save',
+			cancel: 'Cancel'
+		},
+		blocked: {
+			paused: 'The network is paused: no rates were asked. Rates set by hand apply.',
+			'no-bridge': 'No bridge connected: no rates were asked. Rates set by hand apply.'
+		},
+		failed: 'The computation failed: {error}',
+		warnings: 'Notes',
+		difference:
+			'{account}: the bookings differ by {difference} from the balance by {source} ({at}) – a booking is missing or wrong.',
+		missingRate: '{asset}: no closing rate ({error}). Set it by hand below, with a reason.',
+		missingEarlierRate:
+			'{what}: no rate at the earlier balance-sheet date ({error}); a write-down of then is missing.',
+		warning: {
+			negative: '{account}: more {asset} went out than came in – a booking is missing.',
+			'unpaired-out': '{account}: own transfer of {asset} sent but not received by the date.',
+			'unpaired-in':
+				'{account}: own transfer of {asset} received without a send – counted as an acquisition at its booked value.',
+			'cost-missing': '{account}: {asset} came in without a euro value – counted at 0 € cost.',
+			invalid: 'A booking without a valid quantity was skipped.',
+			decimals: '{asset}: bookings with different decimals were skipped.',
+			'no-rate': '{asset}: no rate.',
+			'bad-rate': '{asset}: invalid rate.',
+			'carry-mismatch': "The earlier year's write-downs do not fit the unit of valuation."
+		},
+		empty: 'The books hold no crypto at this date.',
+		col: {
+			account: 'Account',
+			quantity: 'Quantity',
+			rate: 'Rate EUR',
+			market: 'Market value',
+			cost: 'Acquisition cost',
+			value: 'Value',
+			change: 'Write-down/-up',
+			check: 'Check'
+		},
+		basis: { market: 'market', peg: '1 USD', manual: 'by hand' },
+		sources: {
+			kraken: 'Kraken',
+			coingecko: 'CoinGecko',
+			ecb: 'ECB',
+			manual: 'by hand',
+			explorer: 'explorer',
+			history: 'wallet history',
+			sync: 'last sync',
+			chain: 'chain'
+		},
+		writeDown: 'Write-down {amount}',
+		writeUp: 'Write-up {amount}',
+		check: { ok: 'matches', off: 'difference', none: 'no balance' },
+		assetTotal: 'Total {asset}',
+		total: 'Total',
+		bothMethods: 'Value by moving average: {average} · by FIFO: {fifo}',
+		earlier: 'Write-downs carried through the balance-sheet dates {dates}.',
+		manual: {
+			title: 'Rate by hand',
+			intro:
+				"Set a rate for this balance-sheet date, such as the tax adviser's figure. A reason is required; it is printed in the holdings list.",
+			asset: 'Asset',
+			rate: 'Rate EUR',
+			reason: 'Reason',
+			save: 'Set rate',
+			remove: 'remove'
+		},
+		download: { pdf: 'Holdings list (PDF/A)', csv: 'Holdings list (CSV)' },
+		adviser:
+			'Prepared from the bookings. Agree method, rate and value with your tax adviser – this is not tax advice.'
+	},
 	zahlungen: {
 		title: 'Payments',
 		statement: {
@@ -4615,7 +4714,8 @@ export default {
 		},
 		export: {
 			button: 'Export',
-			title: 'Download the accounts’ yearly statements',
+			title: 'Holdings list at the balance-sheet date and the accounts’ yearly statements',
+			holdings: 'Holdings list at the balance-sheet date (all wallets)',
 			year: 'Fiscal year',
 			all: 'Yearly statements of all accounts (ZIP)',
 			one: 'Yearly statement {account} (PDF)',

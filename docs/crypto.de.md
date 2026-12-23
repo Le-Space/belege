@@ -144,12 +144,7 @@ Zwei Seiten gehören manchmal über die Referenz zusammen, sind aber unterschied
 
 Findet Belege für einen Eintrag keinen Kurs, bleibt er samt seinem Handel draußen. Er wird nach dem Abruf aufgeführt und beim nächsten Mal erneut geholt.
 
-**Hier nicht entschieden:**
-
-- Gewinne und Verluste beim Verkauf (Anschaffungskosten nach FIFO oder Durchschnitt),
-- die Bewertung zum Jahresende.
-
-Jede Buchung behält Menge, Kurs und Quelle. So lässt sich das Verfahren des Steuerberaters darauf anwenden.
+**Hier nicht entschieden:** Gewinne und Verluste beim Verkauf. Jede Buchung behält Menge, Kurs und Quelle. So lässt sich das Verfahren des Steuerberaters darauf anwenden. Zur Bewertung zum Jahresende siehe [Bestände zum Stichtag](#bestände-zum-stichtag-1193).
 
 ### Auf welcher Blockchain der Hash einer Einzahlung liegt (Issue #215)
 
@@ -903,6 +898,32 @@ Ein Monat ohne Bewegung ergibt keinen Nachweis. Geprüft am 27.09.2026 gegen zwe
 **Die Zahlung hinter einem Kauf.** Zu jedem Kauf nennt Aleph die Transaktion, die ihn bezahlt hat. „Bei Aleph prüfen“ liest die Käufe jedes gefundenen Kontos. Dafür fragt es den Nachweis des laufenden Monats ab, der alle Käufe bis heute aufführt. Konto, Hash, Zeit und Credits liegen danach versiegelt in den Einstellungen. „Verbrauchsnachweis erstellen“ merkt sich die Käufe ebenso.
 
 Eine Buchung, die mit diesem Hash die Bücher verlassen hat, erklärt Belege dann selbst als Kauf von Aleph-Credits. Das gilt für eine eigene Wallet und für die Auszahlung einer Börse mit ihrem On-Chain-Hash. Sie braucht keinen eigenen Beleg, weil der Verbrauchsnachweis des Kontos der Beleg ist. Als Konto schlägt Belege **4960** Mieten für Einrichtungen vor, oder das Konto aus _Einstellungen → Buchhaltung (DATEV)_; das klärst du mit der Steuerberatung. Übernimmst du bei so einer Zahlung ein anderes Konto, steht es ab dann in den Einstellungen. Die Netzwerkgebühr derselben Transaktion bleibt eine Gebühr. Eine ältere Bridge nennt nur die Käufe des abgefragten Monats.
+
+## Bestände zum Stichtag (#1193)
+
+_Zahlungen → Export → Bestandsliste zum Stichtag_ öffnet die Seite **Krypto-Bestände zum Stichtag**: für jede Wallet und jedes Börsenkonto die Menge am Bilanzstichtag, die Anschaffungskosten, den Marktwert und den anzusetzenden Wert. Sie ist eine Arbeitsunterlage für den Steuerberater: **Verfahren und Zahlen mit ihm prüfen.**
+
+**Was berechnet wird** (`@le-space/holdings`, im Browser wie in Node gleich):
+
+- **Die Menge zum Stichtag**: jede Buchung bis zum Stichtagszeitpunkt, nach ihrer Uhrzeit (nach ihrem Tag, wo sie keine hat). Eigene Umbuchungen bewegen Menge und Anschaffungskosten von einem Konto zum anderen; Netzwerkgebühren und Fake-Token bringen keine Anschaffungskosten.
+- **Anschaffungskosten nach beiden Verfahren nebeneinander**: FIFO-Posten und gleitender Durchschnitt. Eine Einstellung wählt, welches in den Wert eingeht; voreingestellt ist der **gleitende Durchschnitt**, weil er keinen Posten je Wallet braucht und gleich bleibt, in welcher Wallet eine Einheit liegt. Die Zahlen des anderen Verfahrens stehen daneben.
+- **Strenges Niederstwertprinzip** (Krypto als Umlaufvermögen, § 253 Abs. 4 HGB): je Asset (voreingestellt) oder je Wallet der niedrigere Wert aus Anschaffungskosten und Menge × Stichtagskurs. Eine Abschreibung eines früheren Stichtags bleibt für die noch gehaltenen Einheiten bestehen; steigt der Kurs wieder, wird zugeschrieben, nie über die Anschaffungskosten (§ 253 Abs. 5 HGB). Die Seite zeigt die Abschreibung des Jahres, die Zuschreibung und die Summe.
+
+**Der Stichtagskurs** (`@le-space/rates` `closingRate`), jeder mit Grundlage, Quelle und dem Zeitpunkt, für den er gefragt wurde:
+
+- **Markt**: Krakens EUR-Preis in der Minute des Stichtags, über die Bridge gefragt (kein neuer Host);
+- **Bindung**: USDC und USDT (Einstellung) als 1 USD × EZB-Kurs des Tages;
+- **von Hand**: ein eingetragener Kurs mit Begründung, der vor den anderen gilt; ist das Netz pausiert oder keine Bridge gekoppelt, gehen Kurse nur so, und die Seite sagt es.
+
+**Der Stichtag**: Datum, Uhrzeit (voreingestellt 23:59:59) und Zeitzone (IANA-Name, voreingestellt Europe/Berlin) ergeben einen Zeitpunkt, der auch in UTC gedruckt wird; Sommer- und Winterzeit sind berücksichtigt. Bilanzstichtag ist der letzte Tag des Geschäftsjahres der Bücher (Startmonat unter _Einstellungen → Buchhaltung (DATEV)_), ein anderes Datum lässt sich eintragen.
+
+**Abgleich mit der Quelle**: Wo ein Konto einen eigenen Bestand kennt – Explorer oder Verlauf einer Wallet und Krakens Ledger zum Monatsende (UTC), oder den Saldo des letzten Abrufs –, werden die Buchungen bis zu diesem Zeitpunkt damit verglichen, und eine Differenz wird aufgeführt. Ein Saldo aus der Chain am letzten Block vor dem Stichtag ist noch nicht für jede Chain verfügbar.
+
+**Die Bestandsliste** als PDF/A und CSV (`BL-<Datum>`): nummerierte Zeilen mit Konto, Sachkonto, Menge, Kurs, Marktwert, Anschaffungskosten nach beiden Verfahren, Ansatz, Abschreibung; jeder Kurs mit Grundlage, Quelle, Zeitpunkt und Begründung; das Verfahren, der Stichtag in Ortszeit und UTC, der Abgleich und der Hinweis, alles mit dem Steuerberater zu prüfen.
+
+Die Einstellungen (Verfahren, Bewertungseinheit, Zeitzone, Uhrzeit, Stablecoins, Kurse von Hand) liegen in den versiegelten Einstellungen der Bücher. DATEV-Zeilen für die Abschreibung folgen später.
+
+**Jahresauszüge**: Dasselbe Menü gibt die Auszüge aller Konten eines Geschäftsjahres (ein ZIP) oder eines Kontos, mit Anfangs- und Endbestand – auch für ein Konto ohne Buchung im Jahr, als Saldenbestätigung.
 
 ## Im Export
 

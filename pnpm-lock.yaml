@@ -65,6 +65,9 @@ importers:
       '@le-space/eigenbeleg':
         specifier: workspace:^
         version: link:../packages/eigenbeleg
+      '@le-space/holdings':
+        specifier: workspace:^
+        version: link:../packages/holdings
       '@le-space/ledger':
         specifier: workspace:^
         version: link:../packages/ledger

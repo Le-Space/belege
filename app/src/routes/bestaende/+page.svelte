@@ -1,0 +1,625 @@
+<script>
+	// Krypto-Bestände zum Stichtag (#1193): every wallet and exchange account
+	// with its quantity at the balance-sheet date, the closing rate with its
+	// source and moment, the acquisition cost (FIFO and average side by side,
+	// the setting picks), the value to recognise and the write-down or
+	// write-up, checked against the balances the sources reported. Prepared
+	// from the books; the tax adviser decides.
+	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
+	import { app, currentStore, pairedClient } from '#lib/session.svelte.js';
+	import { getSetting, setSetting } from '#lib/store/settings.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
+	import { formatMoney } from '#lib/bank/format.js';
+	import { formatQuantity } from '#lib/assets/quantity.js';
+	import { formatRate } from '#lib/assets/valuation.js';
+	import {
+		SETTINGS_KEY,
+		balanceSheetDate,
+		holdingsSettings,
+		withManualRate
+	} from '#lib/holdings/settings.js';
+	import { movementsOf } from '#lib/holdings/books.js';
+	import { fiscalYears, holdingsReport } from '#lib/holdings/report.js';
+	import { holdingsList } from '#lib/holdings/list.js';
+	import { fetchClosingRates } from '#lib/holdings/closing-rates.js';
+	import { holdingsCsv } from '#lib/holdings/list-csv.js';
+	import { cleanMatchingSettings } from '#lib/matching/classify.js';
+	import { saveFile } from '#lib/ui/save-file.js';
+	import { startMonth } from '#lib/year/year.svelte.js';
+	import { yearLabel } from '#lib/year/year.js';
+
+	/** @type {import('#lib/holdings/settings.js').HoldingsSettings} */
+	let settings = $state(holdingsSettings(null));
+	/** @type {import('#lib/holdings/settings.js').HoldingsSettings} */
+	let draft = $state(holdingsSettings(null));
+	let settingsOpen = $state(false);
+	let year = $state(0);
+	let date = $state('');
+	/** @type {import('#lib/holdings/list.js').HoldingsList | null} */
+	let list = $state(null);
+	/** @type {'paused' | 'no-bridge' | null} */
+	let blocked = $state(null);
+	let busy = $state(false);
+	/** @type {string | null} */
+	let failed = $state(null);
+	let run = 0;
+	let downloading = $state(false);
+	let manualAsset = $state('');
+	let manualRate = $state('');
+	let manualReason = $state('');
+
+	const books = () => ({
+		transactions: $state.snapshot(app.transactions),
+		accounts: $state.snapshot(app.accounts),
+		classifications: $state.snapshot(app.classifications)
+	});
+
+	let years = $derived(
+		fiscalYears(
+			movementsOf({
+				transactions: app.transactions,
+				accounts: app.accounts,
+				classifications: app.classifications
+			}),
+			startMonth()
+		)
+	);
+	let timeZones = $derived.by(() => {
+		try {
+			return /** @type {any} */ (Intl).supportedValuesOf('timeZone');
+		} catch {
+			return [settings.timeZone];
+		}
+	});
+
+	/** The latest fiscal year whose balance-sheet date has passed, else the current one. */
+	function defaultYear() {
+		const today = new Date().toISOString().slice(0, 10);
+		return years.find((y) => balanceSheetDate(y, startMonth()) <= today) ?? years[0];
+	}
+
+	onMount(async () => {
+		const store = currentStore();
+		if (store) settings = holdingsSettings(await getSetting(store.settings, SETTINGS_KEY));
+		year = defaultYear();
+		date = balanceSheetDate(year, startMonth());
+		await compute();
+	});
+
+	async function compute() {
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+		const mine = ++run;
+		busy = true;
+		failed = null;
+		try {
+			const paused = Boolean(app.network.paused);
+			const client = paused ? null : await pairedClient();
+			const accounts = $state.snapshot(app.accounts);
+			const s = $state.snapshot(settings);
+			const report = await holdingsReport({
+				books: books(),
+				settings: s,
+				date,
+				fetchRates: (assets, cutoff, manual) =>
+					fetchClosingRates({
+						client,
+						paused,
+						assets,
+						cutoff,
+						manual,
+						pegged: s.pegged,
+						accounts
+					})
+			});
+			if (mine !== run) return;
+			list = holdingsList(report);
+			blocked = paused ? 'paused' : client ? null : 'no-bridge';
+		} catch (error) {
+			if (mine === run) failed = error instanceof Error ? error.message : String(error);
+		} finally {
+			if (mine === run) busy = false;
+		}
+	}
+
+	async function chooseYear() {
+		date = balanceSheetDate(year, startMonth());
+		await compute();
+	}
+
+	/** @param {import('#lib/holdings/settings.js').HoldingsSettings} next */
+	async function save(next) {
+		const store = currentStore();
+		settings = holdingsSettings(next);
+		if (store) await setSetting(store.settings, SETTINGS_KEY, $state.snapshot(settings));
+		await compute();
+	}
+
+	function openSettings() {
+		draft = holdingsSettings($state.snapshot(settings));
+		settingsOpen = true;
+	}
+
+	async function saveSettings() {
+		settingsOpen = false;
+		await save($state.snapshot(draft));
+	}
+
+	let manualValid = $derived(
+		manualAsset !== '' &&
+			/^\d+([.,]\d+)?$/.test(manualRate.trim()) &&
+			manualReason.trim().length > 0
+	);
+
+	async function setManual() {
+		if (!manualValid) return;
+		await save(
+			withManualRate($state.snapshot(settings), date, manualAsset, {
+				rate: manualRate.trim().replace(',', '.'),
+				reason: manualReason
+			})
+		);
+		manualRate = '';
+		manualReason = '';
+	}
+
+	/** @param {string} asset */
+	async function removeManual(asset) {
+		await save(withManualRate($state.snapshot(settings), date, asset, null));
+	}
+
+	async function downloadPdf() {
+		if (!list) return;
+		downloading = true;
+		try {
+			const { holdingsPdf } = await import('#lib/holdings/list-pdf.js');
+			const company = cleanMatchingSettings(app.matchingSettings).companyNames[0] ?? '';
+			const { bytes, fileName } = await holdingsPdf($state.snapshot(list), { company });
+			saveFile(new Blob([/** @type {BlobPart} */ (bytes)], { type: 'application/pdf' }), fileName);
+		} finally {
+			downloading = false;
+		}
+	}
+
+	function downloadCsv() {
+		if (!list) return;
+		saveFile(
+			new Blob([holdingsCsv($state.snapshot(list))], { type: 'text/csv;charset=utf-8' }),
+			`Bestandsliste_${list.cutoff.date}.csv`
+		);
+	}
+
+	let manualHere = $derived(Object.entries(settings.manualRates[date] ?? {}));
+
+	/** @param {number | null} cents */
+	const money = (cents) => (cents === null ? '—' : formatMoney(cents));
+	/** @param {string} units @param {number} decimals @param {string} [asset] */
+	const qty = (units, decimals, asset = '') => formatQuantity(units, decimals, asset);
+	/** An instant in the books' time zone. @param {string} iso */
+	const when = (iso) => {
+		const ms = Date.parse(iso);
+		if (!Number.isFinite(ms)) return iso;
+		return new Intl.DateTimeFormat(intlLocale(), {
+			day: '2-digit',
+			month: '2-digit',
+			year: 'numeric',
+			hour: '2-digit',
+			minute: '2-digit',
+			second: '2-digit',
+			timeZone: settings.timeZone
+		}).format(ms);
+	};
+	/** @param {string} source */
+	const sourceName = (source) => {
+		const key = `bestaende.sources.${source}`;
+		const name = t(key);
+		return name === key ? source : name;
+	};
+	/** @param {import('@le-space/rates/closing-rate').ClosingRate} r */
+	const rateLabel = (r) =>
+		r.basis === 'manual'
+			? t('bestaende.basis.manual')
+			: `${t(`bestaende.basis.${r.basis}`)} · ${sourceName(r.source)}`;
+	/** @param {Record<string, any>} w */
+	const warningText = (w) => {
+		const key = `bestaende.warning.${w.code}`;
+		const text = t(key, { asset: w.asset ?? '', account: accountName(w.account) });
+		return text === key ? w.code : text;
+	};
+	/** @param {string | undefined} id */
+	const accountName = (id) =>
+		id ? (list?.lines.find((l) => l.accountId === id)?.account ?? id) : '';
+
+	const card = 'rounded-lg border border-border bg-surface px-5 py-4 shadow-sm';
+	const button =
+		'rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-surface-2 hover:text-heading disabled:opacity-50';
+	const input = 'rounded-md border border-border bg-surface px-2 py-1 text-sm text-heading';
+</script>
+
+<div class="flex flex-wrap items-center justify-between gap-3">
+	<h1 class="text-2xl font-bold text-heading">{t('bestaende.title')}</h1>
+	<a class="text-sm text-text underline" href={resolve('/zahlungen')}>{t('bestaende.back')}</a>
+</div>
+<p class="mt-1 text-sm text-faint">{t('bestaende.intro')}</p>
+
+<section class="mt-4 {card}" data-testid="holdings-date">
+	<div class="flex flex-wrap items-end gap-4">
+		<label class="text-sm text-faint">
+			{t('bestaende.year')}
+			<select
+				class="mt-1 block {input}"
+				bind:value={year}
+				onchange={chooseYear}
+				data-testid="holdings-year"
+			>
+				{#each years as y (y)}<option value={y}>{yearLabel(y, startMonth())}</option>{/each}
+			</select>
+		</label>
+		<label class="text-sm text-faint">
+			{t('bestaende.date')}
+			<input
+				type="date"
+				class="mt-1 block {input}"
+				bind:value={date}
+				onchange={compute}
+				data-testid="holdings-date-input"
+			/>
+		</label>
+		<button
+			type="button"
+			class={button}
+			onclick={compute}
+			disabled={busy}
+			data-testid="holdings-compute"
+			>{busy ? t('bestaende.computing') : t('bestaende.compute')}</button
+		>
+		<button type="button" class={button} onclick={openSettings} data-testid="holdings-settings-open"
+			>{t('bestaende.settings.open')}</button
+		>
+	</div>
+	{#if list}
+		<p class="mt-3 text-sm text-text" data-testid="holdings-cutoff">
+			{t('bestaende.cutoff', {
+				local: when(list.cutoff.instant),
+				zone: list.cutoff.timeZone,
+				utc: list.cutoff.instant
+			})}
+		</p>
+		<div class="mt-3 flex flex-wrap gap-2">
+			<button
+				type="button"
+				class={button}
+				onclick={downloadPdf}
+				disabled={downloading || busy || !list.lines.length}
+				data-testid="holdings-pdf">{t('bestaende.download.pdf')}</button
+			>
+			<button
+				type="button"
+				class={button}
+				onclick={downloadCsv}
+				disabled={busy || !list.lines.length}
+				data-testid="holdings-csv">{t('bestaende.download.csv')}</button
+			>
+		</div>
+		<p class="mt-1 text-sm text-text" data-testid="holdings-method">
+			{t('bestaende.methodLine', {
+				method: t(`bestaende.method.${list.method}`),
+				number: list.number
+			})}
+		</p>
+	{/if}
+</section>
+
+{#if settingsOpen}
+	<section class="mt-4 {card}" data-testid="holdings-settings">
+		<h2 class="text-sm font-semibold text-heading">{t('bestaende.settings.title')}</h2>
+		<p class="mt-1 text-xs text-faint">{t('bestaende.settings.intro')}</p>
+		<div class="mt-3 grid gap-3 sm:grid-cols-2">
+			<label class="text-sm text-faint">
+				{t('bestaende.settings.method')}
+				<select
+					class="mt-1 block {input}"
+					bind:value={draft.method}
+					data-testid="holdings-method-select"
+				>
+					<option value="average">{t('bestaende.method.average')}</option>
+					<option value="fifo">{t('bestaende.method.fifo')}</option>
+				</select>
+			</label>
+			<label class="text-sm text-faint">
+				{t('bestaende.settings.scope')}
+				<select
+					class="mt-1 block {input}"
+					bind:value={draft.scope}
+					data-testid="holdings-scope-select"
+				>
+					<option value="asset">{t('bestaende.scope.asset')}</option>
+					<option value="wallet">{t('bestaende.scope.wallet')}</option>
+				</select>
+			</label>
+			<label class="text-sm text-faint">
+				{t('bestaende.settings.timeZone')}
+				<select
+					class="mt-1 block {input}"
+					bind:value={draft.timeZone}
+					data-testid="holdings-zone-select"
+				>
+					{#each timeZones as z (z)}<option value={z}>{z}</option>{/each}
+				</select>
+			</label>
+			<label class="text-sm text-faint">
+				{t('bestaende.settings.cutoffTime')}
+				<input
+					type="time"
+					step="1"
+					class="mt-1 block {input}"
+					bind:value={draft.cutoffTime}
+					data-testid="holdings-time-input"
+				/>
+			</label>
+			<label class="text-sm text-faint">
+				{t('bestaende.settings.pegged')}
+				<input
+					type="text"
+					class="mt-1 block {input}"
+					value={draft.pegged.join(', ')}
+					oninput={(e) =>
+						(draft.pegged = e.currentTarget.value
+							.split(',')
+							.map((s) => s.trim().toUpperCase())
+							.filter(Boolean))}
+					data-testid="holdings-pegged-input"
+				/>
+			</label>
+		</div>
+		<p class="mt-2 text-xs text-faint">{t('bestaende.settings.zoneNote')}</p>
+		<div class="mt-3 flex gap-2">
+			<button
+				type="button"
+				class={button}
+				onclick={saveSettings}
+				data-testid="holdings-settings-save">{t('bestaende.settings.save')}</button
+			>
+			<button type="button" class={button} onclick={() => (settingsOpen = false)}
+				>{t('bestaende.settings.cancel')}</button
+			>
+		</div>
+	</section>
+{/if}
+
+{#if blocked}
+	<p
+		class="mt-4 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-heading"
+		data-testid="holdings-blocked"
+	>
+		{t(`bestaende.blocked.${blocked}`)}
+	</p>
+{/if}
+{#if failed}
+	<p class="mt-4 text-sm text-danger" data-testid="holdings-failed">
+		{t('bestaende.failed', { error: failed })}
+	</p>
+{/if}
+
+{#if list}
+	{#if list.differences.length || list.missingRates.length || list.warnings.length || Object.keys(list.rateErrors).length}
+		<section class="mt-4 {card}" data-testid="holdings-warnings">
+			<h2 class="text-sm font-semibold text-heading">{t('bestaende.warnings')}</h2>
+			<ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-text">
+				{#each list.differences as d (d.account + d.asset + d.at)}
+					{@const line = list.lines.find((l) => l.accountId === d.account && l.asset === d.asset)}
+					<li data-testid="holdings-difference">
+						{t('bestaende.difference', {
+							account: line?.account ?? d.account,
+							difference: qty(d.difference, line?.decimals ?? 0, d.asset),
+							source: sourceName(d.source),
+							at: when(d.at)
+						})}
+					</li>
+				{/each}
+				{#each list.missingRates as m (m.asset)}
+					<li data-testid="holdings-missing-rate">
+						{t('bestaende.missingRate', { asset: m.asset, error: m.error })}
+					</li>
+				{/each}
+				{#each Object.entries(list.rateErrors) as [key, error] (key)}
+					<li>{t('bestaende.missingEarlierRate', { what: key, error })}</li>
+				{/each}
+				{#each list.warnings as w, i (i)}
+					<li data-testid="holdings-warning">{warningText(w)}</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
+	<section class="mt-4 {card} overflow-x-auto" data-testid="holdings-table">
+		{#if !list.lines.length}
+			<p class="text-sm text-faint" data-testid="holdings-empty">{t('bestaende.empty')}</p>
+		{:else}
+			<table class="w-full text-sm">
+				<thead>
+					<tr class="border-b border-border text-left text-xs text-faint">
+						<th class="py-1 pr-3">{t('bestaende.col.account')}</th>
+						<th class="py-1 pr-3 text-right">{t('bestaende.col.quantity')}</th>
+						<th class="py-1 pr-3 text-right">{t('bestaende.col.rate')}</th>
+						<th class="py-1 pr-3 text-right">{t('bestaende.col.market')}</th>
+						<th class="py-1 pr-3 text-right">{t('bestaende.col.cost')}</th>
+						<th class="py-1 pr-3 text-right">{t('bestaende.col.value')}</th>
+						<th class="py-1 pr-3 text-right">{t('bestaende.col.change')}</th>
+						<th class="py-1 text-right">{t('bestaende.col.check')}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each list.lines as l (l.accountId + l.asset)}
+						<tr class="border-b border-border align-top" data-testid="holdings-row">
+							<td class="py-1.5 pr-3 text-heading">
+								{l.account}
+								{#if l.ledger}<span class="block text-xs text-faint">{l.ledger}</span>{/if}
+							</td>
+							<td class="py-1.5 pr-3 text-right tabular-nums" data-testid="holdings-quantity"
+								>{qty(l.units, l.decimals, l.asset)}</td
+							>
+							<td class="py-1.5 pr-3 text-right tabular-nums">
+								{#if l.rate}
+									<span data-testid="holdings-rate">{formatRate(l.rate.rate)}</span>
+									<span class="block text-xs text-faint" data-testid="holdings-rate-source">
+										{rateLabel(l.rate)} · {when(l.rate.at)}
+									</span>
+									{#if l.rate.reason}<span class="block text-xs text-faint">{l.rate.reason}</span
+										>{/if}
+								{:else}—{/if}
+							</td>
+							<td class="py-1.5 pr-3 text-right tabular-nums">{money(l.market)}</td>
+							<td class="py-1.5 pr-3 text-right tabular-nums">
+								<span data-testid="holdings-cost">{money(l.cost)}</span>
+								<span class="block text-xs text-faint">
+									{t(`bestaende.methodShort.${list.method === 'fifo' ? 'average' : 'fifo'}`)}
+									{money(list.method === 'fifo' ? l.costAverage : l.costFifo)}
+								</span>
+							</td>
+							<td
+								class="py-1.5 pr-3 text-right font-semibold text-heading tabular-nums"
+								data-testid="holdings-value">{money(l.value)}</td
+							>
+							<td class="py-1.5 pr-3 text-right tabular-nums" data-testid="holdings-change">
+								{#if l.change === null}—{:else if l.change < 0}
+									{t('bestaende.writeDown', { amount: money(-l.change) })}
+								{:else if l.change > 0}
+									{t('bestaende.writeUp', { amount: money(l.change) })}
+								{:else}{money(0)}{/if}
+							</td>
+							<td class="py-1.5 text-right text-xs" data-testid="holdings-check">
+								{#if !l.check}<span class="text-faint">{t('bestaende.check.none')}</span>
+								{:else if l.check.ok}<span class="text-success">{t('bestaende.check.ok')}</span>
+								{:else}<span class="text-danger">{t('bestaende.check.off')}</span>{/if}
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+				<tfoot>
+					{#each list.assets as a (a.asset)}
+						<tr class="text-xs text-text" data-testid="holdings-asset-total">
+							<td class="py-1 pr-3">{t('bestaende.assetTotal', { asset: a.asset })}</td>
+							<td class="py-1 pr-3 text-right tabular-nums">{qty(a.units, a.decimals, a.asset)}</td>
+							<td></td>
+							<td class="py-1 pr-3 text-right tabular-nums"
+								>{money(a.complete ? a.market : null)}</td
+							>
+							<td class="py-1 pr-3 text-right tabular-nums">{money(a.cost)}</td>
+							<td class="py-1 pr-3 text-right tabular-nums">{money(a.complete ? a.value : null)}</td
+							>
+							<td class="py-1 pr-3 text-right tabular-nums">
+								{#if a.writeDownNow}{t('bestaende.writeDown', {
+										amount: money(a.writeDownNow)
+									})}{/if}
+								{#if a.writeUp}{t('bestaende.writeUp', { amount: money(a.writeUp) })}{/if}
+							</td>
+							<td></td>
+						</tr>
+					{/each}
+					<tr
+						class="border-t border-border font-semibold text-heading"
+						data-testid="holdings-total"
+					>
+						<td class="py-1.5 pr-3">{t('bestaende.total')}</td>
+						<td></td>
+						<td></td>
+						<td class="py-1.5 pr-3 text-right tabular-nums"
+							>{money(list.total.complete ? list.total.market : null)}</td
+						>
+						<td class="py-1.5 pr-3 text-right tabular-nums">{money(list.total.cost)}</td>
+						<td class="py-1.5 pr-3 text-right tabular-nums" data-testid="holdings-total-value"
+							>{money(list.total.complete ? list.total.value : null)}</td
+						>
+						<td class="py-1.5 pr-3 text-right tabular-nums">
+							{#if list.total.writeDownNow}<span
+									class="block"
+									data-testid="holdings-total-write-down"
+									>{t('bestaende.writeDown', { amount: money(list.total.writeDownNow) })}</span
+								>{/if}
+							{#if list.total.writeUp}<span class="block" data-testid="holdings-total-write-up"
+									>{t('bestaende.writeUp', { amount: money(list.total.writeUp) })}</span
+								>{/if}
+						</td>
+						<td></td>
+					</tr>
+				</tfoot>
+			</table>
+			<p class="mt-3 text-xs text-faint" data-testid="holdings-both-methods">
+				{t('bestaende.bothMethods', {
+					average: money(list.byMethod.average.complete ? list.byMethod.average.value : null),
+					fifo: money(list.byMethod.fifo.complete ? list.byMethod.fifo.value : null)
+				})}
+			</p>
+			{#if list.earlier.length}
+				<p class="mt-1 text-xs text-faint">
+					{t('bestaende.earlier', { dates: list.earlier.join(', ') })}
+				</p>
+			{/if}
+		{/if}
+	</section>
+
+	{#if list.lines.length}
+		<section class="mt-4 {card}" data-testid="holdings-manual">
+			<h2 class="text-sm font-semibold text-heading">{t('bestaende.manual.title')}</h2>
+			<p class="mt-1 text-xs text-faint">{t('bestaende.manual.intro')}</p>
+			{#if manualHere.length}
+				<ul class="mt-2 space-y-1 text-sm">
+					{#each manualHere as [asset, m] (asset)}
+						<li class="flex flex-wrap items-center gap-2" data-testid="holdings-manual-rate">
+							<span class="text-heading">{asset}: {formatRate(m.rate)}</span>
+							<span class="text-faint">{m.reason}</span>
+							<button
+								type="button"
+								class="text-xs text-text underline"
+								onclick={() => removeManual(asset)}>{t('bestaende.manual.remove')}</button
+							>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			<div class="mt-3 flex flex-wrap items-end gap-2">
+				<label class="text-sm text-faint">
+					{t('bestaende.manual.asset')}
+					<select
+						class="mt-1 block {input}"
+						bind:value={manualAsset}
+						data-testid="holdings-manual-asset"
+					>
+						<option value=""></option>
+						{#each list.assets as a (a.asset)}<option value={a.asset}>{a.asset}</option>{/each}
+					</select>
+				</label>
+				<label class="text-sm text-faint">
+					{t('bestaende.manual.rate')}
+					<input
+						type="text"
+						inputmode="decimal"
+						class="mt-1 block w-28 {input}"
+						bind:value={manualRate}
+						data-testid="holdings-manual-rate-input"
+					/>
+				</label>
+				<label class="min-w-48 flex-1 text-sm text-faint">
+					{t('bestaende.manual.reason')}
+					<input
+						type="text"
+						maxlength="500"
+						class="mt-1 block w-full {input}"
+						bind:value={manualReason}
+						data-testid="holdings-manual-reason"
+					/>
+				</label>
+				<button
+					type="button"
+					class={button}
+					disabled={!manualValid}
+					onclick={setManual}
+					data-testid="holdings-manual-save">{t('bestaende.manual.save')}</button
+				>
+			</div>
+		</section>
+	{/if}
+
+	<p class="mt-4 text-xs text-faint" data-testid="holdings-adviser">{t('bestaende.adviser')}</p>
+{/if}

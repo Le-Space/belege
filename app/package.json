@@ -71,6 +71,7 @@
 		"@le-space/charts": "workspace:^",
 		"@le-space/classify": "workspace:^",
 		"@le-space/eigenbeleg": "workspace:^",
+		"@le-space/holdings": "workspace:^",
 		"@le-space/ledger": "workspace:^",
 		"@le-space/libp2p-webrtc-qr": "0.14.0",
 		"@le-space/orbitdb-identity-provider-webauthn-did": "0.14.0",
