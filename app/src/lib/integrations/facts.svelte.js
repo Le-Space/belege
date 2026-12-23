@@ -7,6 +7,7 @@ import { getSetting } from '#lib/store/settings.js';
 import { loadWallets } from '#lib/wallets/wallet-sync.js';
 import { loadAleph } from '#lib/aleph/aleph.js';
 import { loadBackups } from '#lib/backup/history.js';
+import { allLocalRecords } from '#lib/backup/local/chain.js';
 import { isWalletSource } from '#lib/wallets/chains.js';
 import { loadAlerts } from './alerts.js';
 import { bridge, bridgeClient, bridgePaired, loadBridge } from './bridge-state.svelte.js';
@@ -41,14 +42,20 @@ export async function loadIntegrationFacts({ recheck = false } = {}) {
 	} catch {
 		kept.deviceFlag = false;
 	}
-	const [w, a, inv, al, bk] = await Promise.all([
+	const [w, a, inv, al, bk, local] = await Promise.all([
 		loadWallets(store.settings),
 		loadAleph(store.settings),
 		getSetting(store.settings, 'ucepInvoiceApp'),
 		loadAlerts(store.settings),
-		loadBackups(store.settings)
+		loadBackups(store.settings),
+		allLocalRecords(store.settings)
 	]);
-	kept.lastBackup = bk[0]?.at ?? null;
+	// The newest backup of any kind: on Aleph, or a file into a folder or downloaded (#1198).
+	kept.lastBackup =
+		[bk[0]?.at, ...local.map((r) => r.at)]
+			.filter((at) => typeof at === 'string')
+			.sort()
+			.at(-1) ?? null;
 	kept.alerts = al;
 	kept.wallets = w.length;
 	kept.aleph = a.accounts.length;

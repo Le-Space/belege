@@ -3,6 +3,7 @@
 	"aleph": 5,
 	"appointments": 13,
 	"backup": 37,
+	"backup-file": 50,
 	"backup-restore": 15,
 	"bank-import": 15,
 	"belege-months": 5,

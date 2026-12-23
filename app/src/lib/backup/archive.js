@@ -70,6 +70,26 @@ export const MAGIC = new TextEncoder().encode('belegeB1');
 export const MAGIC_FRAMED = new TextEncoder().encode('belegeB2');
 const FORMAT = 2;
 
+/**
+ * What `base` says for a chain whose full backup is named by its own root
+ * (the CID of its manifest block, `backupRoot`): a backup written into a
+ * folder or downloaded (local/, #1198) has no CID from Aleph. A restore then
+ * takes the full file's root as the base its increments must name.
+ */
+export const ROOT_OF_FULL = '@root-of-full';
+
+/**
+ * The root of a full backup: the CID of its manifest block, as `buildBackup`
+ * made it. dag-cbor encodes a value one way only, so the manifest read back
+ * gives the same CID.
+ *
+ * @param {BackupManifest} manifest
+ */
+export async function backupRoot(manifest) {
+	const bytes = dagCbor.encode(manifest);
+	return CID.createV1(dagCbor.code, await sha256.digest(bytes)).toString();
+}
+
 /** @param {Uint8Array} bytes @param {Uint8Array} magic */
 const startsWith = (bytes, magic) =>
 	bytes.length >= magic.length && magic.every((b, i) => bytes[i] === b);
@@ -758,6 +778,7 @@ async function openChain({ sealed, increments = [], base, key }) {
 	const opened = await unseal(sealed);
 	if (/** @type {any} */ (opened.manifest).kind === 'increment')
 		throw new IncrementWithoutBaseError();
+	if (base === ROOT_OF_FULL) base = await backupRoot(opened.manifest);
 	const manifest = opened.manifest;
 	let blocks = opened.blocks;
 	let metadata = /** @type {any} */ (manifest.metadata);
@@ -820,8 +841,11 @@ async function storeChain({ blockstore, sealed, increments = [], base, key, fits
 	});
 	if (!full) throw new Error('Not a belege backup.');
 	const { manifest, stored } = full;
+	// A chain named by its full backup's root (ROOT_OF_FULL): known only now.
+	if (base === ROOT_OF_FULL) base = await backupRoot(manifest);
 	let metadata = /** @type {any} */ (manifest.metadata);
 	let streamed = full.framed;
+	let used = 0;
 	if (increments.length) {
 		const chain = [];
 		for (const source of increments) {
@@ -844,8 +868,10 @@ async function storeChain({ blockstore, sealed, increments = [], base, key, fits
 		const merged = /** @type {any} */ (mergeIncrements({ base: { metadata }, increments: chain }));
 		assertNoGap(merged);
 		metadata = merged.metadata;
+		used = chain.length;
 	}
-	return { manifest, stored, metadata, streamed };
+	// `used`: the increments of this chain – one of another chain is left at its manifest.
+	return { manifest, stored, metadata, streamed, base, used };
 }
 
 /**
@@ -1056,7 +1082,8 @@ export async function restoreBackup({
 		manifest,
 		stored,
 		metadata: all,
-		streamed
+		streamed,
+		used
 	} = await storeChain({
 		blockstore: orbitdb.ipfs.blockstore,
 		sealed,
@@ -1137,7 +1164,7 @@ export async function restoreBackup({
 		manifest,
 		target: target.name,
 		...(writer ? { writer } : {}),
-		increments: increments.length,
+		increments: used,
 		streamed,
 		blocks: restored.blocks,
 		databases: restored.databases.map((/** @type {any} */ d) => ({

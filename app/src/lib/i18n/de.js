@@ -1360,6 +1360,69 @@ export default {
 		moving: 'Belege zieht die Bücher um …',
 		building: 'Belege baut dein Bridge-Image …'
 	},
+	localBackup: {
+		title: 'Kostenloses Backup: als Datei oder in einen Ordner',
+		intro:
+			'Dieselbe versiegelte Datei wie das Backup auf Aleph, auf deine eigene Festplatte – kostenlos, und nichts wird irgendwohin geschickt. Liegt der Ordner in einem Cloud-Laufwerk (iCloud Drive, Dropbox, OneDrive, Nextcloud) oder auf einer externen Platte, ist das Backup auch außerhalb dieses Computers.',
+		passkey:
+			'Nur ein Passkey dieser Bücher öffnet die Datei. Wer sie findet, öffnet nichts; wer alle Passkeys verliert, kann sie aber auch nicht wiederherstellen.',
+		reader:
+			'Du liest in diesen Büchern mit: Sichern ist Sache der Inhaberin oder des Inhabers und der Mitglieder, die mitschreiben.',
+		fileType: 'Belege-Backup',
+		download: 'Backup herunterladen',
+		downloadFull: 'Ein volles Backup herunterladen',
+		downloadHint:
+			'Die erste Datei ist ein volles Backup; jede weitere enthält nur, was seit der vorigen neu ist, und eine Wiederherstellung braucht sie alle. Halte die Dateien einer Kette zusammen.',
+		save: 'Datei speichern …',
+		saveHint: 'Fertig: {name} ({size}). Dein Browser fragt, wohin.',
+		discard: 'Verwerfen',
+		building: 'Backup wird gepackt …',
+		nothingNew: 'Seit der letzten Datei ist nichts neu.',
+		made: 'Gespeichert: {name} ({size}).',
+		lastDownload: 'Zuletzt heruntergeladen: {when} – {name}',
+		never:
+			'Noch kein Backup – weder auf Aleph noch als Datei. Ohne eines lässt sich nichts wiederherstellen.',
+		folder: {
+			title: 'Automatisch in einen Ordner sichern',
+			hint: 'Wähle einmal einen Ordner. Solange Belege offen ist, schreibt es dort ein volles Backup und danach das Neue hinein, höchstens alle {minutes} Minuten – beim Öffnen der Bücher und nach Änderungen. Ist die App geschlossen, wird nichts geschrieben.',
+			unsupported:
+				'Dieser Browser kann nicht in einen Ordner schreiben (das können nur Chrome, Edge und andere Chromium-Browser auf dem Computer). Nimm „Backup herunterladen“ oder die Bridge.',
+			choose: 'Ordner wählen …',
+			change: 'Anderer Ordner …',
+			stop: 'Ordner nicht mehr verwenden',
+			stopHint: 'Die Dateien im Ordner bleiben.',
+			now: 'Jetzt in den Ordner sichern',
+			name: 'Ordner: {name}',
+			allow: 'Schreiben in den Ordner erlauben',
+			allowHint:
+				'Dein Browser fragt einmal pro Besuch. In Chrome kannst du „Bei jedem Besuch zulassen“ wählen – dann schreibt es ohne Klick.',
+			denied:
+				'Dein Browser lässt Belege nicht in diesen Ordner schreiben. Erlaube es in den Website-Einstellungen oder wähle einen anderen Ordner.',
+			last: 'Letztes Backup im Ordner: {when} – {name}',
+			none: 'Noch kein Backup im Ordner.',
+			next: 'Nächstes Backup in den Ordner in etwa {minutes} Min.',
+			writing: 'Schreibe in den Ordner …',
+			keep: 'Ketten, die im Ordner bleiben',
+			keepHint:
+				'Ältere Ketten werden aus dem Ordner gelöscht, sobald eine neue beginnt (alle {days} Tage oder früher).',
+			failed: 'Konnte nicht in den Ordner schreiben: {error}'
+		},
+		reminder: {
+			label: 'Erinnern nach (Tagen, 0: nie)',
+			badge: 'Letztes Backup vor {days} Tagen',
+			title:
+				'Dein letztes Backup – auf Aleph, im Ordner oder heruntergeladen – ist älter als {days} Tage.'
+		},
+		restore: {
+			title: 'Aus Datei wiederherstellen',
+			hint: 'Wähle das volle Backup und die Dateien danach (dieselbe Kette). Geprüft wie bei Aleph: zuerst der Passkey, dann jedes Stück, sobald es gelesen ist. Was hier ist, bleibt; was das Backup enthält, kommt dazu. Am Ende lädt die Seite neu.',
+			pick: 'Dateien wählen …',
+			reading: 'Lese Datei {file} von {files}: {read} von {total} MB',
+			restoring: 'Die Bücher werden zurückgelegt …',
+			done: 'Wiederhergestellt. Die Seite lädt neu …',
+			doneIncrements: 'Folgedateien nach dem vollen Backup: {count}.'
+		}
+	},
 	restore: {
 		leaves:
 			'Geht hinaus: an die Aleph-API die Adresse des Kontos, um seine Backups zu listen, und an Alephs Gateway die CID des Backups (beide sehen die IP-Adresse dieses Computers). Die Datei kommt versiegelt zurück und wird hier geöffnet.',
@@ -5547,7 +5610,7 @@ export default {
 			},
 			backup: {
 				what: 'Ein Backup der Bücher und jeder Belegdatei, versiegelt mit einem Schlüssel aus deinem Passkey, bei Aleph Cloud, bezahlt vom Aleph-Konto der Bridge. Zurück bekommst du es auf jedem Gerät mit zwei Dingen: demselben Passkey und der Adresse dieses Kontos (oder der CID des Backups).',
-				how: 'Lass die Bridge einmal ihren Backup-Schlüssel erzeugen, lade Credits auf die angezeigte Adresse und klick hier auf „Jetzt sichern“; gibst du den Schlüssel dieses Browsers frei (Befehl unten), sichert er auch ohne laufende Bridge. Auf einem leeren Gerät: „Mit vorhandenem Passkey wiederherstellen“ und das Backup wählen. Liegt der Tresor bei Aleph (gefragt nach der ersten Sicherung, oder Einstellungen → Schlüssel), findet der Passkey allein Bücher und Backups; sonst hier die Adresse des Kontos eintragen.'
+				how: 'Lass die Bridge einmal ihren Backup-Schlüssel erzeugen, lade Credits auf die angezeigte Adresse und klick hier auf „Jetzt sichern“; gibst du den Schlüssel dieses Browsers frei (Befehl unten), sichert er auch ohne laufende Bridge. Auf einem leeren Gerät: „Mit vorhandenem Passkey wiederherstellen“ und das Backup wählen. Liegt der Tresor bei Aleph (gefragt nach der ersten Sicherung, oder Einstellungen → Schlüssel), findet der Passkey allein Bücher und Backups; sonst hier die Adresse des Kontos eintragen. Kostenlos geht es ohne Aleph: „Backup herunterladen“ oder, in Chrome und Edge auf dem Computer, automatisch in einen Ordner – das läuft nur, solange die App offen ist. Zurück mit „Aus Datei wiederherstellen“, auch das nur mit einem Passkey dieser Bücher.'
 			},
 			portale: {
 				what: 'Manche Rechnungen liegen nur im Kundenportal. Die Bridge holt sie mit einem eigenen Browser auf diesem Rechner.',
