@@ -127,11 +127,21 @@
 		await compute();
 	}
 
+	/**
+	 * The writes of the settings, one after the other: the last one written is the last one made.
+	 * @type {Promise<unknown>}
+	 */
+	let writing = Promise.resolve();
+
 	/** @param {import('#lib/holdings/settings.js').HoldingsSettings} next */
 	async function save(next) {
 		const store = currentStore();
 		settings = holdingsSettings(next);
-		if (store) await setSetting(store.settings, SETTINGS_KEY, $state.snapshot(settings));
+		const value = $state.snapshot(settings);
+		if (store) {
+			writing = writing.catch(() => {}).then(() => setSetting(store.settings, SETTINGS_KEY, value));
+			await writing;
+		}
 		await compute();
 	}
 
@@ -151,16 +161,18 @@
 			manualReason.trim().length > 0
 	);
 
+	/**
+	 * The rate as typed, taken at the click: the form is empty again at once, so
+	 * what is typed while the books are written and the list computed again is
+	 * the next rate, not wiped when this one is done.
+	 */
 	async function setManual() {
 		if (!manualValid) return;
-		await save(
-			withManualRate($state.snapshot(settings), date, manualAsset, {
-				rate: manualRate.trim().replace(',', '.'),
-				reason: manualReason
-			})
-		);
+		const manual = { rate: manualRate.trim().replace(',', '.'), reason: manualReason };
+		const asset = manualAsset;
 		manualRate = '';
 		manualReason = '';
+		await save(withManualRate($state.snapshot(settings), date, asset, manual));
 	}
 
 	/** @param {string} asset */
