@@ -1,6 +1,6 @@
 // Crypto holdings at the balance-sheet date (#1193), end to end: two made-up
 // wallets in the books – Wallet A with 12,5 FIL, Wallet B with 1.000 USDC –
-// the page "Krypto-Bestände zum Stichtag" from the link on Zahlungen. No
+// the page "Krypto-Bestände zum Stichtag" from the export menu on Zahlungen. No
 // bridge in this run, so no rate is asked: the page says so, the rates are
 // set by hand with a reason (made-up figures), and the table shows the
 // quantity, the value to recognise (lower of cost and market) and the
@@ -15,6 +15,8 @@ const FIL_ADDRESS = 'f1madeupwalletaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const EVM = '0x00000000000000000000000000000000000000b0';
 
 test('the holdings at the balance-sheet date with rates set by hand', async ({ page }) => {
+	// Two downloads and a reload with unlock: more than the default on a busy runner.
+	test.setTimeout(180_000);
 	await addVirtualAuthenticator(page);
 	await page.goto('/');
 	await acceptConsent(page);
@@ -93,7 +95,8 @@ test('the holdings at the balance-sheet date with rates set by hand', async ({ p
 	);
 
 	await page.getByTestId('tab-zahlungen').click();
-	await page.getByTestId('holdings-link').click();
+	await page.getByTestId('payments-export').click();
+	await page.getByTestId('payments-export-holdings').click();
 	await expect(page).toHaveURL(/\/bestaende/);
 
 	// The year whose balance-sheet date has passed; Berlin's end of the day, also in UTC.

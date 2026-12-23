@@ -86,7 +86,7 @@ Two sides paired by reference but valued apart (a Kraken withdrawal and the wall
 
 An entry whose rate cannot be found is left out with the rest of its trade, listed after the sync, and fetched again next time.
 
-**Not decided here**: gains and losses when crypto is sold (acquisition cost by FIFO or average) and the year-end valuation. Every booking keeps quantity, rate and source, so the tax adviser's method can be applied to it.
+**Not decided here**: gains and losses when crypto is sold. Every booking keeps quantity, rate and source, so the tax adviser's method can be applied to it. The year-end valuation: see [Holdings at the balance-sheet date](#holdings-at-the-balance-sheet-date-1193).
 
 ### Which chain a deposit's hash is on (issue #215)
 
@@ -343,6 +343,32 @@ Aleph issues no invoice: hosting and storage are paid in credits. Under Integrat
 A month in which nothing moved makes none. Checked on 2026-09-27 against two own accounts for two months: the balances agreed to the credit.
 
 **The payment behind a purchase.** For every purchase Aleph names the transaction that paid it. "Bei Aleph prüfen" reads the purchases of each account found (from the running month's statement, which lists every purchase up to now) and keeps account, hash, time and credits in the sealed settings; making a statement does the same. A booking that left the books with that hash – on an own wallet, or an exchange's withdrawal by its on-chain hash – is then explained by itself: a purchase of Aleph credits, no receipt of its own, since the account's monthly statement is the document. Its account is suggested as **4960** Mieten für Einrichtungen, or the one set under _Einstellungen → Buchhaltung (DATEV)_ – for the tax adviser to confirm; another account confirmed on such a payment becomes the setting. The network fee of the same transaction stays a fee. A bridge from before this lists only the purchases of the month asked.
+
+## Holdings at the balance-sheet date (#1193)
+
+_Zahlungen → Export → Bestandsliste zum Stichtag_ opens the page **Krypto-Bestände zum Stichtag**: every wallet's and exchange account's quantity at the balance-sheet date, its acquisition cost, its market value and the value to recognise. It is a working paper for the tax adviser: **check the method and the figures with them.**
+
+**What is computed** (`@le-space/holdings`, the same in the browser and in Node):
+
+- **The quantity at the cut-off**: every booking up to the cut-off instant, by its time (by its day where it has no time). Own transfers move the quantity and its cost from one account to the other; network fees and fake tokens do not add cost.
+- **Acquisition cost by both methods, side by side**: FIFO lots and the moving weighted average. A setting chooses which one goes into the value; the default is the **moving average**, because it needs no lot per wallet and gives the same result whichever wallet a unit sits in. The other method's figures are shown beside it.
+- **Lower of cost or market** (crypto as current assets, § 253 (4) HGB): per asset (default) or per wallet, the lower of cost and quantity × closing rate. A write-down from an earlier balance-sheet date is carried for the units still held; when the rate recovers, it is written up again, never above cost (§ 253 (5) HGB). The page shows the write-down of this year, the write-up and the total.
+
+**The closing rate** (`@le-space/rates` `closingRate`), every one with its basis, source and the time it was asked for:
+
+- **market**: Kraken's EUR price in the minute of the cut-off, asked through the bridge (no new host);
+- **peg**: USDC and USDT (setting) as 1 USD × the ECB rate of the day;
+- **by hand**: a rate typed with a reason, which wins over the others; where the network is paused or no bridge is paired, rates can only be set this way, and the page says so.
+
+**The cut-off**: date, time (default 23:59:59) and time zone (IANA name, default Europe/Berlin) give one instant, also printed in UTC; daylight saving time is taken into account. The balance-sheet date is the last day of the books' fiscal year (start month in _Einstellungen → Buchhaltung (DATEV)_), another date can be typed.
+
+**Checked against the source**: where an account has a balance of its own – a wallet's explorer or history and Kraken's ledger at a month's end (UTC), or the balance the last sync read – the bookings up to that instant are compared with it, and a difference is listed. A balance read from the chain at the last block before the cut-off is not available for every chain yet.
+
+**The Bestandsliste** as PDF/A and CSV (`BL-<date>`): numbered lines with account, ledger account, quantity, rate, market value, cost by both methods, value, write-down; every rate with basis, source, time and reason; the method, the cut-off in local time and UTC, the check, and the note to check it with the tax adviser.
+
+The settings (method, scope, time zone, time, stablecoins, rates by hand) are kept in the sealed settings of the books. DATEV lines for the write-down come later.
+
+**Yearly statements**: the same menu gives every account's statement of a fiscal year (one ZIP) or one account's, with the balance at the start and the end – also for an account without a booking in the year, as the confirmation of its balance.
 
 ## In the export
 

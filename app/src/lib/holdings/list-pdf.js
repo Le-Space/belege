@@ -41,6 +41,12 @@ const SOURCE = /** @type {Record<string, string>} */ ({
 	sync: 'letzter Abruf',
 	chain: 'Chain'
 });
+/** Basis and source of a rate, once where they say the same ("von Hand"). @param {{ basis: string, source: string }} r */
+const rateBasis = (r) => {
+	const basis = BASIS[r.basis] ?? r.basis;
+	const source = SOURCE[r.source] ?? r.source;
+	return basis === source ? basis : `${basis}, ${source}`;
+};
 const WARNING = /** @type {Record<string, string>} */ ({
 	negative: 'mehr abgegangen als zugegangen – eine Buchung fehlt',
 	'unpaired-out': 'Umbuchung versandt, bis zum Stichtag nicht empfangen',
@@ -198,9 +204,7 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 			account: l.ledger ? `${l.account} (${l.ledger})` : l.account,
 			quantity: qty(l.units, l.decimals, l.asset),
 			rate: l.rate ? formatRate(l.rate.rate, DOCUMENT_LOCALE) : '—',
-			source: l.rate
-				? `${BASIS[l.rate.basis] ?? l.rate.basis}, ${SOURCE[l.rate.source] ?? l.rate.source}`
-				: 'kein Kurs',
+			source: l.rate ? rateBasis(l.rate) : 'kein Kurs',
 			market: euro(l.market),
 			fifo: euro(l.costFifo),
 			average: euro(l.costAverage),
@@ -280,7 +284,7 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 		const detail = [
 			`${a.asset}: ${formatRate(r.rate, DOCUMENT_LOCALE)} EUR`,
 			BASIS[r.basis] ?? r.basis,
-			`Quelle ${SOURCE[r.source] ?? r.source}`,
+			r.source === r.basis ? '' : `Quelle ${SOURCE[r.source] ?? r.source}`,
 			`Kurs für ${local(r.at)} (${r.at})`,
 			r.ref ? `Ref. ${r.ref}` : '',
 			r.pair ? `Paar ${r.pair}` : '',

@@ -4780,7 +4780,6 @@ export default {
 	},
 	zahlungen: {
 		title: 'Zahlungen',
-		holdingsLink: 'Krypto-Bestände zum Stichtag',
 		statement: {
 			button: 'Kontoauszug (PDF)',
 			busy: 'Erstelle …',
@@ -4790,7 +4789,8 @@ export default {
 		},
 		export: {
 			button: 'Export',
-			title: 'Jahresauszüge der Konten herunterladen',
+			title: 'Bestandsliste zum Stichtag und Jahresauszüge der Konten',
+			holdings: 'Bestandsliste zum Stichtag (alle Wallets)',
 			year: 'Geschäftsjahr',
 			all: 'Jahresauszüge aller Konten (ZIP)',
 			one: 'Jahresauszug {account} (PDF)',

@@ -4706,7 +4706,6 @@ export default {
 	},
 	zahlungen: {
 		title: 'Payments',
-		holdingsLink: 'Crypto holdings at the balance-sheet date',
 		statement: {
 			button: 'Statement (PDF)',
 			busy: 'Making …',
@@ -4715,7 +4714,8 @@ export default {
 		},
 		export: {
 			button: 'Export',
-			title: 'Download the accounts’ yearly statements',
+			title: 'Holdings list at the balance-sheet date and the accounts’ yearly statements',
+			holdings: 'Holdings list at the balance-sheet date (all wallets)',
 			year: 'Fiscal year',
 			all: 'Yearly statements of all accounts (ZIP)',
 			one: 'Yearly statement {account} (PDF)',
