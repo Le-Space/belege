@@ -119,6 +119,7 @@ test('the rate package: its tests, the bridge, the unit tests and the specs that
 	for (const file of ['packages/rates/src/rates.js', 'packages/rates/test/dex-rate.test.js']) {
 		assert.deepEqual(pr(file), { unit: true, bridge: true, e2e: 'bridge' }, file);
 	}
+	assert.deepEqual(pr('packages/rates/src/closing-rate.js'), { unit: true, bridge: true, e2e: 'full' });
 	for (const file of [
 		'packages/rates/README.md',
 		'packages/chains/README.md',
@@ -142,7 +143,8 @@ test('in the app, only unit specs and the bridge specs use the rate package', ()
 		].map((m) => `${m[1]}.spec.js`)
 	);
 	assert.ok(bridgeSpecs.size > 10, 'BRIDGE_SPECS read from app/e2e/bridge.js');
-	const USES = /@le-space\/rates\b/;
+	// `@le-space/rates/closing-rate` is the one part the app may import: it runs everything.
+	const USES = /@le-space\/rates(?!\/closing-rate['"])\b/;
 	/** @param {string} dir @returns {string[]} */
 	const files = (dir) =>
 		readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

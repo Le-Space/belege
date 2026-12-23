@@ -67,8 +67,11 @@ export function needsOf(file) {
 	// that nothing else in the app imports it. The browser-test helper is
 	// only for the packages' own tests (packages.yml), and so is the proof of
 	// control: Eigenbeleg's API uses it, the app and the bridge do not
-	// (eigenbeleg-agent#145).
+	// (eigenbeleg-agent#145). The closing rate at a balance-sheet date is the
+	// exception: the app's holdings page imports it (#1193), so it runs
+	// everything.
 	if (/^packages\/(chains|ledger|rates|pdf|eigenbeleg|browser-test|control)\/.*\.md$/.test(file)) return {};
+	if (file === 'packages/rates/src/closing-rate.js') return FULL;
 	if (/^packages\/rates\//.test(file)) return { unit: true, bridge: true, e2e: 'bridge' };
 	if (/^packages\/(browser-test|control)\//.test(file)) return {};
 	// The demo films' kit: used by app/e2e-video, which no workflow records.

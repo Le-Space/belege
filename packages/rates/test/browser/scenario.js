@@ -8,6 +8,7 @@
 import {
 	alephCreditPrice,
 	alephCreditsInEur,
+	closingRates,
 	createRateService,
 	v4PoolId
 } from '../../src/index.js';
@@ -119,6 +120,17 @@ export default async function scenario() {
 				.usdPerCredit,
 			(await rates.rate('USD', '2026-08-30')).rate
 		),
+		// A balance-sheet date's closing rates: the market at the cut-off minute, a stablecoin's peg.
+		closing: {
+			...(await closingRates(rates.rate, {
+				assets: ['BTC'],
+				cutoff: { date: '2026-09-25', instant: '2026-09-25T20:05:59Z' }
+			})),
+			...(await closingRates(rates.rate, {
+				assets: ['USDC'],
+				cutoff: { date: '2026-08-31', instant: '2026-08-31T21:59:59Z' }
+			}))
+		},
 		pool: v4PoolId(`0x${'5e'.repeat(20)}`, `0x${'00'.repeat(20)}`, 3000, 60)
 	};
 }

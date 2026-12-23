@@ -76,6 +76,7 @@
 		"@le-space/orbitdb-identity-provider-webauthn-did": "0.14.0",
 		"@le-space/orbitdb-storage-bridge": "0.29.0",
 		"@le-space/pdf": "workspace:^",
+		"@le-space/rates": "workspace:^",
 		"@le-space/sealed-image": "0.13.1",
 		"@le-space/ucep": "0.2.0-draft.7",
 		"@libp2p/circuit-relay-v2": "4.2.20",

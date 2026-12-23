@@ -80,6 +80,9 @@ importers:
       '@le-space/pdf':
         specifier: workspace:^
         version: link:../packages/pdf
+      '@le-space/rates':
+        specifier: workspace:^
+        version: link:../packages/rates
       '@le-space/sealed-image':
         specifier: 0.13.1
         version: 0.13.1(typescript@6.0.3)
