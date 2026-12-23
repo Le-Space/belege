@@ -340,6 +340,8 @@ export async function unlockHostedBridge({
 }) {
 	const { fatal, pause } = await import('../integrations/hosted-unlock.js');
 	refuseWhilePaused();
+	// It hands the VM the accounts and the node key only the owner's device opens (restricted-settings.js).
+	if (ctx.app.member) throw fatal(t('messages.hostedBridge.unlockOwnerOnly'));
 	if (
 		!ctx.session?.online ||
 		!ctx.session.bridgeAuthBase ||
@@ -995,6 +997,8 @@ export async function startHostedBridge({
 	onProgress = () => {}
 }) {
 	refuseWhilePaused();
+	// Only the owner's device unlocks what it starts (unlockHostedBridge): a member's would pay for nothing.
+	if (ctx.app.member) throw new Error(t('messages.hostedBridge.unlockOwnerOnly'));
 	if (!ctx.session?.online || !ctx.session.bridgeAuthBase || !ctx.deviceSync) {
 		throw new Error(t('messages.bridge.needsSync'));
 	}
@@ -1350,7 +1354,11 @@ export async function removeEndedHostedBridge(ended = null) {
 		{ kept: /** @type {any} */ (kept), vm, ended },
 		{
 			remove: sync ? (peerId) => sync.removeDevice(peerId) : null,
-			write: (record) => writeHostedRecord(settings, record),
+			// A member's device may not write the record (restricted-settings.js): the owner's does.
+			write: (record) =>
+				writeHostedRecord(settings, record).catch((e) => {
+					if (/** @type {any} */ (e)?.name !== 'RestrictedSettingError') throw e;
+				}),
 			now: isoNow
 		}
 	);

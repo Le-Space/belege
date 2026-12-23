@@ -132,7 +132,8 @@ export async function ensureNearKey(settings, { create } = {}) {
 	for (const { value } of [...records].reverse()) {
 		if (typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)) return hexToBytes(value);
 	}
-	if (create === false) return null;
+	// A key this device may not open (restricted-settings.js) is still the books': none made beside it.
+	if (create === false || records.some((/** @type {any} */ r) => r.locked)) return null;
 	const seed = ed25519.utils.randomSecretKey();
 	await settings.put({ key: NEAR_KEY_SETTING, value: bytesToHex(seed) });
 	return seed;

@@ -73,6 +73,7 @@ HKDF-SHA-256 leitet jeden Schlüssel unter einem eigenen Label aus R ab (`app/sr
 | Geheimnis der Bücher  | `belege/books-secret/v1`                    | die eigene Identität der Bücher; sie schreibt in jede Sammlung (#496)                                                      |
 | Geräte-Nachweis       | `belege/device-auth/v1`                     | eigene Geräte zeigen, dass sie die Schlüssel der Bücher haben ([device-proof.de.md](device-proof.de.md))                   |
 | Bridge-Schlüssel      | `belege/bridge-auth/v1` und eine Generation | der einzige Schlüssel, der den Browser verlässt: Damit weist sich die Bridge aus ([unten](#was-die-bridge-hält-und-warum)) |
+| Inhaber-Einstellungen | `belege/owner-settings/v1`                  | versiegelt die Einstellungen, die nur der Inhaber öffnet ([Mitglieder](#mitglieder))                                       |
 
 Aus einem Schlüssel lässt sich kein anderer berechnen.
 
@@ -154,7 +155,17 @@ Beide Seiten vergleichen also ein Prüfzeichen, bevor etwas geschrieben oder auf
 - **Schreibt mit:** die Buchhaltung oder eine Assistenz, die in den Büchern arbeitet. Sie liest, schreibt unter eigenem Namen, macht Backups und stellt sie wieder her. Ihr Name ist eine DID aus ihrer eigenen Wurzel, und die Zugriffslisten der Bücher lassen diese DID schreiben. Ob sie deine Bridge (Bank, Postfach, KI) nutzen darf, entscheidest du mit einem Häkchen beim Aufnehmen. Ohne Häkchen steckt kein Bridge-Schlüssel im Schlüsselbund.
 - **Liest mit:** eine Assistenz, die die Bücher nur verfolgt. Sie bekommt nur die Schlüssel zum Lesen und Abgleichen: kein Schreibrecht, keinen Backup-Schlüssel, keinen Bridge-Schlüssel. Ihre Sitzung öffnet die Bücher nur zum Lesen. Schreibt sie trotzdem, lehnt jedes Gerät das ab.
 
-**Was beim Inhaber bleibt:** die Passkeys und Wiederherstellungswörter der Bücher, der Umzug der Bücher, Mitglieder aufnehmen und herausnehmen.
+**Was beim Inhaber bleibt:** die Passkeys und Wiederherstellungswörter der Bücher, der Umzug der Bücher, Mitglieder aufnehmen und herausnehmen, eine gehostete Bridge starten und entsperren.
+
+**Einstellungen, die nicht jedes Mitglied öffnet** (`app/src/lib/store/restricted-settings.js`): Jeder Datensatz ist mit dem Datenbank-Schlüssel versiegelt, den ein Mitglied hat; manche Einstellungen werden vor dem Schreiben ein zweites Mal versiegelt, unter einem eigenen Schlüssel:
+
+| Einstellungen                                                                              | Versiegelt mit einem Schlüssel aus                            | Geöffnet von                                      |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------- |
+| die Zugänge für eine gehostete Bridge, ihre Knotenschlüssel, der NEAR-Schlüssel der Bücher | R (`belege/owner-settings/v1`)                                | dem Inhaber                                       |
+| der Aleph-Schlüssel, mit dem die Backups signiert werden                                   | dem Backup-Schlüssel (`belege/backup-settings/v1`)            | dem Inhaber, einem Mitglied, das mitschreibt      |
+| das HTTP-Token der Bridge                                                                  | der Basis des Bridge-Schlüssels (`belege/bridge-settings/v1`) | dem Inhaber, einem Mitglied mit Zugang zur Bridge |
+
+Was an ihnen kein Geheimnis ist – der Knoten der Bridge, Name und Zeiten einer gehosteten VM, die Einstellungen der Integrationen –, bleibt für jedes Mitglied lesbar. Ein Mitgliedsgerät schreibt keine dieser Einstellungen, die es nicht öffnen kann. Datensätze, die eine frühere Version im Klartext aufbewahrt hat, werden beim nächsten Entsperren des Inhabers versiegelt.
 
 **Der Mitglieds-Tresor** funktioniert wie der Tresor der Bücher. Er enthält den Schlüsselbund und die Wurzel des Mitglieds, versiegelt mit einem Tresorschlüssel, und hat ein Fach für den Passkey des Mitglieds. Er liegt im Browser des Mitglieds (`belege.memberships.v1`). Nach dem ersten Backup des Mitglieds liegt er auch am Index seiner Mitgliedschaften bei Aleph, versiegelt und ohne Namen. Dort findet ihn der Passkey des Mitglieds auf einem leeren Gerät ([backup.de.md](backup.de.md#mitglieder-sichern-und-stellen-wieder-her)).
 
