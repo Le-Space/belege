@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 import { sum, toUnits } from '@le-space/ledger';
-import { fetchRaw, isAccountId, mapRaw } from '../src/near.js';
+import { balancesNow, fetchRaw, isAccountId, mapRaw, retryWait, rpcTarget } from '../src/near.js';
 
 const fixture = async (name) =>
 	JSON.parse(await readFile(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
@@ -528,4 +528,48 @@ test('an unlisted token calling itself by a listed symbol is named by its contra
 			['EXMPL', '', '2']
 		]
 	);
+});
+
+test('a FastNEAR key goes to a FastNEAR host in the authorization header, never in the URL or elsewhere', async () => {
+	const key = 'fn-test-key-not-real';
+	const t = rpcTarget('mainnet', { rpcKey: key });
+	assert.equal(t.url, 'https://archival-rpc.mainnet.fastnear.com');
+	assert.equal(t.headers.authorization, `Bearer ${key}`);
+	assert.ok(!t.url.includes(key));
+	// Another host (a proxy, someone else's node) never gets it.
+	const other = rpcTarget('mainnet', { rpc: 'https://rpc.example.com', rpcKey: key });
+	assert.equal(other.headers.authorization, undefined);
+	const lookalike = rpcTarget('mainnet', { rpc: 'https://fastnear.com.example.com', rpcKey: key });
+	assert.equal(lookalike.headers.authorization, undefined);
+	// Without a key, no header.
+	assert.equal(rpcTarget('mainnet').headers.authorization, undefined);
+
+	/** @type {{ url: string, auth: string | undefined }[]} */
+	const seen = [];
+	const fetch = /** @type {any} */ (
+		async (url, init) => {
+			seen.push({ url: String(url), auth: init.headers.authorization });
+			return new Response(
+				JSON.stringify({ jsonrpc: '2.0', id: 1, result: { amount: '0', locked: '0' } }),
+				{ status: 200 }
+			);
+		}
+	);
+	await balancesNow({ account: 'example.near', fetch, endpoints: { rpcKey: key } });
+	assert.deepEqual(seen, [
+		{ url: 'https://archival-rpc.mainnet.fastnear.com', auth: `Bearer ${key}` }
+	]);
+});
+
+test('a 429 waits as long as Retry-After says, at most 30 s; Retry-After 0 or none keeps the backoff', () => {
+	const r = (/** @type {string | null} */ h) =>
+		new Response('', { status: 429, headers: h === null ? {} : { 'retry-after': h } });
+	assert.equal(retryWait(r('7'), 1000), 7000);
+	assert.equal(retryWait(r('3600'), 1000), 30_000);
+	assert.equal(retryWait(r('0'), 1000), 1000);
+	assert.equal(retryWait(r(null), 2000), 2000);
+	assert.equal(retryWait(r('soon'), 2000), 2000);
+	const inFive = new Date(Date.now() + 5000).toUTCString();
+	const w = retryWait(r(inFive), 1000);
+	assert.ok(w > 3000 && w <= 5000, String(w));
 });
