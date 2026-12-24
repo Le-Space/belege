@@ -57,6 +57,41 @@ export function endpointsOf(network, own = {}) {
 	return { ...net, ...own };
 }
 
+/** Where an RPC key may go: FastNEAR's hosts. A key handed in for another host stays unsent. */
+const KEYED_RPC = /(^|\.)fastnear\.com$/;
+
+/**
+ * The archival RPC to ask: its URL and, with `endpoints.rpcKey` (a FastNEAR API key), the
+ * `authorization` header – only for a FastNEAR host, and never in the URL.
+ *
+ * @param {string} network
+ * @param {Partial<{ rpc: string, rpcKey: string }>} [endpoints]
+ * @returns {{ url: string, headers: Record<string, string> }}
+ */
+export function rpcTarget(network, endpoints = {}) {
+	const url = endpointsOf(network, endpoints).rpc;
+	/** @type {Record<string, string>} */
+	const headers = { 'content-type': 'application/json' };
+	if (endpoints?.rpcKey && KEYED_RPC.test(new URL(url).hostname))
+		headers.authorization = `Bearer ${endpoints.rpcKey}`;
+	return { url, headers };
+}
+
+/**
+ * How long to wait before asking again after a 429 or 5xx: what the answer's `Retry-After`
+ * says (seconds or a date), at most `cap`; else `fallback` (the backoff). A `Retry-After: 0`
+ * says nothing, so the backoff applies.
+ *
+ * @param {Response} res @param {number} fallback ms @param {number} [cap] ms
+ */
+export function retryWait(res, fallback, cap = 30_000) {
+	const h = res.headers?.get?.('retry-after');
+	if (!h) return fallback;
+	let ms = /^\d+$/.test(h.trim()) ? Number(h.trim()) * 1000 : Date.parse(h) - Date.now();
+	if (!Number.isFinite(ms) || ms <= 0) return fallback;
+	return Math.min(ms, cap);
+}
+
 const ACCOUNT_ID = /^(?=.{2,64}$)(([a-z\d]+[-_])*[a-z\d]+\.)*([a-z\d]+[-_])*[a-z\d]+$/;
 
 /** A NEAR account id (named or 64-hex implicit). @param {string} id */
@@ -182,7 +217,7 @@ async function getJson(fetch, url, headers) {
 			continue;
 		}
 		if ((res.status === 429 || res.status >= 500) && attempt < 4) {
-			await new Promise((r) => setTimeout(r, 2000 * 2 ** attempt));
+			await new Promise((r) => setTimeout(r, retryWait(res, 2000 * 2 ** attempt)));
 			continue;
 		}
 		if (!res.ok) throw new Error(`NearBlocks answered ${res.status} for ${new URL(url).pathname}`);
@@ -202,7 +237,7 @@ async function getJson(fetch, url, headers) {
  * @param {string} [p.apiKey] a NearBlocks key, for its higher rate limit
  * @param {number} [p.maxPages]
  * @param {boolean} [p.partial]
- * @param {Partial<{ api: string, rpc: string, explorer: string }>} [p.endpoints] instead of the network's own
+ * @param {Partial<{ api: string, rpc: string, explorer: string, rpcKey: string }>} [p.endpoints] instead of the network's own; `rpcKey`: a FastNEAR API key for the archival RPC (sent only to a FastNEAR host, in the `authorization` header)
  */
 export async function fetchRaw({
 	account,
@@ -462,10 +497,10 @@ function kindOf(actions, methods) {
 export async function readNear(p) {
 	const network = p.network ?? 'mainnet';
 	const fetch = p.fetch ?? globalThis.fetch;
-	const url = endpointsOf(network, p.endpoints).rpc;
+	const target = rpcTarget(network, p.endpoints);
 	return storagePurposes(await storageKept(mapRaw(await fetchRaw(p)), p), {
 		network,
-		routeOf: routeReader((method, params) => rpc(fetch, url, method, params))
+		routeOf: routeReader((method, params) => rpc(fetch, target, method, params))
 	});
 }
 
@@ -478,7 +513,7 @@ export async function readNear(p) {
  * answer names whom the deposit registered (`registration`, near-storage.js).
  *
  * @param {import('@le-space/ledger').LedgerEntry[]} entries
- * @param {{ network?: 'mainnet' | 'testnet', fetch?: typeof fetch, endpoints?: Partial<{ rpc: string }> }} p
+ * @param {{ network?: 'mainnet' | 'testnet', fetch?: typeof fetch, endpoints?: Partial<{ rpc: string, rpcKey: string }> }} p
  */
 export async function storageKept(
 	entries,
@@ -490,9 +525,10 @@ export async function storageKept(
 			out.push(e);
 			continue;
 		}
-		const res = await fetch(endpointsOf(network, endpoints).rpc, {
+		const { url, headers } = rpcTarget(network, endpoints);
+		const res = await fetch(url, {
 			method: 'POST',
-			headers: { 'content-type': 'application/json' },
+			headers,
 			body: JSON.stringify({
 				jsonrpc: '2.0',
 				id: 1,
@@ -530,14 +566,24 @@ export async function storageKept(
  * One call to the RPC, asked again after a rate limit or a hiccup. An error
  * the RPC answers carries its name as `cause` (`UNKNOWN_BLOCK`, …).
  *
- * @param {typeof fetch} fetch @param {string} url @param {string} method @param {any} params
+ * @param {typeof fetch} fetch @param {string | { url: string, headers?: Record<string, string> }} target
+ *   the RPC's URL, or `rpcTarget(…)` (URL and key header)
+ * @param {string} method @param {any} params
  */
-export async function rpcCall(fetch, url, method, params) {
-	return rpc(fetch, url, method, params);
+export async function rpcCall(fetch, target, method, params) {
+	return rpc(fetch, target, method, params);
 }
 
-/** @param {typeof fetch} fetch @param {string} url @param {string} method @param {any} params */
-async function rpc(fetch, url, method, params, { tries = 4, wait = 1000 } = {}) {
+/**
+ * @param {typeof fetch} fetch @param {string | { url: string, headers?: Record<string, string> }} target
+ * @param {string} method @param {any} params
+ */
+async function rpc(fetch, target, method, params, { tries = 4, wait = 1000 } = {}) {
+	const url = typeof target === 'string' ? target : target.url;
+	const headers =
+		typeof target === 'string'
+			? { 'content-type': 'application/json' }
+			: { 'content-type': 'application/json', ...target.headers };
 	/** @type {Response | null} */
 	let res = null;
 	// A rate limit (429) or a hiccup (5xx) is asked again, a little later each time. In a
@@ -547,11 +593,13 @@ async function rpc(fetch, url, method, params, { tries = 4, wait = 1000 } = {}) 
 		try {
 			res = await fetch(url, {
 				method: 'POST',
-				headers: { 'content-type': 'application/json' },
+				headers,
 				body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
 			});
 			if ((res.status === 429 || res.status >= 500) && attempt < tries) {
-				await new Promise((r) => setTimeout(r, wait * 2 ** attempt));
+				await new Promise((r) =>
+					setTimeout(r, retryWait(/** @type {Response} */ (res), wait * 2 ** attempt))
+				);
 				continue;
 			}
 			break;
@@ -575,7 +623,7 @@ async function rpc(fetch, url, method, params, { tries = 4, wait = 1000 } = {}) 
  * The last block before a moment (archival RPC): interpolated from block
  * times, then stepped to the exact one. Heights without a block are skipped.
  *
- * @param {{ network?: 'mainnet' | 'testnet', before: string, fetch?: typeof fetch, endpoints?: Partial<{ rpc: string }> }} p before: ISO
+ * @param {{ network?: 'mainnet' | 'testnet', before: string, fetch?: typeof fetch, endpoints?: Partial<{ rpc: string, rpcKey: string }> }} p before: ISO
  * @returns {Promise<{ height: number, time: string }>}
  */
 export async function blockBefore({
@@ -584,7 +632,7 @@ export async function blockBefore({
 	fetch = globalThis.fetch,
 	endpoints
 }) {
-	const url = endpointsOf(network, endpoints).rpc;
+	const url = rpcTarget(network, endpoints);
 	const target = BigInt(Date.parse(before)) * 1_000_000n;
 	/** @type {Map<number, bigint | null>} */
 	const seen = new Map();
@@ -636,7 +684,7 @@ export async function blockBefore({
  * What an account held just before a moment: NEAR (liquid plus staked by a
  * validator) and the listed tokens asked for. From the archival RPC.
  *
- * @param {{ account: string, network?: 'mainnet' | 'testnet', before: string, contracts?: string[], fetch?: typeof fetch, endpoints?: Partial<{ rpc: string }> }} p
+ * @param {{ account: string, network?: 'mainnet' | 'testnet', before: string, contracts?: string[], fetch?: typeof fetch, endpoints?: Partial<{ rpc: string, rpcKey: string }> }} p
  * @returns {Promise<{ height: number, time: string, balances: Record<string, { asset: string, amount: string }> }>}
  */
 export async function balancesBefore({
@@ -648,7 +696,7 @@ export async function balancesBefore({
 	endpoints
 }) {
 	if (!isAccountId(account)) throw new Error('not a NEAR account id');
-	const url = endpointsOf(network, endpoints).rpc;
+	const url = rpcTarget(network, endpoints);
 	const block = await blockBefore({ network, before, fetch, endpoints });
 	/** @type {Record<string, { asset: string, amount: string }>} */
 	const balances = {};
@@ -696,7 +744,7 @@ export async function balancesBefore({
  * by a validator) and the listed tokens asked for, in base units. An account
  * that does not exist yet holds nothing.
  *
- * @param {{ account: string, network?: 'mainnet' | 'testnet', contracts?: string[], fetch?: typeof fetch, endpoints?: Partial<{ rpc: string }> }} p
+ * @param {{ account: string, network?: 'mainnet' | 'testnet', contracts?: string[], fetch?: typeof fetch, endpoints?: Partial<{ rpc: string, rpcKey: string }> }} p
  * @returns {Promise<{ native: bigint, tokens: Record<string, bigint> }>}
  */
 export async function balancesNow({
@@ -707,7 +755,7 @@ export async function balancesNow({
 	endpoints
 }) {
 	if (!isAccountId(account)) throw new Error('not a NEAR account id');
-	const url = endpointsOf(network, endpoints).rpc;
+	const url = rpcTarget(network, endpoints);
 	let native = 0n;
 	try {
 		const a = await rpc(fetch, url, 'query', {
