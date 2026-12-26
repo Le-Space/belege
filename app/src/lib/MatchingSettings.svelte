@@ -1099,6 +1099,14 @@
 							{/each}
 						</select>
 					</label>
+					<label class="flex flex-col">
+						<span class="text-faint">{t('anweisungen.books.accountChart')}</span>
+						<select class={input} bind:value={datev.accountChart} data-testid="datev-account-chart">
+							<option value="">{t('anweisungen.books.accountChartNone')}</option>
+							<option value="03">SKR 03</option>
+							<option value="04">SKR 04</option>
+						</select>
+					</label>
 				</div>
 				<div class="mt-3 flex flex-wrap items-end gap-3">
 					<label class="flex flex-col">
@@ -1298,6 +1306,14 @@
 							/>
 						</label>
 					</div>
+					<p class="mt-1 text-xs text-faint" data-testid="datev-personal-hint">
+						{t('anweisungen.books.personalAccountHint', {
+							length: datev.accountLength,
+							digits: Number(datev.accountLength) + 1,
+							debtor: '1'.padEnd(Number(datev.accountLength) + 1, '0'),
+							creditor: '7'.padEnd(Number(datev.accountLength) + 1, '0')
+						})}
+					</p>
 				{/if}
 				<p class="mt-1 text-xs text-faint">{t('anweisungen.books.invoiceBookingsHint')}</p>
 				<label class="mt-3 flex flex-col">
@@ -1372,6 +1388,7 @@
 				<p class="mt-1 text-xs text-faint">{t('anweisungen.books.vatHint')}</p>
 				<p class="mt-1 text-xs text-faint">{t('anweisungen.books.numbersHint')}</p>
 				<p class="mt-1 text-xs text-faint">{t('anweisungen.books.accountLengthHint')}</p>
+				<p class="mt-1 text-xs text-faint">{t('anweisungen.books.accountChartHint')}</p>
 				<p class="mt-3 text-text">{t('anweisungen.books.taxKeys')}</p>
 				<div class="mt-1 flex flex-wrap items-end gap-3">
 					{#each TAX_KEYS as k (k)}

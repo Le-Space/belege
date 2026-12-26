@@ -3365,6 +3365,12 @@ export default {
 			fiscalStart: 'Financial year starts in',
 			accountLength: 'Ledger account length',
 			accountLengthHint: 'Digits of your ledger accounts, usually 4 for SKR 03.',
+			accountChart: 'Chart of accounts',
+			accountChartNone: 'not stated',
+			accountChartHint:
+				'The chart of accounts goes into the header of the DATEV export (field “Sachkontenrahmen”). Not stated, the field stays empty.',
+			personalAccountHint:
+				'In DATEV a personal account has exactly one digit more than the ledger accounts: with a ledger account length of {length} that is {digits} digits (debtors from {debtor}, creditors from {creditor}). The default is brought to that length with zeros when you save; a ledger account you put here stays as it is.',
 			taxKeys: 'BU keys',
 			taxKeysHint:
 				'The keys the app suggests from the receipt. Preset per SKR 03; only change them after consulting your tax advisor.',

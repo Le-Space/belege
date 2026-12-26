@@ -3419,6 +3419,12 @@ export default {
 			fiscalStart: 'Wirtschaftsjahr beginnt im',
 			accountLength: 'Sachkontenlänge',
 			accountLengthHint: 'Stellen deiner Sachkonten, bei SKR 03 meist 4.',
+			accountChart: 'Kontenrahmen',
+			accountChartNone: 'nicht angegeben',
+			accountChartHint:
+				'Der Kontenrahmen steht im Kopf des DATEV-Exports (Feld „Sachkontenrahmen“). Ohne Angabe bleibt das Feld leer.',
+			personalAccountHint:
+				'Ein Personenkonto hat in DATEV genau eine Stelle mehr als die Sachkonten: bei Sachkontenlänge {length} also {digits} Stellen (Debitoren ab {debtor}, Kreditoren ab {creditor}). Die Vorgabe wird beim Speichern mit Nullen auf diese Länge gebracht; ein Sachkonto, das du hier einträgst, bleibt, wie es ist.',
 			taxKeys: 'BU-Schlüssel',
 			taxKeysHint:
 				'Die Schlüssel, die die App aus dem Beleg vorschlägt. Voreingestellt nach SKR 03; ändere sie nur nach Rücksprache mit deiner Steuerberatung.',

@@ -323,9 +323,12 @@ test('assign accounts, export a month as DATEV Buchungsstapel with its receipts'
 	expect(lines).toHaveLength(2 + 4 + 1);
 	expect(lines[6]).toBe('');
 	expect(lines[0]).toMatch(
-		/^"EXTF";700;21;"Buchungsstapel";13;\d{17};;"";"";;1001;1;20260101;4;20260901;20260930;"Belege 2026-09";"";1;0;0;"EUR";;;;;;;;;$/
+		// As DATEV's description has it (#1241): Herkunft "RE", empty text fields as "".
+		/^"EXTF";700;21;"Buchungsstapel";13;\d{17};;"RE";"";"";1001;1;20260101;4;20260901;20260930;"Belege 2026-09";"";1;0;0;"EUR";;"";;;"";;;"";""$/
 	);
 	expect(lines[1].split(';')).toHaveLength(125);
+	// Festschreibung 0 in every booking's column 114: the import locks nothing.
+	for (const line of lines.slice(2, 6)) expect(line.split(';')[113]).toBe('0');
 	const head = (/** @type {string} */ line) => line.split(';').slice(0, 14).join(';');
 	expect(lines.slice(2, 6).map(head)).toEqual([
 		`39,99;"H";;;;;1200;4925;"9";0109;"${MONTH}-001";;;"${KABEL.vendor}"`,

@@ -139,17 +139,27 @@ export function invoicePlannedLines({
 	const out = [];
 	if (withInvoice) {
 		const cents = invoiceCents(receipt, planned.tx);
+		const invoiceDay = /** @type {string} */ (receiptDate(/** @type {any} */ (receipt)));
+		const serviceDay = serviceDateOf(receipt);
 		const invoiceLine = {
 			amountCents: cents,
 			currency: 'EUR',
 			account: personal,
 			contra: base.contra,
 			taxKey: base.taxKey,
-			date: /** @type {string} */ (receiptDate(/** @type {any} */ (receipt))),
+			date: invoiceDay,
 			receiptNumber: field,
 			text: base.text,
 			costCentre: base.costCentre ?? '',
-			...(serviceDateOf(receipt) ? { serviceDate: serviceDateOf(receipt) } : {}),
+			// DATEV takes a Leistungsdatum only with the day that decides the VAT period (#1241):
+			// for an own invoice the day of the supply; for a supplier's the later of the supply
+			// and the invoice – input VAT needs both. To confirm with the tax adviser.
+			...(serviceDay
+				? {
+						serviceDate: serviceDay,
+						taxPeriodDate: own || serviceDay > invoiceDay ? serviceDay : invoiceDay
+					}
+				: {}),
 			...(own && settings.vatBasis === 'ist' ? { vatMethod: 'I' } : {}),
 			...(info ? { receiptInfo: info } : {})
 		};

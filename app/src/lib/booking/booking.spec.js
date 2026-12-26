@@ -198,8 +198,9 @@ describe('catalogue and settings', () => {
 			rewardAccount: '2700',
 			cloudCreditsAccount: '4960',
 			invoiceBookings: false,
-			creditorAccount: '70000',
-			debtorAccount: '10000',
+			// One digit more than the ledger accounts (#1241).
+			creditorAccount: '700000',
+			debtorAccount: '100000',
 			cryptoCostMethod: '',
 			cryptoGainAccount: '',
 			cryptoLossAccount: '',
@@ -208,6 +209,7 @@ describe('catalogue and settings', () => {
 			clientNumber: '7',
 			fiscalYearStartMonth: 7,
 			accountLength: 5,
+			accountChart: '',
 			taxKeys: { input19: '90', input7: '8', output19: '3', output7: '2', reverseCharge: '' },
 			// A percentage that cannot be falls back to none.
 			privateShare: { account: '1390', landline: 50, mobile: 0 }
