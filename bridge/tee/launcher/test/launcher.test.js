@@ -357,6 +357,33 @@ test('the HTTP API hands the sealed secrets to the fetch key only', async () => 
 	}
 });
 
+test('the HTTP API logs why it refused a quote, and nothing from the quote', async () => {
+	const w = await booted();
+	/** @type {string[]} */
+	const logged = [];
+	const server = launcherServer(w.launcher, { origins: [], log: (l) => logged.push(l) });
+	await new Promise((r) => server.listen(0, '127.0.0.1', () => r(undefined)));
+	const url = `http://127.0.0.1:${/** @type {any} */ (server.address()).port}/v1/bridge-quote`;
+	try {
+		// An image from before the fetch key: its quote names none.
+		const res = await fetch(url, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({
+				books: 'books-a.testnet',
+				start_at_ms: '2000',
+				intake_key: INTAKE,
+				quote: '0x0102',
+				tcb_info: {}
+			})
+		});
+		assert.equal(res.status, 400);
+		assert.deepEqual(logged, ['quote refused: HTTP 400 (bad fetch key)']);
+	} finally {
+		server.close();
+	}
+});
+
 test('the HTTP API: CORS for the app only, a body limit, accounts checked', async () => {
 	const w = world();
 	w.open.push(start);
