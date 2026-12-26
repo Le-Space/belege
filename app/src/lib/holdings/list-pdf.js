@@ -18,6 +18,7 @@ import { formatQuantity } from '../assets/quantity.js';
 import { formatRate } from '../assets/valuation.js';
 import { DOCUMENT_LOCALE } from '../i18n/index.js';
 import { methodName } from './list-csv.js';
+import { SOURCE, localTime, rateBasis, rateDetail } from './rate-text.js';
 
 const PAGE = /** @type {[number, number]} */ ([841.89, 595.28]);
 const MARGIN = 36;
@@ -26,27 +27,6 @@ const SIZE = 7.5;
 const GREY = rgb(0.4, 0.4, 0.4);
 const RULE = rgb(0.8, 0.8, 0.8);
 
-const BASIS = /** @type {Record<string, string>} */ ({
-	market: 'Marktkurs',
-	peg: '1 USD (EZB)',
-	manual: 'von Hand'
-});
-const SOURCE = /** @type {Record<string, string>} */ ({
-	kraken: 'Kraken',
-	coingecko: 'CoinGecko',
-	ecb: 'EZB',
-	manual: 'von Hand',
-	explorer: 'Explorer',
-	history: 'Wallet-Historie',
-	sync: 'letzter Abruf',
-	chain: 'Chain'
-});
-/** Basis and source of a rate, once where they say the same ("von Hand"). @param {{ basis: string, source: string }} r */
-const rateBasis = (r) => {
-	const basis = BASIS[r.basis] ?? r.basis;
-	const source = SOURCE[r.source] ?? r.source;
-	return basis === source ? basis : `${basis}, ${source}`;
-};
 const WARNING = /** @type {Record<string, string>} */ ({
 	negative: 'mehr abgegangen als zugegangen – eine Buchung fehlt',
 	'unpaired-out': 'Umbuchung versandt, bis zum Stichtag nicht empfangen',
@@ -75,19 +55,7 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 	const { regular, bold } = fonts;
 	const c = list.cutoff;
 	/** An instant in the books' time zone, with seconds. @param {string} iso */
-	const local = (iso) => {
-		const ms = Date.parse(iso);
-		if (!Number.isFinite(ms)) return iso;
-		return new Intl.DateTimeFormat(DOCUMENT_LOCALE, {
-			day: '2-digit',
-			month: '2-digit',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit',
-			second: '2-digit',
-			timeZone: c.timeZone
-		}).format(ms);
-	};
+	const local = (iso) => localTime(iso, c.timeZone);
 	const dateText = local(c.instant).slice(0, 10);
 
 	/** @type {import('pdf-lib').PDFPage} */
@@ -281,19 +249,7 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 			line(`${a.asset}: kein Kurs${missing ? ` (${missing.error})` : ''}`);
 			continue;
 		}
-		const detail = [
-			`${a.asset}: ${formatRate(r.rate, DOCUMENT_LOCALE)} EUR`,
-			BASIS[r.basis] ?? r.basis,
-			r.source === r.basis ? '' : `Quelle ${SOURCE[r.source] ?? r.source}`,
-			`Kurs für ${local(r.at)} (${r.at})`,
-			r.ref ? `Ref. ${r.ref}` : '',
-			r.pair ? `Paar ${r.pair}` : '',
-			r.via
-				? `${r.via.price} ${r.via.quote} je Einheit, EZB-Referenzkurs ${r.via.fxDay}: ${r.via.perEur.replace('.', ',')} ${r.via.quote} je EUR`
-				: '',
-			r.precision === 'day' ? 'Tageskurs, kein Kurs zur Uhrzeit gefunden' : '',
-			r.reason ? `Begründung: ${r.reason}` : ''
-		].filter(Boolean);
+		const detail = rateDetail(r, local);
 		line(detail.join(' · '));
 	}
 	for (const [what, error] of Object.entries(list.rateErrors))

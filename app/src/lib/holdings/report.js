@@ -52,12 +52,57 @@ export function fiscalYears(movements, startMonth = 1, now = new Date()) {
 	return out;
 }
 
+/** @typedef {(assets: string[], cutoff: import('@le-space/holdings/cutoff').Cutoff, manual: Record<string, { rate: string, reason: string }>) => Promise<Record<string, ClosingRate | { error: string }>>} FetchRates */
+
+/**
+ * The closing rates at one balance-sheet date: its cut-off from the settings
+ * (time zone, cut-off time), the assets held then – and any `also` asked for
+ * besides – asked with the rates set by hand for that date. The one way both
+ * the Bestandsliste and the year's statements (#1220) get a closing rate, so
+ * the two always agree.
+ *
+ * @param {object} p
+ * @param {import('@le-space/holdings/holdings').Movement[]} p.movements movementsOf(books)
+ * @param {import('./settings.js').HoldingsSettings} p.settings
+ * @param {string} p.date YYYY-MM-DD
+ * @param {FetchRates} p.fetchRates
+ * @param {string[]} [p.also] assets to ask for besides those held by the bookings
+ * @returns {Promise<{ cutoff: import('@le-space/holdings/cutoff').Cutoff, rates: Record<string, ClosingRate | { error: string }> }>}
+ */
+async function ratesAt({ movements, settings, date, fetchRates, also = [] }) {
+	const cutoff = cutoffAt({ date, time: settings.cutoffTime, timeZone: settings.timeZone });
+	const held = holdingsAt({ movements, cutoff, scope: settings.scope })
+		.pools.filter((p) => BigInt(p.units) > 0n)
+		.map((p) => p.asset);
+	const assets = [...new Set([...held, ...also])];
+	const rates = assets.length
+		? await fetchRates(assets, cutoff, settings.manualRates[date] ?? {})
+		: {};
+	return { cutoff, rates };
+}
+
+/**
+ * The closing rates at a balance-sheet date, for the year's statements
+ * (#1220): the same cut-off, rates set by hand and way of asking as
+ * holdingsReport's for that date.
+ *
+ * @param {object} p
+ * @param {{ transactions: Rec[], accounts: Rec[], classifications: Record<string, any> }} p.books
+ * @param {import('./settings.js').HoldingsSettings} p.settings
+ * @param {string} p.date YYYY-MM-DD, the balance-sheet date
+ * @param {FetchRates} p.fetchRates
+ * @param {string[]} [p.also] assets the statements hold besides those the bookings give
+ */
+export function closingRatesAt({ books, settings, date, fetchRates, also = [] }) {
+	return ratesAt({ movements: movementsOf(books), settings, date, fetchRates, also });
+}
+
 /**
  * @param {object} p
  * @param {{ transactions: Rec[], accounts: Rec[], classifications: Record<string, any> }} p.books
  * @param {import('./settings.js').HoldingsSettings} p.settings
  * @param {string} p.date YYYY-MM-DD, the balance-sheet date
- * @param {(assets: string[], cutoff: import('@le-space/holdings/cutoff').Cutoff, manual: Record<string, { rate: string, reason: string }>) => Promise<Record<string, ClosingRate | { error: string }>>} p.fetchRates
+ * @param {FetchRates} p.fetchRates
  * @returns {Promise<HoldingsReport>}
  */
 export async function holdingsReport({ books, settings, date, fetchRates }) {
@@ -78,11 +123,12 @@ export async function holdingsReport({ books, settings, date, fetchRates }) {
 	/** @type {Record<string, ClosingRate | { error: string }>} */
 	let rates = {};
 	for (const d of [...earlier, date]) {
-		const c = at(d);
-		const held = holdingsAt({ movements, cutoff: c, scope: settings.scope })
-			.pools.filter((p) => BigInt(p.units) > 0n)
-			.map((p) => p.asset);
-		const answer = held.length ? await fetchRates(held, c, settings.manualRates[d] ?? {}) : {};
+		const { cutoff: c, rates: answer } = await ratesAt({
+			movements,
+			settings,
+			date: d,
+			fetchRates
+		});
 		/** @type {Record<string, ClosingRate | null>} */
 		const usable = {};
 		for (const [asset, r] of Object.entries(answer)) {

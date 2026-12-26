@@ -6,7 +6,13 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A yearly statement values a crypto account's closing balance at the balance-sheet date** (#1220). Under _Endbestand_ a line _Wert zum Stichtag_ gives quantity × closing rate = euro value, with the cut-off in local time and UTC and the rate's basis, source and moment. The rate is the Bestandsliste's for that date – the same holdings settings and the same way of asking (`closingRatesAt`), so both documents agree; without one the line says _nicht bewertet – siehe Bestandsliste_ and why, never a guess. Market value only: the lower of cost or market stays in the Bestandsliste, which the line names. Totals and bank statements are unchanged.
+
 ### Changed
+
+- **The rate column of a statement is readable** (#1220): each rate rounded to six significant digits (at least two decimals) instead of up to ten digits cut off with "…", and its source as a footnote number named in a legend under the totals instead of a bare letter such as "K"; with a single source no number, the legend names it once. Every amount is still computed from the full stored rate; the totals and the DATEV export are unchanged.
 
 - **Statements show their values like a bank statement, and every document has one accent colour** (`@le-space/eigenbeleg` 0.23.0). The value column of a Kontoauszug's and a Verbrauchsauszug's bookings and their month in sums show the currency's own decimals – two for the euro, none for the króna – instead of four; a value that would round to nothing reads `< 0,01`, never as none. The rate keeps its six significant digits, the annex of network fees its four decimals, the CSV every digit. The title, the rule under the head and a statement section's heading are now night blue, the colour of the diagrams' first series, on every document of the package (Eigenbeleg, Kontoauszug, Verbrauchsauszug, a booking's Eigenbeleg, the app's statements); figures stay ink and red stays the warning. No logo is added.
 - **`@le-space/classify`, `@le-space/einvoice` and `@le-space/control` 0.1.1** are published by the `packages-publish.yml` workflow through npm's trusted publishing, like the other packages, with a provenance statement. 0.1.0 was published by hand because a package must exist on npm before a trusted publisher can be set for it. The code is unchanged.

@@ -370,6 +370,10 @@ The settings (method, scope, time zone, time, stablecoins, rates by hand) are ke
 
 **Yearly statements**: the same menu gives every account's statement of a fiscal year (one ZIP) or one account's, with the balance at the start and the end – also for an account without a booking in the year, as the confirmation of its balance.
 
+A crypto account's yearly statement values its closing balance at the balance-sheet date (#1220), in a line under _Endbestand_: _Wert zum Stichtag_ with the quantity, the closing rate and the euro value, and below it the cut-off in the books' time zone and in UTC, _quantity × closing rate = value (Marktwert)_, and the rate's basis, source and moment (market price from Kraken or CoinGecko, a stablecoin at 1 USD × the ECB rate, or set by hand with its reason). It is the **Bestandsliste's** closing rate for that date: the same holdings settings (time zone, cut-off time, rates set by hand), asked the same way through the bridge (`closingRatesAt` in `app/src/lib/holdings/report.js`), so the two documents agree. Where there is no closing rate – the network paused, no bridge, the source has none – the line says _nicht bewertet – siehe Bestandsliste_ and why; never a guessed figure. The line is the market value only: the value by the **lower of cost or market**, with write-downs and write-ups, is in the Bestandsliste, and the line names its number (`BL-<date>`). The line is no part of the statement's totals, and a bank account's statement has none.
+
+The rate column of a statement (month and year) shows each day's rate rounded to six significant digits, never fewer than two decimals, and never cut off; every euro amount is computed from the stored rate with all its digits, as before. Where the rates come from more than one source, a footnote number stands after each rate and the legend under the totals names the sources; with one source the legend names it once.
+
 ## In the export
 
 The Buchungstext of a crypto booking ends with what moved, e.g. `Konto B -0,015 BTC`. The name is shortened when the 60 characters DATEV allows are not enough; the quantity never is. The amount (Umsatz) is in EUR, like every other line.

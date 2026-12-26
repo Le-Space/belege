@@ -326,11 +326,13 @@ describe('statement PDF', () => {
 			'Sachkonto 1340',
 			'Menge BTC',
 			'Anfangsbestand (errechnet) 0,002',
-			'02.09.2026 Kraken · Handel · Ref. R-1 0,01 60.000,00 H 600,00 —',
-			'-0,002 60.000,00 K -120,00',
+			// Rates of two sources: a footnote number after each, named under the totals (#1220).
+			'02.09.2026 Kraken · Handel · Ref. R-1 0,01 60.000,00¹ 600,00 —',
+			'-0,002 60.000,00² -120,00',
 			'Endbestand (errechnet) 0,009',
 			'Summe des Monats 0,007 420,00',
-			'K = Kraken, CG = CoinGecko'
+			'auf sechs Stellen gerundet angezeigt',
+			'Kursquellen: ¹ Preis des Handels · ² Kraken.'
 		]) {
 			expect(text.replace(/\s+/g, ' ')).toContain(part);
 		}
@@ -476,7 +478,9 @@ describe('network fees on the statement (#1044)', () => {
 			'−0,03 € · Sammelposten NG-2026-09-AKT · jede Gebühr im Anhang',
 			'Anhang: Netzwerkgebühren',
 			'NG-2026-09-AKT · 3 Transaktionen',
-			'02.09.2026 10:01:00 UTC -0,005 2,00 CG -0,01',
+			// One source: no footnote after the rate, the legend names it once (#1220).
+			'Kursquelle: CoinGecko.',
+			'02.09.2026 10:01:00 UTC -0,005 2,00 -0,01',
 			`Tx ${'0001'.repeat(16)}`,
 			`Tx ${'0003'.repeat(16)}`
 		])

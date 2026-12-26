@@ -104,6 +104,9 @@ const STANDS_IN = /** @type {Record<string, string>} */ ({
  * @property {FeeGroup[]} feeGroups the collective lines, each fee listed in the annex
  * @property {{ inCents: number, outCents: number, netCents: number, quantity: string | null }} totals
  * @property {Balances | null} balances only when the account knows its balance
+ * @property {import('./year-valuation.js').ClosingValuation} [closingValuation] a year's
+ *   statement of a crypto account: its closing balance at the balance-sheet date's closing
+ *   rate (#1220)
  */
 
 /**

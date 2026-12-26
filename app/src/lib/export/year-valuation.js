@@ -1,0 +1,133 @@
+// The closing balance of a year's statement valued at the balance-sheet date
+// (#1220): for a crypto account, the quantity at the end of the fiscal year ×
+// the closing rate = its market value in euros. The closing rate is the
+// Bestandsliste's for that date – the same cut-off (time zone, cut-off time
+// from the holdings settings), the same rates set by hand, asked the same
+// way (holdings/report.js closingRatesAt) – so the two documents always
+// agree. Where there is no closing rate (the network paused, no bridge, the
+// source has none) the statement says "nicht bewertet – siehe Bestandsliste",
+// never a guess.
+//
+// Market value only: the value by the lower of cost or market stays in the
+// Bestandsliste. A bank account's statement and a month's statement get none.
+
+import { cutoffAt } from '@le-space/holdings/cutoff';
+import { marketCents } from '@le-space/holdings/value';
+import { closingRatesAt } from '../holdings/report.js';
+import { listNumber } from '../holdings/list.js';
+
+/** @typedef {Record<string, any>} Rec */
+/** @typedef {import('@le-space/rates/closing-rate').ClosingRate} ClosingRate */
+/** @typedef {import('@le-space/holdings/cutoff').Cutoff} Cutoff */
+
+/**
+ * @typedef {object} ClosingValuation
+ * @property {Cutoff} cutoff the balance-sheet date as the Bestandsliste takes it
+ * @property {string} list the Bestandsliste's number, `BL-2026-12-31`
+ * @property {string} asset
+ * @property {string} units the closing balance, smallest units
+ * @property {number} decimals
+ * @property {ClosingRate | null} rate
+ * @property {number | null} cents units × rate; null when not valued
+ * @property {string | null} missing why not valued: the rate source's error, `paused`,
+ *   `no-bridge`, `not-asked`, `negative`
+ */
+
+/**
+ * @typedef {object} ClosingRates
+ * @property {Cutoff} cutoff
+ * @property {Record<string, ClosingRate | { error: string }>} rates by asset
+ */
+
+/**
+ * Whether a statement is one to value: a year's statement of a crypto account
+ * with a closing quantity.
+ *
+ * @param {import('./statement.js').Statement} statement
+ */
+const valued = (statement) =>
+	statement.period?.kind === 'year' &&
+	typeof statement.balances?.closing.units === 'string' &&
+	Boolean(statement.account.asset) &&
+	Number.isInteger(statement.account.decimals);
+
+/**
+ * The assets the statements hold at their end, to be asked for besides those
+ * the bookings give (a balance the source reports that no booking explains).
+ *
+ * @param {import('./statement.js').Statement[]} statements
+ * @returns {string[]}
+ */
+export function closingAssets(statements) {
+	const out = new Set();
+	for (const s of statements)
+		if (valued(s) && BigInt(/** @type {string} */ (s.balances?.closing.units)) > 0n)
+			out.add(String(s.account.asset));
+	return [...out];
+}
+
+/**
+ * One statement's valuation, or null for a statement that gets none.
+ *
+ * @param {import('./statement.js').Statement} statement
+ * @param {ClosingRates} closing
+ * @returns {ClosingValuation | null}
+ */
+export function closingValuation(statement, { cutoff, rates }) {
+	if (!valued(statement)) return null;
+	const asset = String(statement.account.asset);
+	const decimals = Number(statement.account.decimals);
+	const units = /** @type {string} */ (statement.balances?.closing.units);
+	const base = { cutoff, list: listNumber(cutoff.date), asset, units, decimals };
+	const r = rates[asset];
+	const none = (/** @type {string} */ missing) => ({ ...base, rate: null, cents: null, missing });
+	// Nothing held: worth nothing, whatever the rate.
+	if (BigInt(units) === 0n)
+		return { ...base, rate: r && !('error' in r) ? r : null, cents: 0, missing: null };
+	if (!r) return none('not-asked');
+	if ('error' in r) return none(String(r.error || 'not-asked'));
+	if (BigInt(units) < 0n) return { ...base, rate: r, cents: null, missing: 'negative' };
+	return { ...base, rate: r, cents: marketCents(BigInt(units), decimals, r.rate), missing: null };
+}
+
+/**
+ * The year's statements with their closing balances valued: asks the closing
+ * rates once for every crypto asset among them, as the Bestandsliste does. A
+ * failed ask leaves each one "nicht bewertet" with the reason. Statements
+ * without a crypto closing balance are returned as they are, and nothing is
+ * asked when there is none.
+ *
+ * @param {import('./statement.js').Statement[]} statements
+ * @param {object} p
+ * @param {{ transactions: Rec[], accounts: Rec[], classifications: Record<string, any> }} p.books
+ * @param {import('../holdings/settings.js').HoldingsSettings} p.settings
+ * @param {import('../holdings/report.js').FetchRates} p.fetchRates
+ * @returns {Promise<import('./statement.js').Statement[]>}
+ */
+export async function withClosingValuations(statements, { books, settings, fetchRates }) {
+	const first = statements.find(valued);
+	if (!first) return statements;
+	const date = first.period.to;
+	/** @type {ClosingRates} */
+	let closing;
+	try {
+		closing = await closingRatesAt({
+			books,
+			settings,
+			date,
+			fetchRates,
+			also: closingAssets(statements)
+		});
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		const cutoff = cutoffAt({ date, time: settings.cutoffTime, timeZone: settings.timeZone });
+		closing = {
+			cutoff,
+			rates: Object.fromEntries(closingAssets(statements).map((a) => [a, { error: why }]))
+		};
+	}
+	return statements.map((s) => {
+		const v = closingValuation(s, closing);
+		return v ? { ...s, closingValuation: v } : s;
+	});
+}
