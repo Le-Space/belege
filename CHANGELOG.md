@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.78.0] – 2026-12-26
+
 ### Added
 
 - **What a DATEV export contained is kept, and the export page says what changed since** (#1238). Realised results, closing rates and the carried write-down are derived from the books at every export, so a booking found later with an earlier date, a rate valued again or another cost method changed what a new export of a month held – and nothing said what the first one held. Every export now records its lines (a stable key, date, amount, account, contra account, BU key, _Belegfeld 1_, a short hash of the rest), the settings that shaped them and the SHA-256 of the Buchungsstapel – in the export's Verlauf entry, sealed and synced like every record, no copy of the file. Once a month was exported, the export page compares it with its last export and lists lines new, gone and changed (old → new) with the reason where it can tell; the lines of the balance-sheet date are compared at the download, and a difference there is shown before anything goes out. Nothing is locked: _Erneut exportieren_ exports again, and every export stays in the month's history. Months exported before are compared from their next export on. Correction lines and a hard lock are not part of this; `docs/export.md` says what they would need.
