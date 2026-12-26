@@ -617,7 +617,9 @@ export default {
 			ledgerAccount: 'Keine Kontonummer für {asset}: {value} (4 bis 8 Ziffern)'
 		},
 		export: {
-			notReady: 'Dieser Monat ist noch nicht bereit für den Export.'
+			notReady: 'Dieser Monat ist noch nicht bereit für den Export.',
+			notRecorded:
+				'Der Export konnte nicht festgehalten werden – nichts wurde heruntergeladen. Versuch es noch einmal.'
 		},
 		classify: {
 			ownAccount: 'eigenes Konto',
@@ -4272,6 +4274,70 @@ export default {
 			more: '… und {count} weitere'
 		},
 		open: 'öffnen',
+		record: {
+			same: 'Zuletzt exportiert am {date}: {lines} Zeilen. Der Monat ist seitdem unverändert – ein neuer Export enthält dieselben Zeilen.',
+			changedTitle: 'Dieser Monat hat sich seit dem Export vom {date} geändert',
+			changedIntro:
+				'Ein neuer Export enthielte etwas anderes als der vom {date}: {added} neu, {changed} geändert, {removed} entfallen. Belege sperrt nichts – du entscheidest, ob du neu exportierst oder es dabei belässt. Jeder Export bleibt festgehalten.',
+			again:
+				'Ein neuer Export ist immer der ganze Stapel. Lösche vor einem neuen Import den alten Stapel in DATEV – das geht nur, solange er nicht festgeschrieben ist; sonst steht jede Zeile doppelt da. Ist er festgeschrieben, kläre die Korrektur mit der Steuerberatung.',
+			what: { added: 'Neu', removed: 'Entfallen', changed: 'Geändert' },
+			field: {
+				date: 'Datum',
+				amountCents: 'Betrag',
+				account: 'Konto',
+				contra: 'Gegenkonto',
+				taxKey: 'BU-Schlüssel',
+				receipt: 'Belegfeld 1',
+				rest: 'Buchungstext oder weitere Felder'
+			},
+			empty: 'leer',
+			kind: {
+				booking: 'Buchung',
+				result: 'Kursgewinn/-verlust',
+				yearEnd: 'Buchung zum Bilanzstichtag'
+			},
+			reason: {
+				method: 'Die Bewertungsmethode wurde geändert.',
+				earlier: 'Eine Buchung mit früherem Datum kam nach dem Export in die Bücher.',
+				rate: 'Der Kurs der Buchung wurde geändert.',
+				valuation: 'Kurse oder Bestände davor haben sich geändert.',
+				settings: 'Eine Einstellung des Exports wurde geändert.',
+				accounts: 'Die Konten wurden geändert.',
+				bookingAdded: 'Die Buchung kam nach dem Export in die Bücher.',
+				bookingDeleted: 'Die Buchung wurde gelöscht.'
+			},
+			settings: 'Seit dem Export geänderte Einstellungen: {list}.',
+			setting: {
+				method: 'Bewertungsmethode',
+				holdingsScope: 'Bewertung je Asset oder je Wallet',
+				realised: 'Konten für Kursgewinn und -verlust',
+				valuation: 'Konten für Ab- und Zuschreibung',
+				fx: 'Konten für Kursdifferenzen',
+				transit: 'Geldtransit',
+				suspense: 'Sammelkonto',
+				invoiceBookings: 'Rechnung und Zahlung als zwei Buchungen',
+				statements: 'Kontoauszüge',
+				collectFees: 'Netzwerkgebühren als eine Buchung',
+				accountLength: 'Sachkontenlänge',
+				fiscalYearStart: 'Beginn des Geschäftsjahres'
+			},
+			yearEndLater:
+				'Die Buchungen zum Bilanzstichtag werden beim Herunterladen verglichen: Sie brauchen die Stichtagskurse.',
+			yearEndStop:
+				'Nichts heruntergeladen: Die Buchungen zum Bilanzstichtag weichen vom letzten Export ab. Sieh dir die Unterschiede an – ein weiterer Klick exportiert trotzdem.',
+			noRecord:
+				'Dieser Monat wurde am {date} schon exportiert. Was der Export enthielt, wurde damals noch nicht festgehalten; verglichen wird ab dem nächsten Export.',
+			otherPackage:
+				'Dieser Monat wurde schon exportiert, aber mit einer anderen Auswahl der Buchungen. Verglichen wird nur gleich mit gleich.',
+			history: 'Exporte dieses Monats ({count})',
+			historyLine: '{date} · {scope} · {lines} Zeilen · SHA-256 {digest}',
+			historyOld: '{date} · {lines} Zeilen · ohne Protokoll',
+			historyTests: 'mit Testbuchungen',
+			historyHint:
+				'SHA-256 ist die Prüfsumme der Datei EXTF_Buchungsstapel im ZIP: So lässt sich eine Datei ihrem Export zuordnen. Die Protokolle liegen versiegelt in den Büchern und werden nie ersetzt.',
+			exportAgain: 'Erneut exportieren'
+		},
 		download: 'DATEV-Export herunterladen',
 		building: 'Erstelle ZIP …',
 		done: 'Heruntergeladen: {file} – {bookings} Buchungen, {receipts} Belege, {statements} Kontoauszüge.',

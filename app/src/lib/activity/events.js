@@ -8,6 +8,8 @@
 //   at        ISO 8601
 //   ids       receiptId, transactionId, matchId, questionId, where there is one
 //   summary   counts and small facts (model, tokens, redactions by kind, …)
+// (an export also what it contained: its lines' values, the settings that
+// shaped them and the file's digest – export/record.js, #1238)
 // and never a token, a key, a password or a receipt's text. The collection is
 // sealed like every other; the page looks names up by id when it shows them.
 

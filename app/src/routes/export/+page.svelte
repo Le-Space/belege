@@ -27,6 +27,7 @@
 	} from '#lib/session.svelte.js';
 	import { yearEndDateOf } from '#lib/holdings/datev-lines.js';
 	import { EXPORT_SCOPES, planMonth } from '#lib/export/plan.js';
+	import { compareWithRecord, exportHistory, lastExport, recordLines } from '#lib/export/record.js';
 	import { cleanDatevSettings } from '#lib/booking/settings.js';
 	import { transitAccounts } from '#lib/booking/chart.js';
 	import { confirmBookings } from '#lib/booking/actions.js';
@@ -245,6 +246,90 @@
 				})
 			: null
 	);
+	/**
+	 * The settings that shape the lines (#1238): kept with every export, and
+	 * compared with the last one's.
+	 * @type {import('#lib/export/record.js').ExportShape}
+	 */
+	let shape = $derived({
+		scope,
+		tests: plan?.testsIncluded ? 'on' : '',
+		method: costMethodOf(app.datevSettings, app.holdingsSettings),
+		holdingsScope: holdingsSettings(app.holdingsSettings).scope,
+		realised: yearEndSaved.realised
+			? `${yearEndSaved.realised.gain}/${yearEndSaved.realised.loss}`
+			: '',
+		valuation: yearEndSaved.valuation
+			? `${yearEndSaved.valuation.writeDown}/${yearEndSaved.valuation.writeUp}`
+			: '',
+		fx: yearEndSaved.fx ? `${yearEndSaved.fx.gain}/${yearEndSaved.fx.loss}` : '',
+		transit: transitAccounts(app.chart).join(','),
+		suspense: suspenseAccount,
+		invoiceBookings: invoiceBookings ? `${invoiceBookings.creditor}/${invoiceBookings.debtor}` : '',
+		statements: withStatements ? 'on' : '',
+		collectFees: collectFees ? 'on' : '',
+		accountLength: String(settings.accountLength),
+		fiscalYearStart: String(settings.fiscalYearStartMonth)
+	});
+	/** The month's exports so far, newest first (#1238). */
+	let history = $derived(month ? exportHistory(app.events, month) : []);
+	/** The last export of the same package: what the plan is compared with. */
+	let last = $derived(
+		month ? lastExport(app.events, month, { scope, tests: Boolean(plan?.testsIncluded) }) : null
+	);
+	let comparison = $derived(
+		last?.record && plan
+			? compareWithRecord({
+					record: last.record,
+					at: last.at,
+					lines: recordLines(plan.lines),
+					shape,
+					transactions: app.transactions
+				})
+			: null
+	);
+	/**
+	 * The differences in the lines of the balance-sheet date, found at the
+	 * download (they need the closing rates): shown once before they go out.
+	 * @type {import('#lib/export/record.js').Difference[]}
+	 */
+	let yearEndDifferences = $state([]);
+	/** The year-end differences the person has seen: a second click exports. */
+	let yearEndSeen = '';
+	let differences = $derived([...(comparison?.differences ?? []), ...yearEndDifferences]);
+	/** @param {'added' | 'changed' | 'removed'} what */
+	const countOf = (what) => differences.filter((d) => d.what === what).length;
+	const exportedAt = $derived(
+		new Intl.DateTimeFormat(intlLocale(), { dateStyle: 'medium', timeStyle: 'short' })
+	);
+	/** @param {string} iso */
+	const when = (iso) => {
+		const d = new Date(iso);
+		return Number.isNaN(d.getTime()) ? iso : exportedAt.format(d);
+	};
+	/**
+	 * The line a difference is about: as planned, or as exported when it is gone.
+	 * @param {import('#lib/export/record.js').Difference} d
+	 */
+	const lineOf = (d) =>
+		/** @type {import('#lib/export/record.js').RecordedLine} */ (d.now ?? d.old);
+	/** `15,00 EUR S` – the amount as the line carries it. @param {number} cents */
+	const sideMoney = (cents) => `${formatMoney(Math.abs(cents))} ${cents >= 0 ? 'S' : 'H'}`;
+	/**
+	 * A recorded value as text.
+	 * @param {import('#lib/export/record.js').RecordedLine} l
+	 * @param {string} field
+	 */
+	const valueOf = (l, field) =>
+		field === 'amountCents'
+			? sideMoney(l.amountCents)
+			: field === 'date'
+				? formatDate(l.date)
+				: String(/** @type {any} */ (l)[field] || t('export.record.empty'));
+	/** Whose booking a line is, from today's books. @param {import('#lib/export/record.js').RecordedLine} l */
+	const partyOf = (l) =>
+		l.tx ? String(app.transactions.find((x) => x.id === l.tx)?.counterparty ?? '') : '';
+
 	// Statements whose bookings do not lead to their closing balance (#287).
 	let unreconciled = $derived(
 		(plan?.statements ?? []).filter((s) => s.balances?.check?.status === 'open').map((s) => s.label)
@@ -358,6 +443,8 @@
 		done = null;
 		error = null;
 		checked = false;
+		yearEndDifferences = [];
+		yearEndSeen = '';
 	});
 
 	// "Fehler melden": the month, the app and the counts of the checks – never an
@@ -445,15 +532,35 @@
 		error = null;
 		try {
 			const release = releaseName();
+			const yearEnd = yearEndDate ? await yearEndFor(plan.month) : { lines: [], note: '' };
+			const fx = await fxYearEnd(store, plan);
+			// The lines of the balance-sheet date against the last export's (#1238): they are
+			// known only now. A difference is shown once; the next click exports all the same.
+			if (last?.record) {
+				const found = compareWithRecord({
+					record: last.record,
+					at: last.at,
+					lines: recordLines(plan.lines, [...yearEnd.lines, ...fx.lines]),
+					shape,
+					transactions: $state.snapshot(app.transactions),
+					yearEnd: true
+				}).differences.filter((d) => (d.now ?? d.old)?.kind === 'yearEnd');
+				const signature = JSON.stringify(found);
+				if (found.length && signature !== yearEndSeen) {
+					yearEndSeen = signature;
+					yearEndDifferences = found;
+					error = t('export.record.yearEndStop');
+					return;
+				}
+				yearEndDifferences = found;
+			}
 			const confirmed = await acknowledge('export', { month: plan.month, app: release });
 			const { runMonthExport } = await import('#lib/export/build.js');
-			const yearEnd = yearEndDate ? await yearEndFor(plan.month) : { lines: [], note: '' };
 			const counts = {
 				bookings: plan.lines.length,
 				receipts: plan.receipts.length,
 				statements: plan.statements.length
 			};
-			const fx = await fxYearEnd(store, plan);
 			const { zip, fileName } = await runMonthExport({
 				store,
 				blobs,
@@ -462,10 +569,13 @@
 				accounts: app.accounts,
 				classifications: app.classifications,
 				notice: { acknowledgedAt: confirmed.at, version: ACK_TEXTS.export, app: release },
-				yearEndLines: [...yearEnd.lines, ...fx.lines]
+				yearEndLines: [...yearEnd.lines, ...fx.lines],
+				shape: $state.snapshot(shape)
 			});
 			// Asked again for the next one.
 			checked = false;
+			yearEndDifferences = [];
+			yearEndSeen = '';
 			saveFile(new Blob([/** @type {BlobPart} */ (zip)], { type: 'application/zip' }), fileName);
 			done =
 				t('export.done', { file: fileName, ...counts }) +
@@ -1059,6 +1169,107 @@
 			)}
 		</ul>
 
+		{#if history.length}
+			<div
+				class="mt-4 rounded-md border border-border p-3 text-sm {differences.length
+					? 'border-l-4 border-l-warning'
+					: ''}"
+				data-testid="export-record"
+				data-state={!last ? 'unknown' : differences.length ? 'changed' : 'same'}
+			>
+				{#if !last}
+					<p class="text-text" data-testid="export-record-unknown">
+						{history.some((h) => h.record)
+							? t('export.record.otherPackage')
+							: t('export.record.noRecord', { date: when(history[0].at) })}
+					</p>
+				{:else if !differences.length}
+					<p class="text-heading" data-testid="export-record-same">
+						{t('export.record.same', { date: when(last.at), lines: last.lines })}
+					</p>
+				{:else}
+					<p class="font-medium text-heading">
+						{t('export.record.changedTitle', { date: when(last.at) })}
+					</p>
+					<p class="mt-1 text-text">
+						{t('export.record.changedIntro', {
+							date: when(last.at),
+							added: countOf('added'),
+							changed: countOf('changed'),
+							removed: countOf('removed')
+						})}
+					</p>
+					{#if comparison?.settings.length}
+						<p class="mt-1 text-text" data-testid="export-record-settings">
+							{t('export.record.settings', {
+								list: comparison.settings.map((f) => t(`export.record.setting.${f}`)).join(', ')
+							})}
+						</p>
+					{/if}
+					<ul
+						class="mt-2 max-h-80 space-y-1 overflow-y-auto"
+						data-testid="export-record-differences"
+					>
+						{#each differences as d, i (i)}
+							{@const l = lineOf(d)}
+							<li data-testid="export-record-difference" data-what={d.what} data-kind={l.kind}>
+								<span class="font-medium text-heading">{t(`export.record.what.${d.what}`)}:</span>
+								{formatDate(l.date)} · {t(`export.record.kind.${l.kind}`)}
+								{#if partyOf(l)}· {partyOf(l)}{/if}
+								· {l.account} / {l.contra}
+								{#if d.what === 'changed' && d.old && d.now}
+									{#each d.fields as f (f)}
+										<span class="block pl-4 text-text" data-field={f}>
+											{t(`export.record.field.${f}`)}{#if f !== 'rest'}: {valueOf(d.old, f)} → {valueOf(
+													d.now,
+													f
+												)}{/if}
+										</span>
+									{/each}
+								{:else}
+									· {sideMoney(l.amountCents)}
+								{/if}
+								{#if d.reason}
+									<span class="block pl-4 text-faint" data-testid="export-record-reason"
+										>{t(`export.record.reason.${d.reason}`)}</span
+									>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+					<p class="mt-2 text-text" data-testid="export-record-again">
+						{t('export.record.again')}
+					</p>
+				{/if}
+				{#if last && yearEndDate}
+					<p class="mt-1 text-xs text-faint">{t('export.record.yearEndLater')}</p>
+				{/if}
+				<details class="mt-2 text-xs text-text" data-testid="export-record-history">
+					<summary class="cursor-pointer">
+						{t('export.record.history', { count: history.length })}
+					</summary>
+					<ul class="mt-1 space-y-0.5">
+						{#each history as h (h.id)}
+							<li>
+								{#if h.record}
+									{t('export.record.historyLine', {
+										date: when(h.at),
+										scope: t(`export.scope.${h.scope}`),
+										lines: h.lines,
+										digest: h.record.file
+									})}{#if h.tests}
+										· {t('export.record.historyTests')}{/if}
+								{:else}
+									{t('export.record.historyOld', { date: when(h.at), lines: h.lines })}
+								{/if}
+							</li>
+						{/each}
+					</ul>
+					<p class="mt-1 text-faint">{t('export.record.historyHint')}</p>
+				</details>
+			</div>
+		{/if}
+
 		<div
 			class="mt-4 rounded-md border border-l-4 border-border border-l-warning p-3 text-sm"
 			data-testid="export-notice"
@@ -1079,7 +1290,12 @@
 				class="rounded-md bg-coral-700 px-4 py-1.5 text-sm font-medium text-white hover:bg-coral-800 disabled:cursor-not-allowed disabled:opacity-50"
 				onclick={download}
 				disabled={busy || plan.blocked || !checked}
-				data-testid="export-download">{busy ? t('export.building') : t('export.download')}</button
+				data-testid="export-download"
+				>{busy
+					? t('export.building')
+					: history.length
+						? t('export.record.exportAgain')
+						: t('export.download')}</button
 			>
 			<a
 				class="text-sm text-link underline"

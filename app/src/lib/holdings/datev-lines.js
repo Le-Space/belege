@@ -35,9 +35,12 @@
 // are right is the tax adviser's call: the settings only propose
 // (year-end-accounts.js).
 //
-// Idempotent: the lines are a function of the list and carry its number and
-// rows as their key, so a second export for the same cut-off gives the same
-// lines, and mergeYearEndLines never adds a key twice.
+// Each line once per file: the lines are a function of the list and carry its
+// number and rows as their key, so a second export for the same cut-off gives
+// the same lines from the same list, and mergeYearEndLines never adds a key
+// twice to one Buchungsstapel. It does not protect a second import (#1240): a
+// new export is the whole batch again. What an export contained is kept, and
+// the export page names what differs (#1238, export/record.js).
 //
 // Pure. The DATEV texts are German like the rest of the Buchungsstapel (#192).
 
