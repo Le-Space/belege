@@ -1199,7 +1199,13 @@
 	let rateText = $state('');
 	const saveRate = () =>
 		act(async () => {
-			await setManualRate(/** @type {any} */ (currentStore()), txId, rateText);
+			await setManualRate(
+				/** @type {any} */ (currentStore()),
+				txId,
+				rateText,
+				undefined,
+				intlLocale()
+			);
 			rateOpen = false;
 			rateText = '';
 		});

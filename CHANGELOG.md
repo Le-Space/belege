@@ -16,6 +16,7 @@ All notable changes to Le Space Belege. The format follows
 ### Fixed
 
 - **The built-in fallback relays are the ones running now** (#1216). Both relays the app dialled when Aleph could not be asked had been replaced and were gone, so every connection attempt also spent time on two dead addresses. A daily check (`aleph-smoke.yml`) now fails as soon as a fallback relay is no longer a running VM of a trusted account on Aleph, active at 2n6.me and answering the WebSocket upgrade. When _kein Le-Space-Relay erreichbar_ shows, its tooltip names the relays that were tried; the light stays green while any one of them holds a place.
+- **A rate typed by hand reads the UI's decimal mark before three digits as decimals** (#1215). `1,313` in the German UI is now 1.313 EUR, `1.313` in the English UI likewise; before, both were refused as ambiguous and had to be typed as `1,3130`. The thousands mark before exactly three digits (`58.123` in German, `58,123` in English) is still refused, since it could be 58123 or a value copied from a source in the other language. The field's placeholder no longer appends a zero to three decimals.
 
 ## [0.76.0] – 2026-12-23
 
