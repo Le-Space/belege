@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.77.0] – 2026-12-26
+
 ### Added
 
 - **DATEV lines for the write-down and write-up of crypto holdings at the balance-sheet date** (#1221). From the Bestandsliste – the same figures, no second computation – dated at the balance-sheet date: the crypto account's ledger account against an expense account (write-down) or an income account (write-up), one line per asset and ledger account (per row with the scope _per wallet_). _Belegfeld 1_ and the posting text name the list and its rows (`BL-2026-12-31/1+2`), a rate set by hand carries its reason. In the DATEV export of the fiscal year's last month and as a download of its own on the holdings page; a second export gives the same lines, each key once. The two accounts are holdings settings, empty until set, with proposals (SKR 03 4880 / 2715, SKR 04 6280 / 4915, or the imported chart's own) – the tax adviser decides. Nothing is booked before the cut-off has passed and while rates, ledger accounts or the two accounts are missing.
