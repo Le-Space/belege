@@ -154,6 +154,8 @@ One line per disposal, not one per month: each result stays next to the booking 
 
 **The accounts** are saved beside the method, prefilled with the account of that name in your chart of accounts (_Erträge_ / _Verluste aus dem Abgang von Gegenständen des Umlaufvermögens (außer Vorräte)_), else **2725 / 2325** (SKR 03) or **4905 / 6905** (SKR 04) – a crypto asset is not a currency, its disposal is the realisation of an asset (#1237). Until they are saved, the lines are held back: the check list names the disposals (_Krypto-Abgänge mit Kursgewinn oder -verlust: ihre Buchung wartet …_), and the export goes without them (#1230, below). These are proposals to confirm with the tax adviser, not the right accounts for every company.
 
+**A trade on an exchange** (#1247): its two legs share the exchange's reference and are recognised as an own transfer between the two exchange accounts, so they are exported as one line between the two ledger accounts. The leg that gives a crypto asset away – a sale against euros, crypto against crypto – is a disposal all the same and gets its result line on that asset's ledger account; the leg that comes in is an acquisition at its value. Only what moves between two accounts of the same asset (wallet ↔ exchange, spot ↔ earn, a bridge), or an own transfer whose other side is not in the books, is no disposal. Before this fix such a sale got no result line: export a month with one again to add it.
+
 With an own transfer between two crypto accounts both sides keep their booked euro value; the cost moves at cost. So with the scope _per asset_ a single wallet's ledger account can keep a small remainder that the other wallet's evens out.
 
 ### The accounts of these lines: one place, booked only once saved (#1230)
