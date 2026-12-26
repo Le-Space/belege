@@ -245,6 +245,34 @@ export function formatRateShort(rate, locale = intlLocale()) {
 }
 
 /**
+ * A rate for a document's rate column (#1220): rounded half up to six
+ * significant digits, yet to no fewer than two decimals (a cent stays a cent), never cut off with "…" –
+ * `1,11380`, `60.123,40`, `0,0000123457`, `1.234.567,10`. As Eigenbeleg's
+ * statement shows its rates (`deRate`). Only what is shown: every amount is
+ * computed from the stored rate, with every digit.
+ *
+ * @param {string} rate a plain decimal, `60123.4012`
+ * @param {string} [locale] DOCUMENT_LOCALE for documents
+ * @param {number} [digits] significant digits
+ */
+export function formatRateRounded(rate, locale = intlLocale(), digits = 6) {
+	const s = String(rate);
+	if (!/^\d+(\.\d+)?$/.test(s)) return s;
+	const [int, frac = ''] = s.split('.');
+	const whole = int.replace(/^0+(?=\d)/, '');
+	// Below one, count from the first digit that is not zero.
+	const places =
+		whole !== '0'
+			? Math.max(2, digits - whole.length)
+			: (/^0*/.exec(frac)?.[0].length ?? 0) + digits;
+	if (frac.length <= places) return formatRate(`${whole}.${frac}`, locale);
+	const scaled = BigInt(whole + frac.slice(0, places)) + (Number(frac[places]) >= 5 ? 1n : 0n);
+	const text = scaled.toString().padStart(places + 1, '0');
+	const rounded = places ? `${text.slice(0, -places)}.${text.slice(-places)}` : text;
+	return formatRate(rounded, locale);
+}
+
+/**
  * The placeholder of the "EUR per unit" field: the rate the booking has, as it
  * is typed – the locale's decimal mark, no grouping (a grouping mark before
  * three digits is what the field refuses as ambiguous, parseRateInput; the

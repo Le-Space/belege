@@ -4,9 +4,11 @@
 	// account as one ZIP, and the chosen account's statement of the year –
 	// each with the balance at the start and the end of the fiscal year, also
 	// for an account without a booking in it. The statement code and the PDF
-	// are loaded on the click.
+	// are loaded on the click. A crypto account's closing balance is valued at
+	// the Bestandsliste's closing rate (#1220): the holdings settings, asked
+	// the same way, respecting the network pause.
 	import { resolve } from '$app/paths';
-	import { app } from '#lib/session.svelte.js';
+	import { app, currentStore, pairedClient } from '#lib/session.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { accountLabel } from '#lib/bank/format.js';
 	import { shownYear, startMonth, yearChoices } from '#lib/year/year.svelte.js';
@@ -50,6 +52,48 @@
 		classifications: app.classifications
 	});
 
+	/**
+	 * The statements with each crypto account's closing balance valued at the
+	 * balance-sheet date, as the Bestandsliste values it (#1220).
+	 *
+	 * @param {import('#lib/export/statement.js').Statement[]} statements
+	 */
+	async function valued(statements) {
+		const [{ withClosingValuations }, { fetchClosingRates }, settingsMod, { getSetting }] =
+			await Promise.all([
+				import('#lib/export/year-valuation.js'),
+				import('#lib/holdings/closing-rates.js'),
+				import('#lib/holdings/settings.js'),
+				import('#lib/store/settings.js')
+			]);
+		const store = currentStore();
+		const settings = settingsMod.holdingsSettings(
+			store ? await getSetting(store.settings, settingsMod.SETTINGS_KEY) : null
+		);
+		const paused = Boolean(app.network.paused);
+		const b = books();
+		return withClosingValuations(statements, {
+			books: b,
+			settings,
+			fetchRates: async (assets, cutoff, manual) =>
+				fetchClosingRates({
+					client: paused ? null : await pairedClient(),
+					paused,
+					assets,
+					cutoff,
+					manual,
+					pegged: settings.pegged,
+					accounts: b.accounts
+				})
+		});
+	}
+
+	/** The note on closing balances left without a value, or ''. @param {import('#lib/export/statement.js').Statement[]} statements */
+	function unvaluedNote(statements) {
+		const count = statements.filter((s) => s.closingValuation?.cents === null).length;
+		return count ? ` ${t('zahlungen.export.unvalued', { count })}` : '';
+	}
+
 	/** @param {Uint8Array} bytes @param {string} type @param {string} name */
 	async function save(bytes, type, name) {
 		const { saveFile } = await import('#lib/ui/save-file.js');
@@ -75,14 +119,17 @@
 			const { statementsOfYear, yearStatementsZip } = await import(
 				'#lib/export/year-statements.js'
 			);
-			const statements = statementsOfYear(books());
-			if (!statements.length) {
+			const plain = statementsOfYear(books());
+			if (!plain.length) {
 				note = t('zahlungen.export.noneAll');
 				return;
 			}
+			const statements = await valued(plain);
 			const { zip, fileName } = await yearStatementsZip(statements, year);
 			await save(zip, 'application/zip', fileName);
-			note = t('zahlungen.export.doneAll', { count: statements.length, file: fileName });
+			note =
+				t('zahlungen.export.doneAll', { count: statements.length, file: fileName }) +
+				unvaluedNote(statements);
 		});
 
 	const oneAccount = () =>
@@ -90,14 +137,15 @@
 			const { accountYearStatement, yearStatementFile } = await import(
 				'#lib/export/year-statements.js'
 			);
-			const statement = accountYearStatement({ ...books(), accountId });
-			if (!statement) {
+			const plain = accountYearStatement({ ...books(), accountId });
+			if (!plain) {
 				note = t('zahlungen.export.noneOne');
 				return;
 			}
+			const [statement] = await valued([plain]);
 			const { bytes, fileName } = await yearStatementFile(statement);
 			await save(bytes, 'application/pdf', fileName);
-			note = t('zahlungen.export.doneOne', { file: fileName });
+			note = t('zahlungen.export.doneOne', { file: fileName }) + unvaluedNote([statement]);
 		});
 
 	const item =

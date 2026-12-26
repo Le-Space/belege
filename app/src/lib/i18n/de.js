@@ -4860,12 +4860,14 @@ export default {
 			year: 'Geschäftsjahr',
 			all: 'Jahresauszüge aller Konten (ZIP)',
 			one: 'Jahresauszug {account} (PDF)',
-			what: 'Ein Auszug je Konto mit Anfangs- und Endbestand des Geschäftsjahres – auch für Konten ohne Buchung, als Saldenbestätigung.',
+			what: 'Ein Auszug je Konto mit Anfangs- und Endbestand des Geschäftsjahres – auch für Konten ohne Buchung, als Saldenbestätigung. Bei Krypto-Konten der Endbestand zum Schlusskurs der Bestandsliste.',
 			busy: 'Erstelle …',
 			doneAll: '{count} Jahresauszüge heruntergeladen: {file}',
 			doneOne: 'Heruntergeladen: {file}',
 			noneAll: 'In diesem Geschäftsjahr gab es noch kein Konto.',
-			noneOne: 'Das Konto bestand in diesem Geschäftsjahr noch nicht: kein Jahresauszug.'
+			noneOne: 'Das Konto bestand in diesem Geschäftsjahr noch nicht: kein Jahresauszug.',
+			unvalued:
+				'{count} Endbestände ohne Schlusskurs: im Auszug „nicht bewertet – siehe Bestandsliste“. Netz einschalten oder Bridge verbinden, dann erneut erstellen.'
 		},
 		tests: {
 			title: '{count} Testbuchung(en) in den Büchern.',

@@ -6,6 +6,14 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A yearly statement values a crypto account's closing balance at the balance-sheet date** (#1220). Under _Endbestand_ a line _Wert zum Stichtag_ gives quantity × closing rate = euro value, with the cut-off in local time and UTC and the rate's basis, source and moment. The rate is the Bestandsliste's for that date – the same holdings settings and the same way of asking (`closingRatesAt`), so both documents agree; without one the line says _nicht bewertet – siehe Bestandsliste_ and why, never a guess. Market value only: the value to recognise and the write-down stay in the Bestandsliste – the lower of cost or market is per asset across wallets by default, so a per-account figure would be an invented split – and the line names the row: _Bestandsliste BL-<date>, Zeile <n>_ (one numbering for list and statement), with the method of the cost the list used (FIFO or gleitender Durchschnitt). The euro sum of a crypto account's year is now _Saldo der Euro-Beträge_ with the note that it is no value at the date; at quantity 0 a remainder is the realised result of the disposals. The amounts and bank statements are unchanged.
+
+### Changed
+
+- **The rate column of a statement is readable** (#1220): each rate rounded to six significant digits (at least two decimals) instead of up to ten digits cut off with "…", and its source as a footnote number named in a legend under the totals instead of a bare letter such as "K"; with a single source no number, the legend names it once. Every amount is still computed from the full stored rate; the totals and the DATEV export are unchanged.
+
 ## [0.76.1] – 2026-12-26
 
 ### Changed

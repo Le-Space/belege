@@ -4783,12 +4783,14 @@ export default {
 			year: 'Fiscal year',
 			all: 'Yearly statements of all accounts (ZIP)',
 			one: 'Yearly statement {account} (PDF)',
-			what: 'One statement per account with the balance at the start and the end of the fiscal year – also for accounts without a booking, as a balance confirmation.',
+			what: 'One statement per account with the balance at the start and the end of the fiscal year – also for accounts without a booking, as a balance confirmation. For a crypto account, the closing balance at the holdings list’s closing rate.',
 			busy: 'Making …',
 			doneAll: '{count} yearly statements downloaded: {file}',
 			doneOne: 'Downloaded: {file}',
 			noneAll: 'There was no account yet in this fiscal year.',
-			noneOne: 'The account did not exist yet in this fiscal year: no yearly statement.'
+			noneOne: 'The account did not exist yet in this fiscal year: no yearly statement.',
+			unvalued:
+				'{count} closing balances without a closing rate: the statement says “nicht bewertet – siehe Bestandsliste” (not valued, see the holdings list). Switch the network on or connect the bridge, then make it again.'
 		},
 		tests: {
 			title: '{count} test booking(s) in the books.',

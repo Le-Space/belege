@@ -3,6 +3,13 @@
 // (@le-space/pdf): a Russian counterparty, a Turkish purpose. A wallet's
 // network fees stand as one collective line (#1044); the annex after the
 // totals lists each fee with its time, transaction hash, quantity, rate and value.
+//
+// The rate column (#1220) shows each rate rounded to six significant digits –
+// every amount is computed from the stored rate, as before – and where rates
+// of more than one source stand, a footnote number after each, named under
+// the totals. A year's statement of a crypto account values its closing
+// balance at the balance-sheet date's closing rate (year-valuation.js), the
+// Bestandsliste's, or says it is not valued.
 
 /* eslint-disable belege/no-german -- a PDF for German bookkeeping stays German (#192) */
 
@@ -11,7 +18,9 @@ import { PDFDocument, rgb } from 'pdf-lib';
 import { formatDate } from '../bank/format.js';
 import { DOCUMENT_LOCALE } from '../i18n/index.js';
 import { formatQuantity } from '../assets/quantity.js';
-import { formatRate } from '../assets/valuation.js';
+import { formatRate, formatRateRounded } from '../assets/valuation.js';
+import { MISSING, localTime, rateDetail } from '../holdings/rate-text.js';
+import { methodName } from '../holdings/list-csv.js';
 import { amount } from './datev.js';
 import { monthPeriod } from './statement.js';
 import { pdfFonts, pdfText } from '@le-space/pdf';
@@ -23,19 +32,65 @@ const SIZE = 8;
 const GREY = rgb(0.4, 0.4, 0.4);
 const RULE = rgb(0.8, 0.8, 0.8);
 
-/** How the rate's source is marked in its column (the legend is in the footer). */
-const SOURCE_MARK = /** @type {Record<string, string>} */ ({
-	kraken: 'K',
-	coingecko: 'CG',
-	ecb: 'EZB',
-	cbr: 'CBR',
-	nbk: 'NBK',
-	'cbr-cross': 'CBR-X',
-	trade: 'H',
-	dex: 'DEX',
-	migration: 'MIG',
-	manual: 'M'
+/** The sources of the rates, as the legend under the totals names them. */
+const SOURCE_NAME = /** @type {Record<string, string>} */ ({
+	kraken: 'Kraken',
+	coingecko: 'CoinGecko',
+	ecb: 'EZB-Referenzkurs',
+	cbr: 'Referenzkurs der Bank of Russia',
+	nbk: 'Referenzkurs der Nationalbank Kasachstans',
+	'cbr-cross': 'Kreuzkurs über RUB aus den Kursen der Bank of Russia',
+	trade: 'Preis des Handels',
+	dex: 'Preis eines DEX-Pools (Uniswap) im Block der Buchung',
+	migration: 'Wert der dafür verbrannten alten Token',
+	manual: 'von Hand gesetzt'
 });
+
+const SUPERSCRIPT = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+/** `12` → `¹²` @param {number} n */
+const superscript = (n) =>
+	String(n)
+		.split('')
+		.map((d) => SUPERSCRIPT[Number(d)])
+		.join('');
+
+/**
+ * The sources of a statement's rates, in the order they first stand, each
+ * with its footnote number – none when all rates are of one source, which
+ * the legend then names once.
+ *
+ * @param {import('./statement.js').StatementLine[]} lines
+ * @returns {{ sources: string[], mark: (source: string) => string }}
+ */
+export function rateSources(lines) {
+	/** @type {string[]} */
+	const sources = [];
+	for (const l of lines) {
+		const source = l.valuation?.rate ? String(l.valuation.source ?? '') : '';
+		if (source && !sources.includes(source)) sources.push(source);
+	}
+	const several = sources.length > 1;
+	return {
+		sources,
+		mark: (source) => (several ? superscript(sources.indexOf(source) + 1) : '')
+	};
+}
+
+/**
+ * The legend under the totals: how the rates are shown, and their sources.
+ *
+ * @param {string[]} sources
+ */
+export function rateLegend(sources) {
+	const name = (/** @type {string} */ s) => SOURCE_NAME[s] ?? s;
+	const named =
+		sources.length > 1
+			? `Kursquellen: ${sources.map((s, i) => `${superscript(i + 1)} ${name(s)}`).join(' · ')}.`
+			: sources.length
+				? `Kursquelle: ${name(sources[0])}.`
+				: '';
+	return `Kurs EUR: Tageskurs je Einheit, auf sechs Stellen gerundet angezeigt; gerechnet ist jeder Betrag mit dem vollen Kurs. ${named}`.trim();
+}
 
 /** Where a balance comes from (#287): the source's own, or worked back from the bookings. */
 const BALANCE_SOURCE = /** @type {Record<string, string>} */ ({
@@ -170,6 +225,39 @@ export async function statementPdf(statement, { created }) {
 	const qty = (units) =>
 		units === null ? '' : formatQuantity(units, decimals, '', { locale: DOCUMENT_LOCALE });
 
+	const { sources, mark } = rateSources([
+		...(statement.shown ?? statement.lines),
+		...(statement.feeGroups ?? []).flatMap((g) => g.lines)
+	]);
+	/** The rate as the column shows it: rounded, its source's footnote after it. @param {import('./statement.js').StatementLine} l */
+	const rateText = (l) =>
+		l.valuation?.rate
+			? `${formatRateRounded(String(l.valuation.rate), DOCUMENT_LOCALE)}${mark(String(l.valuation.source ?? ''))}`
+			: '';
+
+	/**
+	 * Text over the whole width below the table, wrapped.
+	 *
+	 * @param {string} text
+	 * @param {{ font?: import('@le-space/pdf').Face, size?: number, color?: import('pdf-lib').RGB, indent?: number }} [o]
+	 */
+	function paragraph(text, { font = regular, size = SIZE, color, indent = 0 } = {}) {
+		const width = A4[0] - 2 * MARGIN - indent;
+		/** @type {string[]} */
+		const wrapped = [''];
+		for (const w of pdfText(text).split(' ')) {
+			const next = wrapped[wrapped.length - 1] ? `${wrapped[wrapped.length - 1]} ${w}` : w;
+			if (font.width(next, size) > width) wrapped.push(w);
+			else wrapped[wrapped.length - 1] = next;
+		}
+		const step = size + 2.5;
+		for (const line of wrapped) {
+			if (y - step < MARGIN + 40) newPageIfNeeded(99);
+			font.draw(page, line, { x: MARGIN + indent, y, size, ...(color ? { color } : {}) });
+			y -= step;
+		}
+	}
+
 	// Head of the first page.
 	bold.draw(page, title, { x: MARGIN, y: y - 14, size: 16 });
 	cell('Belege', A4[0] - MARGIN - 150, 150, 'right', bold, 10);
@@ -211,9 +299,7 @@ export async function statementPdf(statement, { created }) {
 				l.quantity === null
 					? ''
 					: formatQuantity(l.quantity, l.decimals ?? decimals, '', { locale: DOCUMENT_LOCALE }),
-			rate: l.valuation?.rate
-				? `${formatRate(String(l.valuation.rate), DOCUMENT_LOCALE)} ${SOURCE_MARK[l.valuation.source] ?? ''}`.trim()
-				: '',
+			rate: rateText(l),
 			amount: euros(l.amountCents),
 			receipt: l.receipt
 		});
@@ -268,6 +354,43 @@ export async function statementPdf(statement, { created }) {
 		}
 	}
 
+	// The closing balance at the balance-sheet date's closing rate (#1220), the Bestandsliste's.
+	const v = statement.closingValuation;
+	if (v) {
+		const local = (/** @type {string} */ iso) => localTime(iso, v.cutoff.timeZone);
+		const day = formatDate(v.cutoff.date, DOCUMENT_LOCALE);
+		newPageIfNeeded(4);
+		row(
+			{
+				text: `Wert zum Stichtag ${day}`,
+				quantity: qty(v.units),
+				rate: v.rate ? formatRateRounded(v.rate.rate, DOCUMENT_LOCALE) : '',
+				amount: v.cents === null ? 'nicht bewertet' : euros(v.cents)
+			},
+			bold
+		);
+		const when = `Bewertung zum Stichtag ${local(v.cutoff.instant)} (${v.cutoff.timeZone}) = ${v.cutoff.instant.replace('T', ' ').replace('Z', '')} UTC`;
+		const quantity = formatQuantity(v.units, v.decimals, v.asset, { locale: DOCUMENT_LOCALE });
+		const why = MISSING[v.missing ?? ''] ?? `Quelle: ${v.missing}`;
+		// Market value only: the value to recognise and the write-down are the list's, per asset by
+		// default – a figure per account would be an invented split (#1220).
+		const where = `${v.list}${v.row === null ? '' : `, Zeile ${v.row}`}`;
+		const method = `Anschaffungskosten der Bestandsliste: ${methodName(v.method)}.`;
+		const text =
+			v.cents === null
+				? `${when}: nicht bewertet – siehe Bestandsliste ${where}. ${v.rate ? why : `Kein Schlusskurs: ${why}`}. ${method}`
+				: v.rate
+					? `${when}: ${quantity} × ${formatRate(v.rate.rate, DOCUMENT_LOCALE)} EUR = ${euros(v.cents)} EUR (Marktwert). Schlusskurs: ${rateDetail(v.rate, local, { rate: false }).join(' · ')}. Anzusetzender Wert und Abschreibung: Bestandsliste ${where}. ${method}`
+					: `${when}: Bestand 0, Wert 0,00 EUR. ${method}`;
+		y += 2;
+		paragraph(text, {
+			size: 6.5,
+			color: GREY,
+			indent: columns[0].width
+		});
+		y -= 2;
+	}
+
 	// Totals.
 	newPageIfNeeded(5);
 	y -= 4;
@@ -279,14 +402,41 @@ export async function statementPdf(statement, { created }) {
 	});
 	row({ text: 'Eingänge', amount: euros(statement.totals.inCents) });
 	row({ text: 'Ausgänge', amount: euros(statement.totals.outCents) });
+	// A crypto account's year (#1220): the euro sum is the bookings' amounts at their day's rates,
+	// no value at the balance-sheet date – it says so, and what a remainder means.
+	const euroSum = year && crypto;
 	row(
 		{
-			text: `Summe ${span}`,
+			text: euroSum ? 'Saldo der Euro-Beträge' : `Summe ${span}`,
 			quantity: statement.totals.quantity === null ? '' : qty(statement.totals.quantity),
 			amount: euros(statement.totals.netCents)
 		},
 		bold
 	);
+	if (euroSum) {
+		const closingUnits = statement.balances?.closing.units ?? null;
+		const empty = closingUnits !== null && BigInt(closingUnits) === 0n;
+		const note = [
+			'Saldo der Euro-Beträge der Buchungen zu ihren Tageskursen (kein Stichtagswert).',
+			empty && statement.totals.netCents !== 0
+				? 'Restsaldo bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Bestandsliste.'
+				: '',
+			!empty && closingUnits !== null
+				? `Keine Bewertung des Bestands: den Wert zum Stichtag nennt die Zeile „Wert zum Stichtag“${statement.closingValuation ? ' oben' : ''}, anzusetzender Wert und Abschreibung die Bestandsliste.`
+				: ''
+		]
+			.filter(Boolean)
+			.join(' ');
+		y += 2;
+		paragraph(note, { size: 6.5, color: GREY, indent: columns[0].width });
+		y -= 2;
+	}
+
+	// How the rates are shown, and their sources (#1220).
+	if (crypto && sources.length) {
+		y -= 4;
+		paragraph(rateLegend(sources), { size: 7, color: GREY });
+	}
 
 	// What "nicht abgestimmt" means here, below the totals.
 	const check = statement.balances?.check;
@@ -337,9 +487,7 @@ export async function statementPdf(statement, { created }) {
 					l.quantity === null
 						? ''
 						: formatQuantity(l.quantity, l.decimals ?? decimals, '', { locale: DOCUMENT_LOCALE }),
-				rate: l.valuation?.rate
-					? `${formatRate(String(l.valuation.rate), DOCUMENT_LOCALE)} ${SOURCE_MARK[l.valuation.source] ?? ''}`.trim()
-					: '',
+				rate: rateText(l),
 				amount: euros(l.amountCents),
 				receipt: l.receipt
 			});
@@ -359,7 +507,7 @@ export async function statementPdf(statement, { created }) {
 
 	// Footer on every page.
 	const note = crypto
-		? 'Erstellt von Belege aus den gespeicherten Buchungen. Beträge in EUR; jede Menge zum Kurs ihres Tages bewertet. Kursquelle: K = Kraken, CG = CoinGecko, EZB = EZB-Referenzkurs, CBR = Referenzkurs der Bank of Russia, NBK = Referenzkurs der Nationalbank Kasachstans, CBR-X = Kreuzkurs über RUB aus den Kursen der Bank of Russia, H = Preis des Handels, DEX = Preis eines DEX-Pools (Uniswap) im Block der Buchung, MIG = Wert der dafür verbrannten alten Token.'
+		? 'Erstellt von Belege aus den gespeicherten Buchungen. Beträge in EUR; jede Menge zum Kurs ihres Tages bewertet, die Kursquellen unter der Summe.'
 		: 'Erstellt von Belege aus den gespeicherten Buchungen. Beträge in EUR. Ersetzt nicht den Kontoauszug der Bank.';
 	const pages = pdf.getPages();
 	pages.forEach((p, i) => {
