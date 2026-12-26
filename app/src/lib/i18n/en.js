@@ -4894,6 +4894,8 @@ export default {
 		realised:
 			'Realised result of {count} disposals since last year’s balance-sheet date: {sum} by {method} – as the export books it.',
 		realisedUnknown: 'Not known for {count}: acquisition cost missing.',
+		released:
+			'Last year’s write-downs on units that have gone out since: {sum} – the export releases them at the balance-sheet date, because a disposal’s result is booked against acquisition cost.',
 		earlier: 'Write-downs carried through the balance-sheet dates {dates}.',
 		manual: {
 			title: 'Rate by hand',
@@ -4921,7 +4923,7 @@ export default {
 					'Rates of an earlier balance-sheet date whose write-down is carried are missing.',
 				'no-ledger': 'Accounts without a ledger account: {accounts}.',
 				'no-accounts':
-					'The accounts for the write-down and write-up are not saved yet (Settings → Bookkeeping (DATEV)).'
+					'The accounts for the write-down and write-up (and, where last year’s write-down is to be released, for the realised result) are not saved yet (Settings → Bookkeeping (DATEV)).'
 			},
 			blockedIntro: 'No DATEV bookings yet:'
 		},

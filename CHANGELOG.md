@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A crypto asset written down at a balance-sheet date and sold later no longer counts the loss twice** (#1232). The disposal's result is booked against the acquisition cost, but the write-down of the units sold was never released: the ledger account stayed below the Bestandsliste's value by it (below zero at quantity 0), and the P&L carried the write-down and the full loss. The write-down now goes with the units – on the lots held at that date, through own transfers, out with a disposal – and the export of the fiscal year's last month books what the year's disposals released back: one line per asset and ledger account at the balance-sheet date, _Auflösung Abschr. Abgänge FIL 31.12.2026_, the crypto account's ledger account (S) against the account of a realised gain. After it the ledger account equals the list's _Ansatz_. The Bestandsliste (page and PDF) names the amount. The line is held back like the others while accounts or rates are missing, and needs the realised-result accounts saved. Books that exported a year in which written-down units were sold: export that year's last month again, or book the amount the Bestandsliste names – with the tax adviser. `@le-space/holdings`: `holdingsAt({ previous })`, `released` on a disposal and on the valuation, `carried` on a pool.
+
 ## [0.77.0] – 2026-12-26
 
 ### Added

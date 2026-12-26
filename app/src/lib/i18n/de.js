@@ -4968,6 +4968,8 @@ export default {
 		realised:
 			'Realisiertes Ergebnis aus {count} Abgängen seit dem Stichtag des Vorjahres: {sum} nach {method} – wie der Export es bucht.',
 		realisedUnknown: 'Bei {count} nicht bekannt: Anschaffungskosten fehlen.',
+		released:
+			'Abschreibungen des Vorjahres auf seither abgegangene Einheiten: {sum} – der Export löst sie zum Stichtag auf, weil das Ergebnis des Abgangs gegen die Anschaffungskosten gebucht ist.',
 		earlier: 'Abschreibungen fortgeführt über die Stichtage {dates}.',
 		manual: {
 			title: 'Kurs von Hand',
@@ -4995,7 +4997,7 @@ export default {
 					'Es fehlen Kurse eines früheren Stichtags, deren Abschreibung fortgeführt wird.',
 				'no-ledger': 'Konten ohne Sachkonto: {accounts}.',
 				'no-accounts':
-					'Die Konten für Ab- und Zuschreibung sind noch nicht gespeichert (Einstellungen → Buchhaltung).'
+					'Die Konten für Ab- und Zuschreibung (und, wo eine Abschreibung des Vorjahres aufzulösen ist, für das realisierte Ergebnis) sind noch nicht gespeichert (Einstellungen → Buchhaltung).'
 			},
 			blockedIntro: 'Noch keine DATEV-Buchungen:'
 		},

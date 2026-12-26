@@ -243,6 +243,11 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 		line(
 			`Realisiertes Ergebnis aus ${list.realised.count} ${list.realised.count === 1 ? 'Abgang' : 'Abgängen'} seit dem Stichtag des Vorjahres: ${euro(list.realised.sum)} nach ${methodName(list.method)}${list.realised.unknown ? ` (bei ${list.realised.unknown} nicht bekannt: Anschaffungskosten fehlen)` : ''} – Methode und Konten mit der Steuerberatung abzustimmen`
 		);
+	// Write-downs of the date before on what went out since (#1232), booked back at this date.
+	for (const r of list.releases ?? [])
+		line(
+			`Auflösung der Abschreibung des Vorjahres auf ${r.count} ${r.count === 1 ? 'Abgang' : 'Abgänge'} ${r.asset}${r.ledger ? ` (Sachkonto ${r.ledger})` : ''}: ${euro(r.cents)} – das Ergebnis des Abgangs ist gegen die Anschaffungskosten gebucht`
+		);
 
 	// Bank accounts in another currency (#1222), numbered after the crypto rows.
 	const fx = list.foreign?.lines ?? [];

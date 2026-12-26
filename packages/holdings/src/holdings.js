@@ -26,6 +26,13 @@
 // in proportion to its quantity) or each account on its own (`scope:
 // 'wallet'`).
 //
+// A write-down made at the earlier balance-sheet date (`previous`, value.js
+// `carry`) stays with the units it was made on: it is put on the lots held
+// then, moves with them through an own transfer, and is released when they go
+// out (`released` on the disposal) – otherwise the loss would be counted
+// twice, once as the write-down and once in the disposal's result against
+// cost. What is still on the lots at the cut-off is `carried`.
+//
 // Integers only: quantities as BigInt of the smallest unit, cost in cents.
 
 import { countsBy } from './cutoff.js';
@@ -83,6 +90,14 @@ import { countsBy } from './cutoff.js';
  * @property {Costs} cost
  * @property {{ fifo: string, average: string }} fromPrevious units still held from the
  *   earlier balance-sheet date (`since`), by method; '0' without one
+ * @property {Costs} [carried] with `previous`: the earlier date's write-down still on the
+ *   units held, by method
+ */
+
+/**
+ * @typedef {object} PreviousWriteDowns the earlier date's write-downs (value.js `carry`)
+ * @property {'asset' | 'wallet'} scope
+ * @property {Record<string, { units: string, writeDown: Costs }>} pools
  */
 
 /**
@@ -107,6 +122,9 @@ import { countsBy } from './cutoff.js';
  * @property {{ fifo: number | null, average: number | null }} result proceeds − cost: above
  *   zero a realised gain, below a loss; null when not known (never guessed)
  * @property {{ fifo: Unknown | null, average: Unknown | null }} unknown why not
+ * @property {Costs} released the earlier date's write-down on the units that went out
+ *   (`previous`), by method: the book value was that much below cost, so the result in the
+ *   books is `result + released`; 0 without one
  */
 
 /**
@@ -162,16 +180,40 @@ export function allocate(whole, weights) {
  * @property {number} seq the order of acquisition
  * @property {boolean} prev held at the earlier date
  * @property {boolean} [missing] came in without a euro value
+ * @property {bigint} [wd] the earlier date's write-down on it, cents
  */
 
-/** A part of a lot: the lot's cost in proportion, the whole rest when it is all. */
+/** A part of a lot: the lot's cost and write-down in proportion, the whole rest when it is all. */
 function splitLot(/** @type {Lot} */ lot, /** @type {bigint} */ units) {
 	if (units >= lot.units) return { taken: { ...lot }, left: null };
 	const cost = mulDiv(lot.cost, units, lot.units);
+	const wd = mulDiv(lot.wd ?? 0n, units, lot.units);
 	return {
-		taken: { ...lot, units, cost },
-		left: { ...lot, units: lot.units - units, cost: lot.cost - cost }
+		taken: { ...lot, units, cost, wd },
+		left: { ...lot, units: lot.units - units, cost: lot.cost - cost, wd: (lot.wd ?? 0n) - wd }
 	};
+}
+
+/**
+ * A pool's write-down put on its lots: on those that cost more than the value
+ * the pool was written down to, in proportion to what they cost above it (a
+ * lot below it has nothing to write down); by quantity when none does.
+ *
+ * @param {Lot[]} lots @param {bigint} writeDown
+ */
+function spread(lots, writeDown) {
+	for (const l of lots) l.wd = 0n;
+	const units = lots.reduce((s, l) => s + l.units, 0n);
+	const cost = lots.reduce((s, l) => s + l.cost, 0n);
+	if (writeDown <= 0n || units <= 0n) return;
+	const value = cost > writeDown ? cost - writeDown : 0n;
+	let weights = lots.map((l) => {
+		const above = l.cost - mulDiv(value, l.units, units);
+		return above > 0n ? above : 0n;
+	});
+	if (weights.every((w) => w === 0n)) weights = lots.map((l) => l.units);
+	const parts = allocate(writeDown > cost ? cost : writeDown, weights);
+	lots.forEach((l, i) => (l.wd = parts[i]));
 }
 
 /** First in, first out: each pool a list of lots by acquisition. */
@@ -211,8 +253,12 @@ class Fifo {
 		}
 		return { parts, short: need };
 	}
-	markPrevious() {
-		for (const lots of this.pools.values()) for (const l of lots) l.prev = true;
+	/** @param {(key: string) => bigint} [writeDownOf] the earlier date's write-down of a pool */
+	markPrevious(writeDownOf) {
+		for (const [key, lots] of this.pools) {
+			for (const l of lots) l.prev = true;
+			if (writeDownOf) spread(lots, writeDownOf(key));
+		}
 	}
 	/** @param {string} key */
 	state(key) {
@@ -220,7 +266,8 @@ class Fifo {
 		return {
 			units: lots.reduce((s, l) => s + l.units, 0n),
 			cost: lots.reduce((s, l) => s + l.cost, 0n),
-			prev: lots.filter((l) => l.prev).reduce((s, l) => s + l.units, 0n)
+			prev: lots.filter((l) => l.prev).reduce((s, l) => s + l.units, 0n),
+			wd: lots.reduce((s, l) => s + (l.wd ?? 0n), 0n)
 		};
 	}
 }
@@ -231,6 +278,7 @@ class Fifo {
  * @property {bigint} cost
  * @property {bigint} prev
  * @property {bigint} [missing] of the units, those that came in without a euro value
+ * @property {bigint} [wd] the earlier date's write-down on them, cents
  */
 
 /** The moving weighted average: each pool its quantity and its cost. */
@@ -242,7 +290,7 @@ class Average {
 	/** @param {string} key */
 	pool(key) {
 		let p = this.pools.get(key);
-		if (!p) this.pools.set(key, (p = { units: 0n, cost: 0n, prev: 0n, missing: 0n }));
+		if (!p) this.pools.set(key, (p = { units: 0n, cost: 0n, prev: 0n, missing: 0n, wd: 0n }));
 		return p;
 	}
 	/** @param {string} key @param {Share} s */
@@ -252,6 +300,7 @@ class Average {
 		p.cost += s.cost;
 		p.prev += s.prev;
 		p.missing = (p.missing ?? 0n) + (s.missing ?? 0n);
+		p.wd = (p.wd ?? 0n) + (s.wd ?? 0n);
 	}
 	/**
 	 * @param {string} key @param {bigint} units
@@ -260,10 +309,10 @@ class Average {
 	take(key, units) {
 		const p = this.pool(key);
 		if (p.units <= 0n)
-			return { part: { units: 0n, cost: 0n, prev: 0n, missing: 0n }, short: units };
+			return { part: { units: 0n, cost: 0n, prev: 0n, missing: 0n, wd: 0n }, short: units };
 		if (units >= p.units) {
 			const part = { ...p };
-			p.units = p.cost = p.prev = p.missing = 0n;
+			p.units = p.cost = p.prev = p.missing = p.wd = 0n;
 			return { part, short: units - part.units };
 		}
 		// Units without a euro value leave in proportion, rounded up: what is
@@ -273,21 +322,29 @@ class Average {
 			units,
 			cost: mulDiv(p.cost, units, p.units),
 			prev: (p.prev * units) / p.units,
-			missing: missing === 0n ? 0n : (missing * units + p.units - 1n) / p.units
+			missing: missing === 0n ? 0n : (missing * units + p.units - 1n) / p.units,
+			wd: mulDiv(p.wd ?? 0n, units, p.units)
 		};
 		p.units -= part.units;
 		p.cost -= part.cost;
 		p.prev -= part.prev;
 		p.missing = missing - part.missing;
+		p.wd = (p.wd ?? 0n) - part.wd;
 		return { part, short: 0n };
 	}
-	markPrevious() {
-		for (const p of this.pools.values()) p.prev = p.units;
+	/** @param {(key: string) => bigint} [writeDownOf] the earlier date's write-down of a pool */
+	markPrevious(writeDownOf) {
+		for (const [key, p] of this.pools) {
+			p.prev = p.units;
+			if (!writeDownOf) continue;
+			const wd = p.units > 0n ? writeDownOf(key) : 0n;
+			p.wd = wd > p.cost ? p.cost : wd;
+		}
 	}
 	/** @param {string} key */
 	state(key) {
-		const p = this.pools.get(key) ?? { units: 0n, cost: 0n, prev: 0n, missing: 0n };
-		return { ...p };
+		const p = this.pools.get(key) ?? { units: 0n, cost: 0n, prev: 0n, missing: 0n, wd: 0n };
+		return { ...p, wd: p.wd ?? 0n };
 	}
 }
 
@@ -339,9 +396,25 @@ function rankOf(m) {
  * @param {import('./cutoff.js').Cutoff} [p.since] the earlier balance-sheet date, for
  *   what is still held from it (value.js needs it for a write-up)
  * @param {'asset' | 'wallet'} [p.scope] the pool a method runs in; `asset` by default
+ * @param {PreviousWriteDowns} [p.previous] the write-downs made at `since` (value.js
+ *   `carry`, computed with the same scope): put on the units held then, released as they
+ *   go out. Left out, or of another scope, nothing is released.
  * @returns {Holdings}
  */
-export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
+export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous }) {
+	const before = since && previous && previous.scope === scope ? previous : undefined;
+	/** @param {'fifo' | 'average'} m */
+	const writeDownOf = (m) =>
+		before
+			? (/** @type {string} */ key) => {
+					const n = Number(before.pools[key]?.writeDown?.[m] ?? 0);
+					return Number.isFinite(n) && n > 0 ? BigInt(Math.round(n)) : 0n;
+				}
+			: undefined;
+	const mark = () => {
+		fifo.markPrevious(writeDownOf('fifo'));
+		avg.markPrevious(writeDownOf('average'));
+	};
 	/** @type {Warning[]} */
 	const warnings = [];
 	/** @type {Map<string, number>} */
@@ -385,8 +458,7 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
 
 	for (const { m } of list) {
 		if (!marked && since && !countsBy(m, since)) {
-			fifo.markPrevious();
-			avg.markPrevious();
+			mark();
 			for (const lots of fifoTransit.values()) for (const l of lots) l.prev = true;
 			for (const s of avgTransit.values()) for (const x of s) x.prev = x.units;
 			marked = true;
@@ -448,6 +520,10 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
 				average: why(a.short, (a.part.missing ?? 0n) > 0n)
 			};
 			const cost = { fifo: Number(fifoCost), average: Number(a.part.cost) };
+			const released = {
+				fifo: Number(f.parts.reduce((s, l) => s + (l.wd ?? 0n), 0n)),
+				average: Number(a.part.wd ?? 0n)
+			};
 			disposals.push({
 				id: m.id,
 				account: m.account,
@@ -462,7 +538,8 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
 					fifo: unknown.fifo ? null : proceeds - cost.fifo,
 					average: unknown.average ? null : proceeds - cost.average
 				},
-				unknown
+				unknown,
+				released
 			});
 		}
 	}
@@ -498,14 +575,16 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
 					units: needA,
 					cost: mulDiv(s.cost, needA, s.units),
 					prev: (s.prev * needA) / s.units,
-					missing: sm === 0n ? 0n : (sm * needA + s.units - 1n) / s.units
+					missing: sm === 0n ? 0n : (sm * needA + s.units - 1n) / s.units,
+					wd: mulDiv(s.wd ?? 0n, needA, s.units)
 				};
 				shares.push(part);
 				at[0] = {
 					units: s.units - part.units,
 					cost: s.cost - part.cost,
 					prev: s.prev - part.prev,
-					missing: sm - part.missing
+					missing: sm - part.missing,
+					wd: (s.wd ?? 0n) - part.wd
 				};
 				needA = 0n;
 			}
@@ -539,10 +618,7 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
 		return { lots, shares, short: needS };
 	}
 
-	if (!marked) {
-		fifo.markPrevious();
-		avg.markPrevious();
-	}
+	if (!marked) mark();
 	// What is still on its way stays out of every pool (reported below).
 
 	for (const [asset, sent] of sends) {
@@ -611,7 +687,8 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
 			fromPrevious: {
 				fifo: since ? fs.prev.toString() : '0',
 				average: since ? as.prev.toString() : '0'
-			}
+			},
+			...(before ? { carried: { fifo: Number(fs.wd), average: Number(as.wd) } } : {})
 		});
 	}
 	rows.sort((a, b) =>
