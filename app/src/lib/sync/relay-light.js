@@ -28,22 +28,36 @@ export function circuitRelayOf(addr) {
  * @param {boolean} p.online device sync is on and the network not paused
  * @param {string[]} p.addrs this node's own addresses
  * @param {string | null} p.lanRelay the bridge's relay, as the books know it
- * @returns {{ public: Light | null, lan: Light | null, relays: { public: string[], lan: string[] } }}
- *   `relays`: the relay peers it is reachable at, for the tooltip
+ * @param {string[]} [p.tried] the relays the node asks for a place at
+ * @returns {{ public: Light | null, lan: Light | null, relays: { public: string[], lan: string[] }, tried: { public: string[], lan: string[] } }}
+ *   `relays`: the relay peers it is reachable at, for the tooltip;
+ *   `tried`: the hosts of the relays it asked, for the tooltip when red – the
+ *   light is red only when none of them gave a place, never because some did not
  */
-export function relayLights({ mode, online, addrs, lanRelay }) {
+export function relayLights({ mode, online, addrs, lanRelay, tried = [] }) {
 	const lanPeer = relayPeerOf(lanRelay);
 	const at = [...new Set(addrs.map(circuitRelayOf).filter((p) => p !== null))];
 	const relays = {
 		public: at.filter((p) => p !== lanPeer),
 		lan: at.filter((p) => p === lanPeer)
 	};
-	if (!online) return { public: null, lan: null, relays };
+	/** @param {boolean} lan */
+	const hostsOf = (lan) => [
+		...new Set(
+			tried
+				.filter((addr) => (relayPeerOf(addr) === lanPeer) === lan)
+				.map((addr) => addr.split('/')[2])
+				.filter(Boolean)
+		)
+	];
+	const triedHosts = { public: hostsOf(false), lan: hostsOf(true) };
+	if (!online) return { public: null, lan: null, relays, tried: triedHosts };
 	const usesPublic = mode === 'public' || mode === 'both';
 	const usesLan = mode === 'lan' || (mode === 'both' && lanPeer !== null);
 	return {
 		public: usesPublic ? (relays.public.length ? 'up' : 'down') : null,
 		lan: usesLan ? (relays.lan.length ? 'up' : 'down') : null,
-		relays
+		relays,
+		tried: triedHosts
 	};
 }

@@ -163,7 +163,8 @@
 			mode: app.network.mode,
 			online: app.sync.online && !app.network.paused,
 			addrs: app.sync.state?.addrs ?? [],
-			lanRelay: app.network.lanRelay
+			lanRelay: app.network.lanRelay,
+			tried: app.sync.state?.relays ?? []
 		})
 	);
 	/** The lights a mode's row shows: its own kinds of relay, while it is the mode the node runs in. @param {string} mode */
@@ -175,7 +176,8 @@
 					.map((kind) => ({
 						kind,
 						up: lights[kind] === 'up',
-						peers: lights.relays[kind]
+						peers: lights.relays[kind],
+						tried: lights.tried[kind]
 					}));
 	/** @type {HTMLElement | undefined} */
 	let root = $state();
@@ -521,7 +523,11 @@
 											? 'text-success'
 											: 'text-danger'}"
 										role="status"
-										title={light.up ? light.peers.join(', ') : ''}
+										title={light.up
+											? light.peers.join(', ')
+											: light.tried.length
+												? t('header.network.light.tried', { relays: light.tried.join(', ') })
+												: ''}
 										data-testid="relay-light-{light.kind}"
 										data-state={light.up ? 'up' : 'down'}
 									>

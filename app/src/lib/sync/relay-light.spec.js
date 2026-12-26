@@ -41,6 +41,35 @@ describe('relay light', () => {
 		).toMatchObject({ public: 'down', lan: 'up' });
 	});
 
+	it('public: green when one relay gives a place, though others it tried are dead (#1216)', () => {
+		const deadRelay = `/dns4/dead.example/tcp/443/tls/ws/p2p/${LAN.replace('N', 'M')}`;
+		expect(
+			relayLights({
+				mode: 'public',
+				online: true,
+				addrs: [at(publicRelay)],
+				lanRelay: null,
+				tried: [deadRelay, publicRelay]
+			})
+		).toMatchObject({ public: 'up', relays: { public: [PUBLIC] } });
+	});
+
+	it('red names the relays it tried, each kind its own', () => {
+		expect(
+			relayLights({
+				mode: 'both',
+				online: true,
+				addrs: [],
+				lanRelay,
+				tried: [publicRelay, lanRelay]
+			})
+		).toMatchObject({
+			public: 'down',
+			lan: 'down',
+			tried: { public: ['relay.example'], lan: ['192.168.10.23'] }
+		});
+	});
+
 	it('no light when device sync is off or paused, nor for QR', () => {
 		expect(
 			relayLights({ mode: 'public', online: false, addrs: [at(publicRelay)], lanRelay: null })

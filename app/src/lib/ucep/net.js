@@ -91,25 +91,27 @@ export function twoN6Host(instanceHash) {
 }
 
 /**
- * The relays as they were registered on 2026-12-03, for when Aleph cannot be
- * asked, and after those it finds: sister-tuition-fat-mystery and
- * goat-enjoy-crop-accuse, both orbitdb-relay 0.11.2 from the orbitdb-relay
- * account, on two different nodes, so that one relay or node going away does
- * not leave Belege without any. They serve UCEP and an attest relay at
- * /attest that knows the image builders. A relay moves when it is redeployed;
- * the lookup is what keeps up. Retired on 2026-12-03 for the 0.11.2 image
- * (GHSA-jm66-q5wm-qf72): athlete-equal-ritual-rhythm and
- * will-view-session-barely (2026-11-26, its node unreachable since
- * 2026-12-03). Retired on 2026-11-26, as they ran
- * orbitdb-relay 0.10.11 with @libp2p/crypto 5.1.21 (GHSA-rvfr-cqwq-rc4j):
- * ocean-skate-resource-route (2026-11-17) and relay-main-ekb,
- * crazy-pluck-uncle-device (2026-11-02). Gone before: secret-pass-wife-sentence
- * (2026-10-23, forgotten on 2026-11-20), exhaust-tobacco-abuse-purchase
- * (2026-10-14) and job-blanket-biology-typical, silent since 2026-10-09.
+ * The relays as they were registered on 2026-12-26, for when Aleph cannot be
+ * asked, and after those it finds: awake-expire-guitar-stumble
+ * (orbitdb-relay 0.12.5) and venture-bleak-artwork-spoon (0.12.4), both from
+ * the orbitdb-relay account, on two different nodes, so that one relay or node
+ * going away does not leave Belege without any. They serve UCEP and an attest
+ * relay at /attest that knows the image builders.
+ *
+ * A relay moves when it is redeployed, and the lookup is what keeps up; this
+ * list goes stale with every redeploy (#1216). A daily check
+ * (net.live.spec.js in aleph-smoke.yml) fails as soon as an instance here is
+ * no longer a running VM on Aleph, active at 2n6.me and answering the
+ * WebSocket upgrade; then put the relays the lookup finds now here. Retired
+ * since 2026-12-03: sister-tuition-fat-mystery and goat-enjoy-crop-accuse
+ * (0.11.2, replaced by the 0.12 relays), athlete-equal-ritual-rhythm,
+ * will-view-session-barely, ocean-skate-resource-route, relay-main-ekb,
+ * crazy-pluck-uncle-device, secret-pass-wife-sentence,
+ * exhaust-tobacco-abuse-purchase and job-blanket-biology-typical.
  */
 export const FALLBACK_RELAYS = Object.freeze([
-	'/dns4/sister-tuition-fat-mystery.2n6.me/tcp/443/tls/ws/p2p/12D3KooWNPVLyBe1fttovxnPKQLbVSVxMEwykHTK1c7waxSF3s65',
-	'/dns4/goat-enjoy-crop-accuse.2n6.me/tcp/443/tls/ws/p2p/12D3KooWGZJm5ck84TCFhFex8RDjPgCVJxZrA4fzu3m12bVo89DR'
+	'/dns4/awake-expire-guitar-stumble.2n6.me/tcp/443/tls/ws/p2p/12D3KooWDyphVD97B6HtTEE8zvc9kmpqdqviDTWJV6pRj3eYjrYb',
+	'/dns4/venture-bleak-artwork-spoon.2n6.me/tcp/443/tls/ws/p2p/12D3KooWMrTF8QB5tdtVvJ8ceAMs8N6yCzQy2p3Smhkr8TTrYdwX'
 ]);
 
 /**
