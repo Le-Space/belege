@@ -6,6 +6,15 @@
 //
 //   write-down: the crypto account's ledger account (H) ↔ the expense account
 //   write-up:   the crypto account's ledger account (S) ↔ the income account
+//   release:    the crypto account's ledger account (S) ↔ the account of a
+//               realised gain (#1232). Units written down at the date before
+//               and gone since: their disposal's result is booked against
+//               cost (export/plan.js), so the write-down would be counted a
+//               second time and the ledger account stay below the "Ansatz"
+//               by it. One line per asset and ledger account gives it back,
+//               in the fiscal year of the disposals. It is booked here, not
+//               with the disposal, because it needs the closing rates of the
+//               date before, which only the Bestandsliste has.
 //
 // Which lines:
 //   - scope "per asset" (the default): one line per asset and ledger account.
@@ -21,7 +30,8 @@
 // Nothing is booked before the cut-off has passed, while a closing rate (or
 // an earlier date's rate the carried write-down depends on) is missing, while
 // an account holding crypto has no ledger account, or while the two accounts
-// were never saved in Einstellungen → Buchhaltung (#1230). Which accounts
+// (and, with a release, the accounts of the realised result) were never
+// saved in Einstellungen → Buchhaltung (#1230). Which accounts
 // are right is the tax adviser's call: the settings only propose
 // (year-end-accounts.js).
 //
@@ -32,6 +42,7 @@
 // Pure. The DATEV texts are German like the rest of the Buchungsstapel (#192).
 
 // The DATEV format is German (#192): the posting texts below are German.
+/* eslint-disable belege/no-german -- the DATEV format is German (#192) */
 
 import { RECEIPT_FIELD, buchungsstapel } from '../export/datev.js';
 
@@ -49,11 +60,11 @@ import { RECEIPT_FIELD, buchungsstapel } from '../export/datev.js';
 /**
  * @typedef {object} ValuationLine
  * @property {string} key
- * @property {'writeDown' | 'writeUp'} kind
+ * @property {'writeDown' | 'writeUp' | 'release'} kind
  * @property {string} asset
  * @property {string} ledger the crypto account's ledger account
  * @property {number} cents > 0
- * @property {number[]} positions the list's rows
+ * @property {number[]} positions the list's rows; none for a release
  * @property {{ reason: string } | null} manual the closing rate was set by hand
  * @property {BookingLine} line
  */
@@ -120,21 +131,34 @@ function manualOf(list, asset) {
  * @param {HoldingsList} p.list
  * @param {{ writeDown: string, writeUp: string } | null} p.accounts the expense and income
  *   accounts as saved (year-end-accounts.js); null while never saved
+ * @param {{ gain: string, loss: string } | null} [p.realised] the accounts of the realised
+ *   result as saved; a release (#1232) goes to `gain`
  * @param {Date} [p.now] the cut-off must have passed
  * @returns {ValuationLines}
  */
-export function valuationLines({ list, accounts, now = new Date() }) {
+export function valuationLines({ list, accounts, realised = null, now = new Date() }) {
 	/** @type {Blocker[]} */
 	const blocked = [];
 	const held = list.lines.filter((l) => BigInt(l.units) > 0n || (l.change ?? 0) !== 0);
-	const noLedger = [...new Set(held.filter((l) => !l.ledger).map((l) => l.account))];
+	const releases = (list.releases ?? []).filter((r) => r.cents > 0);
+	const noLedger = [
+		...new Set([
+			...held.filter((l) => !l.ledger).map((l) => l.account),
+			...releases.filter((r) => !r.ledger).flatMap((r) => r.accounts)
+		])
+	];
 	if (now.getTime() <= list.cutoff.ms) blocked.push('not-yet');
 	if (list.missingRates.length || held.some((l) => l.change === null))
 		blocked.push('missing-rates');
 	if (Object.keys(list.rateErrors).length) blocked.push('earlier-rates');
 	if (noLedger.length) blocked.push('no-ledger');
 	const valid = (/** @type {string} */ a) => /^\d{4,8}$/.test(String(a ?? ''));
-	if (!accounts || !valid(accounts.writeDown) || !valid(accounts.writeUp))
+	if (
+		!accounts ||
+		!valid(accounts.writeDown) ||
+		!valid(accounts.writeUp) ||
+		(releases.length > 0 && !valid(realised?.gain ?? ''))
+	)
 		blocked.push('no-accounts');
 	if (blocked.length || !accounts) return { list: list.number, lines: [], blocked, noLedger };
 
@@ -184,6 +208,39 @@ export function valuationLines({ list, accounts, now = new Date() }) {
 		});
 	}
 	lines.sort((a, b) => a.positions[0] - b.positions[0]);
+	for (const r of releases) {
+		const text = `Auflösung Abschr. Abgänge ${r.asset} ${germanDate(date)}`;
+		lines.push({
+			key: `${list.number}/A/${r.asset}/${r.ledger}`,
+			kind: 'release',
+			asset: r.asset,
+			ledger: r.ledger,
+			cents: r.cents,
+			positions: [],
+			manual: null,
+			line: {
+				// The ledger account gets back what the disposals' results (against cost) took too much.
+				amountCents: r.cents,
+				currency: 'EUR',
+				account: r.ledger,
+				contra: String(realised?.gain),
+				taxKey: '',
+				date,
+				receiptNumber: list.number,
+				text: text.slice(0, 60).trimEnd(),
+				receiptInfo: `Bestandsliste ${list.number}, Abgänge seit dem Vorjahresstichtag`,
+				info: [
+					{
+						kind: 'Auflösung',
+						text: `Abschreibung des Vorjahres auf ${r.count} ${r.count === 1 ? 'Abgang' : 'Abgänge'}: ${r.accounts.join(', ')}`.slice(
+							0,
+							210
+						)
+					}
+				]
+			}
+		});
+	}
 	return { list: list.number, lines, blocked, noLedger };
 }
 
@@ -262,6 +319,7 @@ export function yearEndDateOf(month, startMonth, scope = 'all') {
  * @param {{ transactions: Record<string, any>[], accounts: Record<string, any>[], classifications: Record<string, any> }} p.books
  * @param {import('./settings.js').HoldingsSettings} p.settings
  * @param {{ writeDown: string, writeUp: string } | null} p.accounts as saved (year-end-accounts.js)
+ * @param {{ gain: string, loss: string } | null} [p.realised] the realised result's, as saved
  * @param {import('./report.js').FetchRates} p.fetchRates
  * @param {Date} [p.now]
  * @returns {Promise<ValuationLines | null>} null for a month without
@@ -273,6 +331,7 @@ export async function yearEndLines({
 	books,
 	settings,
 	accounts,
+	realised = null,
 	fetchRates,
 	now
 }) {
@@ -285,5 +344,5 @@ export async function yearEndLines({
 		import('./list.js')
 	]);
 	const report = await holdingsReport({ books, settings, date, fetchRates });
-	return valuationLines({ list: holdingsList(report), accounts, now });
+	return valuationLines({ list: holdingsList(report), accounts, realised, now });
 }

@@ -310,6 +310,7 @@
 				books,
 				settings: hs,
 				accounts: yearEndSaved.valuation,
+				realised: yearEndSaved.realised,
 				fetchRates: async (assets, cutoff, manual) =>
 					fetchClosingRates({
 						client: paused ? null : await pairedClient(),

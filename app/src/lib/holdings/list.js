@@ -64,8 +64,20 @@ import { ledgerOf } from '../booking/settings.js';
  * @property {Array<Record<string, any>>} warnings what the computation reports
  * @property {{ sum: number, count: number, unknown: number, other: number }} realised the
  *   realised results of the year's disposals by the method (#1224); `other` the sum by the other
+ * @property {Release[]} releases the write-downs of the date before that the disposals since
+ *   then took with them (#1232), by asset and ledger account; the export books them back
+ * @property {number} released their sum, in cents
  * @property {import('./foreign.js').ForeignList | null} [foreign] bank accounts in another
  *   currency (#1222), numbered after the crypto rows
+ */
+
+/**
+ * @typedef {object} Release what the disposals of one asset on one ledger account released (#1232)
+ * @property {string} asset
+ * @property {string} ledger the ledger account of the accounts the units went out of, '' when none
+ * @property {string[]} accounts their labels
+ * @property {number} cents by the method that counts, > 0
+ * @property {number} count disposals
  */
 
 /** `BL-2026-12-31` @param {string} date */
@@ -133,7 +145,26 @@ export function holdingsList(report) {
 			const rate = report.rates[asset];
 			return { asset, ...t, rate: rate && !('error' in rate) ? rate : null };
 		});
+	/** @type {Map<string, Release>} */
+	const releases = new Map();
+	for (const d of v.released ?? []) {
+		const cents = d.released[m];
+		if (cents <= 0) continue;
+		const a = report.accounts.get(d.account) ?? { id: d.account, name: d.account };
+		const ledger = String(ledgerOf(a) ?? '');
+		const key = `${d.asset}\u0000${ledger}`;
+		const r = releases.get(key) ?? { asset: d.asset, ledger, accounts: [], cents: 0, count: 0 };
+		const label = accountLabel(a);
+		if (!r.accounts.includes(label)) r.accounts.push(label);
+		r.cents += cents;
+		r.count++;
+		releases.set(key, r);
+	}
 	return {
+		releases: [...releases.values()].sort((a, b) =>
+			a.asset === b.asset ? (a.ledger < b.ledger ? -1 : 1) : a.asset < b.asset ? -1 : 1
+		),
+		released: [...releases.values()].reduce((s, r) => s + r.cents, 0),
 		number: listNumber(cutoff.date),
 		cutoff,
 		method: m,

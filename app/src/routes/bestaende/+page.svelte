@@ -242,7 +242,11 @@
 	/** Where they are saved. */
 	const yearEndSettings = `${resolve('/einstellungen/[id]', { id: 'buchhaltung' })}#jahresabschluss`;
 	/** The DATEV lines of the write-down and write-up (#1221), from the list as shown. */
-	let datev = $derived(list ? valuationLines({ list, accounts: yearEndSaved.valuation }) : null);
+	let datev = $derived(
+		list
+			? valuationLines({ list, accounts: yearEndSaved.valuation, realised: yearEndSaved.realised })
+			: null
+	);
 
 	function downloadDatev() {
 		if (!list || !datev?.lines.length) return;
@@ -704,6 +708,12 @@
 					{#if list.realised.unknown}
 						{t('bestaende.realisedUnknown', { count: list.realised.unknown })}
 					{/if}
+				</p>
+			{/if}
+			{#if list.released}
+				<!-- Write-downs of the date before on what went out since (#1232). -->
+				<p class="mt-1 text-xs text-faint" data-testid="holdings-released">
+					{t('bestaende.released', { sum: money(list.released) })}
 				</p>
 			{/if}
 			{#if list.earlier.length}

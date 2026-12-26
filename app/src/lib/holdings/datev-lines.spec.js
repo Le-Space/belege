@@ -22,6 +22,22 @@ import { splitCsvLine } from '../booking/chart.js';
 const AFTER = new Date('2027-01-10T12:00:00Z');
 const SKR03 = YEAR_END_PROPOSALS.skr03.valuation;
 const SKR04 = YEAR_END_PROPOSALS.skr04.valuation;
+const REALISED = YEAR_END_PROPOSALS.skr03.realised;
+
+/**
+ * The write-down and write-up lines, as before #1232; the fixture's disposal of
+ * 2026 (tx-6) also releases a part of the 2025 write-down: `releases`.
+ *
+ * @param {Parameters<typeof valuationLines>[0]} p
+ */
+const vl = (p) => {
+	const out = valuationLines({ realised: REALISED, ...p });
+	return {
+		...out,
+		lines: out.lines.filter((l) => l.kind !== 'release'),
+		releases: out.lines.filter((l) => l.kind === 'release')
+	};
+};
 
 /**
  * @param {{ fil2026?: string, usdc?: string, manual?: boolean }} [p]
@@ -93,7 +109,7 @@ const fieldsOf = (line) => {
 describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 	it('both in one year: one line per asset on its ledger account, the list’s figures', async () => {
 		const list = await listOf();
-		const out = valuationLines({ list, accounts: SKR03, now: AFTER });
+		const out = vl({ list, accounts: SKR03, now: AFTER });
 		expect(out.blocked).toEqual([]);
 		expect(out.lines.map((l) => [l.key, l.kind, l.asset, l.ledger, l.cents, l.positions])).toEqual([
 			['BL-2026-12-31/1+2', 'writeUp', 'FIL', '1520', 675, [1, 2]],
@@ -134,7 +150,7 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 
 	it('a write-down only', async () => {
 		const list = await listOf({ fetchRates: ratesWith({ fil2026: '3', usdc: '0.92' }) });
-		const out = valuationLines({ list, accounts: SKR03, now: AFTER });
+		const out = vl({ list, accounts: SKR03, now: AFTER });
 		expect(out.lines.map((l) => [l.kind, l.asset, l.cents])).toEqual([
 			['writeDown', 'FIL', list.assets.find((a) => a.asset === 'FIL')?.writeDownNow]
 		]);
@@ -145,7 +161,7 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 		// FIL at 4 € again (the 2025 value carried), USDC at its cost.
 		const list = await listOf({ fetchRates: ratesWith({ fil2026: '4', usdc: '0.92' }) });
 		expect(list.total).toMatchObject({ writeDownNow: 0, writeUp: 0, complete: true });
-		expect(valuationLines({ list, accounts: SKR03, now: AFTER })).toMatchObject({
+		expect(vl({ list, accounts: SKR03, now: AFTER })).toMatchObject({
 			lines: [],
 			blocked: []
 		});
@@ -159,9 +175,7 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 				}
 			}
 		});
-		const usdc = valuationLines({ list, accounts: SKR03, now: AFTER }).lines.find(
-			(l) => l.asset === 'USDC'
-		);
+		const usdc = vl({ list, accounts: SKR03, now: AFTER }).lines.find((l) => l.asset === 'USDC');
 		expect(usdc?.manual).toEqual({ reason: 'Made-up reason: market closed' });
 		// Buchungstext takes 60 characters; the whole reason is in Beleginfo 2.
 		expect(usdc?.line.text).toBe('Abschreibung USDC 31.12.2026 BL Z. 3; Kurs manuell: Made-up');
@@ -174,7 +188,7 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 	it('SKR 03 and SKR 04: the accounts from the settings, nothing hard-coded', async () => {
 		const list = await listOf();
 		const contra = (/** @type {{ writeDown: string, writeUp: string }} */ accounts) =>
-			valuationLines({ list, accounts, now: AFTER }).lines.map((l) => [l.kind, l.line.contra]);
+			vl({ list, accounts, now: AFTER }).lines.map((l) => [l.kind, l.line.contra]);
 		expect(contra(SKR03)).toEqual([
 			['writeUp', '2715'],
 			['writeDown', '4880']
@@ -188,7 +202,7 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 			['writeDown', '4999']
 		]);
 		// Never saved (#1230): nothing booked, the reason said.
-		expect(valuationLines({ list, accounts: null, now: AFTER })).toMatchObject({
+		expect(vl({ list, accounts: null, now: AFTER })).toMatchObject({
 			lines: [],
 			blocked: ['no-accounts']
 		});
@@ -201,8 +215,8 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 
 	it('a second export for the same cut-off does not double the lines', async () => {
 		const list = await listOf();
-		const first = valuationLines({ list, accounts: SKR03, now: AFTER }).lines;
-		const again = valuationLines({ list: await listOf(), accounts: SKR03, now: AFTER }).lines;
+		const first = vl({ list, accounts: SKR03, now: AFTER }).lines;
+		const again = vl({ list: await listOf(), accounts: SKR03, now: AFTER }).lines;
 		expect(again).toEqual(first);
 		const merged = mergeYearEndLines(first, again);
 		expect(merged).toHaveLength(2);
@@ -220,7 +234,7 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 		const list = await listOf({
 			books: booksWith({ 'acc-wallet-a-fil': '1520', 'acc-wallet-b-fil': '1521' })
 		});
-		const out = valuationLines({ list, accounts: SKR03, now: AFTER });
+		const out = vl({ list, accounts: SKR03, now: AFTER });
 		const fil = out.lines.filter((l) => l.asset === 'FIL');
 		expect(fil.map((l) => [l.ledger, l.positions, l.line.amountCents])).toEqual(
 			list.lines
@@ -235,7 +249,7 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 	it('per wallet: one line per row, each its own item', async () => {
 		const list = await listOf({ settings: { scope: 'wallet' } });
 		expect(list.scope).toBe('wallet');
-		const out = valuationLines({ list, accounts: SKR03, now: AFTER });
+		const out = vl({ list, accounts: SKR03, now: AFTER });
 		expect(out.lines.map((l) => l.positions)).toEqual(
 			list.lines.filter((l) => l.change).map((l) => [l.position])
 		);
@@ -247,23 +261,24 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 
 	it('nothing before the cut-off has passed, without rates, ledger accounts or the two accounts', async () => {
 		const list = await listOf();
-		expect(
-			valuationLines({ list, accounts: SKR03, now: new Date('2026-12-31T12:00:00Z') }).blocked
-		).toEqual(['not-yet']);
-		expect(
-			valuationLines({ list, accounts: { writeDown: '', writeUp: '' }, now: AFTER })
-		).toMatchObject({ lines: [], blocked: ['no-accounts'] });
+		expect(vl({ list, accounts: SKR03, now: new Date('2026-12-31T12:00:00Z') }).blocked).toEqual([
+			'not-yet'
+		]);
+		expect(vl({ list, accounts: { writeDown: '', writeUp: '' }, now: AFTER })).toMatchObject({
+			lines: [],
+			blocked: ['no-accounts']
+		});
 
 		const unpriced = await listOf({
 			fetchRates: async (assets) => Object.fromEntries(assets.map((a) => [a, { error: 'paused' }]))
 		});
-		expect(valuationLines({ list: unpriced, accounts: SKR03, now: AFTER }).blocked).toEqual([
+		expect(vl({ list: unpriced, accounts: SKR03, now: AFTER }).blocked).toEqual([
 			'missing-rates',
 			'earlier-rates'
 		]);
 
 		const noLedger = await listOf({ books: /** @type {any} */ (BOOKS) });
-		expect(valuationLines({ list: noLedger, accounts: SKR03, now: AFTER })).toMatchObject({
+		expect(vl({ list: noLedger, accounts: SKR03, now: AFTER })).toMatchObject({
 			lines: [],
 			blocked: ['no-ledger'],
 			noLedger: ['Wallet A', 'Wallet B']
@@ -272,7 +287,7 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 
 	it('its own Buchungsstapel for the holdings page', async () => {
 		const list = await listOf();
-		const { lines } = valuationLines({ list, accounts: SKR04, now: AFTER });
+		const { lines } = vl({ list, accounts: SKR04, now: AFTER });
 		const { csv, fileName } = valuationStapel({
 			number: list.number,
 			date: list.cutoff.date,
@@ -296,12 +311,42 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 			books: booksWith(),
 			settings: holdingsSettings({ method: 'average' }),
 			accounts: SKR03,
+			realised: REALISED,
 			fetchRates: ratesWith(),
 			now: AFTER
 		};
 		expect(await yearEndLines({ ...p, month: '2026-11' })).toBeNull();
 		const out = await yearEndLines({ ...p, month: '2026-12' });
-		expect(out?.lines.map((l) => l.key)).toEqual(['BL-2026-12-31/1+2', 'BL-2026-12-31/3']);
+		expect(out?.lines.map((l) => l.key)).toEqual([
+			'BL-2026-12-31/1+2',
+			'BL-2026-12-31/3',
+			'BL-2026-12-31/A/FIL/1520'
+		]);
+	});
+
+	it('the write-down of 2025 on what went out in 2026 is released (#1232)', async () => {
+		const list = await listOf();
+		// 20 FIL at 7.500 written down to 6.000 at the end of 2025; 1,5 of them went out in 2026.
+		expect(list.releases).toEqual([
+			{ asset: 'FIL', ledger: '1520', accounts: ['Wallet B'], cents: list.released, count: 1 }
+		]);
+		expect(list.released).toBeGreaterThan(0);
+		const { releases } = vl({ list, accounts: SKR03, now: AFTER });
+		expect(releases).toHaveLength(1);
+		expect(fieldsOf(bookingLine(releases[0].line))).toMatchObject({
+			'Soll/Haben-Kennzeichen': '"S"',
+			Konto: '1520',
+			'Gegenkonto (ohne BU-Schlüssel)': REALISED.gain,
+			Belegdatum: '3112',
+			'Belegfeld 1': '"BL-2026-12-31"',
+			Buchungstext: '"Auflösung Abschr. Abgänge FIL 31.12.2026"'
+		});
+		expect(releases[0].line.amountCents).toBe(list.released);
+		// Without the accounts of the realised result nothing is booked at all.
+		expect(valuationLines({ list, accounts: SKR03, now: AFTER })).toMatchObject({
+			lines: [],
+			blocked: ['no-accounts']
+		});
 	});
 
 	it('Belegfeld 1 stays within what DATEV takes', () => {

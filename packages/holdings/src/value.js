@@ -9,9 +9,16 @@
 // names; the other is computed beside it, so the tax adviser sees both.
 //
 // The write-down already made at the earlier date is carried to what is
-// still held from then (in proportion to it); what was bought since comes in
-// at cost. So the value is always min(cost, market), and the change against
-// the earlier book value is either a write-down or a write-up.
+// still held from then; what was bought since comes in at cost. So the value
+// is always min(cost, market), and the change against the earlier book value
+// is either a write-down or a write-up.
+//
+// What went out since the earlier date took its part of that write-down with
+// it (holdings.js `released`, when holdingsAt was given the earlier `carry`):
+// `released` lists it per disposal. The ledger account has to get it back at
+// this date, or it would stay below the value by it – the disposal's result
+// is booked against cost. With it: earlier value + what came in at cost − cost
+// of what went out + released + change = value.
 //
 // This prepares the figures from the books. It is not tax advice.
 
@@ -72,6 +79,19 @@ export const METHODS = Object.freeze(/** @type {const} */ (['fifo', 'average']))
  * @property {number} writeDownNow the write-downs to book at this date
  * @property {number} writeUp the write-ups to book at this date
  * @property {boolean} complete every pool has a rate
+ * @property {number} released the earlier date's write-down on what went out since
+ */
+
+/**
+ * @typedef {object} Released a disposal since the earlier date that took a write-down with it
+ * @property {string} id the movement's
+ * @property {string} account
+ * @property {string} asset
+ * @property {number} decimals
+ * @property {string} units
+ * @property {string} [at]
+ * @property {string} [day]
+ * @property {{ fifo: number, average: number }} released cents, by method
  */
 
 /**
@@ -91,6 +111,8 @@ export const METHODS = Object.freeze(/** @type {const} */ (['fifo', 'average']))
  * @property {Record<string, Totals & { units: string, decimals: number }>} assets totals per asset
  * @property {Totals} total
  * @property {{ fifo: Totals, average: Totals }} byMethod the totals of both methods
+ * @property {Released[]} released the disposals since the earlier date whose units were
+ *   written down then, in time order; empty unless holdingsAt was given the earlier `carry`
  * @property {Array<import('./holdings.js').Warning | { code: 'no-rate' | 'bad-rate' | 'carry-mismatch', asset?: string, pool?: string }>} warnings
  * @property {Carry} carry
  */
@@ -151,7 +173,8 @@ const zero = () => ({
 	writeDown: 0,
 	writeDownNow: 0,
 	writeUp: 0,
-	complete: true
+	complete: true,
+	released: 0
 });
 
 /** @param {Totals} t @param {Figures} f */
@@ -176,7 +199,8 @@ function add(t, f) {
  * @param {Record<string, ClosingRate | null | undefined>} p.rates by asset
  * @param {'fifo' | 'average'} [p.method] the method that counts; `average` by default
  * @param {Carry} [p.previous] the earlier date's `carry`, computed with the same scope
- *   (holdingsAt's `since` must be that date)
+ *   (holdingsAt's `since` must be that date, and it should have been given this `carry`
+ *   as its `previous` too: then the write-down follows the units exactly)
  * @returns {Valuation}
  */
 export function valueHoldings({ holdings, rates, method = 'average', previous }) {
@@ -213,12 +237,14 @@ export function valueHoldings({ holdings, rates, method = 'average', previous })
 		const market = rate && units >= 0n ? marketCents(units, p.decimals, rate.rate) : null;
 		const before = previous?.pools[p.key];
 		const carriedOf = (/** @type {'fifo' | 'average'} */ m) =>
-			before && /^\d+$/.test(before.units)
-				? Math.min(
-						p.cost[m],
-						share(before.writeDown[m], BigInt(p.fromPrevious[m]), BigInt(before.units))
-					)
-				: 0;
+			previous && p.carried
+				? p.carried[m]
+				: before && /^\d+$/.test(before.units)
+					? Math.min(
+							p.cost[m],
+							share(before.writeDown[m], BigInt(p.fromPrevious[m]), BigInt(before.units))
+						)
+					: 0;
 		const fifo = figures(p.cost.fifo, market, carriedOf('fifo'));
 		const average = figures(p.cost.average, market, carriedOf('average'));
 		pools.push({
@@ -283,6 +309,28 @@ export function valueHoldings({ holdings, rates, method = 'average', previous })
 		add(byMethod.fifo, p.fifo);
 		add(byMethod.average, p.average);
 	}
+	/** @type {Released[]} */
+	const released = [];
+	if (previous) {
+		for (const d of holdings.disposals) {
+			if (!d.released || (d.released.fifo === 0 && d.released.average === 0)) continue;
+			released.push({
+				id: d.id,
+				account: d.account,
+				asset: d.asset,
+				decimals: d.decimals,
+				units: d.units,
+				...(d.at !== undefined ? { at: d.at } : {}),
+				...(d.day !== undefined ? { day: d.day } : {}),
+				released: { ...d.released }
+			});
+			// An asset sold altogether has no pool left, but its release still counts.
+			const a = (assets[d.asset] ??= { ...zero(), units: '0', decimals: d.decimals });
+			a.released += d.released[method];
+			byMethod.fifo.released += d.released.fifo;
+			byMethod.average.released += d.released.average;
+		}
+	}
 	return {
 		method,
 		scope: holdings.scope,
@@ -292,6 +340,7 @@ export function valueHoldings({ holdings, rates, method = 'average', previous })
 		assets,
 		total: byMethod[method],
 		byMethod,
+		released,
 		warnings,
 		carry: { date: holdings.cutoff.date, scope: holdings.scope, pools: carry }
 	};
