@@ -19,9 +19,10 @@
 // `datevAccounts`, `fx.gainAccount`, `fx.lossAccount` – so it can move there
 // unchanged; this page no longer edits it.
 //
-// Belege has no books-wide time zone yet: elsewhere (the monthly export, the
-// statements, the booking times shown) Europe/Berlin is assumed. This one
-// applies to the balance-sheet date only.
+// The time zone is the books' for the cut as a whole (#1236): the export, the
+// statements and the realised result take a chain or exchange movement's day
+// in it (books-day.js), so they cut where the Bestandsliste cuts. The booking
+// times shown still assume Europe/Berlin.
 
 import { isTimeZone } from '@le-space/holdings/cutoff';
 

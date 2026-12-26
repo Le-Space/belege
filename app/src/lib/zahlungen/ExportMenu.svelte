@@ -15,6 +15,7 @@
 	import { shownYear, startMonth, yearChoices } from '#lib/year/year.svelte.js';
 	import { yearLabel } from '#lib/year/year.js';
 	import { isForeignBankAccount } from '#lib/holdings/foreign.js';
+	import { booksZone } from '#lib/holdings/books-day.js';
 
 	/** @type {{ accountId?: string }} */
 	let { accountId = '' } = $props();
@@ -53,7 +54,8 @@
 		accounts: app.accounts,
 		receipts: app.receipts,
 		matches: app.matches,
-		classifications: app.classifications
+		classifications: app.classifications,
+		timeZone: booksZone(app.holdingsSettings)
 	});
 
 	/**

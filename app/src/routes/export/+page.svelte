@@ -44,6 +44,7 @@
 	import { invoiceBookingsOf } from '#lib/export/invoice-bookings.js';
 	import { costMethodOf, holdingsSettings } from '#lib/holdings/settings.js';
 	import { realisedResults } from '#lib/holdings/realised.js';
+	import { booksZone, inBooksDays } from '#lib/holdings/books-day.js';
 	import { yearEndAccounts } from '#lib/holdings/year-end-accounts.js';
 	import { acknowledge } from '#lib/acknowledgments.svelte.js';
 	import { ACK_TEXTS } from '#lib/acknowledgments.js';
@@ -63,7 +64,8 @@
 	let months = $derived(
 		[
 			...new Set(
-				app.transactions
+				// By the day in the books' time zone, as the plan takes it (#1236).
+				inBooksDays(app.transactions, app.accounts, booksZone(app.holdingsSettings))
 					.filter((tx) => !tx.deleted)
 					.map((tx) => String(tx.bookedOn ?? '').slice(0, 7))
 					.filter((m) => /^\d{4}-\d{2}$/.test(m))
@@ -121,7 +123,8 @@
 			},
 			{
 				method: costMethodOf(app.datevSettings, app.holdingsSettings),
-				scope: holdingsSettings(app.holdingsSettings).scope
+				scope: holdingsSettings(app.holdingsSettings).scope,
+				timeZone: booksZone(app.holdingsSettings)
 			}
 		),
 		gain: yearEndSaved.realised?.gain ?? '',
@@ -242,7 +245,9 @@
 					transitAccounts: transitAccounts(app.chart),
 					invoiceBookings,
 					scope,
-					realised
+					realised,
+					// The day of a chain or exchange movement, where the Bestandsliste cuts (#1236).
+					timeZone: booksZone(app.holdingsSettings)
 				})
 			: null
 	);

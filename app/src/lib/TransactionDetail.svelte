@@ -81,6 +81,7 @@
 	import { isBookingConfirmed } from './booking/suggest.js';
 	import { costMethodOf, holdingsSettings } from './holdings/settings.js';
 	import { realisedResults } from './holdings/realised.js';
+	import { booksZone } from './holdings/books-day.js';
 	import {
 		SOURCE_NAMES,
 		quantityText,
@@ -210,7 +211,8 @@
 				},
 				{
 					method: costMethodOf(app.datevSettings, app.holdingsSettings),
-					scope: holdingsSettings(app.holdingsSettings).scope
+					scope: holdingsSettings(app.holdingsSettings).scope,
+					timeZone: booksZone(app.holdingsSettings)
 				}
 			).get(String(tx.id)) ?? null
 		);

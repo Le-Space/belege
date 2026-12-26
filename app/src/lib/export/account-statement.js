@@ -22,6 +22,7 @@ import { planMonth } from './plan.js';
  * @param {Rec[]} p.receipts
  * @param {Rec[]} p.matches
  * @param {Record<string, any>} p.classifications
+ * @param {string} [p.timeZone] the books' time zone (plan.js `planMonth`)
  * @returns {import('./statement.js').Statement | null}
  */
 export function accountStatement({ month, accountId, ...books }) {
