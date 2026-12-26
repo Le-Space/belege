@@ -265,6 +265,80 @@ describe('in the DATEV export', () => {
 	});
 });
 
+describe('a swap whose two legs are confirmed on Geldtransit (#1233)', () => {
+	const USDC = {
+		id: 'acc-usdc',
+		kind: 'wallet',
+		source: 'base',
+		name: 'Konto C',
+		asset: 'USDC',
+		decimals: 6,
+		ledgerAccount: '1345'
+	};
+	const transit = { account: '1360', taxKey: '', confirmedAt: '2026-12-01T00:00:00Z' };
+	/** @param {string} ledgerOfFil the FIL account's ledger account */
+	const swapBooks = (ledgerOfFil) => {
+		const buy = tx('acc-ex', '10', 1000, '2026-02-01T10:00:00Z');
+		const out = tx('acc-ex', '-10', -3000, '2026-03-01T10:00:00Z', { booking: transit });
+		const inn = tx('acc-usdc', '0', 3000, '2026-03-01T10:00:30Z', {
+			asset: 'USDC',
+			decimals: 6,
+			quantity: '30000000',
+			booking: transit
+		});
+		const books = booksOf([buy, out, inn], {
+			[out.id]: { kind: 'crypto-swap', counterTransactionId: inn.id },
+			[inn.id]: { kind: 'crypto-swap', counterTransactionId: out.id }
+		});
+		return {
+			out,
+			inn,
+			books: {
+				...books,
+				accounts: [{ ...ACCOUNTS[0], ledgerAccount: ledgerOfFil }, ACCOUNTS[1], USDC]
+			}
+		};
+	};
+
+	// The line between the two ledger accounts is carried by the leg on the lower one:
+	// once the disposal (1340 < 1345), once the leg that came in (1350 > 1345).
+	for (const ledgerOfFil of ['1340', '1350']) {
+		it(`equal value, one line between the ledger accounts: the result is booked (FIL on ${ledgerOfFil})`, () => {
+			const { out, books } = swapBooks(ledgerOfFil);
+			expect(realisedResults(books, { method: 'fifo' }).get(out.id)?.result).toBe(2000);
+			const p = plan(/** @type {any} */ (books), '2026-03');
+			expect(p.lines.filter((l) => !l.realised)).toHaveLength(1);
+			const result = p.lines.filter((l) => l.realised);
+			expect(
+				result.map((l) => [l.tx.id, l.line.account, l.line.contra, l.line.amountCents])
+			).toEqual([[out.id, ledgerOfFil, '2660', 2000]]);
+			expect(result[0].line.date).toBe('2026-03-01');
+			// The FIL ledger account: 1.000 in (February), 3.000 out, 2.000 gain = nothing at quantity 0.
+			const onFil = p.lines.reduce(
+				(s, l) =>
+					s +
+					(l.line.account === ledgerOfFil ? l.line.amountCents : 0) -
+					(l.line.contra === ledgerOfFil ? l.line.amountCents : 0),
+				1000
+			);
+			expect(onFil).toBe(0);
+		});
+	}
+
+	it('an own transfer between two ledger accounts still gets no result line', () => {
+		const buy = tx('acc-ex', '10', 1000, '2026-02-01T10:00:00Z');
+		const out = tx('acc-ex', '-10', -3000, '2026-03-01T10:00:00Z', { booking: transit });
+		const inn = tx('acc-wallet', '10', 3000, '2026-03-01T10:00:30Z', { booking: transit });
+		const books = booksOf([buy, out, inn], {
+			[out.id]: { kind: 'own-transfer', counterTransactionId: inn.id },
+			[inn.id]: { kind: 'own-transfer', counterTransactionId: out.id }
+		});
+		const p = plan(books, '2026-03');
+		expect(p.lines).toHaveLength(1);
+		expect(p.lines[0].transferWith).toBeTruthy();
+	});
+});
+
 describe('held back until the accounts are saved (#1230)', () => {
 	it('no result line, the disposal listed; saved, the line is in', () => {
 		const books = booksOf([
