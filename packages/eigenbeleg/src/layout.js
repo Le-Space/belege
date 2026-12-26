@@ -4,7 +4,9 @@
 // statement Eigenbeleg), one style for all of them (#951): A4, a 48 pt margin,
 // the title first and a strong rule under the head, labels small and grey
 // beside or above their values, rules in two weights and nothing else to
-// separate (no fills, no boxes), ink and one grey, red for a warning only, a
+// separate (no fills, no boxes), ink and one grey, night blue as the one
+// accent (the title, the rule under the head, a section's heading), red for a
+// warning only, a
 // total between two rules, tables whose header repeats on a new page, a QR
 // code of the explorer link. Text in any script the fonts have
 // (@le-space/pdf); pages as many as the content needs.
@@ -31,6 +33,13 @@ export const GREY = rgb(0.4, 0.42, 0.46);
 export const RULE = rgb(0.78, 0.8, 0.83);
 /** The one colour: a warning (the test network, a balance that does not reconcile). */
 export const WARN = rgb(0.62, 0.13, 0.1);
+
+/**
+ * The accent: the one colour beside ink and grey, for the title, the strong rule under the head
+ * and a statement section's heading – nothing else: no fills, no figures, no table rules. Night
+ * blue, the diagrams' first series (chart-pdf.js), so text and diagram are one palette.
+ */
+export const ACCENT = rgb(0x1f / 255, 0x33 / 255, 0x50 / 255);
 
 /** The sizes every document is set in, in points. Nothing is set in a size between them. */
 export const TYPE = /** @type {const} */ ({
@@ -156,13 +165,13 @@ export function pageLayout(pdf, fonts, { margin = 48, bottom = 14, leavePage, en
 		 * A mark larger than the line makes room below it.
 		 *
 		 * @param {string} t
-		 * @param {{ face: Face, size: number }} o
+		 * @param {{ face: Face, size: number, color?: Color }} o
 		 * @param {import('pdf-lib').PDFImage | null} [image]
 		 * @param {number} [mark] the mark's side; the title's size when not given
 		 */
-		title(t, { face, size }, image = null, mark = size) {
+		title(t, { face, size, color = BLACK }, image = null, mark = size) {
 			const lineTop = l.y;
-			l.text(t, { face, size });
+			l.text(t, { face, size, color });
 			if (!image) return;
 			// The capitals' middle: a little above the line's baseline.
 			const middle = lineTop - size + size * 0.36;
@@ -219,22 +228,22 @@ export function pageLayout(pdf, fonts, { margin = 48, bottom = 14, leavePage, en
 		},
 
 		/**
-		 * The head of a document: its kind as the title (with the chain's mark when
-		 * given), its number, what it is in one line, and the strong rule under them.
+		 * The head of a document: its kind as the title in the accent (with the chain's mark when
+		 * given), its number, what it is in one line, and the strong rule under them, in the accent too.
 		 *
 		 * @param {string} kind
 		 * @param {{ number?: string, subtitle?: string, image?: import('pdf-lib').PDFImage | null, mark?: number, numberLabel?: string }} [o]
 		 *   numberLabel: what stands before the number (`Nr.`; `No.` in English)
 		 */
 		head(kind, { number = '', subtitle = '', image = null, mark, numberLabel = 'Nr.' } = {}) {
-			l.title(kind, { face: fonts.bold, size: TYPE.title }, image, mark);
+			l.title(kind, { face: fonts.bold, size: TYPE.title, color: ACCENT }, image, mark);
 			if (number) l.text(`${numberLabel} ${number}`, { size: TYPE.lead });
 			if (subtitle) {
 				l.gap(1);
 				l.text(subtitle, { size: TYPE.body, color: GREY });
 			}
 			l.gap(8);
-			l.strong();
+			l.rule(STROKE.strong, ACCENT);
 			l.gap(12);
 		},
 

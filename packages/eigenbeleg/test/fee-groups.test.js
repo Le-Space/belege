@@ -144,6 +144,8 @@ test('a month with many fees: one collective line, dated on the last fee, the an
 		'Anhang: Netzwerkgebühren',
 		'NG-2026-09-AKT · AKT · 27 Transaktionen · 0,135 AKT · −0,27 €',
 		'27.09.2026 10:00:00',
+		// Each fee's value in the annex with four decimals, the collective line above with two.
+		'−0,0100',
 		hash(1),
 		hash(27)
 	])
