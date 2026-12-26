@@ -25,7 +25,7 @@ Exportiere den Kontoauszug in deinem Online-Banking als CAMT.053. Das ist eine X
 
 Belege erkennt das Konto an einem Hash seiner IBAN. Ein Hash ist eine Art Fingerabdruck: Er passt nur zu dieser IBAN, verrät sie aber nicht. Nennt ein Auszug keine IBAN (etwa bei Wise), nimmt Belege stattdessen die andere Kontokennung der Bank.
 
-Ein Konto in einer anderen Währung behält seine Beträge. Belege bewertet sie in Euro, zum Tageskurs, den die Bridge kennt. Woher die Kurse kommen, steht in [crypto.de.md](crypto.de.md).
+Ein Konto in einer anderen Währung behält seine Beträge. Belege bewertet sie in Euro, zum Tageskurs, den die Bridge kennt. Woher die Kurse kommen, steht in [crypto.de.md](crypto.de.md). Zum Stichtag wird sein Saldo zum EZB-Referenzkurs umgerechnet (§ 256a HGB). Die Kursdifferenz wird nur dann zu DATEV-Buchungen, wenn die Einstellungen der Bestände-Seite es so wollen und ihre beiden Konten unter _Einstellungen → Buchhaltung (DATEV)_ einmal gespeichert sind; dort sind sie mit einem Vorschlag vorbelegt (#1230, [export.de.md](export.de.md#die-konten-dieser-zeilen-ein-ort-gebucht-erst-nach-dem-speichern-1230)).
 
 Nennt der Auszug einer Bank keine IBAN, trag die IBAN des Kontos unter _Einstellungen → Eigene IBANs_ ein. Dann erkennt Belege Umbuchungen zwischen deinen eigenen Konten.
 

@@ -3316,11 +3316,31 @@ export default {
 			crypto: {
 				title: 'Crypto disposals',
 				method: 'Acquisition cost method',
-				gain: 'Account for exchange gains',
-				loss: 'Account for exchange losses',
 				methodChanged:
 					'The method should stay the same from year to year (consistency). Changing it is for your tax adviser to decide – in the middle of a year only if they say so. It changes the holdings list, the yearly statement and the export, also of months already exported when you export them again.',
-				hint: 'Used by the holdings list, the yearly statement and the export. A sale, swap, payment or fee in crypto leaves the account at the value of its day; the export books the difference to the acquisition cost as an exchange gain or loss, one line per disposal. Left empty: the account of that name in your chart of accounts, else {skr03Gain} / {skr03Loss} (SKR 03); usual in SKR 04: {skr04Gain} / {skr04Loss}. Proposals only – agree the method and the accounts with your tax adviser.'
+				hint: 'Used by the holdings list, the yearly statement and the export. A sale, swap, payment or fee in crypto leaves the account at the value of its day; the export books the difference to the acquisition cost as an exchange gain or loss, one line per disposal, on the accounts under “Annual accounts”. Agree the method with your tax adviser.'
+			},
+			yearEnd: {
+				title: 'Annual accounts: crypto and foreign currency',
+				intro:
+					'The accounts of the bookings Belege writes into the DATEV export for the annual accounts. Each field is prefilled with a proposal – the account of that name in your chart of accounts, else SKR 03 or SKR 04 by your chart. A kind of booking is made only once its two accounts have been saved; until then the export holds it back and says so. Agree the accounts with your tax adviser – the proposals decide nothing.',
+				realised: 'Exchange gain and loss on crypto disposals',
+				valuation: 'Write-down and write-up of crypto holdings at the balance-sheet date',
+				fx: 'Exchange difference of bank accounts in a foreign currency (§ 256a HGB)',
+				gain: 'Income',
+				loss: 'Expense',
+				writeDown: 'Write-down (expense)',
+				writeUp: 'Write-up (income)',
+				proposalChart: 'Proposal from your chart of accounts',
+				proposalSkr03: 'Proposal SKR 03',
+				proposalSkr04: 'Proposal SKR 04',
+				saved: 'saved – booked',
+				held: 'not saved yet – no bookings',
+				confirm: 'Use these accounts',
+				confirmed: 'Accounts saved. These bookings go into the export from now on.',
+				invalid: 'An account has 4 to 8 digits; fill in both fields of a kind.',
+				exported:
+					'Months already exported stay as they are. Export a month again and the bookings of a kind are added once its accounts are saved – each only once.'
 			},
 			suspenseHint:
 				'Optional. With an account here, the export can book bookings without a confirmed account onto it instead of waiting. Belege suggests no number: which account (in SKR 03 usually one of the transit or unclear items) and who re-books is for you and your tax advisor to agree.',
@@ -4167,6 +4187,8 @@ export default {
 				'{count} payments of this month belong to invoices of an earlier month: their invoice booking is in that month’s export. If it went out before the payment was linked and its account confirmed, export it again.',
 			invoicePending:
 				'{count} invoices of this month are paid later, but the payment has no confirmed account yet: their invoice booking is missing from this stack until it has one.',
+			realisedHeld:
+				'{count} crypto disposals with an exchange gain or loss: their booking waits until its accounts have been saved once.',
 			realisedUnknown:
 				'{count} crypto disposals without a known acquisition cost (something came in without a rate, or more went out than was booked): their exchange gain or loss is not booked. Belege does not guess a cost – add the missing rate or check the bookings.',
 			openTransit:
@@ -4189,6 +4211,12 @@ export default {
 		fxLines:
 			'Plus {count} booking(s) of the exchange difference of foreign-currency accounts at the balance-sheet date.',
 		fxSkipped: '{count} exchange difference(s) without a booking – reasons on the “Holdings” page.',
+		fxHeld:
+			'Without the exchange difference of foreign-currency accounts: their accounts are not saved yet (Settings → Bookkeeping (DATEV)).',
+		yearEndAccounts: {
+			held: 'Held back until the accounts have been saved once in the settings: {kinds}.',
+			link: 'Accounts in Settings → Bookkeeping (DATEV)'
+		},
 		blocked: 'Sort out the items marked in red first.',
 		failed: 'The export failed: {error}',
 		// Draft (#1053): notice and noticeFile for the lawyer's review before they are final.
@@ -4763,6 +4791,14 @@ export default {
 		},
 		failed: 'The computation failed: {error}'
 	},
+	yearEndAccounts: {
+		kind: {
+			realised: 'exchange gain/loss on crypto disposals',
+			valuation: 'crypto write-down/write-up at the balance-sheet date',
+			fx: 'exchange difference of foreign-currency accounts'
+		},
+		link: 'Accounts in Settings → Bookkeeping (DATEV)'
+	},
 	bestaende: {
 		title: 'Crypto holdings at the balance-sheet date',
 		back: 'To payments',
@@ -4797,25 +4833,12 @@ export default {
 				title: 'Bank accounts in a foreign currency',
 				difference: 'Exchange difference at the date',
 				show: 'show only',
-				datev: 'also as DATEV bookings',
-				gainAccount: 'Account for exchange gains',
-				lossAccount: 'Account for exchange losses',
-				proposeSkr03: 'SKR 03 (2660 / 2150)',
-				proposeSkr04: 'SKR 04 (4840 / 6880)',
-				proposeChart: 'own chart of accounts ({gain} / {loss})',
-				proposals:
-					'Income / expense. Agree accounts and treatment with your tax adviser. Without an account no booking is made.'
+				datev: 'also as DATEV bookings'
 			},
 			save: 'Save',
 			cancel: 'Cancel',
-			writeDownAccount: 'Account for the write-down (expense)',
-			writeUpAccount: 'Account for the write-up (income)',
-			propose: 'Use a proposal:',
-			proposeSkr03: 'SKR 03 (4880 / 2715)',
-			proposeSkr04: 'SKR 04 (6280 / 4915)',
-			proposeChart: 'own chart of accounts ({writeDown} / {writeUp})',
-			accountsNote:
-				'For the DATEV bookings of the write-down and write-up at the balance-sheet date. The proposals decide nothing: which account is right is your tax adviser’s call.'
+			accountsWhere:
+				'The accounts of the DATEV bookings (write-down and write-up, exchange difference) are in the settings.'
 		},
 		blocked: {
 			paused: 'The network is paused: no rates were asked. Rates set by hand apply.',
@@ -4897,7 +4920,8 @@ export default {
 				'earlier-rates':
 					'Rates of an earlier balance-sheet date whose write-down is carried are missing.',
 				'no-ledger': 'Accounts without a ledger account: {accounts}.',
-				'no-accounts': 'The accounts for the write-down and write-up are not set (Settings).'
+				'no-accounts':
+					'The accounts for the write-down and write-up are not saved yet (Settings → Bookkeeping (DATEV)).'
 			},
 			blockedIntro: 'No DATEV bookings yet:'
 		},
@@ -4922,6 +4946,7 @@ export default {
 				'To book is the change of the difference since {date}: what was booked then is not booked again.',
 			mode: {
 				show: 'The difference is only shown (setting).',
+				held: 'The difference is not booked yet: its accounts are not saved yet.',
 				datev:
 					"The difference goes as {count} DATEV booking(s) into the export of the fiscal year's last month."
 			},
@@ -5500,9 +5525,9 @@ export default {
 				unlink: 'unlink',
 				undo: 'Business after all',
 				noLegalForm:
-					'The legal form has not been entered yet (Settings → Bookkeeping). Until then Belege treats the payment as for a UG/GmbH: to be settled with a repayment.',
+					'The legal form has not been entered yet (Settings → Bookkeeping (DATEV)). Until then Belege treats the payment as for a UG/GmbH: to be settled with a repayment.',
 				noClearing:
-					'For a UG/GmbH the shareholder clearing account is still missing (Settings → Bookkeeping); agree the number with your tax advisor.'
+					'For a UG/GmbH the shareholder clearing account is still missing (Settings → Bookkeeping (DATEV)); agree the number with your tax advisor.'
 			},
 			linkRefundTitle:
 				'This payment and one in the other direction – on the same or another account – are a charge and its refund. Fully refunded, neither needs a receipt; with a partial refund the charge still needs its own. Kept on every matching run.',

@@ -42,7 +42,8 @@
 	import { cleanMatchingSettings } from '#lib/matching/classify.js';
 	import { invoiceBookingsOf } from '#lib/export/invoice-bookings.js';
 	import { costMethodOf, holdingsSettings } from '#lib/holdings/settings.js';
-	import { realisedAccounts, realisedResults } from '#lib/holdings/realised.js';
+	import { realisedResults } from '#lib/holdings/realised.js';
+	import { yearEndAccounts } from '#lib/holdings/year-end-accounts.js';
 	import { acknowledge } from '#lib/acknowledgments.svelte.js';
 	import { ACK_TEXTS } from '#lib/acknowledgments.js';
 	import { REPORT_ADDRESS, reportMailto } from '#lib/export/report.js';
@@ -103,6 +104,13 @@
 	 * The realised gain or loss of each crypto disposal (#1224), by the books'
 	 * cost method, in the pool the Bestandsliste values in: a line of its own.
 	 */
+	/**
+	 * The accounts of the lines for the annual accounts (#1230): a kind whose
+	 * accounts were never saved in Einstellungen → Buchhaltung is held back.
+	 */
+	let yearEndSaved = $derived(
+		yearEndAccounts(app.datevSettings, app.holdingsSettings, app.chart).saved
+	);
 	let realised = $derived({
 		results: realisedResults(
 			{
@@ -115,7 +123,9 @@
 				scope: holdingsSettings(app.holdingsSettings).scope
 			}
 		),
-		...realisedAccounts(settings, app.chart)
+		gain: yearEndSaved.realised?.gain ?? '',
+		loss: yearEndSaved.realised?.loss ?? '',
+		held: !yearEndSaved.realised
 	});
 	/** Test bookings into the package too (sample/test-bookings.js) – off unless asked for. */
 	let includeTests = $state(false);
@@ -299,6 +309,7 @@
 				scope,
 				books,
 				settings: hs,
+				accounts: yearEndSaved.valuation,
 				fetchRates: async (assets, cutoff, manual) =>
 					fetchClosingRates({
 						client: paused ? null : await pairedClient(),
@@ -383,7 +394,7 @@
 	 * @param {import('#lib/export/plan.js').MonthPlan} p
 	 */
 	async function fxYearEnd(store, p) {
-		const none = { lines: [], skipped: [] };
+		const none = { lines: [], skipped: [], held: false };
 		if (p.scope === 'crypto') return none;
 		// Bank accounts count in the scope "bank" too, unlike the crypto lines.
 		const date = yearEndDateOf(p.month, settings.fiscalYearStartMonth);
@@ -409,6 +420,7 @@
 				classifications: $state.snapshot(app.classifications)
 			},
 			settings: holdings,
+			accounts: yearEndSaved.fx,
 			date,
 			fetchRates: async (assets, cutoff, manual) =>
 				fetchClosingRates({
@@ -458,6 +470,7 @@
 				t('export.done', { file: fileName, ...counts }) +
 				yearEnd.note +
 				(fx.lines.length ? ` ${t('export.fxLines', { count: fx.lines.length })}` : '') +
+				(fx.held ? ` ${t('export.fxHeld')}` : '') +
 				(fx.skipped.length ? ` ${t('export.fxSkipped', { count: fx.skipped.length })}` : '');
 			await refreshNow();
 		} catch (e) {
@@ -466,6 +479,29 @@
 			busy = false;
 		}
 	}
+
+	/** Where the accounts of the annual accounts' lines are saved (#1230). */
+	const yearEndSettings = `${resolve('/einstellungen/[id]', { id: 'buchhaltung' })}#jahresabschluss`;
+	/**
+	 * The balance-sheet date's kinds this month would write but holds back
+	 * (#1230): the write-down/write-up with crypto accounts in the books, the
+	 * exchange difference when the Bestände settings want DATEV lines for it.
+	 * @type {('valuation' | 'fx')[]}
+	 */
+	let yearEndHeld = $derived.by(() => {
+		if (!month) return [];
+		/** @type {('valuation' | 'fx')[]} */
+		const out = [];
+		if (yearEndDate && cryptoAccountIds.size && !yearEndSaved.valuation) out.push('valuation');
+		const fxDate = scope === 'crypto' ? null : yearEndDateOf(month, settings.fiscalYearStartMonth);
+		if (
+			fxDate &&
+			!yearEndSaved.fx &&
+			holdingsSettings(app.holdingsSettings).fx.difference === 'datev'
+		)
+			out.push('fx');
+		return out;
+	});
 
 	let cryptoAccountIds = $derived(
 		new Set(
@@ -939,6 +975,24 @@
 					}))
 				)}
 			{/if}
+			{#if plan.checks.realisedHeld.length}
+				<!-- The realised accounts were never saved (#1230): no result line until they are. -->
+				{@render item(
+					'realised-held',
+					'warning',
+					t('export.check.realisedHeld', { count: plan.checks.realisedHeld.length }),
+					plan.checks.realisedHeld.map((tx) => ({
+						id: tx.id,
+						text: txText(tx),
+						href: txLink(tx.id)
+					}))
+				)}
+				<li class="-mt-1 ml-5 text-xs">
+					<a class="underline" href={yearEndSettings} data-testid="export-realised-held-link"
+						>{t('export.yearEndAccounts.link')}</a
+					>
+				</li>
+			{/if}
 			{#if plan.checks.openTransit.length}
 				<!-- An own transfer whose other side is not in the books (#29): Geldtransit stays open. -->
 				{@render item(
@@ -1043,6 +1097,17 @@
 		{#if yearEndDate && !done}
 			<p class="mt-2 text-xs text-faint" data-testid="export-year-end">
 				{t('export.yearEnd.hint', { date: formatDate(yearEndDate) })}
+			</p>
+		{/if}
+		{#if yearEndHeld.length && !done}
+			<!-- Lines of the annual accounts held back until their accounts are saved (#1230). -->
+			<p class="mt-2 text-xs text-warning" data-testid="export-year-end-held">
+				{t('export.yearEndAccounts.held', {
+					kinds: yearEndHeld.map((k) => t(`yearEndAccounts.kind.${k}`)).join(', ')
+				})}
+				<a class="underline" href={yearEndSettings} data-testid="export-year-end-held-link"
+					>{t('export.yearEndAccounts.link')}</a
+				>
 			</p>
 		{/if}
 		{#if done}

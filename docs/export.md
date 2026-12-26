@@ -127,8 +127,8 @@ The export of the **fiscal year's last month** (not the bank-only package) adds 
 
 - **The same figures as the list**, no second computation. With the scope _per asset_ (the default), one line per asset and ledger account: all accounts holding an asset on one ledger account give one line, the asset's change. Spread over several ledger accounts, each gets the sum of the list's own rows on it (its _Ab-/Zuschreibung_ column, which the list splits by units held), so every line can be ticked off against printed rows. With _per wallet_, one line per row.
 - _Buchungstext_: `Abschreibung FIL 31.12.2026 BL Z. 1+2`; a closing rate set by hand adds `; Kurs manuell: <reason>` (cut at 60 characters), and the whole reason is in _Beleginfo – Inhalt 2_. _Beleginfo – Inhalt 1_: `Bestandsliste BL-<date>, Zeile 1, 2`.
-- **The two accounts are settings** of the holdings page, empty until set, with proposals: SKR 03 4880 / 2715, SKR 04 6280 / 4915, or the accounts the imported chart names for a write-down on and write-up of current assets. Which is right is the tax adviser's call.
-- **Nothing is booked** before the cut-off has passed, while a closing rate (or an earlier date's rate whose write-down is carried) is missing, while an account holding crypto has no ledger account, or while the two accounts are not set; the download says why.
+- **The two accounts** are saved in _Einstellungen → Buchhaltung (DATEV)_, prefilled with a proposal (SKR 03 4880 / 2715, SKR 04 6280 / 4915, or the accounts the imported chart names for a write-down on and write-up of current assets); see [below](#the-accounts-of-these-lines-one-place-booked-only-once-saved-1230). Which is right is the tax adviser's call.
+- **Nothing is booked** before the cut-off has passed, while a closing rate (or an earlier date's rate whose write-down is carried) is missing, while an account holding crypto has no ledger account, or while the two accounts were never saved; the download says why.
 - **A second export does not double them**: the lines follow from the list and carry its number and rows as their key; a key goes into a Buchungsstapel once. Import either the month's export or the separate file, not both.
 
 ### Crypto disposals: the realised gain or loss (#1224)
@@ -141,9 +141,29 @@ A crypto booking goes out at the euro value of its day. When units leave other t
 
 One line per disposal, not one per month: each result stays next to the booking it comes from and can be checked against it. The lines are derived from the books every time, so an export made again gives the same lines and never one more. A result of 0 gives no line. A disposal whose cost is not known (something came in without a rate, more went out than was booked, or it has no rate itself) gets **no line, never a guess**: the check list names it (_Krypto-Abgänge ohne bekannte Anschaffungskosten_), as a hint, not a blocker. Months exported before keep what they had; export them again to add the lines.
 
-**The accounts** are settings beside the method: _Konto Kursgewinne_ and _Konto Kursverluste_. Left empty, the account of that name in your chart of accounts is taken (_Erträge aus Kursdifferenzen_, _Aufwendungen aus Kursdifferenzen_), else the SKR 03 proposal **2660 / 2150**; in SKR 04 the usual counterparts are **4840 / 6880**. These are proposals to confirm with the tax adviser, not the right accounts for every company.
+**The accounts** are saved beside the method, prefilled with the account of that name in your chart of accounts (_Erträge aus Kursdifferenzen_, _Aufwendungen aus Kursdifferenzen_), else **2660 / 2150** (SKR 03) or **4840 / 6880** (SKR 04). Until they are saved, the lines are held back: the check list names the disposals (_Krypto-Abgänge mit Kursgewinn oder -verlust: ihre Buchung wartet …_), and the export goes without them (#1230, below). These are proposals to confirm with the tax adviser, not the right accounts for every company.
 
 With an own transfer between two crypto accounts both sides keep their booked euro value; the cost moves at cost. So with the scope _per asset_ a single wallet's ledger account can keep a small remainder that the other wallet's evens out.
+
+### The accounts of these lines: one place, booked only once saved (#1230)
+
+The realised gain and loss (#1224), the write-down and write-up at the balance-sheet date (#1221) and the exchange difference of bank accounts in another currency (#1222) each need two accounts. All six are in _Einstellungen → Buchhaltung (DATEV)_, beside the cost method, in the group _Jahresabschluss: Krypto und Fremdwährung_; the Bestände page links there and holds no account fields of its own.
+
+- **Prefilled with a proposal**: the account of that name in your imported chart of accounts (_Erträge/Aufwendungen aus Kursdifferenzen_, _Abschreibungen auf Umlaufvermögen außer …_, _Erträge aus Zuschreibungen des Umlaufvermögens_), else SKR 03 or SKR 04 by your chart (an SKR 04 chart: Geldtransit 1460 or bank 1800):
+
+  |                       | SKR 03      | SKR 04      |
+  | --------------------- | ----------- | ----------- |
+  | realised gain / loss  | 2660 / 2150 | 4840 / 6880 |
+  | write-down / write-up | 4880 / 2715 | 6280 / 4915 |
+  | exchange gain / loss  | 2660 / 2150 | 4840 / 6880 |
+
+  A field shows where its proposal comes from until it is saved.
+
+- **Booked only once saved**: a kind of line goes into the export only after its two accounts were saved with _Konten übernehmen_. The general _Speichern_ of the page never confirms a proposal. Until then the export holds the lines back and says so (_Krypto-Abgänge mit Kursgewinn oder -verlust: ihre Buchung wartet …_, and below the download which year-end lines are held back), with a link to the settings; the Bestände page says the same. An empty field never books to a default. Emptying a field of a saved kind holds that kind back again.
+- **What was set before moves unchanged and counts as saved**: the gain/loss accounts of _Einstellungen → Buchhaltung_ (#1224), the write-down accounts and the exchange-difference accounts of the Bestände settings (#1221, #1222) – each kind whose two accounts were set. Books that left #1224's fields empty and relied on the silent fallback (or set only one of the two) see the proposal, not saved.
+- **Lines already exported stay as they are.** Exporting such a month again while a kind is held back writes none of its lines; once saved, a new export adds them – each once, as before (the lines follow from the books and carry their key).
+
+Code: `app/src/lib/holdings/year-end-accounts.js`. **Confirm the accounts with your tax adviser** – the proposals decide nothing.
 
 ## Open items (#934)
 

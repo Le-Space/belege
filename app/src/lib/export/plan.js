@@ -150,7 +150,7 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  * @property {{ receiptId: string, number: string }[]} newNumbers numbers given in this export
  * @property {Rec[]} receipts the receipts that go into the ZIP (with a file, released)
  * @property {import('./statement.js').Statement[]} statements one per account with a booking in the month
- * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], suspense: Rec[], openTransit: Rec[], realisedUnknown: Rec[] }} checks
+ * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], suspense: Rec[], openTransit: Rec[], realisedUnknown: Rec[], realisedHeld: Rec[] }} checks
  *   unpriced: crypto bookings whose rate is missing – no euro amount to export (#162);
  *   unlinkedReceipts: the month's receipts linked to no payment – not in this ZIP;
  *   copies: the month's receipts that copy one already linked (receipts/duplicates.js) – not counted
@@ -433,6 +433,8 @@ export function joinVatPairs(lines) {
  *   (holdings/realised.js `realisedResults`, over all the books)
  * @property {string} gain the account of a realised gain
  * @property {string} loss the account of a realised loss
+ * @property {boolean} [held] the two accounts were never saved (#1230): no line is added, the
+ *   disposals that would get one are listed in `checks.realisedHeld`
  */
 
 /** How a method is named in a Buchungstext. */
@@ -821,10 +823,13 @@ export function planMonth({
 	if (collectFees) lines = collectNetworkFees(lines, month);
 	/** @type {Rec[]} disposals in the stack whose result is not known (#1224) */
 	const realisedUnknown = [];
+	/** @type {Rec[]} disposals whose line is held back until the accounts are saved (#1230) */
+	const realisedHeld = [];
 	if (realised) {
 		const added = realisedLines(lines, realised);
 		realisedUnknown.push(...added.unknown);
-		if (added.lines.length) {
+		if (realised.held) realisedHeld.push(...added.lines.map((l) => l.tx));
+		else if (added.lines.length) {
 			lines = [...lines, ...added.lines].sort((a, b) =>
 				String(a.line.date).localeCompare(String(b.line.date))
 			);
@@ -870,7 +875,8 @@ export function planMonth({
 		unverified: monthReceipts.filter((r) => needsConfirmation(r) && r.status !== 'ignoriert'),
 		suspense: lines.filter((l) => l.suspense).map((l) => l.tx),
 		openTransit,
-		realisedUnknown
+		realisedUnknown,
+		realisedHeld
 	};
 	const zipReceipts = [...new Map(ordered.map((r) => [r.id, r])).values()].filter(
 		(r) => (r.fileCid || isMailText(r)) && !needsConfirmation(r)

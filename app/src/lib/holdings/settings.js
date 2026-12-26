@@ -11,8 +11,13 @@
 // chosen there; books that chose none get FIFO.
 //
 // For bank accounts in another currency (#1222): whether the exchange
-// difference at the date is only shown or also gives DATEV lines, and on
-// which accounts.
+// difference at the date is only shown or also gives DATEV lines.
+//
+// The accounts of the write-down/write-up and of the exchange difference
+// were set here until #1230; they are saved in Einstellungen → Buchhaltung
+// now (year-end-accounts.js). What was set here stays stored as it was –
+// `datevAccounts`, `fx.gainAccount`, `fx.lossAccount` – so it can move there
+// unchanged; this page no longer edits it.
 //
 // Belege has no books-wide time zone yet: elsewhere (the monthly export, the
 // statements, the booking times shown) Europe/Berlin is assumed. This one
@@ -31,9 +36,8 @@ export const SETTINGS_KEY = 'holdings';
  * @property {string[]} pegged stablecoins valued as 1 USD
  * @property {Record<string, Record<string, { rate: string, reason: string }>>} manualRates
  *   by balance-sheet date, then asset
- * @property {{ writeDown: string, writeUp: string }} datevAccounts the expense account for the
- *   write-down and the income account for the write-up in the DATEV export (#1221); '' until set –
- *   proposals in ACCOUNT_PROPOSALS, the tax adviser decides
+ * @property {{ writeDown: string, writeUp: string }} datevAccounts the write-down accounts set
+ *   here before #1230; kept for year-end-accounts.js to move, not used otherwise
  * @property {FxSettings} fx bank accounts in another currency (#1222)
  */
 
@@ -41,18 +45,9 @@ export const SETTINGS_KEY = 'holdings';
  * @typedef {object} FxSettings
  * @property {'show' | 'datev'} difference the exchange difference at the date: only shown,
  *   or also as DATEV lines
- * @property {string} gainAccount income account for an exchange gain, '' until set
- * @property {string} lossAccount expense account for an exchange loss, '' until set
+ * @property {string} gainAccount the gain account set here before #1230; kept, as datevAccounts
+ * @property {string} lossAccount the loss account set here before #1230; kept, as datevAccounts
  */
-
-/**
- * Proposals for the two accounts of the exchange difference (#1222), to be
- * confirmed with the tax adviser – none of them is "the right one".
- */
-export const FX_ACCOUNT_PROPOSALS = Object.freeze({
-	skr03: Object.freeze({ gain: '2660', loss: '2150' }),
-	skr04: Object.freeze({ gain: '4840', loss: '6880' })
-});
 
 /** @type {Readonly<HoldingsSettings>} */
 export const DEFAULTS = Object.freeze({
@@ -65,63 +60,6 @@ export const DEFAULTS = Object.freeze({
 	datevAccounts: Object.freeze({ writeDown: '', writeUp: '' }),
 	fx: Object.freeze({ difference: 'show', gainAccount: '', lossAccount: '' })
 });
-
-/**
- * Proposals for the two accounts of the write-down and write-up (#1221), to
- * be confirmed with the tax adviser – none of them is set by itself:
- *   SKR 03 4880 "Abschreibungen auf Umlaufvermögen außer Vorräte und
- *     Wertpapiere des UV (soweit unübliche Höhen)", 2715 "Erträge aus
- *     Zuschreibungen des Umlaufvermögens"
- *   SKR 04 6280 "Abschreibungen auf Vermögensgegenstände des Umlaufvermögens
- *     (soweit unübliche Höhen)", 4915 "Erträge aus Zuschreibungen des
- *     Umlaufvermögens"
- * Whether a write-down in the usual amount belongs on another account (and
- * which, for crypto) is exactly what the tax adviser decides. The person's
- * imported chart may name its own (chartProposal).
- */
-export const ACCOUNT_PROPOSALS = Object.freeze({
-	skr03: Object.freeze({ writeDown: '4880', writeUp: '2715' }),
-	skr04: Object.freeze({ writeDown: '6280', writeUp: '4915' })
-});
-
-/**
- * The accounts the person's imported chart names for a write-down on and a
- * write-up of current assets, '' where it names none: the first account
- * whose name says "Abschreibung … Umlaufvermögen" (not receivables, stock or
- * securities) and "Zuschreibung … Umlaufvermögen".
- *
- * @param {{ accounts: { number: string, name: string }[] } | null | undefined} chart
- * @returns {{ writeDown: string, writeUp: string }}
- */
-export function chartProposal(chart) {
-	const accounts = chart?.accounts ?? [];
-	// "außer Vorräte und Wertpapiere" is the general one; one *on* receivables, stock or securities is not.
-	const other = (/** @type {string} */ name) =>
-		/forderung|vorr.te|wertpapier/i.test(name) && !/au(\u00df|ss)er/i.test(name);
-	const down = accounts.find(
-		(a) => /abschreibung/i.test(a.name) && /umlaufverm/i.test(a.name) && !other(a.name)
-	);
-	const up = accounts.find((a) => /zuschreibung/i.test(a.name) && /umlaufverm/i.test(a.name));
-	return { writeDown: down?.number ?? '', writeUp: up?.number ?? '' };
-}
-
-/**
- * The accounts the person's imported chart names for an exchange gain and an
- * exchange loss (#1222), '' where it names none: the first account whose name
- * says "Erträge … Kursdifferenz" or "Aufwendungen … Kursdifferenz" (also
- * "Währungsumrechnung"). As chartProposal for the write-down: a proposal, the
- * tax adviser decides.
- *
- * @param {{ accounts: { number: string, name: string }[] } | null | undefined} chart
- * @returns {{ gain: string, loss: string }}
- */
-export function fxChartProposal(chart) {
-	const accounts = chart?.accounts ?? [];
-	const fx = (/** @type {string} */ name) => /kursdifferenz|w.hrungsumrechnung/i.test(name);
-	const gain = accounts.find((a) => fx(a.name) && /ertr.g/i.test(a.name));
-	const loss = accounts.find((a) => fx(a.name) && /aufwend/i.test(a.name));
-	return { gain: gain?.number ?? '', loss: loss?.number ?? '' };
-}
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

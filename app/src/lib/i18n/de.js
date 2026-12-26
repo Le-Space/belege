@@ -3369,11 +3369,31 @@ export default {
 			crypto: {
 				title: 'Krypto-Abgänge',
 				method: 'Methode der Anschaffungskosten',
-				gain: 'Konto Kursgewinne',
-				loss: 'Konto Kursverluste',
 				methodChanged:
 					'Die Methode soll von Jahr zu Jahr gleich bleiben (Stetigkeit). Ein Wechsel ist Sache der Steuerberatung – mitten im Jahr nur, wenn sie es so festlegt. Er ändert die Bestandsliste, den Jahresauszug und den Export, auch bereits exportierter Monate, wenn du sie noch einmal exportierst.',
-				hint: 'Gilt für die Bestandsliste, den Jahresauszug und den Export. Verkauf, Tausch, Zahlung oder Gebühr in Krypto gehen zum Wert ihres Tages vom Konto ab; der Export bucht die Differenz zu den Anschaffungskosten als Kursgewinn oder -verlust, eine eigene Zeile je Abgang. Ohne Eingabe: das Konto gleichen Namens aus deinem Kontenplan, sonst {skr03Gain} / {skr03Loss} (SKR 03); in SKR 04 üblich {skr04Gain} / {skr04Loss}. Nur Vorschläge – Methode und Konten mit der Steuerberatung abstimmen.'
+				hint: 'Gilt für die Bestandsliste, den Jahresauszug und den Export. Verkauf, Tausch, Zahlung oder Gebühr in Krypto gehen zum Wert ihres Tages vom Konto ab; der Export bucht die Differenz zu den Anschaffungskosten als Kursgewinn oder -verlust, eine eigene Zeile je Abgang, auf die Konten unter „Jahresabschluss“. Die Methode mit der Steuerberatung abstimmen.'
+			},
+			yearEnd: {
+				title: 'Jahresabschluss: Krypto und Fremdwährung',
+				intro:
+					'Die Konten der Buchungen, die Belege für den Jahresabschluss in den DATEV-Export schreibt. Jedes Feld ist mit einem Vorschlag vorbelegt – dem Konto gleichen Namens aus deinem Kontenplan, sonst SKR 03 oder SKR 04 nach deinem Kontenplan. Eine Art Buchung entsteht erst, wenn ihre beiden Konten einmal gespeichert sind; bis dahin hält der Export sie zurück und sagt es. Die Konten mit der Steuerberatung abstimmen – die Vorschläge sind keine Festlegung.',
+				realised: 'Kursgewinn und -verlust bei Krypto-Abgängen',
+				valuation: 'Ab- und Zuschreibung der Krypto-Bestände zum Stichtag',
+				fx: 'Kursdifferenz der Bankkonten in Fremdwährung (§ 256a HGB)',
+				gain: 'Ertrag',
+				loss: 'Aufwand',
+				writeDown: 'Abschreibung (Aufwand)',
+				writeUp: 'Zuschreibung (Ertrag)',
+				proposalChart: 'Vorschlag aus deinem Kontenplan',
+				proposalSkr03: 'Vorschlag SKR 03',
+				proposalSkr04: 'Vorschlag SKR 04',
+				saved: 'gespeichert – wird gebucht',
+				held: 'noch nicht gespeichert – keine Buchungen',
+				confirm: 'Konten übernehmen',
+				confirmed: 'Konten gespeichert. Diese Buchungen gehen ab jetzt in den Export.',
+				invalid: 'Ein Konto hat 4 bis 8 Ziffern; beide Felder einer Art ausfüllen.',
+				exported:
+					'Schon exportierte Monate bleiben, wie sie sind. Exportierst du einen Monat noch einmal, kommen die Buchungen einer Art dazu, sobald ihre Konten gespeichert sind – jede nur einmal.'
 			},
 			suspenseHint:
 				'Optional. Wenn hier ein Konto steht, kann der Export Buchungen ohne übernommenes Konto darauf buchen, statt zu warten. Belege schlägt keine Nummer vor: Welches Konto (bei SKR 03 meist eines der Durchlaufenden oder ungeklärten Posten) und wer umbucht, legt ihr mit dem Steuerberater fest.',
@@ -4234,6 +4254,8 @@ export default {
 				'{count} Zahlungen dieses Monats gehören zu Rechnungen eines früheren Monats: deren Rechnungsbuchung steht im Export jenes Monats. Ging er hinaus, bevor die Zahlung verbunden und ihr Konto übernommen war, exportiere ihn noch einmal.',
 			invoicePending:
 				'{count} Rechnungen dieses Monats werden später bezahlt, die Zahlung hat aber noch kein übernommenes Konto: ihre Rechnungsbuchung fehlt in diesem Stapel, bis es übernommen ist.',
+			realisedHeld:
+				'{count} Krypto-Abgänge mit Kursgewinn oder -verlust: ihre Buchung wartet, bis die Konten dafür einmal gespeichert sind.',
 			realisedUnknown:
 				'{count} Krypto-Abgänge ohne bekannte Anschaffungskosten (ein Eingang ohne Kurs, oder mehr abgegangen als gebucht war): für sie fehlt die Buchung des Kursgewinns oder -verlusts. Belege rät keine Kosten – trag den fehlenden Kurs nach oder prüfe die Buchungen.',
 			openTransit:
@@ -4255,6 +4277,12 @@ export default {
 		done: 'Heruntergeladen: {file} – {bookings} Buchungen, {receipts} Belege, {statements} Kontoauszüge.',
 		fxLines: 'Dazu {count} Buchung(en) der Kursdifferenz von Fremdwährungskonten zum Stichtag.',
 		fxSkipped: '{count} Kursdifferenz(en) ohne Buchung – Gründe auf der Seite „Bestände“.',
+		fxHeld:
+			'Ohne Kursdifferenz der Fremdwährungskonten: ihre Konten sind noch nicht gespeichert (Einstellungen → Buchhaltung).',
+		yearEndAccounts: {
+			held: 'Zurückgehalten, bis die Konten in den Einstellungen einmal gespeichert sind: {kinds}.',
+			link: 'Konten in Einstellungen → Buchhaltung'
+		},
 		blocked: 'Erst die rot markierten Punkte erledigen.',
 		failed: 'Der Export ist fehlgeschlagen: {error}',
 		// Draft (#1053): notice and noticeFile for the lawyer's review before they are final.
@@ -4833,6 +4861,14 @@ export default {
 		},
 		failed: 'Die Berechnung ist fehlgeschlagen: {error}'
 	},
+	yearEndAccounts: {
+		kind: {
+			realised: 'Kursgewinn/-verlust bei Krypto-Abgängen',
+			valuation: 'Ab-/Zuschreibung Krypto zum Stichtag',
+			fx: 'Kursdifferenz Fremdwährungskonten'
+		},
+		link: 'Konten in Einstellungen → Buchhaltung'
+	},
 	bestaende: {
 		title: 'Krypto-Bestände zum Stichtag',
 		back: 'Zu den Zahlungen',
@@ -4867,25 +4903,12 @@ export default {
 				title: 'Bankkonten in Fremdwährung',
 				difference: 'Kursdifferenz zum Stichtag',
 				show: 'nur anzeigen',
-				datev: 'auch als DATEV-Buchungen',
-				gainAccount: 'Konto Kursgewinn',
-				lossAccount: 'Konto Kursverlust',
-				proposeSkr03: 'SKR 03 (2660 / 2150)',
-				proposeSkr04: 'SKR 04 (4840 / 6880)',
-				proposeChart: 'eigener Kontenplan ({gain} / {loss})',
-				proposals:
-					'Ertrag / Aufwand. Konten und Behandlung mit der Steuerberatung abstimmen. Ohne Konto entsteht keine Buchung.'
+				datev: 'auch als DATEV-Buchungen'
 			},
 			save: 'Speichern',
 			cancel: 'Abbrechen',
-			writeDownAccount: 'Konto für die Abschreibung (Aufwand)',
-			writeUpAccount: 'Konto für die Zuschreibung (Ertrag)',
-			propose: 'Vorschlag übernehmen:',
-			proposeSkr03: 'SKR 03 (4880 / 2715)',
-			proposeSkr04: 'SKR 04 (6280 / 4915)',
-			proposeChart: 'eigener Kontenplan ({writeDown} / {writeUp})',
-			accountsNote:
-				'Für die DATEV-Buchungen der Ab- und Zuschreibung zum Stichtag. Die Vorschläge sind keine Festlegung: welches Konto richtig ist, entscheidet die Steuerberatung.'
+			accountsWhere:
+				'Die Konten der DATEV-Buchungen (Ab- und Zuschreibung, Kursdifferenz) stehen in den Einstellungen.'
 		},
 		blocked: {
 			paused:
@@ -4971,7 +4994,8 @@ export default {
 				'earlier-rates':
 					'Es fehlen Kurse eines früheren Stichtags, deren Abschreibung fortgeführt wird.',
 				'no-ledger': 'Konten ohne Sachkonto: {accounts}.',
-				'no-accounts': 'Die Konten für Ab- und Zuschreibung sind nicht gesetzt (Einstellungen).'
+				'no-accounts':
+					'Die Konten für Ab- und Zuschreibung sind noch nicht gespeichert (Einstellungen → Buchhaltung).'
 			},
 			blockedIntro: 'Noch keine DATEV-Buchungen:'
 		},
@@ -4996,6 +5020,7 @@ export default {
 				'Zu buchen ist die Änderung der Differenz seit dem Stichtag {date}: was damals gebucht wurde, wird nicht noch einmal gebucht.',
 			mode: {
 				show: 'Die Differenz wird nur angezeigt (Einstellung).',
+				held: 'Die Differenz wird noch nicht gebucht: ihre Konten sind noch nicht gespeichert.',
 				datev:
 					'Die Differenz geht als {count} DATEV-Buchung(en) in den Export des letzten Monats des Geschäftsjahres.'
 			},

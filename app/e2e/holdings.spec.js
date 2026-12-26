@@ -169,14 +169,27 @@ test('the holdings at the balance-sheet date with rates set by hand', async ({ p
 	expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
 	expect(bytes.toString('latin1')).toContain('pdfaid:part');
 
-	// The DATEV lines (#1221): none until the two accounts are set; the SKR 03 proposal fills them.
-	await expect(page.getByTestId('holdings-datev-state')).toContainText('nicht gesetzt');
+	// The DATEV lines (#1221): none until the two accounts are saved – in Einstellungen →
+	// Buchhaltung (#1230), prefilled with the SKR 03 proposal, booked only once saved.
+	await expect(page.getByTestId('holdings-datev-state')).toContainText('noch nicht gespeichert');
 	await expect(page.getByTestId('holdings-datev')).toBeDisabled();
-	await page.getByTestId('holdings-settings-open').click();
-	await page.getByTestId('holdings-propose-skr03').click();
-	await expect(page.getByTestId('holdings-write-down-account')).toHaveValue('4880');
-	await expect(page.getByTestId('holdings-write-up-account')).toHaveValue('2715');
-	await page.getByTestId('holdings-settings-save').click();
+	await page.getByTestId('holdings-accounts-link').click();
+	await expect(page).toHaveURL(/\/einstellungen\/buchhaltung/);
+	const valuation = page.locator('[data-testid="year-end-kind"][data-kind="valuation"]');
+	await expect(valuation).toHaveAttribute('data-saved', 'no');
+	await expect(page.getByTestId('year-end-valuation-writeDown')).toHaveValue('4880');
+	await expect(page.getByTestId('year-end-valuation-writeUp')).toHaveValue('2715');
+	await expect(valuation.getByTestId('year-end-proposal').first()).toContainText('SKR 03');
+	// The general save confirms no proposal.
+	await page.getByTestId('matching-save').click();
+	await expect(page.getByTestId('matching-saved')).toBeVisible();
+	await expect(valuation).toHaveAttribute('data-saved', 'no');
+	await page.getByTestId('year-end-confirm').click();
+	await expect(page.getByTestId('year-end-done')).toBeVisible();
+	await expect(valuation).toHaveAttribute('data-saved', 'yes');
+	await page.goBack();
+	await expect(page).toHaveURL(/\/bestaende/);
+	await page.getByTestId('holdings-year').selectOption('2025');
 	await expect(page.getByTestId('holdings-datev-state')).toContainText('BL-2025-12-31');
 	const [datev] = await Promise.all([
 		page.waitForEvent('download'),
