@@ -391,7 +391,7 @@ describe('cost not known', () => {
 });
 
 describe('what stays at its value', () => {
-	it('a sale against euros on the exchange, paired by reference: the euros received', () => {
+	it('a sale against euros on the exchange, paired by reference: the euros received, and its result (#1247)', () => {
 		const sold = move('acc-ex', '-5', -9000, '2026-04-01T10:00:00Z');
 		const euros = {
 			id: 't-eur',
@@ -408,7 +408,9 @@ describe('what stays at its value', () => {
 		);
 		const april = plan(books, '2026-04');
 		expect(april.lines.map((l) => [l.line.account, l.line.amountCents, l.line.contra])).toEqual([
-			['1220', 9000, '1340']
+			['1220', 9000, '1340'],
+			// 5 of 10 bought for 10,00 € cost 5,00 €: the gain of the sale, on the asset's account
+			['1340', 8500, '2660']
 		]);
 		expect(april.lines[0].atCost).toBeUndefined();
 	});
