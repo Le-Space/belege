@@ -23,6 +23,8 @@ import { planMonth } from './plan.js';
  * @param {Rec[]} p.matches
  * @param {Record<string, any>} p.classifications
  * @param {string} [p.timeZone] the books' time zone (plan.js `planMonth`)
+ * @param {Map<string, import('../holdings/transfers.js').TransferCost> | null} [p.transfers] the cost
+ *   every own crypto transfer moves (#1234): such a transfer stands at it, as in the export
  * @returns {import('./statement.js').Statement | null}
  */
 export function accountStatement({ month, accountId, ...books }) {

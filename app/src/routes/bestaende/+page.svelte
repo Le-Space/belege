@@ -716,6 +716,12 @@
 					{t('bestaende.released', { sum: money(list.released) })}
 				</p>
 			{/if}
+			{#if list.moves.length}
+				<!-- Write-downs of the date before that went with transferred units to another ledger account (#1234). -->
+				<p class="mt-1 text-xs text-faint" data-testid="holdings-moved">
+					{t('bestaende.moved', { sum: money(list.moves.reduce((s, x) => s + x.cents, 0)) })}
+				</p>
+			{/if}
 			{#if list.earlier.length}
 				<p class="mt-1 text-xs text-faint">
 					{t('bestaende.earlier', { dates: list.earlier.join(', ') })}

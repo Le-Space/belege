@@ -116,6 +116,13 @@ export function overviewCsv(plan, { accounts, classifications }) {
 					})
 				: '',
 			l.share ? t(`export.overview.share.${l.share.part}`, { percent: l.share.percent }) : '',
+			// An own crypto transfer (#1234): its amount is the cost that moved, the day's value beside it.
+			l.atCost
+				? t('export.overview.atCost', {
+						method: t(`bestaende.method.${l.atCost.method}`),
+						value: signed(Number(l.tx.amountCents ?? 0))
+					})
+				: '',
 			l.transferWith
 				? l.scopedTransit
 					? // Its other side is not in this package (#294): booked there against Geldtransit.
@@ -162,10 +169,10 @@ export function overviewCsv(plan, { accounts, classifications }) {
 			notes.join(' · ')
 		]);
 	}
-	for (const { tx, other } of plan.transferSides) {
+	for (const { tx, other, amountCents } of plan.transferSides) {
 		rows.push([
 			formatDate(tx.bookedOn, DOCUMENT_LOCALE),
-			signed(Number(tx.amountCents ?? 0)),
+			signed(amountCents),
 			String(tx.counterparty ?? ''),
 			bank(tx),
 			'',
@@ -178,6 +185,22 @@ export function overviewCsv(plan, { accounts, classifications }) {
 				date: formatDate(other.bookedOn, DOCUMENT_LOCALE),
 				bank: bank(other)
 			})
+		]);
+	}
+	// Own crypto transfers held back: their acquisition cost is not known (#1234).
+	for (const tx of plan.checks.transferUnknown) {
+		rows.push([
+			formatDate(tx.bookedOn, DOCUMENT_LOCALE),
+			'',
+			String(tx.counterparty ?? ''),
+			bank(tx),
+			'',
+			String(tx.booking?.account ?? ''),
+			'',
+			'',
+			'',
+			originText(null, null, tx, classifications),
+			t('export.overview.transferUnknown')
 		]);
 	}
 	return BOM + [OVERVIEW_COLUMNS, ...rows].map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';

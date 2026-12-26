@@ -6,7 +6,9 @@
 // The Beleg column names what the month's statement names: each month is
 // planned as the export plans it by default, and its receipt numbers and
 // stand-ins taken over, so a line here points to the same receipt as in the
-// month's ZIP. Bookings of a fake token stay out, as there.
+// month's ZIP. Bookings of a fake token stay out, as there. An own crypto
+// transfer stands at cost, as each month's plan books it (#1234), when the
+// books come with `transfers` (holdings/transfers.js).
 
 import { zipSync } from 'fflate';
 import { planMonth } from './plan.js';
@@ -24,6 +26,8 @@ import { inBooksDays } from '../holdings/books-day.js';
  * @property {Rec[]} matches
  * @property {Record<string, any>} classifications
  * @property {string} [timeZone] the books' time zone (plan.js `planMonth`, #1236)
+ * @property {Map<string, import('../holdings/transfers.js').TransferCost> | null} [transfers]
+ *   the cost every own crypto transfer moves (#1234)
  */
 
 /** @param {string | number} year */
@@ -41,8 +45,11 @@ export function statementsOfYear({ year, startMonth = 1, ...books }) {
 	if (!isYear(year)) return [];
 	/** @type {Map<string, string>} */
 	const receiptNumbers = new Map();
+	/** @type {Map<string, import('./plan.js').TransferAmount>} */
+	const transferAmounts = new Map();
 	for (const month of periodMonths(yearPeriod(year, startMonth))) {
 		const plan = planMonth({ month, ...books });
+		for (const [id, a] of plan.transferAmounts) transferAmounts.set(id, a);
 		for (const statement of plan.statements)
 			for (const line of statement.lines)
 				if (line.receipt && line.receipt !== '—')
@@ -58,7 +65,8 @@ export function statementsOfYear({ year, startMonth = 1, ...books }) {
 			(t) => classifications[t.id]?.kind !== 'token-spam'
 		),
 		classifications,
-		receiptNumbers
+		receiptNumbers,
+		transferAmounts
 	});
 }
 

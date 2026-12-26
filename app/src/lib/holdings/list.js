@@ -67,6 +67,9 @@ import { ledgerOf } from '../booking/settings.js';
  * @property {Release[]} releases the write-downs of the date before that the disposals since
  *   then took with them (#1232), by asset and ledger account; the export books them back
  * @property {number} released their sum, in cents
+ * @property {Move[]} moves the write-downs of the date before that own transfers took to an
+ *   account on another ledger account since (#1234), by asset and the two ledger accounts; the
+ *   export moves them there too
  * @property {import('./foreign.js').ForeignList | null} [foreign] bank accounts in another
  *   currency (#1222), numbered after the crypto rows
  */
@@ -78,6 +81,16 @@ import { ledgerOf } from '../booking/settings.js';
  * @property {string[]} accounts their labels
  * @property {number} cents by the method that counts, > 0
  * @property {number} count disposals
+ */
+
+/**
+ * @typedef {object} Move a write-down that went with transferred units to another ledger account (#1234)
+ * @property {string} asset
+ * @property {string} from the ledger account of the accounts the units left, '' when none
+ * @property {string} to the ledger account of the accounts they arrived on, '' when none
+ * @property {string[]} accounts `<from> → <to>`, their labels
+ * @property {string[]} noLedger the labels of those of them without a ledger account
+ * @property {number} cents by the method that counts, > 0
  */
 
 /** `BL-2026-12-31` @param {string} date */
@@ -160,7 +173,35 @@ export function holdingsList(report) {
 		r.count++;
 		releases.set(key, r);
 	}
+	// An own transfer is booked at cost (#1234): a write-down made on its units before moves here.
+	/** @type {Map<string, Move>} */
+	const moves = new Map();
+	for (const x of v.moved ?? []) {
+		const cents = x.writeDown[m];
+		if (cents <= 0) continue;
+		const fromAccount = report.accounts.get(x.from) ?? { id: x.from, name: x.from };
+		const toAccount = report.accounts.get(x.to) ?? { id: x.to, name: x.to };
+		const from = String(ledgerOf(fromAccount) ?? '');
+		const to = String(ledgerOf(toAccount) ?? '');
+		// On one ledger account there is nothing to move.
+		if (from && from === to) continue;
+		const key = `${x.asset}\u0000${from}\u0000${to}`;
+		const g = moves.get(key) ?? { asset: x.asset, from, to, accounts: [], noLedger: [], cents: 0 };
+		const label = `${accountLabel(fromAccount)} → ${accountLabel(toAccount)}`;
+		if (!g.accounts.includes(label)) g.accounts.push(label);
+		for (const [ledger, a] of /** @type {const} */ ([
+			[from, fromAccount],
+			[to, toAccount]
+		])) {
+			if (!ledger && !g.noLedger.includes(accountLabel(a))) g.noLedger.push(accountLabel(a));
+		}
+		g.cents += cents;
+		moves.set(key, g);
+	}
 	return {
+		moves: [...moves.values()].sort((a, b) =>
+			`${a.asset} ${a.from} ${a.to}` < `${b.asset} ${b.from} ${b.to}` ? -1 : 1
+		),
 		releases: [...releases.values()].sort((a, b) =>
 			a.asset === b.asset ? (a.ledger < b.ledger ? -1 : 1) : a.asset < b.asset ? -1 : 1
 		),

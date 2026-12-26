@@ -4209,6 +4209,8 @@ export default {
 				'{count} crypto disposals with an exchange gain or loss: their booking waits until its accounts have been saved once.',
 			realisedUnknown:
 				'{count} crypto disposals without a known acquisition cost (something came in without a rate, or more went out than was booked): their exchange gain or loss is not booked. Belege does not guess a cost – add the missing rate or check the bookings.',
+			transferUnknown:
+				'{count} own crypto transfers without a known acquisition cost (something came in without a rate, or more went out than was booked): they are not in the booking batch. An own transfer is booked at the acquisition cost of the units it moves, not at the day’s value, and Belege does not guess a cost – add the missing rate or check the bookings, then export the month again.',
 			openTransit:
 				'{count} own transfers whose other side is not in the books – Geldtransit ({account}) stays open by their amount until the other account is booked. Import that account’s statement, or book its side in the bookkeeping.',
 			missingReceipt:
@@ -4431,6 +4433,8 @@ export default {
 			collected:
 				'Collective booking: {count} network fees from {from} to {until}, each in the statement',
 			transferSide: 'not in the booking batch: included in the counter-booking of {date} ({bank})',
+			atCost: 'own transfer at acquisition cost by {method}, not at the day’s value ({value})',
+			transferUnknown: 'not in the booking batch: the transfer’s acquisition cost is not known',
 			suspense: 'on the suspense account, to be re-booked',
 			vatPair: 'fee {fee} and VAT {tax} of {date} as one booking',
 			share: {
@@ -4976,6 +4980,8 @@ export default {
 		realised:
 			'Realised result of {count} disposals since last year’s balance-sheet date: {sum} by {method} – as the export books it.',
 		realisedUnknown: 'Not known for {count}: acquisition cost missing.',
+		moved:
+			'Last year’s write-downs on units moved to an account with another ledger account since: {sum} – an own transfer is booked at acquisition cost, so the export moves the write-down after the units at the balance-sheet date.',
 		released:
 			'Last year’s write-downs on units that have gone out since: {sum} – the export releases them at the balance-sheet date, because a disposal’s result is booked against acquisition cost.',
 		earlier: 'Write-downs carried through the balance-sheet dates {dates}.',

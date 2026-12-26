@@ -235,7 +235,14 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 			books: booksWith({ 'acc-wallet-a-fil': '1520', 'acc-wallet-b-fil': '1521' })
 		});
 		const out = vl({ list, accounts: SKR03, now: AFTER });
-		const fil = out.lines.filter((l) => l.asset === 'FIL');
+		const fil = out.lines.filter((l) => l.asset === 'FIL' && l.kind !== 'move');
+		// The units Wallet A sent to Wallet B took their part of last year's write-down along:
+		// the transfer is booked at cost, so this line moves it after them (#1234).
+		expect(
+			out.lines
+				.filter((l) => l.kind === 'move')
+				.map((l) => [l.key, l.line.account, l.line.amountCents, l.line.contra])
+		).toEqual([['BL-2026-12-31/U/FIL/1520/1521', '1521', -750, '1520']]);
 		expect(fil.map((l) => [l.ledger, l.positions, l.line.amountCents])).toEqual(
 			list.lines
 				.filter((l) => l.asset === 'FIL')

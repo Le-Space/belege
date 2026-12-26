@@ -15,6 +15,15 @@
 //               in the fiscal year of the disposals. It is booked here, not
 //               with the disposal, because it needs the closing rates of the
 //               date before, which only the Bestandsliste has.
+//   move:       the receiving account's ledger account (H) ↔ the sending
+//               account's (#1234). An own transfer is booked at the cost of
+//               the units it moves (export/plan.js), never at their written-
+//               down value – the month's export does not know a write-down.
+//               So a write-down made on those units at the date before stays
+//               on the sender's ledger account, which ends below nothing, and
+//               the receiver's stands above its "Ansatz" by it. One line per
+//               asset and pair of ledger accounts moves it after the units.
+//               No income or expense: between two balance-sheet accounts.
 //
 // Which lines:
 //   - scope "per asset" (the default): one line per asset and ledger account.
@@ -23,8 +32,13 @@
 //     several ledger accounts, each gets the sum of the list's own rows on it
 //     (the "Ab-/Zuschreibung" column, which the list already splits by units,
 //     @le-space/holdings valueHoldings): so every line can be ticked off
-//     against the printed rows, and after booking each ledger account carries
-//     the rows' "Ansatz". No split is computed here.
+//     against the printed rows. No split is computed here. The list splits an
+//     asset's cost and value over its accounts by their units, the ledger
+//     accounts carry what was booked on each: with the scope "per asset" the
+//     ledger accounts of one asset add up to the asset's "Ansatz", a single
+//     one need not equal its rows. With one ledger account per asset, or with
+//     the scope "per wallet", each ledger account carries its rows' "Ansatz" –
+//     own transfers are booked at cost (#1234, #1235), so they change neither.
 //   - scope "per wallet": every row is its own item, so one line per row.
 //
 // Nothing is booked before the cut-off has passed, while a closing rate (or
@@ -63,11 +77,11 @@ import { RECEIPT_FIELD, buchungsstapel } from '../export/datev.js';
 /**
  * @typedef {object} ValuationLine
  * @property {string} key
- * @property {'writeDown' | 'writeUp' | 'release'} kind
+ * @property {'writeDown' | 'writeUp' | 'release' | 'move'} kind
  * @property {string} asset
  * @property {string} ledger the crypto account's ledger account
  * @property {number} cents > 0
- * @property {number[]} positions the list's rows; none for a release
+ * @property {number[]} positions the list's rows; none for a release or a move
  * @property {{ reason: string } | null} manual the closing rate was set by hand
  * @property {BookingLine} line
  */
@@ -144,10 +158,12 @@ export function valuationLines({ list, accounts, realised = null, now = new Date
 	const blocked = [];
 	const held = list.lines.filter((l) => BigInt(l.units) > 0n || (l.change ?? 0) !== 0);
 	const releases = (list.releases ?? []).filter((r) => r.cents > 0);
+	const moves = (list.moves ?? []).filter((x) => x.cents > 0);
 	const noLedger = [
 		...new Set([
 			...held.filter((l) => !l.ledger).map((l) => l.account),
-			...releases.filter((r) => !r.ledger).flatMap((r) => r.accounts)
+			...releases.filter((r) => !r.ledger).flatMap((r) => r.accounts),
+			...moves.flatMap((x) => x.noLedger)
 		])
 	];
 	if (now.getTime() <= list.cutoff.ms) blocked.push('not-yet');
@@ -236,6 +252,39 @@ export function valuationLines({ list, accounts, realised = null, now = new Date
 					{
 						kind: 'Auflösung',
 						text: `Abschreibung des Vorjahres auf ${r.count} ${r.count === 1 ? 'Abgang' : 'Abgänge'}: ${r.accounts.join(', ')}`.slice(
+							0,
+							210
+						)
+					}
+				]
+			}
+		});
+	}
+	for (const x of moves) {
+		const text = `Umbuchung Abschr. Vorjahr ${x.asset} ${germanDate(date)}`;
+		lines.push({
+			key: `${list.number}/U/${x.asset}/${x.from}/${x.to}`,
+			kind: 'move',
+			asset: x.asset,
+			ledger: x.to,
+			cents: x.cents,
+			positions: [],
+			manual: null,
+			line: {
+				// The write-down follows the units: off the sender's ledger account, onto the receiver's.
+				amountCents: -x.cents,
+				currency: 'EUR',
+				account: x.to,
+				contra: x.from,
+				taxKey: '',
+				date,
+				receiptNumber: list.number,
+				text: text.slice(0, 60).trimEnd(),
+				receiptInfo: `Bestandsliste ${list.number}, eigene Umbuchungen seit dem Vorjahresstichtag`,
+				info: [
+					{
+						kind: 'Umbuchung',
+						text: `Abschreibung des Vorjahres auf umgebuchte Einheiten: ${x.accounts.join(', ')}`.slice(
 							0,
 							210
 						)

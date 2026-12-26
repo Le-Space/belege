@@ -45,6 +45,7 @@
 	import { costMethodOf, holdingsSettings } from '#lib/holdings/settings.js';
 	import { realisedResults } from '#lib/holdings/realised.js';
 	import { booksZone, inBooksDays } from '#lib/holdings/books-day.js';
+	import { transferCosts } from '#lib/holdings/transfers.js';
 	import { yearEndAccounts } from '#lib/holdings/year-end-accounts.js';
 	import { acknowledge } from '#lib/acknowledgments.svelte.js';
 	import { ACK_TEXTS } from '#lib/acknowledgments.js';
@@ -131,6 +132,20 @@
 		loss: yearEndSaved.realised?.loss ?? '',
 		held: !yearEndSaved.realised
 	});
+	/** What every own crypto transfer is booked at: the cost of the units it moves (#1234). */
+	let transfers = $derived(
+		transferCosts(
+			{
+				transactions: app.transactions,
+				accounts: app.accounts,
+				classifications: app.classifications
+			},
+			{
+				method: costMethodOf(app.datevSettings, app.holdingsSettings),
+				scope: holdingsSettings(app.holdingsSettings).scope
+			}
+		)
+	);
 	/** Test bookings into the package too (sample/test-bookings.js) – off unless asked for. */
 	let includeTests = $state(false);
 	/**
@@ -247,7 +262,8 @@
 					scope,
 					realised,
 					// The day of a chain or exchange movement, where the Bestandsliste cuts (#1236).
-					timeZone: booksZone(app.holdingsSettings)
+					timeZone: booksZone(app.holdingsSettings),
+					transfers
 				})
 			: null
 	);
@@ -1108,6 +1124,19 @@
 						>{t('export.yearEndAccounts.link')}</a
 					>
 				</li>
+			{/if}
+			{#if plan.checks.transferUnknown.length}
+				<!-- An own crypto transfer whose acquisition cost is not known (#1234): held back, never a guess. -->
+				{@render item(
+					'transfer-unknown',
+					'warning',
+					t('export.check.transferUnknown', { count: plan.checks.transferUnknown.length }),
+					plan.checks.transferUnknown.map((tx) => ({
+						id: tx.id,
+						text: txText(tx),
+						href: txLink(tx.id)
+					}))
+				)}
 			{/if}
 			{#if plan.checks.openTransit.length}
 				<!-- An own transfer whose other side is not in the books (#29): Geldtransit stays open. -->
