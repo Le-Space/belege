@@ -376,8 +376,18 @@ export async function statementPdf(statement, { created }) {
 		// default – a figure per account would be an invented split (#1220).
 		const where = `${v.list}${v.row === null ? '' : `, Zeile ${v.row}`}`;
 		const method = `Anschaffungskosten der Bestandsliste: ${methodName(v.method)}.`;
-		const text =
-			v.cents === null
+		// A bank account in another currency (#1222): the reference rate, the book value, the difference.
+		const fx = v.fx;
+		const diff = (/** @type {number} */ c) =>
+			`${euros(c)} EUR (${c > 0 ? 'Kursgewinn' : c < 0 ? 'Kursverlust' : 'keine Differenz'})`;
+		const fxText = fx
+			? v.cents === null
+				? `${when}: nicht bewertet – siehe Bestandsliste ${where}. Kein Stichtagskurs: ${why}.`
+				: `${when}: ${quantity} × ${v.rate ? formatRate(v.rate.rate, DOCUMENT_LOCALE) : '0'} EUR = ${euros(v.cents)} EUR, umgerechnet zum Devisenkassamittelkurs nach § 256a HGB.${v.rate ? ` Kurs: ${rateDetail(v.rate, local, { rate: false }).join(' · ')}.` : ''} Buchwert in Euro (Buchungen zu ihren Tageskursen): ${euros(fx.bookCents)} EUR. Differenz zum Stichtag: ${fx.difference === null ? '–' : diff(fx.difference)}${fx.incomplete ? ', Buchwert unvollständig (Buchungen ohne Kurs)' : ''}. Bestandsliste ${where}.`
+			: '';
+		const text = fx
+			? fxText
+			: v.cents === null
 				? `${when}: nicht bewertet – siehe Bestandsliste ${where}. ${v.rate ? why : `Kein Schlusskurs: ${why}`}. ${method}`
 				: v.rate
 					? `${when}: ${quantity} × ${formatRate(v.rate.rate, DOCUMENT_LOCALE)} EUR = ${euros(v.cents)} EUR (Marktwert). Schlusskurs: ${rateDetail(v.rate, local, { rate: false }).join(' · ')}. Anzusetzender Wert und Abschreibung: Bestandsliste ${where}. ${method}`
@@ -439,7 +449,10 @@ export async function statementPdf(statement, { created }) {
 					? 'Restsaldo bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Zeile „Realisiertes Ergebnis“.'
 					: 'Restsaldo bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Bestandsliste.'
 				: '',
-			!empty && closingUnits !== null
+			!empty && closingUnits !== null && statement.closingValuation?.fx
+				? 'Keine Bewertung des Bestands: den Wert zum Stichtag und die Kursdifferenz nennt die Zeile „Wert zum Stichtag“ oben.'
+				: '',
+			!empty && closingUnits !== null && !statement.closingValuation?.fx
 				? `Keine Bewertung des Bestands: den Wert zum Stichtag nennt die Zeile „Wert zum Stichtag“${statement.closingValuation ? ' oben' : ''}, anzusetzender Wert und Abschreibung die Bestandsliste.`
 				: ''
 		]

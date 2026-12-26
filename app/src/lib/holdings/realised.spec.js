@@ -14,6 +14,7 @@ import { holdingsReport } from './report.js';
 import { holdingsList } from './list.js';
 import { holdingsSettings } from './settings.js';
 import { buildMonthZip } from '../export/build.js';
+import { fxLinesAt } from './foreign-datev.js';
 
 /** `1.5` FIL → its smallest unit (18 decimals). @param {string} amount */
 const fil = (amount) => {
@@ -402,5 +403,102 @@ describe('with the write-down lines of the balance-sheet date (#1221)', () => {
 		expect(rows).toHaveLength(3);
 		expect(rows.filter((r) => r.includes(';1340;2660;'))).toHaveLength(1);
 		expect(rows.filter((r) => r.includes(';1340;4880;'))).toHaveLength(1);
+	});
+});
+
+describe('with the exchange difference of a foreign-currency bank account too (#1222)', () => {
+	it('three kinds in one stack – result, write-down, exchange difference – each once, again the same', async () => {
+		const usd = {
+			id: 'acc-usd',
+			source: 'camt',
+			name: 'Konto C USD',
+			currency: 'USD',
+			asset: 'USD',
+			decimals: 2,
+			ledgerAccount: '1210'
+		};
+		const usdTx = {
+			id: 'tx-usd-1',
+			accountId: 'acc-usd',
+			source: 'camt',
+			bookedOn: '2026-03-01',
+			asset: 'USD',
+			decimals: 2,
+			quantity: '100000',
+			amountCents: 92000,
+			currency: 'EUR',
+			counterparty: 'Stromwerk Test AG',
+			booking: { account: '8400', taxKey: '', confirmedAt: '2026-12-01T00:00:00Z' }
+		};
+		const crypto = booksOf([
+			tx('acc-ex', '10', 4000, '2026-02-01T10:00:00Z'),
+			tx('acc-ex', '-5', -2500, '2026-12-10T10:00:00Z')
+		]);
+		const books = {
+			...crypto,
+			accounts: [...ACCOUNTS, usd],
+			transactions: [...crypto.transactions, usdTx]
+		};
+		const settings = holdingsSettings(
+			{ fx: { difference: 'datev', gainAccount: '2660', lossAccount: '2150' } },
+			{ cryptoCostMethod: 'fifo' }
+		);
+		/** @type {import('./report.js').FetchRates} */
+		const fetchRates = async (assets, cutoff) =>
+			Object.fromEntries(
+				assets.map((a) => [
+					a,
+					a === 'USD'
+						? {
+								asset: 'USD',
+								rate: '0.95',
+								basis: 'reference',
+								source: 'ecb',
+								at: '2026-12-31',
+								askedAt: cutoff.instant,
+								fxDay: '2026-12-31'
+							}
+						: { error: 'not-asked' }
+				])
+			);
+		const fx = await fxLinesAt({ books, settings, date: '2026-12-31', fetchRates });
+		// 1000 USD × 0,95 = 950,00 € against 920,00 € booked; the row after the crypto row.
+		expect(fx.lines.map((l) => [l.key, l.line.amountCents])).toEqual([
+			['fx:BL-2026-12-31/2', 3000]
+		]);
+		const writeDown = {
+			key: 'BL-2026-12-31/1',
+			line: {
+				amountCents: -300,
+				currency: 'EUR',
+				account: '1340',
+				contra: '4880',
+				taxKey: '',
+				date: '2026-12-31',
+				receiptNumber: 'BL-2026-12-31/1',
+				text: 'Abschreibung FIL 31.12.2026 BL Z. 1'
+			}
+		};
+		const build = () =>
+			buildMonthZip({
+				plan: plan(crypto, '2026-12'),
+				settings: defaultDatevSettings(),
+				accounts: books.accounts,
+				classifications: {},
+				blobs: { get: async () => new Uint8Array() },
+				created: new Date('2027-01-05T00:00:00Z'),
+				// handed in twice, as two downloads of the page would
+				yearEndLines: [writeDown, ...fx.lines, writeDown, ...fx.lines]
+			});
+		const first = await build();
+		const again = await build();
+		expect(again.csv).toBe(first.csv);
+		const rows = first.csv.trimEnd().split('\r\n').slice(2);
+		// the disposal, its result, the write-down, the exchange difference
+		expect(rows).toHaveLength(4);
+		expect(rows.filter((r) => r.includes(';1340;2660;'))).toHaveLength(1);
+		expect(rows.filter((r) => r.includes(';1340;4880;'))).toHaveLength(1);
+		expect(rows.filter((r) => r.includes(';1210;2660;'))).toHaveLength(1);
+		expect(rows.filter((r) => r.includes('"BL-2026-12-31/2"'))).toHaveLength(1);
 	});
 });

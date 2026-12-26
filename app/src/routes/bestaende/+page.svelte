@@ -4,7 +4,10 @@
 	// source and moment, the acquisition cost (FIFO and average side by side,
 	// the setting picks), the value to recognise and the write-down or
 	// write-up, checked against the balances the sources reported. Prepared
-	// from the books; the tax adviser decides.
+	// from the books; the tax adviser decides. Bank accounts in another
+	// currency follow in a section of their own (#1222): balance, the ECB
+	// reference rate of the date, euro value, book value and the exchange
+	// difference (§ 256a HGB).
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { app, currentStore, pairedClient } from '#lib/session.svelte.js';
@@ -15,6 +18,8 @@
 	import { formatRate } from '#lib/assets/valuation.js';
 	import {
 		ACCOUNT_PROPOSALS,
+		FX_ACCOUNT_PROPOSALS,
+		fxChartProposal,
 		SETTINGS_KEY,
 		balanceSheetDate,
 		chartProposal,
@@ -28,6 +33,8 @@
 	import { movementsOf } from '#lib/holdings/books.js';
 	import { fiscalYears, holdingsReport } from '#lib/holdings/report.js';
 	import { holdingsList } from '#lib/holdings/list.js';
+	import { foreignCurrencies, foreignList, isForeignBankAccount } from '#lib/holdings/foreign.js';
+	import { fxYearEndLines } from '#lib/holdings/foreign-datev.js';
 	import { fetchClosingRates } from '#lib/holdings/closing-rates.js';
 	import { holdingsCsv } from '#lib/holdings/list-csv.js';
 	import { cleanMatchingSettings } from '#lib/matching/classify.js';
@@ -63,13 +70,21 @@
 		classifications: $state.snapshot(app.classifications)
 	});
 
+	let foreignIds = $derived(new Set(app.accounts.filter(isForeignBankAccount).map((a) => a.id)));
 	let years = $derived(
 		fiscalYears(
-			movementsOf({
-				transactions: app.transactions,
-				accounts: app.accounts,
-				classifications: app.classifications
-			}),
+			[
+				...movementsOf({
+					transactions: app.transactions,
+					accounts: app.accounts,
+					classifications: app.classifications
+				}),
+				// The bank accounts in another currency count as well (#1222).
+				...app.transactions
+					.filter((tx) => !tx.deleted && foreignIds.has(tx.accountId))
+					.map((tx) => ({ day: String(tx.bookedOn ?? '') }))
+					.filter((m) => /^\d{4}-\d{2}-\d{2}$/.test(m.day))
+			],
 			startMonth()
 		)
 	);
@@ -109,23 +124,29 @@
 			const client = paused ? null : await pairedClient();
 			const accounts = $state.snapshot(app.accounts);
 			const s = $state.snapshot(settings);
-			const report = await holdingsReport({
-				books: books(),
+			/** @type {import('#lib/holdings/report.js').FetchRates} */
+			const fetchRates = (assets, cutoff, manual) =>
+				fetchClosingRates({
+					client,
+					paused,
+					assets,
+					cutoff,
+					manual,
+					pegged: s.pegged,
+					accounts
+				});
+			const b = books();
+			const report = await holdingsReport({ books: b, settings: s, date, fetchRates });
+			const crypto = holdingsList(report);
+			const foreign = await foreignList({
+				books: b,
 				settings: s,
 				date,
-				fetchRates: (assets, cutoff, manual) =>
-					fetchClosingRates({
-						client,
-						paused,
-						assets,
-						cutoff,
-						manual,
-						pegged: s.pegged,
-						accounts
-					})
+				fetchRates,
+				offset: crypto.lines.length
 			});
 			if (mine !== run) return;
-			list = holdingsList(report);
+			list = { ...crypto, foreign };
 			blocked = paused ? 'paused' : client ? null : 'no-bridge';
 		} catch (error) {
 			if (mine === run) failed = error instanceof Error ? error.message : String(error);
@@ -219,6 +240,14 @@
 	/** The accounts the imported chart names, if any. */
 	let fromChart = $derived(chartProposal(app.chart));
 
+	/** The exchange-difference accounts the imported chart names, if any (#1222). */
+	let fxFromChart = $derived(fxChartProposal(app.chart));
+
+	/** @param {{ gain: string, loss: string }} accounts */
+	function proposeFx(accounts) {
+		draft.fx = { ...draft.fx, gainAccount: accounts.gain, lossAccount: accounts.loss };
+	}
+
 	/** @param {{ writeDown: string, writeUp: string }} accounts */
 	function propose(accounts) {
 		draft.datevAccounts = { writeDown: accounts.writeDown, writeUp: accounts.writeUp };
@@ -240,6 +269,22 @@
 	}
 
 	let manualHere = $derived(Object.entries(settings.manualRates[date] ?? {}));
+	/** The list as computed last (typed: TypeScript narrows the `null` it starts with). */
+	const current = () => /** @type {import('#lib/holdings/list.js').HoldingsList | null} */ (list);
+	let fxLines = $derived(current()?.foreign?.lines ?? []);
+	let hasRows = $derived(Boolean((current()?.lines.length ?? 0) || fxLines.length));
+	/** The assets a rate can be set by hand for: the crypto assets and the currencies. */
+	let manualAssets = $derived([
+		...new Set([
+			...(current()?.assets ?? []).map((a) => a.asset),
+			...fxLines.map((l) => l.currency)
+		])
+	]);
+	let fxDatev = $derived.by(() => {
+		const foreign = current()?.foreign;
+		return foreign ? fxYearEndLines(foreign, settings.fx) : { lines: [], skipped: [] };
+	});
+	let fxCurrencies = $derived(foreignCurrencies(app.accounts));
 
 	/** @param {number | null} cents */
 	const money = (cents) => (cents === null ? '—' : formatMoney(cents));
@@ -340,14 +385,14 @@
 				type="button"
 				class={button}
 				onclick={downloadPdf}
-				disabled={downloading || busy || !list.lines.length}
+				disabled={downloading || busy || !hasRows}
 				data-testid="holdings-pdf">{t('bestaende.download.pdf')}</button
 			>
 			<button
 				type="button"
 				class={button}
 				onclick={downloadCsv}
-				disabled={busy || !list.lines.length}
+				disabled={busy || !hasRows}
 				data-testid="holdings-csv">{t('bestaende.download.csv')}</button
 			>
 			<button
@@ -498,6 +543,69 @@
 			{/if}
 		</div>
 		<p class="mt-1 text-xs text-faint">{t('bestaende.settings.accountsNote')}</p>
+		{#if fxCurrencies.length}
+			<h3 class="mt-4 text-sm font-semibold text-heading">{t('bestaende.settings.fx.title')}</h3>
+			<div class="mt-2 grid gap-3 sm:grid-cols-3">
+				<label class="text-sm text-faint">
+					{t('bestaende.settings.fx.difference')}
+					<select
+						class="mt-1 block {input}"
+						bind:value={draft.fx.difference}
+						data-testid="holdings-fx-difference-select"
+					>
+						<option value="show">{t('bestaende.settings.fx.show')}</option>
+						<option value="datev">{t('bestaende.settings.fx.datev')}</option>
+					</select>
+				</label>
+				<label class="text-sm text-faint">
+					{t('bestaende.settings.fx.gainAccount')}
+					<input
+						type="text"
+						inputmode="numeric"
+						maxlength="8"
+						class="mt-1 block w-28 {input}"
+						bind:value={draft.fx.gainAccount}
+						data-testid="holdings-fx-gain-input"
+					/>
+				</label>
+				<label class="text-sm text-faint">
+					{t('bestaende.settings.fx.lossAccount')}
+					<input
+						type="text"
+						inputmode="numeric"
+						maxlength="8"
+						class="mt-1 block w-28 {input}"
+						bind:value={draft.fx.lossAccount}
+						data-testid="holdings-fx-loss-input"
+					/>
+				</label>
+			</div>
+			<div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-faint">
+				{t('bestaende.settings.propose')}
+				<button
+					type="button"
+					class="underline"
+					onclick={() => proposeFx(FX_ACCOUNT_PROPOSALS.skr03)}
+					data-testid="holdings-fx-propose-skr03">{t('bestaende.settings.fx.proposeSkr03')}</button
+				>
+				<button
+					type="button"
+					class="underline"
+					onclick={() => proposeFx(FX_ACCOUNT_PROPOSALS.skr04)}
+					data-testid="holdings-fx-propose-skr04">{t('bestaende.settings.fx.proposeSkr04')}</button
+				>
+				{#if fxFromChart.gain && fxFromChart.loss}
+					<button
+						type="button"
+						class="underline"
+						onclick={() => proposeFx(fxFromChart)}
+						data-testid="holdings-fx-propose-chart"
+						>{t('bestaende.settings.fx.proposeChart', fxFromChart)}</button
+					>
+				{/if}
+			</div>
+			<p class="mt-1 text-xs text-faint">{t('bestaende.settings.fx.proposals')}</p>
+		{/if}
 		<div class="mt-3 flex gap-2">
 			<button
 				type="button"
@@ -697,7 +805,125 @@
 		{/if}
 	</section>
 
-	{#if list.lines.length}
+	{#if fxLines.length && list.foreign}
+		{@const fx = list.foreign}
+		<section class="mt-4 {card} overflow-x-auto" data-testid="holdings-fx">
+			<h2 class="text-sm font-semibold text-heading">{t('bestaende.fx.title')}</h2>
+			<p class="mt-1 text-xs text-faint">{t('bestaende.fx.intro')}</p>
+			<table class="mt-3 w-full text-sm">
+				<thead>
+					<tr class="border-b border-border text-left text-xs text-faint">
+						<th class="py-1 pr-3">{t('bestaende.col.account')}</th>
+						<th class="py-1 pr-3 text-right">{t('bestaende.fx.col.balance')}</th>
+						<th class="py-1 pr-3 text-right">{t('bestaende.col.rate')}</th>
+						<th class="py-1 pr-3 text-right">{t('bestaende.fx.col.value')}</th>
+						<th class="py-1 pr-3 text-right">{t('bestaende.fx.col.book')}</th>
+						<th class="py-1 pr-3 text-right">{t('bestaende.fx.col.difference')}</th>
+						<th class="py-1 pr-3 text-right">{t('bestaende.fx.col.change')}</th>
+						<th class="py-1 text-right">{t('bestaende.col.check')}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each fxLines as l (l.accountId)}
+						<tr class="border-b border-border align-top" data-testid="holdings-fx-row">
+							<td class="py-1.5 pr-3 text-heading">
+								<span class="text-xs text-faint">{l.position}.</span>
+								{l.account}
+								{#if l.ledger}<span class="block text-xs text-faint">{l.ledger}</span>{/if}
+							</td>
+							<td class="py-1.5 pr-3 text-right tabular-nums" data-testid="holdings-fx-balance"
+								>{l.decimals === 2
+									? formatMoney(Number(l.units), l.currency)
+									: qty(l.units, l.decimals, l.currency)}</td
+							>
+							<td class="py-1.5 pr-3 text-right tabular-nums">
+								{#if l.rate}
+									<span data-testid="holdings-fx-rate">{formatRate(l.rate.rate)}</span>
+									<span class="block text-xs text-faint" data-testid="holdings-fx-rate-source">
+										{l.rate.basis === 'reference'
+											? t('bestaende.fx.reference', {
+													source: sourceName(l.rate.source),
+													day: l.rate.fxDay ?? l.rate.at
+												})
+											: rateLabel(l.rate)}
+										{#if l.rate.fxDay && l.rate.fxDay < fx.cutoff.date}
+											· {t('bestaende.fx.earlierDay')}{/if}
+									</span>
+									{#if l.rate.reason}<span class="block text-xs text-faint">{l.rate.reason}</span
+										>{/if}
+								{:else}
+									<span class="text-xs text-faint">{l.missing ?? '—'}</span>
+								{/if}
+							</td>
+							<td
+								class="py-1.5 pr-3 text-right font-semibold text-heading tabular-nums"
+								data-testid="holdings-fx-value">{money(l.value)}</td
+							>
+							<td class="py-1.5 pr-3 text-right tabular-nums" data-testid="holdings-fx-book">
+								{money(l.bookCents)}
+								{#if l.incomplete}<span class="block text-xs text-warning"
+										>{t('bestaende.fx.incomplete')}</span
+									>{/if}
+							</td>
+							<td class="py-1.5 pr-3 text-right tabular-nums" data-testid="holdings-fx-difference">
+								{#if l.difference === null}—{:else if l.difference > 0}
+									{t('bestaende.fx.gain', { amount: money(l.difference) })}
+								{:else if l.difference < 0}
+									{t('bestaende.fx.loss', { amount: money(-l.difference) })}
+								{:else}{money(0)}{/if}
+							</td>
+							<td class="py-1.5 pr-3 text-right tabular-nums" data-testid="holdings-fx-change"
+								>{money(l.change)}</td
+							>
+							<td class="py-1.5 text-right text-xs" data-testid="holdings-fx-check">
+								{#if !l.check}<span class="text-faint">{t('bestaende.check.none')}</span>
+								{:else if l.check.ok}<span class="text-success">{t('bestaende.check.ok')}</span>
+								{:else}<span
+										class="text-danger"
+										title={t('bestaende.fx.checkOff', {
+											reported: qty(l.check.reported, l.decimals, l.currency),
+											booked: qty(l.check.booked, l.decimals, l.currency)
+										})}>{t('bestaende.check.off')}</span
+									>{/if}
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+				<tfoot>
+					<tr class="font-semibold text-heading" data-testid="holdings-fx-total">
+						<td class="py-1.5 pr-3">{t('bestaende.total')}</td>
+						<td></td>
+						<td></td>
+						<td class="py-1.5 pr-3 text-right tabular-nums">{money(fx.total.value)}</td>
+						<td class="py-1.5 pr-3 text-right tabular-nums">{money(fx.total.bookCents)}</td>
+						<td class="py-1.5 pr-3 text-right tabular-nums">{money(fx.total.difference)}</td>
+						<td class="py-1.5 pr-3 text-right tabular-nums"
+							>{money(fx.total.complete ? fx.total.change : null)}</td
+						>
+						<td></td>
+					</tr>
+				</tfoot>
+			</table>
+			<p class="mt-3 text-xs text-faint">
+				{t('bestaende.fx.changeNote', { date: fx.previousDate })}
+			</p>
+			<p class="mt-1 text-xs text-text" data-testid="holdings-fx-mode">
+				{settings.fx.difference === 'datev'
+					? t('bestaende.fx.mode.datev', { count: fxDatev.lines.length })
+					: t('bestaende.fx.mode.show')}
+			</p>
+			{#if fxDatev.skipped.length}
+				<ul class="mt-1 list-disc pl-5 text-xs text-warning" data-testid="holdings-fx-skipped">
+					{#each fxDatev.skipped as k (k.position)}
+						<li>{t(`bestaende.fx.skipped.${k.reason}`, { position: k.position })}</li>
+					{/each}
+				</ul>
+			{/if}
+			<p class="mt-1 text-xs text-faint">{t('bestaende.fx.adviser')}</p>
+		</section>
+	{/if}
+
+	{#if hasRows}
 		<section class="mt-4 {card}" data-testid="holdings-manual">
 			<h2 class="text-sm font-semibold text-heading">{t('bestaende.manual.title')}</h2>
 			<p class="mt-1 text-xs text-faint">{t('bestaende.manual.intro')}</p>
@@ -725,7 +951,7 @@
 						data-testid="holdings-manual-asset"
 					>
 						<option value=""></option>
-						{#each list.assets as a (a.asset)}<option value={a.asset}>{a.asset}</option>{/each}
+						{#each manualAssets as a (a)}<option value={a}>{a}</option>{/each}
 					</select>
 				</label>
 				<label class="text-sm text-faint">

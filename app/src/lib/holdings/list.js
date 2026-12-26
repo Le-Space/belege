@@ -64,6 +64,8 @@ import { ledgerOf } from '../booking/settings.js';
  * @property {Array<Record<string, any>>} warnings what the computation reports
  * @property {{ sum: number, count: number, unknown: number, other: number }} realised the
  *   realised results of the year's disposals by the method (#1224); `other` the sum by the other
+ * @property {import('./foreign.js').ForeignList | null} [foreign] bank accounts in another
+ *   currency (#1222), numbered after the crypto rows
  */
 
 /** `BL-2026-12-31` @param {string} date */

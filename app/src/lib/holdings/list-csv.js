@@ -32,7 +32,12 @@ export const CSV_COLUMNS = /** @type {const} */ ([
 	'zuschreibung_eur',
 	'abgleich_quelle',
 	'abgleich_zeitpunkt',
-	'abgleich_differenz'
+	'abgleich_differenz',
+	// Bank accounts in another currency (#1222): `fremdwaehrung`, else `krypto`.
+	'art',
+	'buchwert_eur',
+	'kursdifferenz_eur',
+	'kursdifferenz_buchen_eur'
 ]);
 
 /** `1234.5`-style units → `1234,5`. @param {string} units @param {number} decimals */
@@ -93,9 +98,49 @@ export function holdingsCsv(list) {
 			zuschreibung_eur: l.change !== null && l.change > 0 ? euroText(l.change) : '',
 			abgleich_quelle: l.check?.source ?? '',
 			abgleich_zeitpunkt: l.check?.at ?? '',
-			abgleich_differenz: l.check ? quantityText(l.check.difference, l.decimals) : ''
+			abgleich_differenz: l.check ? quantityText(l.check.difference, l.decimals) : '',
+			art: 'krypto',
+			buchwert_eur: '',
+			kursdifferenz_eur: '',
+			kursdifferenz_buchen_eur: ''
 		};
 		return CSV_COLUMNS.map((k) => quoted(row[k])).join(';');
 	});
-	return `\uFEFF${[CSV_COLUMNS.join(';'), ...rows].join('\r\n')}\r\n`;
+	const fx = (list.foreign?.lines ?? []).map((l) => {
+		/** @type {Record<(typeof CSV_COLUMNS)[number], string>} */
+		const row = {
+			nr: String(l.position),
+			bestandsliste: list.number,
+			stichtag: `${c.date} ${c.time}`,
+			zeitzone: c.timeZone,
+			stichtag_utc: c.instant,
+			methode: '',
+			konto: inert(l.account),
+			sachkonto: l.ledger,
+			asset: inert(l.currency),
+			menge: quantityText(l.units, l.decimals),
+			kurs_eur: l.rate ? l.rate.rate.replace('.', ',') : '',
+			kurs_grundlage: l.rate?.basis ?? '',
+			kurs_quelle: l.rate?.source ?? '',
+			kurs_zeitpunkt: l.rate?.fxDay ?? l.rate?.at ?? '',
+			kurs_begruendung: inert(l.rate?.reason ?? ''),
+			marktwert_eur: euroText(l.value),
+			ak_fifo_eur: '',
+			ak_durchschnitt_eur: '',
+			ak_eur: '',
+			ansatz_eur: euroText(l.value),
+			abschreibung_gesamt_eur: '',
+			abschreibung_jetzt_eur: '',
+			zuschreibung_eur: '',
+			abgleich_quelle: l.check?.source ?? '',
+			abgleich_zeitpunkt: l.check?.at ?? '',
+			abgleich_differenz: l.check ? quantityText(l.check.difference, l.decimals) : '',
+			art: 'fremdwaehrung',
+			buchwert_eur: euroText(l.bookCents),
+			kursdifferenz_eur: euroText(l.difference),
+			kursdifferenz_buchen_eur: euroText(l.change)
+		};
+		return CSV_COLUMNS.map((k) => quoted(row[k])).join(';');
+	});
+	return `\uFEFF${[CSV_COLUMNS.join(';'), ...rows, ...fx].join('\r\n')}\r\n`;
 }

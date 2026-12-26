@@ -14,6 +14,7 @@
 	import { accountLabel } from '#lib/bank/format.js';
 	import { shownYear, startMonth, yearChoices } from '#lib/year/year.svelte.js';
 	import { yearLabel } from '#lib/year/year.js';
+	import { isForeignBankAccount } from '#lib/holdings/foreign.js';
 
 	/** @type {{ accountId?: string }} */
 	let { accountId = '' } = $props();
@@ -32,6 +33,8 @@
 	let crypto = $derived(
 		app.accounts.some((a) => !a.deleted && (a.kind === 'wallet' || a.kind === 'exchange'))
 	);
+	/** Something for the holdings page: a crypto account, or a bank account in another currency (#1222). */
+	let holdings = $derived(crypto || app.accounts.some(isForeignBankAccount));
 	let account = $derived(app.accounts.find((a) => a.id === accountId && !a.deleted) ?? null);
 
 	/** @param {MouseEvent} event */
@@ -183,7 +186,7 @@
 		hidden={!open}
 		data-testid="payments-export-menu"
 	>
-		{#if crypto}
+		{#if holdings}
 			<a
 				role="menuitem"
 				class={item}
@@ -191,6 +194,8 @@
 				onclick={() => (open = false)}
 				data-testid="payments-export-holdings">{t('zahlungen.export.holdings')}</a
 			>
+		{/if}
+		{#if crypto}
 			<a
 				role="menuitem"
 				class={item}
@@ -198,6 +203,8 @@
 				onclick={() => (open = false)}
 				data-testid="payments-export-daily">{t('zahlungen.export.daily')}</a
 			>
+		{/if}
+		{#if holdings}
 			<hr class="my-1 border-border" />
 		{/if}
 		<label class="flex items-center justify-between gap-2 px-3 py-1 text-sm text-text">

@@ -310,3 +310,35 @@ describe('consumption Eigenbelege (#1034): always crypto', () => {
 		expect(plan.newNumbers.map((n) => n.receiptId)).toEqual(['R-BANK']);
 	});
 });
+
+describe('lines dated at the balance-sheet date (#1222)', () => {
+	it('come after the plan’s lines, each key once', async () => {
+		const b = scopeBooks();
+		const plan = planMonth({ month: MONTH, ...b });
+		const line = {
+			amountCents: -7600,
+			account: '1210',
+			contra: '2150',
+			taxKey: '',
+			date: '2026-09-30',
+			receiptNumber: 'BL-2026-09-30/2',
+			text: 'Kursdifferenz USD §256a BL-2026-09-30 Z.2'
+		};
+		const built = await buildMonthZip({
+			plan,
+			settings: SETTINGS,
+			accounts: b.accounts,
+			classifications: b.classifications,
+			blobs,
+			created: CREATED,
+			yearEndLines: [
+				{ key: 'BL-2026-09-30/2', line },
+				{ key: 'BL-2026-09-30/2', line }
+			]
+		});
+		const rows = built.csv.trimEnd().split('\r\n');
+		expect(rows.filter((r) => r.includes('BL-2026-09-30/2'))).toHaveLength(1);
+		expect(rows.at(-1)).toContain('"BL-2026-09-30/2"');
+		expect(rows).toHaveLength(2 + plan.lines.length + 1);
+	});
+});

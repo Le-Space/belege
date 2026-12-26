@@ -13,14 +13,20 @@
 // taken per asset across wallets by default, so a figure per account would
 // be an invented split; the statement names the list's row of its account
 // instead (list.js listPositions, the list's own numbering), and the method
-// of the cost the list used. A bank account's statement and a month's
-// statement get none.
+// of the cost the list used. A month's statement gets none.
+//
+// A bank account in another currency (#1222) gets the same line: its
+// balance × the ECB reference rate of the date (§ 256a HGB), its euro book
+// value and the exchange difference – the Bestandsliste's figures for its
+// row (holdings/foreign.js), so the two agree as well.
 
 import { cutoffAt } from '@le-space/holdings/cutoff';
 import { marketCents } from '@le-space/holdings/value';
 import { closingRatesAt } from '../holdings/report.js';
 import { listNumber } from '../holdings/list.js';
 import { realisedResults, realisedSum } from '../holdings/realised.js';
+import { foreignList, isForeignBankAccount } from '../holdings/foreign.js';
+import { cryptoRowCount } from '../holdings/report.js';
 
 /** @typedef {Record<string, any>} Rec */
 /** @typedef {import('@le-space/rates/closing-rate').ClosingRate} ClosingRate */
@@ -40,6 +46,9 @@ import { realisedResults, realisedSum } from '../holdings/realised.js';
  * @property {number | null} cents units × rate; null when not valued
  * @property {string | null} missing why not valued: the rate source's error, `paused`,
  *   `no-bridge`, `not-asked`, `negative`
+ * @property {{ bookCents: number, difference: number | null, incomplete: boolean }} [fx]
+ *   a bank account in another currency (#1222): its euro book value and the exchange
+ *   difference (cents − book value)
  */
 
 /**
@@ -58,6 +67,7 @@ import { realisedResults, realisedSum } from '../holdings/realised.js';
  */
 const valued = (statement) =>
 	statement.period?.kind === 'year' &&
+	!isForeignBankAccount(statement.account) &&
 	typeof statement.balances?.closing.units === 'string' &&
 	Boolean(statement.account.asset) &&
 	Number.isInteger(statement.account.decimals);
@@ -86,6 +96,40 @@ export function closingAssets(statements) {
 		if (valued(s) && BigInt(/** @type {string} */ (s.balances?.closing.units)) > 0n)
 			out.add(String(s.account.asset));
 	return [...out];
+}
+
+/**
+ * Whether a statement is a year's statement of a bank account in another currency (#1222).
+ *
+ * @param {import('./statement.js').Statement} statement
+ */
+const foreignYear = (statement) =>
+	statement.period?.kind === 'year' && isForeignBankAccount(statement.account);
+
+/**
+ * A bank account's valuation in another currency, from its Bestandsliste row.
+ *
+ * @param {import('../holdings/foreign.js').ForeignList} list
+ * @param {import('./statement.js').Statement} statement
+ * @param {'average' | 'fifo'} method
+ * @returns {ClosingValuation | null}
+ */
+export function foreignValuation(list, statement, method) {
+	const l = list.lines.find((x) => x.accountId === String(statement.account.id));
+	if (!l) return null;
+	return {
+		cutoff: list.cutoff,
+		list: listNumber(list.cutoff.date),
+		row: l.position,
+		method,
+		asset: l.currency,
+		units: l.units,
+		decimals: l.decimals,
+		rate: l.rate,
+		cents: l.value,
+		missing: l.missing,
+		fx: { bookCents: l.bookCents, difference: l.difference, incomplete: l.incomplete }
+	};
 }
 
 /**
@@ -165,6 +209,29 @@ export function withRealisedResults(statements, { books, settings }) {
  */
 export async function withClosingValuations(statements, { books, settings, fetchRates }) {
 	statements = withRealisedResults(statements, { books, settings });
+	const withCrypto = await cryptoValuations(statements, { books, settings, fetchRates });
+	const fx = statements.find(foreignYear);
+	if (!fx) return withCrypto;
+	const date = fx.period.to;
+	const list = await foreignList({
+		books,
+		settings,
+		date,
+		fetchRates,
+		offset: cryptoRowCount({ books, settings, date })
+	});
+	return withCrypto.map((s) => {
+		const v = foreignYear(s) ? foreignValuation(list, s, settings.method) : null;
+		return v ? { ...s, closingValuation: v } : s;
+	});
+}
+
+/**
+ * @param {import('./statement.js').Statement[]} statements
+ * @param {Parameters<typeof withClosingValuations>[1]} p
+ * @returns {Promise<import('./statement.js').Statement[]>}
+ */
+async function cryptoValuations(statements, { books, settings, fetchRates }) {
 	const first = statements.find(valued);
 	if (!first) return statements;
 	const date = first.period.to;
