@@ -466,9 +466,38 @@ describe('parseRateInput: a typed rate, never off by a factor of 1000', () => {
 		expect(parseRateInput('60\u00a0123,40')).toBe('60123.40');
 	});
 
-	it('refuses one mark before exactly three digits: 58.123 is 58123 or 58.123', () => {
-		for (const text of ['58.123', '58,123', '1.500', '999,999']) {
-			expect(() => parseRateInput(text)).toThrow(text);
+	it("reads the locale's decimal mark before exactly three digits as decimals", () => {
+		expect(parseRateInput('1,313', 'de-DE')).toBe('1.313');
+		expect(parseRateInput('999,999', 'de-DE')).toBe('999.999');
+		expect(parseRateInput('1.313', 'en-GB')).toBe('1.313');
+		expect(parseRateInput('58.123', 'en-US')).toBe('58.123');
+	});
+
+	it("refuses the locale's thousands mark before exactly three digits: 58123 or 58.123", () => {
+		for (const text of ['58.123', '1.500', '1.313']) {
+			expect(() => parseRateInput(text, 'de-DE'), text).toThrow(text);
+		}
+		for (const text of ['58,123', '1,500', '1,313']) {
+			expect(() => parseRateInput(text, 'en-GB'), text).toThrow(text);
+		}
+	});
+
+	it('reads everything else the same in German and English', () => {
+		for (const locale of ['de-DE', 'en-GB']) {
+			expect(parseRateInput('60.123,40', locale)).toBe('60123.40');
+			expect(parseRateInput('60,123.40', locale)).toBe('60123.40');
+			expect(parseRateInput('1.234.567', locale)).toBe('1234567');
+			expect(parseRateInput('1,234,567', locale)).toBe('1234567');
+			expect(parseRateInput('0,123', locale)).toBe('0.123');
+			expect(parseRateInput('0.123', locale)).toBe('0.123');
+			expect(parseRateInput('1,5', locale)).toBe('1.5');
+			expect(parseRateInput('2.3450', locale)).toBe('2.3450');
+			expect(parseRateInput('58123,456', locale)).toBe('58123.456');
+			expect(parseRateInput('58123', locale)).toBe('58123');
+			expect(parseRateInput('0', locale)).toBe('0');
+			expect(parseRateInput('0,000000000000000001', locale)).toBe('0.000000000000000001');
+			expect(() => parseRateInput('0,0000000000000000001', locale)).toThrow();
+			expect(() => parseRateInput('1,23.4', locale)).toThrow();
 		}
 	});
 

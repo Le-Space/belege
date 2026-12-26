@@ -13,6 +13,10 @@ All notable changes to Le Space Belege. The format follows
 - **`@le-space/chains` 0.19.0: a FastNEAR key for NEAR's archival RPC, and `Retry-After` honoured** (#1204). `endpoints.rpcKey` is sent as a bearer header only to a `*.fastnear.com` host, never in the URL and never to another host. A 429 or 5xx from the RPC or NearBlocks waits as long as `Retry-After` says, at most 30 s; without it the growing backoff stays. Eigenbeleg uses it from 0.3.4.
 - **`@le-space/charts` 0.2.1 and `@le-space/holdings` 0.1.1** are published by the workflow. charts 0.2.0 on npm asked for `@le-space/ledger` ^0.3.0, so a project with `@le-space/eigenbeleg` 0.23.0 installed two copies of ledger; 0.2.1 asks for ^0.5.0. holdings 0.1.1 is its first publish through npm's trusted publishing. The code of both is unchanged.
 
+### Fixed
+
+- **A rate typed by hand reads the UI's decimal mark before three digits as decimals** (#1215). `1,313` in the German UI is now 1.313 EUR, `1.313` in the English UI likewise; before, both were refused as ambiguous and had to be typed as `1,3130`. The thousands mark before exactly three digits (`58.123` in German, `58,123` in English) is still refused, since it could be 58123 or a value copied from a source in the other language. The field's placeholder no longer appends a zero to three decimals.
+
 ## [0.76.0] – 2026-12-23
 
 ### Added
