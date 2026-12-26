@@ -28,7 +28,7 @@ It prepares figures from the books. Which method counts, and which rate, is for 
 - What goes out is a disposal: a payment, a swap's outgoing side, a network fee.
 - An **own transfer moves cost**: the sending side's lots travel to the receiving side, whatever value the receiving booking carries. The sides are paired by asset in time order. A send not received by the date is reported (`unpaired-out`) and is in no pool; a receipt without a send (`unpaired-in`) comes in at its booked value.
 - More going out than came in is reported (`negative`): a booking is missing or wrong. Nothing is made up for it.
-- An acquisition the books hold without a euro value (`costMissing: true`, a rate not found) comes in at nothing and is reported (`cost-missing`).
+- An acquisition the books hold without a euro value (`costMissing: true`, a rate not found) comes in at nothing and is reported (`cost-missing`); the disposals that take its units have no known result.
 
 Both methods are computed side by side:
 
@@ -38,6 +38,14 @@ Both methods are computed side by side:
 `scope: 'asset'` (default) runs one pool per asset across all accounts, one item of the balance sheet; an account's share of the cost is in proportion to its quantity. `scope: 'wallet'` runs a pool per account and asset.
 
 The result has `rows` (account, asset, `units`, `cost: { fifo, average }`), `pools` (the same per pool, and `fromPrevious`: what is still held from the date `since`, by method) and `warnings`.
+
+## What each disposal realised
+
+`holdingsAt` also returns `disposals`: every movement out that is not an own transfer (a sale, a swap's outgoing side, a payment in crypto, a network fee), up to the cut-off, in time order. Each carries `units`, `proceeds` (its euro value as booked, in cents), `cost: { fifo, average }` (the acquisition cost of the units taken, by method) and `result: { fifo, average }` = proceeds − cost: above zero a realised gain, below a loss.
+
+A result is never guessed: it is `null`, and `unknown` says why, when some of the units taken came in without a euro value (`cost-missing`), more went out than was held (`negative`), or the disposal itself has no euro value (`value-missing`, `costMissing: true` on the movement out). Under FIFO a result is known again once the lots without value are gone; under the average not while any such units are in the pool.
+
+The euro values booked plus the results come to the cost of what is still held: at quantity 0 an account's euro balance and the results add up to nothing.
 
 ## Value
 

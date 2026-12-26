@@ -23,6 +23,10 @@ export default async function scenario() {
 			{ cutoff: cutoffAt({ date: '2026-12-31' }), rates: { FIL: rate('9'), USDC: rate('0.85') } }
 		]
 	});
+	const sold = holdingsAt({
+		movements: [...movements, mv('Wallet A', 'FIL', '-5', -3500, '2025-05-01T10:00:00Z')],
+		cutoff: cutoffAt({ date: '2025-12-31' })
+	});
 	const utc = holdingsAt({ movements, cutoff: cutoffAt({ date: '2025-12-31', timeZone: 'UTC' }) });
 	return {
 		instants: series.map((v) => v.cutoff.instant),
@@ -30,6 +34,7 @@ export default async function scenario() {
 		utcFil: utc.pools.find((p) => p.asset === 'FIL')?.units,
 		rows: series[0].rows.map((r) => [r.account, r.asset, r.fifo.cost, r.fifo.value]),
 		totals: series.map((v) => [v.total.value, v.total.writeDownNow, v.total.writeUp]),
-		average: series.map((v) => v.byMethod.average.value)
+		average: series.map((v) => v.byMethod.average.value),
+		realised: sold.disposals.map((d) => [d.result.fifo, d.result.average])
 	};
 }
