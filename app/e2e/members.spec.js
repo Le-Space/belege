@@ -131,6 +131,21 @@ async function online(browser, label, seed, alephUrl = '') {
 /** @param {import('@playwright/test').Page} page */
 const transactions = (page) =>
 	page.evaluate(async () => /** @type {any} */ (window).__belegeE2E.transactions());
+/**
+ * How many bookings the open books hold, for `expect.poll`: null while the page
+ * has no E2E hook yet – after a restore or an unlock the books' name shows
+ * before the session installs it – or is navigating. `expect.poll` stops at the
+ * first throw of its callback, so this keeps waiting instead.
+ * @param {import('@playwright/test').Page} page
+ */
+const bookingCount = (page) =>
+	page
+		.evaluate(async () => {
+			const hooks = /** @type {any} */ (window).__belegeE2E;
+			if (!hooks) return null;
+			return (await hooks.transactions())?.length ?? 0;
+		})
+		.catch(() => null);
 
 test('a member opens the owner’s books and writes as themselves', async ({ browser }) => {
 	test.setTimeout(300_000);
@@ -169,16 +184,12 @@ test('a member opens the owner’s books and writes as themselves', async ({ bro
 			'Wolkenfabrik Hosting GmbH'
 		);
 		// The owner's booking comes over.
-		await expect
-			.poll(async () => (await transactions(keeper.page))?.length ?? 0, { timeout: 120_000 })
-			.toBe(1);
+		await expect.poll(() => bookingCount(keeper.page), { timeout: 120_000 }).toBe(1);
 
 		// The bookkeeping writes; it shows on the owner's device, with the member as its author.
 		await keeper.page.getByRole('link', { name: 'Zahlungen', exact: true }).click();
 		await keeper.page.getByTestId('add-test-transaction').click();
-		await expect
-			.poll(async () => (await transactions(owner.page))?.length ?? 0, { timeout: 120_000 })
-			.toBe(2);
+		await expect.poll(() => bookingCount(owner.page), { timeout: 120_000 }).toBe(2);
 		// Written under their write identity, the one the owner's member list shows.
 		const writer = /did:key:z[1-9A-HJ-NP-Za-km-z]+/.exec(
 			String(await owner.page.getByTestId('member').first().textContent())
@@ -277,9 +288,7 @@ test('the bookkeeping backs up, and an empty browser with their passkey restores
 		).toBe(true);
 
 		await joinAndOpen(owner, keeper);
-		await expect
-			.poll(async () => (await transactions(keeper.page))?.length ?? 0, { timeout: 120_000 })
-			.toBe(1);
+		await expect.poll(() => bookingCount(keeper.page), { timeout: 120_000 }).toBe(1);
 
 		// The bookkeeping backs up: the books' account, the books' browser key, the books' backup key.
 		await openIntegration(keeper.page, 'backup');
@@ -333,9 +342,7 @@ test('the bookkeeping backs up, and an empty browser with their passkey restores
 		await expect(keeper.page.getByTestId('member-books')).toContainText(
 			'Wolkenfabrik Hosting GmbH'
 		);
-		await expect
-			.poll(async () => (await transactions(keeper.page))?.length ?? 0, { timeout: 60_000 })
-			.toBe(1);
+		await expect.poll(() => bookingCount(keeper.page), { timeout: 60_000 }).toBe(1);
 	} finally {
 		await owner.context.close().catch(() => {});
 		await keeper.context.close();
@@ -354,15 +361,11 @@ test('a member taken out: their devices leave the list, and what they write afte
 		await owner.page.getByTestId('add-test-transaction').click();
 		await expect(owner.page.getByTestId('transaction')).toHaveCount(1);
 		await joinAndOpen(owner, keeper);
-		await expect
-			.poll(async () => (await transactions(keeper.page))?.length ?? 0, { timeout: 120_000 })
-			.toBe(1);
+		await expect.poll(() => bookingCount(keeper.page), { timeout: 120_000 }).toBe(1);
 		// Before: what the bookkeeping writes arrives.
 		await keeper.page.getByRole('link', { name: 'Zahlungen', exact: true }).click();
 		await keeper.page.getByTestId('add-test-transaction').click();
-		await expect
-			.poll(async () => (await transactions(owner.page))?.length ?? 0, { timeout: 120_000 })
-			.toBe(2);
+		await expect.poll(() => bookingCount(owner.page), { timeout: 120_000 }).toBe(2);
 
 		// The bookkeeping's device is on the owner's list.
 		await openIntegration(owner.page, 'geraete');
@@ -410,9 +413,7 @@ test('an assistant who only reads sees the owner’s books and writes nothing', 
 		await expect(reader.page.getByTestId('member-books')).toContainText('du liest mit');
 		await expect(owner.page.getByTestId('member')).toContainText('Liest mit');
 		// The owner's booking comes over …
-		await expect
-			.poll(async () => (await transactions(reader.page))?.length ?? 0, { timeout: 120_000 })
-			.toBe(1);
+		await expect.poll(() => bookingCount(reader.page), { timeout: 120_000 }).toBe(1);
 		// … and writing is refused, with words the person reads.
 		const refused = await reader.page.evaluate(() =>
 			/** @type {any} */ (window).__belegeE2E
