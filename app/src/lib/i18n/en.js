@@ -3335,6 +3335,17 @@ export default {
 				proposalChart: 'Proposal from your chart of accounts',
 				proposalSkr03: 'Proposal SKR 03',
 				proposalSkr04: 'Proposal SKR 04',
+				realisedNote:
+					'Proposal: the accounts for the disposal of current assets (SKR 03 2725 / 2325, SKR 04 4905 / 6905) – a crypto asset is not a currency. If you treat it like foreign currency, take the currency-translation accounts “nicht § 256a HGB” with your tax adviser (SKR 03 2661 / 2151, SKR 04 4847 / 6881).',
+				valuationNote:
+					'The proposed write-down account (SKR 03 4880, SKR 04 6270) is for an amount “unüblich hoch”; for a usual amount it is 4886 or 6910. Which applies is the tax adviser’s call.',
+				changed: {
+					realised:
+						'The proposal changed: now {proposal} instead of {account}. {account} is a currency-translation account (§ 256a HGB); for the disposal of a crypto asset Belege proposes the account for the disposal of current assets.',
+					valuation:
+						'The proposal changed: now {proposal} instead of {account}. In SKR 04, {account} is “Forderungsverluste” (bad debts); the account for the write-down of other current assets is {proposal}.',
+					keep: 'Your saved account stays until you change it yourself. Ask your tax adviser which one applies and whether bookings already exported need to be rebooked.'
+				},
 				saved: 'saved – booked',
 				held: 'not saved yet – no bookings',
 				confirm: 'Use these accounts',

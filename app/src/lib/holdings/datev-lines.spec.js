@@ -195,7 +195,7 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 		]);
 		expect(contra(SKR04)).toEqual([
 			['writeUp', '4915'],
-			['writeDown', '6280']
+			['writeDown', '6270']
 		]);
 		expect(contra({ writeDown: '4999', writeUp: '2799' })).toEqual([
 			['writeUp', '2799'],

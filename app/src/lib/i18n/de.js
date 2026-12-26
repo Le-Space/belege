@@ -3389,6 +3389,17 @@ export default {
 				proposalChart: 'Vorschlag aus deinem Kontenplan',
 				proposalSkr03: 'Vorschlag SKR 03',
 				proposalSkr04: 'Vorschlag SKR 04',
+				realisedNote:
+					'Vorschlag: die Konten für den Abgang von Gegenständen des Umlaufvermögens (SKR 03 2725 / 2325, SKR 04 4905 / 6905) – ein Kryptowert ist keine Währung. Wer ihn wie Fremdwährung behandelt, nimmt mit der Steuerberatung die Konten der Währungsumrechnung „nicht § 256a HGB“ (SKR 03 2661 / 2151, SKR 04 4847 / 6881).',
+				valuationNote:
+					'Der Vorschlag der Abschreibung (SKR 03 4880, SKR 04 6270) gilt „soweit unüblich hoch“; in üblicher Höhe sind es 4886 bzw. 6910. Welches zutrifft, entscheidet die Steuerberatung.',
+				changed: {
+					realised:
+						'Der Vorschlag hat sich geändert: jetzt {proposal} statt {account}. {account} ist ein Konto der Währungsumrechnung (§ 256a HGB); für den Abgang eines Kryptowerts schlägt Belege das Konto für den Abgang von Gegenständen des Umlaufvermögens vor.',
+					valuation:
+						'Der Vorschlag hat sich geändert: jetzt {proposal} statt {account}. {account} heißt im SKR 04 „Forderungsverluste“; das Konto der Abschreibung auf sonstige Vermögensgegenstände des Umlaufvermögens ist {proposal}.',
+					keep: 'Dein gespeichertes Konto bleibt, bis du es selbst änderst. Kläre mit der Steuerberatung, welches gilt und ob schon exportierte Buchungen umzubuchen sind.'
+				},
 				saved: 'gespeichert – wird gebucht',
 				held: 'noch nicht gespeichert – keine Buchungen',
 				confirm: 'Konten übernehmen',
