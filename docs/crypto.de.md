@@ -921,7 +921,7 @@ _Zahlungen → Export → Bestandsliste zum Stichtag_ öffnet die Seite **Krypto
 
 **Die Bestandsliste** als PDF/A und CSV (`BL-<Datum>`): nummerierte Zeilen mit Konto, Sachkonto, Menge, Kurs, Marktwert, Anschaffungskosten nach beiden Verfahren, Ansatz, Abschreibung; jeder Kurs mit Grundlage, Quelle, Zeitpunkt und Begründung; das Verfahren, der Stichtag in Ortszeit und UTC, der Abgleich und der Hinweis, alles mit dem Steuerberater zu prüfen.
 
-Die Einstellungen (Verfahren, Bewertungseinheit, Zeitzone, Uhrzeit, Stablecoins, Kurse von Hand) liegen in den versiegelten Einstellungen der Bücher. DATEV-Zeilen für die Abschreibung folgen später.
+Die Einstellungen (Verfahren, Bewertungseinheit, Zeitzone, Uhrzeit, Stablecoins, Kurse von Hand) liegen in den versiegelten Einstellungen der Bücher. Ab- und Zuschreibung kommen in den DATEV-Export des letzten Monats des Geschäftsjahres und sind auf der Seite ein eigener Download (_DATEV-Buchungen Ab-/Zuschreibung_, #1221): zum Stichtag, das Sachkonto des Krypto-Kontos gegen ein Aufwandskonto für die Abschreibung und ein Ertragskonto für die Zuschreibung, jede Zeile mit der Liste und ihren Zeilen (`BL-<Datum>/<Zeilen>`) als Beleg. Die beiden Konten sind Einstellungen mit Vorschlägen für SKR 03 und SKR 04; welche richtig sind und das Verfahren selbst entscheidet die Steuerberatung. Einzelheiten in [export.de.md](export.de.md#ab--und-zuschreibung-der-krypto-bestände-zum-stichtag-1221).
 
 **Jahresauszüge**: Dasselbe Menü gibt die Auszüge aller Konten eines Geschäftsjahres (ein ZIP) oder eines Kontos, mit Anfangs- und Endbestand – auch für ein Konto ohne Buchung im Jahr, als Saldenbestätigung.
 

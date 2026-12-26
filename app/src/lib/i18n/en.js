@@ -4092,6 +4092,13 @@ export default {
 	},
 	export: {
 		title: 'Export',
+		yearEnd: {
+			hint: 'This month ends the fiscal year: the write-down and write-up of the crypto holdings at {date} (holdings list) go into the booking batch on download once closing rates and accounts are set. The accounts are your tax adviser’s call.',
+			added:
+				'Plus {count} bookings of the write-down/write-up at the balance-sheet date (receipt {number}).',
+			left: 'Without the write-down/write-up at the balance-sheet date ({number}): {why}',
+			failed: 'Without the write-down/write-up at the balance-sheet date: {error}'
+		},
 		intro:
 			'Once a month: the bookings as a DATEV booking batch for your bookkeeping and the receipts as PDF, together in one ZIP file. It is created only here in the browser and downloaded to your device – nothing goes to a server.',
 		empty: 'No payments yet – without them there is nothing to export.',
@@ -4700,7 +4707,15 @@ export default {
 			zoneNote:
 				'Time zone and cut-off apply to the balance-sheet date: which bookings count, the rate and the check. The monthly export and statements still use German time.',
 			save: 'Save',
-			cancel: 'Cancel'
+			cancel: 'Cancel',
+			writeDownAccount: 'Account for the write-down (expense)',
+			writeUpAccount: 'Account for the write-up (income)',
+			propose: 'Use a proposal:',
+			proposeSkr03: 'SKR 03 (4880 / 2715)',
+			proposeSkr04: 'SKR 04 (6280 / 4915)',
+			proposeChart: 'own chart of accounts ({writeDown} / {writeUp})',
+			accountsNote:
+				'For the DATEV bookings of the write-down and write-up at the balance-sheet date. The proposals decide nothing: which account is right is your tax adviser’s call.'
 		},
 		blocked: {
 			paused: 'The network is paused: no rates were asked. Rates set by hand apply.',
@@ -4764,9 +4779,27 @@ export default {
 			save: 'Set rate',
 			remove: 'remove'
 		},
-		download: { pdf: 'Holdings list (PDF/A)', csv: 'Holdings list (CSV)' },
+		download: {
+			pdf: 'Holdings list (PDF/A)',
+			csv: 'Holdings list (CSV)',
+			datev: 'DATEV bookings write-down/write-up'
+		},
+		datev: {
+			ready:
+				'{count} DATEV bookings at the balance-sheet date (receipt {number}): accounts {writeDown} / {writeUp}. Also in the DATEV export of the fiscal year’s last month.',
+			nothing: 'Nothing to write down or up at the balance-sheet date.',
+			blocked: {
+				'not-yet': 'The balance-sheet date has not passed yet.',
+				'missing-rates': 'Closing rates are missing.',
+				'earlier-rates':
+					'Rates of an earlier balance-sheet date whose write-down is carried are missing.',
+				'no-ledger': 'Accounts without a ledger account: {accounts}.',
+				'no-accounts': 'The accounts for the write-down and write-up are not set (Settings).'
+			},
+			blockedIntro: 'No DATEV bookings yet:'
+		},
 		adviser:
-			'Prepared from the bookings. Agree method, rate and value with your tax adviser – this is not tax advice.'
+			'Prepared from the bookings. Agree method, rate, value and the accounts of the write-down and write-up with your tax adviser – this is not tax advice.'
 	},
 	zahlungen: {
 		title: 'Payments',

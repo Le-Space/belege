@@ -116,6 +116,21 @@ Why: a key on the net fee alone would take 19 % out of 12,34 € once more – D
 - With _Nur Krypto-Buchungen_ or _Ohne Krypto_ (#294), the pair follows the scope of its account: both lines sit on the same account, so both are in the package or neither is.
 - A booking without such a pair is exported byte for byte as before (`app/src/lib/export/vat-pair-export.spec.js`).
 
+### The write-down and write-up of crypto holdings at the balance-sheet date (#1221)
+
+The export of the **fiscal year's last month** (not the bank-only package) adds the Bestandsliste's write-down and write-up (_Krypto-Bestände zum Stichtag_, see [crypto.md](crypto.md)) to the Buchungsstapel. The same lines are a download of their own on that page (_DATEV-Buchungen Ab-/Zuschreibung_, `EXTF_Buchungsstapel_Bewertung_BL-<date>.csv`). Code: `app/src/lib/holdings/datev-lines.js`.
+
+|            | Belegdatum             | Konto                                   | Gegenkonto                       | Belegfeld 1        |
+| ---------- | ---------------------- | --------------------------------------- | -------------------------------- | ------------------ |
+| write-down | the balance-sheet date | the crypto account's ledger account (H) | the write-down account (expense) | `BL-<date>/<rows>` |
+| write-up   | the balance-sheet date | the crypto account's ledger account (S) | the write-up account (income)    | `BL-<date>/<rows>` |
+
+- **The same figures as the list**, no second computation. With the scope _per asset_ (the default), one line per asset and ledger account: all accounts holding an asset on one ledger account give one line, the asset's change. Spread over several ledger accounts, each gets the sum of the list's own rows on it (its _Ab-/Zuschreibung_ column, which the list splits by units held), so every line can be ticked off against printed rows. With _per wallet_, one line per row.
+- _Buchungstext_: `Abschreibung FIL 31.12.2026 BL Z. 1+2`; a closing rate set by hand adds `; Kurs manuell: <reason>` (cut at 60 characters), and the whole reason is in _Beleginfo – Inhalt 2_. _Beleginfo – Inhalt 1_: `Bestandsliste BL-<date>, Zeile 1, 2`.
+- **The two accounts are settings** of the holdings page, empty until set, with proposals: SKR 03 4880 / 2715, SKR 04 6280 / 4915, or the accounts the imported chart names for a write-down on and write-up of current assets. Which is right is the tax adviser's call.
+- **Nothing is booked** before the cut-off has passed, while a closing rate (or an earlier date's rate whose write-down is carried) is missing, while an account holding crypto has no ledger account, or while the two accounts are not set; the download says why.
+- **A second export does not double them**: the lines follow from the list and carry its number and rows as their key; a key goes into a Buchungsstapel once. Import either the month's export or the separate file, not both.
+
 ## Open items (#934)
 
 Below the export, _Offene Posten_ lists what is open on a day – the end of the chosen month unless you pick another – grouped by month:

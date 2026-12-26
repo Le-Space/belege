@@ -1,0 +1,276 @@
+// The write-down and write-up of the crypto holdings at the balance-sheet
+// date as DATEV booking lines (#1221): from a Bestandsliste (list.js), the
+// same figures, no second computation. Dated at the balance-sheet date; each
+// line names the list and its rows as its receipt (`BL-2026-12-31/1+3`), so
+// the auditor finds the calculation.
+//
+//   write-down: the crypto account's ledger account (H) ↔ the expense account
+//   write-up:   the crypto account's ledger account (S) ↔ the income account
+//
+// Which lines:
+//   - scope "per asset" (the default): one line per asset and ledger account.
+//     All accounts holding an asset on one ledger account (the usual case)
+//     give one line, the asset's change as the list totals it. Spread over
+//     several ledger accounts, each gets the sum of the list's own rows on it
+//     (the "Ab-/Zuschreibung" column, which the list already splits by units,
+//     @le-space/holdings valueHoldings): so every line can be ticked off
+//     against the printed rows, and after booking each ledger account carries
+//     the rows' "Ansatz". No split is computed here.
+//   - scope "per wallet": every row is its own item, so one line per row.
+//
+// Nothing is booked before the cut-off has passed, while a closing rate (or
+// an earlier date's rate the carried write-down depends on) is missing, while
+// an account holding crypto has no ledger account, or while the two accounts
+// are not set. Which accounts are right is the tax adviser's call: the
+// settings only propose (settings.js ACCOUNT_PROPOSALS).
+//
+// Idempotent: the lines are a function of the list and carry its number and
+// rows as their key, so a second export for the same cut-off gives the same
+// lines, and mergeYearEndLines never adds a key twice.
+//
+// Pure. The DATEV texts are German like the rest of the Buchungsstapel (#192).
+
+// The DATEV format is German (#192): the posting texts below are German.
+
+import { RECEIPT_FIELD, buchungsstapel } from '../export/datev.js';
+
+/** @typedef {import('./list.js').HoldingsList} HoldingsList */
+/** @typedef {import('./list.js').ListLine} ListLine */
+/** @typedef {import('../export/datev.js').BookingLine} BookingLine */
+
+/**
+ * @typedef {object} YearEndLine one line for the Buchungsstapel, with the key
+ *   that makes it unique (#1221)
+ * @property {string} key the list's number and rows, `BL-2026-12-31/1+3`
+ * @property {BookingLine} line
+ */
+
+/**
+ * @typedef {object} ValuationLine
+ * @property {string} key
+ * @property {'writeDown' | 'writeUp'} kind
+ * @property {string} asset
+ * @property {string} ledger the crypto account's ledger account
+ * @property {number} cents > 0
+ * @property {number[]} positions the list's rows
+ * @property {{ reason: string } | null} manual the closing rate was set by hand
+ * @property {BookingLine} line
+ */
+
+/**
+ * @typedef {'not-yet' | 'missing-rates' | 'earlier-rates' | 'no-ledger' | 'no-accounts'} Blocker
+ */
+
+/**
+ * @typedef {object} ValuationLines
+ * @property {string} list the list's number
+ * @property {ValuationLine[]} lines empty when blocked or nothing to book
+ * @property {Blocker[]} blocked why nothing is booked
+ * @property {string[]} noLedger the accounts holding crypto without a ledger account
+ */
+
+/** `2026-12-31` → `31.12.2026` @param {string} iso */
+const germanDate = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+
+/** `1, 3` / `1+3` @param {number[]} positions @param {string} sep */
+const rows = (positions, sep) => positions.join(sep);
+
+/**
+ * Belegfeld 1: the list's number and rows, as long as DATEV takes it; else
+ * the list's number alone (the rows are in the Beleginfo anyway).
+ *
+ * @param {string} number
+ * @param {number[]} positions
+ */
+export function receiptField(number, positions) {
+	const full = `${number}/${rows(positions, '+')}`;
+	return RECEIPT_FIELD.test(full) ? full : number;
+}
+
+/**
+ * @param {object} p
+ * @param {'writeDown' | 'writeUp'} p.kind
+ * @param {string} p.asset
+ * @param {string} p.date
+ * @param {number[]} p.positions
+ * @param {{ reason: string } | null} p.manual
+ */
+function postingText({ kind, asset, date, positions, manual }) {
+	const what = kind === 'writeDown' ? 'Abschreibung' : 'Zuschreibung';
+	const base = `${what} ${asset} ${germanDate(date)} BL Z. ${rows(positions, '+')}`;
+	return (manual ? `${base}; Kurs manuell: ${manual.reason}` : base).slice(0, 60).trimEnd();
+}
+
+/**
+ * The rate of an asset set by hand, with its reason, or null.
+ *
+ * @param {HoldingsList} list
+ * @param {string} asset
+ */
+function manualOf(list, asset) {
+	const r = list.assets.find((a) => a.asset === asset)?.rate;
+	return r && (r.source === 'manual' || r.basis === 'manual')
+		? { reason: String(r.reason ?? '').trim() }
+		: null;
+}
+
+/**
+ * @param {object} p
+ * @param {HoldingsList} p.list
+ * @param {{ writeDown: string, writeUp: string }} p.accounts the expense and income accounts
+ * @param {Date} [p.now] the cut-off must have passed
+ * @returns {ValuationLines}
+ */
+export function valuationLines({ list, accounts, now = new Date() }) {
+	/** @type {Blocker[]} */
+	const blocked = [];
+	const held = list.lines.filter((l) => BigInt(l.units) > 0n || (l.change ?? 0) !== 0);
+	const noLedger = [...new Set(held.filter((l) => !l.ledger).map((l) => l.account))];
+	if (now.getTime() <= list.cutoff.ms) blocked.push('not-yet');
+	if (list.missingRates.length || held.some((l) => l.change === null))
+		blocked.push('missing-rates');
+	if (Object.keys(list.rateErrors).length) blocked.push('earlier-rates');
+	if (noLedger.length) blocked.push('no-ledger');
+	const valid = (/** @type {string} */ a) => /^\d{4,8}$/.test(String(a ?? ''));
+	if (!valid(accounts?.writeDown) || !valid(accounts?.writeUp)) blocked.push('no-accounts');
+	if (blocked.length) return { list: list.number, lines: [], blocked, noLedger };
+
+	/** @type {Map<string, { asset: string, ledger: string, cents: number, positions: number[] }>} */
+	const groups = new Map();
+	for (const l of held) {
+		const change = /** @type {number} */ (l.change);
+		const key = list.scope === 'wallet' ? `${l.position}` : `${l.asset}\u0000${l.ledger}`;
+		const g = groups.get(key) ?? { asset: l.asset, ledger: l.ledger, cents: 0, positions: [] };
+		g.cents += change;
+		g.positions.push(l.position);
+		groups.set(key, g);
+	}
+	const date = list.cutoff.date;
+	/** @type {ValuationLine[]} */
+	const lines = [];
+	for (const g of groups.values()) {
+		if (g.cents === 0) continue;
+		const kind = g.cents < 0 ? 'writeDown' : 'writeUp';
+		const positions = [...g.positions].sort((a, b) => a - b);
+		const manual = manualOf(list, g.asset);
+		const receiptNumber = receiptField(list.number, positions);
+		/** @type {{ kind: string, text: string }[]} */
+		const info = [];
+		if (manual) info.push({ kind: 'Kurs manuell', text: manual.reason });
+		lines.push({
+			key: `${list.number}/${rows(positions, '+')}`,
+			kind,
+			asset: g.asset,
+			ledger: g.ledger,
+			cents: Math.abs(g.cents),
+			positions,
+			manual,
+			line: {
+				// From the crypto account's view: a write-down lowers it (H), a write-up raises it (S).
+				amountCents: g.cents,
+				currency: 'EUR',
+				account: g.ledger,
+				contra: kind === 'writeDown' ? accounts.writeDown : accounts.writeUp,
+				taxKey: '',
+				date,
+				receiptNumber,
+				text: postingText({ kind, asset: g.asset, date, positions, manual }),
+				receiptInfo: `Bestandsliste ${list.number}, Zeile ${rows(positions, ', ')}`,
+				...(info.length ? { info } : {})
+			}
+		});
+	}
+	lines.sort((a, b) => a.positions[0] - b.positions[0]);
+	return { list: list.number, lines, blocked, noLedger };
+}
+
+/**
+ * Lines added to a Buchungsstapel, each key once: what is there already
+ * stays, a line with a key seen before is left out.
+ *
+ * @param {YearEndLine[]} existing
+ * @param {YearEndLine[]} more
+ * @returns {YearEndLine[]}
+ */
+export function mergeYearEndLines(existing, more) {
+	const seen = new Set(existing.map((l) => l.key));
+	const out = [...existing];
+	for (const l of more) {
+		if (seen.has(l.key)) continue;
+		seen.add(l.key);
+		out.push(l);
+	}
+	return out;
+}
+
+/**
+ * The lines as a Buchungsstapel of their own, for the download on the
+ * holdings page: the month of the balance-sheet date, named after the list.
+ *
+ * @param {object} p
+ * @param {string} p.number the list's number
+ * @param {string} p.date the balance-sheet date
+ * @param {YearEndLine[]} p.lines
+ * @param {import('../booking/settings.js').DatevSettings} p.settings
+ * @param {Date} p.created
+ * @returns {{ csv: string, fileName: string }}
+ */
+export function valuationStapel({ number, date, lines, settings, created }) {
+	return {
+		csv: buchungsstapel({
+			settings,
+			month: date.slice(0, 7),
+			created,
+			label: `Bewertung ${number}`,
+			lines: mergeYearEndLines([], lines).map((l) => l.line)
+		}),
+		fileName: `EXTF_Buchungsstapel_Bewertung_${number}.csv`
+	};
+}
+
+/**
+ * Whether a month's DATEV export carries the balance-sheet date's lines: the
+ * last month of the fiscal year, and a package with the crypto accounts in it.
+ *
+ * @param {string} month YYYY-MM
+ * @param {number} startMonth 1–12, the month the fiscal year starts in
+ * @param {'all' | 'crypto' | 'bank'} [scope]
+ * @returns {string | null} the balance-sheet date, or null
+ */
+export function yearEndDateOf(month, startMonth, scope = 'all') {
+	if (scope === 'bank' || !/^\d{4}-\d{2}$/.test(month)) return null;
+	const [y, m] = month.split('-').map(Number);
+	const endMonth = startMonth === 1 ? 12 : startMonth - 1;
+	if (m !== endMonth) return null;
+	const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+	return `${month}-${String(last).padStart(2, '0')}`;
+}
+
+/**
+ * The balance-sheet date's lines for a month's DATEV export (#1221): the
+ * Bestandsliste computed as the holdings page computes it (holdingsReport,
+ * the same settings and rates), then valuationLines. Nothing for any other
+ * month; the reasons when nothing can be booked yet.
+ *
+ * @param {object} p
+ * @param {string} p.month YYYY-MM
+ * @param {number} p.startMonth
+ * @param {'all' | 'crypto' | 'bank'} [p.scope]
+ * @param {{ transactions: Record<string, any>[], accounts: Record<string, any>[], classifications: Record<string, any> }} p.books
+ * @param {import('./settings.js').HoldingsSettings} p.settings
+ * @param {import('./report.js').FetchRates} p.fetchRates
+ * @param {Date} [p.now]
+ * @returns {Promise<ValuationLines | null>} null for a month without
+ */
+export async function yearEndLines({ month, startMonth, scope, books, settings, fetchRates, now }) {
+	const date = yearEndDateOf(month, startMonth, scope);
+	if (!date) return null;
+	const crypto = books.accounts.some((a) => a.kind === 'wallet' || a.kind === 'exchange');
+	if (!crypto) return null;
+	const [{ holdingsReport }, { holdingsList }] = await Promise.all([
+		import('./report.js'),
+		import('./list.js')
+	]);
+	const report = await holdingsReport({ books, settings, date, fetchRates });
+	return valuationLines({ list: holdingsList(report), accounts: settings.datevAccounts, now });
+}

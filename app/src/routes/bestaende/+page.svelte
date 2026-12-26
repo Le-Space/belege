@@ -14,11 +14,16 @@
 	import { formatQuantity } from '#lib/assets/quantity.js';
 	import { formatRate } from '#lib/assets/valuation.js';
 	import {
+		ACCOUNT_PROPOSALS,
 		SETTINGS_KEY,
 		balanceSheetDate,
+		chartProposal,
 		holdingsSettings,
 		withManualRate
 	} from '#lib/holdings/settings.js';
+	import { valuationLines, valuationStapel } from '#lib/holdings/datev-lines.js';
+	import { encodeWindows1252 } from '#lib/export/cp1252.js';
+	import { cleanDatevSettings } from '#lib/booking/settings.js';
 	import { movementsOf } from '#lib/holdings/books.js';
 	import { fiscalYears, holdingsReport } from '#lib/holdings/report.js';
 	import { holdingsList } from '#lib/holdings/list.js';
@@ -201,6 +206,31 @@
 		);
 	}
 
+	/** The DATEV lines of the write-down and write-up (#1221), from the list as shown. */
+	let datev = $derived(list ? valuationLines({ list, accounts: settings.datevAccounts }) : null);
+	/** The accounts the imported chart names, if any. */
+	let fromChart = $derived(chartProposal(app.chart));
+
+	/** @param {{ writeDown: string, writeUp: string }} accounts */
+	function propose(accounts) {
+		draft.datevAccounts = { writeDown: accounts.writeDown, writeUp: accounts.writeUp };
+	}
+
+	function downloadDatev() {
+		if (!list || !datev?.lines.length) return;
+		const { csv, fileName } = valuationStapel({
+			number: list.number,
+			date: list.cutoff.date,
+			lines: $state.snapshot(datev.lines),
+			settings: cleanDatevSettings(app.datevSettings),
+			created: new Date()
+		});
+		saveFile(
+			new Blob([/** @type {BlobPart} */ (encodeWindows1252(csv))], { type: 'text/csv' }),
+			fileName
+		);
+	}
+
 	let manualHere = $derived(Object.entries(settings.manualRates[date] ?? {}));
 
 	/** @param {number | null} cents */
@@ -312,7 +342,35 @@
 				disabled={busy || !list.lines.length}
 				data-testid="holdings-csv">{t('bestaende.download.csv')}</button
 			>
+			<button
+				type="button"
+				class={button}
+				onclick={downloadDatev}
+				disabled={busy || !datev?.lines.length}
+				data-testid="holdings-datev">{t('bestaende.download.datev')}</button
+			>
 		</div>
+		{#if datev && !busy}
+			<p class="mt-1 text-xs text-faint" data-testid="holdings-datev-state">
+				{#if datev.blocked.length}
+					{t('bestaende.datev.blockedIntro')}
+					{datev.blocked
+						.map((b) =>
+							t(`bestaende.datev.blocked.${b}`, { accounts: datev?.noLedger.join(', ') ?? '' })
+						)
+						.join(' ')}
+				{:else if datev.lines.length}
+					{t('bestaende.datev.ready', {
+						count: datev.lines.length,
+						number: list.number,
+						writeDown: settings.datevAccounts.writeDown,
+						writeUp: settings.datevAccounts.writeUp
+					})}
+				{:else}
+					{t('bestaende.datev.nothing')}
+				{/if}
+			</p>
+		{/if}
 		<p class="mt-1 text-sm text-text" data-testid="holdings-method">
 			{t('bestaende.methodLine', {
 				method: t(`bestaende.method.${list.method}`),
@@ -385,6 +443,55 @@
 			</label>
 		</div>
 		<p class="mt-2 text-xs text-faint">{t('bestaende.settings.zoneNote')}</p>
+		<div class="mt-3 grid gap-3 sm:grid-cols-2">
+			<label class="text-sm text-faint">
+				{t('bestaende.settings.writeDownAccount')}
+				<input
+					type="text"
+					inputmode="numeric"
+					maxlength="8"
+					class="mt-1 block w-28 {input}"
+					bind:value={draft.datevAccounts.writeDown}
+					data-testid="holdings-write-down-account"
+				/>
+			</label>
+			<label class="text-sm text-faint">
+				{t('bestaende.settings.writeUpAccount')}
+				<input
+					type="text"
+					inputmode="numeric"
+					maxlength="8"
+					class="mt-1 block w-28 {input}"
+					bind:value={draft.datevAccounts.writeUp}
+					data-testid="holdings-write-up-account"
+				/>
+			</label>
+		</div>
+		<div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-faint">
+			{t('bestaende.settings.propose')}
+			<button
+				type="button"
+				class="underline"
+				onclick={() => propose(ACCOUNT_PROPOSALS.skr03)}
+				data-testid="holdings-propose-skr03">{t('bestaende.settings.proposeSkr03')}</button
+			>
+			<button
+				type="button"
+				class="underline"
+				onclick={() => propose(ACCOUNT_PROPOSALS.skr04)}
+				data-testid="holdings-propose-skr04">{t('bestaende.settings.proposeSkr04')}</button
+			>
+			{#if fromChart.writeDown && fromChart.writeUp}
+				<button
+					type="button"
+					class="underline"
+					onclick={() => propose(fromChart)}
+					data-testid="holdings-propose-chart"
+					>{t('bestaende.settings.proposeChart', fromChart)}</button
+				>
+			{/if}
+		</div>
+		<p class="mt-1 text-xs text-faint">{t('bestaende.settings.accountsNote')}</p>
 		<div class="mt-3 flex gap-2">
 			<button
 				type="button"

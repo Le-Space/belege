@@ -4159,6 +4159,12 @@ export default {
 	},
 	export: {
 		title: 'Export',
+		yearEnd: {
+			hint: 'Mit diesem Monat endet das Geschäftsjahr: Die Ab- und Zuschreibungen der Krypto-Bestände zum {date} (Bestandsliste) kommen beim Herunterladen in den Buchungsstapel, sobald Stichtagskurse und Konten gesetzt sind. Die Konten entscheidet die Steuerberatung.',
+			added: 'Dazu {count} Buchungen der Ab-/Zuschreibung zum Stichtag (Beleg {number}).',
+			left: 'Ohne Ab-/Zuschreibung zum Stichtag ({number}): {why}',
+			failed: 'Ohne Ab-/Zuschreibung zum Stichtag: {error}'
+		},
 		intro:
 			'Einmal im Monat: die Buchungen als DATEV-Buchungsstapel für deine Buchhaltung und die Belege als PDF, zusammen in einer ZIP-Datei. Sie entsteht nur hier im Browser und wird auf dein Gerät geladen – nichts geht an einen Server.',
 		empty: 'Noch keine Zahlungen – ohne sie gibt es nichts zu exportieren.',
@@ -4772,7 +4778,15 @@ export default {
 			zoneNote:
 				'Zeitzone und Uhrzeit gelten für den Stichtag: welche Buchungen zählen, der Kurs und der Abgleich. Monatsexport und Kontoauszüge rechnen weiter mit deutscher Zeit.',
 			save: 'Speichern',
-			cancel: 'Abbrechen'
+			cancel: 'Abbrechen',
+			writeDownAccount: 'Konto für die Abschreibung (Aufwand)',
+			writeUpAccount: 'Konto für die Zuschreibung (Ertrag)',
+			propose: 'Vorschlag übernehmen:',
+			proposeSkr03: 'SKR 03 (4880 / 2715)',
+			proposeSkr04: 'SKR 04 (6280 / 4915)',
+			proposeChart: 'eigener Kontenplan ({writeDown} / {writeUp})',
+			accountsNote:
+				'Für die DATEV-Buchungen der Ab- und Zuschreibung zum Stichtag. Die Vorschläge sind keine Festlegung: welches Konto richtig ist, entscheidet die Steuerberatung.'
 		},
 		blocked: {
 			paused:
@@ -4840,9 +4854,27 @@ export default {
 			save: 'Kurs setzen',
 			remove: 'entfernen'
 		},
-		download: { pdf: 'Bestandsliste (PDF/A)', csv: 'Bestandsliste (CSV)' },
+		download: {
+			pdf: 'Bestandsliste (PDF/A)',
+			csv: 'Bestandsliste (CSV)',
+			datev: 'DATEV-Buchungen Ab-/Zuschreibung'
+		},
+		datev: {
+			ready:
+				'{count} DATEV-Buchungen zum Stichtag (Beleg {number}): Konten {writeDown} / {writeUp}. Auch im DATEV-Export des letzten Monats des Geschäftsjahres enthalten.',
+			nothing: 'Zum Stichtag ist nichts ab- oder zuzuschreiben.',
+			blocked: {
+				'not-yet': 'Der Stichtag ist noch nicht vorbei.',
+				'missing-rates': 'Es fehlen Stichtagskurse.',
+				'earlier-rates':
+					'Es fehlen Kurse eines früheren Stichtags, deren Abschreibung fortgeführt wird.',
+				'no-ledger': 'Konten ohne Sachkonto: {accounts}.',
+				'no-accounts': 'Die Konten für Ab- und Zuschreibung sind nicht gesetzt (Einstellungen).'
+			},
+			blockedIntro: 'Noch keine DATEV-Buchungen:'
+		},
 		adviser:
-			'Aus den Buchungen vorbereitet. Methode, Kurs und Ansatz mit der Steuerberatung abstimmen – keine Steuerberatung.'
+			'Aus den Buchungen vorbereitet. Methode, Kurs, Ansatz und die Konten der Ab- und Zuschreibung mit der Steuerberatung abstimmen – keine Steuerberatung.'
 	},
 	zahlungen: {
 		title: 'Zahlungen',
