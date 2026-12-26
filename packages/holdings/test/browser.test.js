@@ -23,4 +23,11 @@ test('holdings, both methods and a write-up are the same in Chromium and in Node
 	assert.deepEqual(r.average, [100000, 96000]);
 	// 5 FIL of the first lot (2.000) sold for 3.500; the average 5 × 10.000/20 less the 5 sent
 	assert.deepEqual(r.realised, [[1500, 1000]]);
+	// 23:30 UTC on 31 Dec counts on 1 Jan in Berlin
+	assert.deepEqual(r.daily, [
+		['Wallet A', 'FIL', Array(3).fill('15000000000000000000')],
+		['Wallet B', 'FIL', ['5000000000000000000', '5000000000000000000', '7500000000000000000']],
+		['Wallet B', 'USDC', Array(3).fill('1000000000')]
+	]);
+	assert.deepEqual(r.without, [['Wallet B', 'USDC', 'before-first']]);
 });

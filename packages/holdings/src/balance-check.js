@@ -16,6 +16,7 @@ import { countsBy } from './cutoff.js';
  * @property {string} at the instant it is for, ISO 8601 (the block's time, the end of a month)
  * @property {string} source who reports it: `explorer`, `history`, `kraken`, `chain`, …
  * @property {string} [ref] what exactly (a block height)
+ * @property {string} [reason] why it was typed by hand (`source: 'manual'`)
  */
 
 /**
@@ -25,6 +26,7 @@ import { countsBy } from './cutoff.js';
  * @property {string} at
  * @property {string} source
  * @property {string} [ref]
+ * @property {string} [reason]
  * @property {string} reported
  * @property {string} booked what the bookings give at `at`
  * @property {string} difference reported − booked
@@ -57,6 +59,7 @@ export function checkBalances({ movements, balances }) {
 			at: b.at,
 			source: b.source,
 			...(b.ref ? { ref: b.ref } : {}),
+			...(b.reason ? { reason: String(b.reason) } : {}),
 			reported: String(BigInt(b.units)),
 			booked: booked.toString(),
 			difference: difference.toString(),

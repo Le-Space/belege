@@ -2,7 +2,13 @@
 // Holdings at a balance-sheet date in a browser: the cut-off in two time
 // zones, both methods, an own transfer, a write-down and a write-up a year
 // later. browser.test.js runs it in Node and in Chromium and compares.
-import { cutoffAt, holdingsAt, valuationSeries } from '../../src/index.js';
+import {
+	balancesOn,
+	cutoffAt,
+	dailyBalances,
+	holdingsAt,
+	valuationSeries
+} from '../../src/index.js';
 import { mv } from '../support.js';
 
 export default async function scenario() {
@@ -28,7 +34,11 @@ export default async function scenario() {
 		cutoff: cutoffAt({ date: '2025-12-31' })
 	});
 	const utc = holdingsAt({ movements, cutoff: cutoffAt({ date: '2025-12-31', timeZone: 'UTC' }) });
+	const daily = dailyBalances({ movements, from: '2025-12-30', to: '2026-01-01' });
+	const on = balancesOn({ movements, date: '2025-05-01' });
 	return {
+		daily: daily.series.map((s) => [s.account, s.asset, s.days.map((d) => d.units)]),
+		without: on.without.map((w) => [w.account, w.asset, w.reason]),
 		instants: series.map((v) => v.cutoff.instant),
 		units: series.map((v) => v.assets.FIL.units),
 		utcFil: utc.pools.find((p) => p.asset === 'FIL')?.units,

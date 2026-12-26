@@ -50,7 +50,7 @@ export function chartPeriod(today, months = 2) {
  *
  * @param {Record<string, any>} account
  */
-const rateKey = (account) =>
+export const rateKey = (account) =>
 	account.tokenContract
 		? `${account.asset}@${account.source}:${String(account.tokenContract).toLowerCase()}`
 		: String(account.asset);

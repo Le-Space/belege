@@ -937,6 +937,17 @@ Verfahren und die beiden Konten sind **mit der Steuerberatung abzustimmen**; Bel
 
 **Jahresauszüge**: Dasselbe Menü gibt die Auszüge aller Konten eines Geschäftsjahres (ein ZIP) oder eines Kontos, mit Anfangs- und Endbestand – auch für ein Konto ohne Buchung im Jahr, als Saldenbestätigung.
 
+## Tagessalden (#1208)
+
+_Zahlungen → Export → Tagessalden_ öffnet die Seite **Tagessalden**: den Saldo jedes Wallets und Börsenkontos am Ende eines Tages, berechnet aus den Buchungen (`@le-space/holdings/daily`, im Browser wie in Node).
+
+- **Das Tagesende** ist 23:59:59 in der Zeitzone der Bücher, der für den Bilanzstichtag eingestellten (Standard Europe/Berlin). Eine Buchung um 23:30 UTC am 31. Dezember zählt in Berlin am 1. Januar. Die Seite nennt das Tagesende auch in UTC.
+- **Ein Tag vor der ersten Buchung eines Kontos hat keinen Saldo**, nicht null. Die Seite listet die Konten ohne Saldo an dem Tag und warum: noch keine Buchung (mit dem Tag der ersten), gar keine Buchung, oder kein Kurs für den Tag.
+- **In Euro zum Tageskurs**: der Kurs, mit dem eine Buchung dieses Tages bewertet wurde, sonst der Tageskurs über die Bridge (Kraken, CoinGecko, EZB, wie im Diagramm der Wallets; kein neuer Host). Ein Asset, das nur die Bücher selbst bewerten (Pool-Kurs, Kurs von Hand), behält den Kurs seiner letzten Buchung, und die Seite sagt das. Ohne Bridge oder bei pausiertem Netzwerk wird nichts gefragt: ein Wert nur, wo die Bücher den Tageskurs haben.
+- **Abgeglichen mit den Quellen** am Tag ihres Zeitpunkts: der eigene Saldo der Quelle am Ende jedes UTC-Monats (Explorer, Wallet-Historie, Krakens Ledger), der beim letzten Abgleich gelesene Saldo und ein **Saldo von Hand** mit Begründung, für eine Quelle, die sich nicht lesen lässt. Eine Abweichung steht an diesem Tag.
+- **Ein Konto Tag für Tag**: ein Monat auf einmal, der neueste Tag zuerst, mit der Veränderung jedes Tages und der Zahl seiner Buchungen; dort werden die Salden von Hand eingetragen und in den versiegelten Einstellungen der Bücher gehalten (`dailyBalances`).
+- **CSV**: alle Konten an dem Tag (`Tagessalden_<Datum>.csv`) oder ein Konto für den gezeigten Monat; Semikolon, Dezimalkomma, UTF-8 mit BOM, wie die Bestandsliste. Mengen ungekürzt, Beträge in Euro, Quelle, Saldo, Differenz und Begründung des Abgleichs.
+
 ## Im Export
 
 Der Buchungstext einer Krypto-Buchung endet mit der Menge, zum Beispiel `Konto B -0,015 BTC`. DATEV erlaubt 60 Zeichen. Reichen die nicht, wird der Name gekürzt, nie die Menge. Der Umsatz steht wie bei jeder anderen Zeile in Euro.

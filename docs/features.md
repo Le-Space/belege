@@ -75,6 +75,7 @@ What Le Space Belege does today, by category. The app shows the same list, short
 - **Recognised:** DEX swaps, swaps across chains, token migrations and dust, with lookalike senders named.
 - **Aleph Cloud credits** as a monthly statement per account. See [crypto.md](crypto.md).
 - **Filecoin Pay** (storage in Filecoin Onchain Cloud) as a monthly usage statement per wallet: what the payment contract settled with which provider out of the wallet's balance. See [crypto.md](crypto.md).
+- **Daily balances** ([#1208](https://github.com/Le-Space/belege/issues/1208)): every crypto account's balance at the end of any day, in euros at the day's rate, checked against what the sources reported and against a balance typed by hand; the accounts without a balance on the day and why; one account day by day; CSV. See [crypto.md](crypto.md#daily-balances-1208).
 
 ## Pre-accounting and export
 

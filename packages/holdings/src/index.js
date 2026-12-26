@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Holdings at a balance-sheet date: quantity per account and asset from the
 // bookings, acquisition cost by FIFO and by the moving average, the lower of
-// cost and market, and the write-down or write-up against the earlier date.
+// cost and market, and the write-down or write-up against the earlier date;
+// and the balance of every account on every day.
 // Browser and Node; no network, rates handed in.
 
 export { cutoffAt, countsBy, localDay, isTimeZone, earlierDates } from './cutoff.js';
 export { holdingsAt, allocate } from './holdings.js';
 export { valueHoldings, marketCents, METHODS } from './value.js';
 export { checkBalances } from './balance-check.js';
+export { dailyBalances, balancesOn, daysBetween, addDays, MAX_DAYS } from './daily.js';
 
 import { holdingsAt } from './holdings.js';
 import { valueHoldings } from './value.js';

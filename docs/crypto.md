@@ -388,6 +388,17 @@ On a crypto account's yearly statement the euro sum is labelled _Saldo der Euro-
 
 The rate column of a statement (month and year) shows each day's rate rounded to six significant digits, never fewer than two decimals, and never cut off; every euro amount is computed from the stored rate with all its digits, as before. Where the rates come from more than one source, a footnote number stands after each rate and the legend under the totals names the sources; with one source the legend names it once.
 
+## Daily balances (#1208)
+
+_Zahlungen → Export → Tagessalden_ opens the page **Tagessalden**: every wallet's and exchange account's balance at the end of a day, computed from the bookings (`@le-space/holdings/daily`, the same in the browser and in Node).
+
+- **The end of a day** is 23:59:59 in the books' time zone, the one set for the balance-sheet date (Europe/Berlin by default). A booking at 23:30 UTC on 31 December counts on 1 January in Berlin. The page prints the end of the day in UTC as well.
+- **A day before an account's first booking has no balance**, not zero. The page lists the accounts with no balance on the date, and why: no booking yet (with the day of the first), no booking at all, or no rate for that day.
+- **In euros at the day's rate**: the rate a booking of that day was valued with, else the day's rate through the bridge (Kraken, CoinGecko, the ECB, as in the chart of the wallets; no new host). An asset the books only value themselves (a pool rate, a rate by hand) keeps the rate of its last booking, and the page says so. Without a bridge, or while the network is paused, nothing is asked: a value only where the books have the day's rate.
+- **Checked against the sources** on the day of their instant: the source's own balance at the end of every UTC month (explorer, wallet history, Kraken's ledger), the balance the last sync read, and a **balance typed by hand** with its reason, for a source that cannot be read. A difference is shown on that day.
+- **One account day by day**: a month at a time, newest first, with the change of each day and its number of bookings; the balances by hand are entered there and kept in the sealed settings of the books (`dailyBalances`).
+- **CSV**: all accounts on the date (`Tagessalden_<date>.csv`), or one account for the month shown; semicolon, decimal comma, UTF-8 with BOM, like the Bestandsliste. Full quantities, amounts in euros, the check's source, balance, difference and reason.
+
 ## In the export
 
 The Buchungstext of a crypto booking ends with what moved, e.g. `Konto B -0,015 BTC`. The name is shortened when the 60 characters DATEV allows are not enough; the quantity never is. The amount (Umsatz) is in EUR, like every other line.

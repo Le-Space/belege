@@ -1,7 +1,7 @@
 {
 	"name": "@le-space/holdings",
 	"version": "0.1.1",
-	"description": "Holdings at a balance-sheet date from the bookings: quantity per account and asset up to a cut-off instant in the books' time zone, acquisition cost by FIFO and by the moving average (own transfers move cost, swaps and fees as booked), the lower of cost and market, and the write-down or write-up against the earlier date. Integers only. Browser and Node; rates handed in.",
+	"description": "Holdings at a balance-sheet date from the bookings: quantity per account and asset up to a cut-off instant in the books' time zone, acquisition cost by FIFO and by the moving average (own transfers move cost, swaps and fees as booked), the lower of cost and market, and the write-down or write-up against the earlier date; the balance of every account at the end of every day. Integers only. Browser and Node; rates handed in.",
 	"license": "AGPL-3.0-or-later",
 	"type": "module",
 	"repository": {
@@ -16,7 +16,8 @@
 		"./cutoff": "./src/cutoff.js",
 		"./holdings": "./src/holdings.js",
 		"./value": "./src/value.js",
-		"./balance-check": "./src/balance-check.js"
+		"./balance-check": "./src/balance-check.js",
+		"./daily": "./src/daily.js"
 	},
 	"files": [
 		"src"
