@@ -210,7 +210,7 @@ jobs:
       - name: Confidential, encrypted, published
         id: rootfs
         if: inputs.publish
-        uses: NiKrause/relay-button/.github/actions/aleph-confidential-rootfs@24ce29bc3ea7a130920cee5dc5cb4fa336841c43 # v0.13.0
+        uses: NiKrause/relay-button/.github/actions/aleph-confidential-rootfs@6bed5f0c45537f44e49798b572c7063c46990dd6 # v0.13.2
         with:
           image_path: ${{ runner.temp }}/bridge.ext4
           # No key in the image: a test sends its own with the unlock; the app never does.
