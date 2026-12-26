@@ -4324,7 +4324,10 @@ export default {
 				settings: 'Eine Einstellung des Exports wurde geändert.',
 				accounts: 'Die Konten wurden geändert.',
 				bookingAdded: 'Die Buchung kam nach dem Export in die Bücher.',
-				bookingDeleted: 'Die Buchung wurde gelöscht.'
+				bookingDeleted: 'Die Buchung wurde gelöscht.',
+				transferCost:
+					'Eine eigene Krypto-Umbuchung wird zu den Anschaffungskosten ihrer Einheiten gebucht, nicht mehr zum Tageswert; beide Seiten tragen denselben Betrag.',
+				transferSide: 'Die Buchung ist jetzt in der Zeile ihrer Gegenbuchung enthalten.'
 			},
 			settings: 'Seit dem Export geänderte Einstellungen: {list}.',
 			setting: {

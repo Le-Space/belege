@@ -4256,7 +4256,10 @@ export default {
 				settings: 'A setting of the export was changed.',
 				accounts: 'The accounts were changed.',
 				bookingAdded: 'The booking came into the books after the export.',
-				bookingDeleted: 'The booking was deleted.'
+				bookingDeleted: 'The booking was deleted.',
+				transferCost:
+					'An own crypto transfer is booked at the acquisition cost of its units, no longer at the day’s value; both sides carry the same amount.',
+				transferSide: 'The booking is now contained in the line of its counter-booking.'
 			},
 			settings: 'Settings changed since the export: {list}.',
 			setting: {

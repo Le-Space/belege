@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { memoryCollection } from '../bank/test-support.js';
 import { defaultDatevSettings } from '../booking/settings.js';
 import { realisedResults } from '../holdings/realised.js';
+import { transferCosts } from '../holdings/transfers.js';
 import { encodeWindows1252 } from './cp1252.js';
 import { runMonthExport } from './build.js';
 import { planMonth } from './plan.js';
@@ -376,5 +377,105 @@ describe('the plan against the last export', () => {
 				yearEnd: true
 			}).same
 		).toBe(true);
+	});
+});
+
+describe('an own crypto transfer exported at its day’s value before, at cost now (#1234)', () => {
+	const WALLET = {
+		id: 'acc-wallet',
+		kind: 'wallet',
+		source: 'filecoin',
+		name: 'Konto B',
+		asset: 'FIL',
+		decimals: 18,
+		ledgerAccount: '1341'
+	};
+	const BOTH = [...ACCOUNTS, WALLET];
+	const onTransit = { account: '1360', taxKey: '', confirmedAt: '2026-04-01T00:00:00Z' };
+	// 10 FIL bought for 40,00 and 10 for 60,00; 5 sent on, worth 90,00 that day.
+	const SECOND = tx('tx-buy-2', '10', 6000, '2026-02-10T10:00:00Z');
+	const OUT = tx('tx-out', '-5', -9000, '2026-03-10T10:00:00Z', {
+		counterparty: '',
+		booking: onTransit
+	});
+	/** The receiving side, valued at `cents`. @param {number} cents */
+	const received = (cents) =>
+		tx('tx-in', '5', cents, '2026-03-10T10:05:00Z', {
+			accountId: 'acc-wallet',
+			counterparty: '',
+			booking: onTransit
+		});
+	const classifications = {
+		'tx-out': { kind: 'own-transfer', counterBookingId: 'tx-in' },
+		'tx-in': { kind: 'own-transfer', counterBookingId: 'tx-out' }
+	};
+
+	/**
+	 * March, as it was planned before transfers went at cost (`atCost` false) or as now.
+	 *
+	 * @param {any[]} transactions @param {boolean} atCost @param {'fifo' | 'average'} [method]
+	 */
+	function planned(transactions, atCost, method = 'fifo') {
+		const books = { transactions, accounts: BOTH, classifications };
+		return {
+			plan: planMonth({
+				month: '2026-03',
+				...books,
+				receipts: [],
+				matches: [],
+				withStatements: false,
+				realised: { results: realisedResults(books, { method }), gain: '2660', loss: '2150' },
+				transfers: atCost ? transferCosts(books, { method }) : null
+			}),
+			shape: { method, realised: '2660/2150' }
+		};
+	}
+	const exported = (/** @type {ReturnType<typeof planned>} */ m) =>
+		exportIt(m, EXPORTED, { accounts: BOTH, classifications });
+	const shown = (/** @type {import('./record.js').Comparison} */ c) =>
+		c.differences.map((d) => [d.what, (d.now ?? d.old)?.id, d.fields, d.reason]);
+
+	it('one line before and now: changed, with its reason – not removed and added', async () => {
+		const books = [BUY, SECOND, OUT, received(9000)];
+		await exported(planned(books, false));
+		const now = planned(books, true);
+		const c = await compare(now, books);
+		expect(shown(c)).toEqual([['changed', 'tx:tx-out', ['amountCents', 'rest'], 'transferCost']]);
+		expect([c.differences[0].old?.amountCents, c.differences[0].now?.amountCents]).toEqual([
+			-9000, -2000
+		]);
+		expect(c.differences[0].now).toMatchObject({ cost: 'fifo', with: 'tx-in' });
+	});
+
+	it('two sides valued apart, each on Geldtransit before: one changed, the other in its line now', async () => {
+		const books = [BUY, SECOND, OUT, received(9200)];
+		const before = await exported(planned(books, false));
+		expect(before.record.lines.map((l) => [l.id, l.amountCents, l.contra])).toEqual([
+			['tx:tx-in', 9200, '1360'],
+			['tx:tx-out', -9000, '1360']
+		]);
+		const c = await compare(planned(books, true), books);
+		expect(shown(c)).toEqual([
+			['changed', 'tx:tx-out', ['amountCents', 'contra', 'rest'], 'transferCost'],
+			['removed', 'tx:tx-in', [], 'transferCost']
+		]);
+	});
+
+	it('exported at cost: nothing differs, and a second export is byte for byte the same', async () => {
+		const books = [BUY, SECOND, OUT, received(9200)];
+		const first = await exported(planned(books, true));
+		expect(await compare(planned(books, true), books)).toMatchObject({ same: true });
+		const again = await exported(planned(books, true));
+		expect(again.csv).toBe(first.csv);
+		expect(again.record.file).toBe(first.record.file);
+		expect(again.record.lines).toEqual(first.record.lines);
+	});
+
+	it('at cost before and now, another method: the cost moves, and the method is the reason', async () => {
+		const books = [BUY, SECOND, OUT, received(9000)];
+		await exported(planned(books, true));
+		const c = await compare(planned(books, true, 'average'), books);
+		expect(shown(c)).toEqual([['changed', 'tx:tx-out', ['amountCents', 'rest'], 'method']]);
+		expect(c.differences[0].now?.amountCents).toBe(-2500);
 	});
 });

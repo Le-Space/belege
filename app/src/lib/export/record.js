@@ -51,6 +51,11 @@ export const RECORD_VERSION = 1;
  * @property {string} rest a short hash of the line's other fields
  * @property {string} [tx] the booking it comes from
  * @property {string} [rate] the booking's rate (EUR per unit), where it has one
+ * @property {string} [cost] an own crypto transfer booked at the acquisition cost of its units
+ *   (#1234): the cost method, fifo | average. Absent on a line at its day's value – and on every
+ *   line recorded before transfers were booked at cost
+ * @property {string} [with] a transfer exported once between two ledger accounts: the booking of
+ *   its other side, which this line contains
  */
 
 /**
@@ -186,7 +191,11 @@ export function recordLines(planned, yearEnd = []) {
 				l.line
 			),
 			...(txId ? { tx: txId } : {}),
-			...(rate !== undefined && rate !== null ? { rate: String(rate) } : {})
+			...(rate !== undefined && rate !== null ? { rate: String(rate) } : {}),
+			...(l.atCost ? { cost: String(l.atCost.method) } : {}),
+			...(l.transferWith && !l.scopedTransit && !l.realised
+				? { with: String(l.transferWith.id) }
+				: {})
 		});
 	}
 	const keys = new Set();
@@ -302,11 +311,15 @@ export const COMPARED = /** @type {const} */ ([
 ]);
 
 /**
- * @typedef {'method' | 'earlier' | 'rate' | 'valuation' | 'settings' | 'accounts' | 'bookingAdded' | 'bookingDeleted'} Reason
+ * @typedef {'method' | 'earlier' | 'rate' | 'valuation' | 'settings' | 'accounts' | 'bookingAdded' | 'bookingDeleted' | 'transferCost' | 'transferSide'} Reason
  *   method: the cost method changed; earlier: a booking with an earlier date came into the books
  *   after the export; rate: the booking's rate changed; valuation: rates or holdings behind a
  *   result or a year-end line changed; settings: an export setting changed; accounts: only the
- *   accounts differ; bookingAdded: the booking came after the export; bookingDeleted: it is gone
+ *   accounts differ; bookingAdded: the booking came after the export; bookingDeleted: it is gone;
+ *   transferCost: an own crypto transfer exported at its day's value is now booked at the
+ *   acquisition cost of its units (#1234) – also the reason its other side's line is gone, where
+ *   the two sides now carry the same amount and are one line; transferSide: the line is gone
+ *   because its booking is now contained in the line of its other side
  */
 
 /**
@@ -373,6 +386,10 @@ export function compareWithRecord({
 	const accountsChanged = ['realised', 'valuation', 'fx', 'transit', 'suspense'].some((f) =>
 		settings.includes(/** @type {any} */ (f))
 	);
+	// The line that now contains a booking as the other side of its transfer.
+	/** @type {Map<string, RecordedLine>} */
+	const containedIn = new Map();
+	for (const l of after) if (l.with) containedIn.set(l.with, l);
 
 	/**
 	 * @param {RecordedLine | null} old
@@ -397,7 +414,18 @@ export function compareWithRecord({
 		}
 		if (!now) {
 			if (l.tx && !live(l.tx)) return 'bookingDeleted';
+			// Its other side's line holds it now: at cost both sides carry the same amount (#1234).
+			const holder = l.tx ? containedIn.get(l.tx) : undefined;
+			if (holder) return holder.cost && !l.cost ? 'transferCost' : 'transferSide';
 			return settings.length ? 'settings' : null;
+		}
+		// An own crypto transfer at cost (#1234): exported at its day's value before, or its cost
+		// moved for what moves any cost – the method, a booking found later, the holdings before it.
+		if (now.cost && !old.cost) return 'transferCost';
+		if (now.cost && fields.includes('amountCents')) {
+			if (methodChanged) return 'method';
+			if (earliestLate !== null && earliestLate <= l.date) return 'earlier';
+			return 'valuation';
 		}
 		if (fields.includes('amountCents') && old.rate !== undefined && old.rate !== now.rate)
 			return 'rate';
