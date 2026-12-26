@@ -308,8 +308,8 @@ describe('two sides valued apart (#1234)', () => {
 
 describe('the two sides in two months, and across the year’s end', () => {
 	for (const [name, sent, received, months] of [
-		['a month’s end', '2026-03-31T22:00:00Z', '2026-04-01T08:00:00Z', ['2026-03', '2026-04']],
-		['the year’s end', '2026-12-31T22:00:00Z', '2027-01-01T08:00:00Z', ['2026-12', '2027-01']]
+		['a month’s end', '2026-03-31T18:00:00Z', '2026-04-01T08:00:00Z', ['2026-03', '2026-04']],
+		['the year’s end', '2026-12-31T18:00:00Z', '2027-01-01T08:00:00Z', ['2026-12', '2027-01']]
 	]) {
 		it(`${name}: each side in its month against Geldtransit at cost, even after both`, () => {
 			const out = move('acc-ex', '-4', -8000, String(sent));
