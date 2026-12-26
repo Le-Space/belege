@@ -2,25 +2,34 @@
 // version 13) that DATEV and bookkeeping programs import. Everything about the
 // format is in this one module, so an adjustment is one place. Pure.
 //
-// Sources: the field list and order follow the open-source Ruby gem
-// ledermann/datev (lib/datev/base/header.rb, booking.rb and its
-// examples/EXTF_Buchungsstapel.csv, format version 13), which follows
-// DATEV's developer documentation; DATEV's own pages were not readable
-// here. So:
+// Source: DATEV's developer portal, "DATEV-Format" → Formatbeschreibung →
+// "Header" and "Buchungsstapel" (developer.datev.de/de/file-formats/details/
+// datev-format/format-description/header and …/booking-batch), read 2026-12-26
+// (#1241). Every field there has a regular expression; datev-format.fixtures.js
+// holds them, and datev-format.spec.js checks what this module writes against
+// them. So:
 //   - line 1: 31 header fields; line 2: the 125 column headings; then one
 //     line per booking with 125 fields
 //   - fields separated by ";", lines by CRLF, text in double quotes with
-//     inner quotes doubled, empty fields left completely empty
+//     inner quotes doubled; an empty text field of the header is `""`, as in
+//     DATEV's example, an empty field of a booking completely empty
+//   - header: Herkunft "RE" (8), the chart of accounts "03" / "04" where the
+//     books name it (27), Festschreibung 0 (21) – and 0 in column 114 of
+//     every booking, since an empty one there means "locked automatically":
+//     the import locks nothing, the tax adviser does
 //   - amounts positive with a decimal comma and no thousands separator;
 //     S/H refers to the field "Konto" (here: the bank's ledger account), so
 //     money in is S and money out is H
 //   - Belegdatum as DDMM (DATEV takes the year from the fiscal year),
 //     Belegfeld 1 at most 36 characters of [A-Za-z0-9$&%*+-/], Buchungstext
 //     at most 60, Bezeichnung at most 30
+//   - a Leistungsdatum (115) never without "Datum Zuord. Steuerperiode" (116)
 //   - Windows-1252 (cp1252.js); the file is written in export/build.js
-// Two headings are named as in the task that asked for this export
-// ("Basis-Umsatz", "WKZ Basis-Umsatz"; the gem writes "Basisumsatz"). DATEV
-// reads the fields by position, not by heading. See docs/export.md.
+// The headings of line 2 come from the example file of the open-source Ruby
+// gem ledermann/datev, which this module followed first; where the portal's
+// table names a column differently, the fixture lists both. DATEV reads the
+// fields by position, not by heading. Not yet tried with a real import: see
+// docs/export.md for what that leaves unverified.
 
 import { inert } from './inert.js';
 
@@ -143,7 +152,7 @@ export const COLUMNS = Object.freeze([
 	'Kennzeichen',
 	'Festschreibung',
 	'Leistungsdatum',
-	'Datum Zuord.',
+	'Datum Zuord. Steuerperiode',
 	'Fälligkeit',
 	'Generalumkehr',
 	'Steuersatz',
@@ -157,6 +166,14 @@ export const COLUMNS = Object.freeze([
 
 /** Fields in the header line of format version 13. */
 export const HEADER_FIELDS = 31;
+
+/**
+ * Festschreibung, in the header (field 21) and in every booking (column 114):
+ * 0, not locked by the import. The header's default is 1, and an empty column
+ * 114 means "locked automatically"; so both say 0, and the tax adviser locks
+ * the batch in DATEV.
+ */
+export const LOCKED = '0';
 
 /** Belegfeld 1: what DATEV accepts, and how long. */
 export const RECEIPT_FIELD = /^[A-Za-z0-9$&%*+\-/]{0,36}$/;
@@ -254,9 +271,9 @@ export function headerLine({ settings, month, created, label }) {
 		'13', // 5 Formatversion
 		timestamp(created), // 6 Erzeugt am
 		'', // 7 Importiert: set by the import
-		'""', // 8 Herkunft
+		'"RE"', // 8 Herkunft
 		'""', // 9 Exportiert von
-		'', // 10 Importiert von: set by the import
+		'""', // 10 Importiert von: set by the import
 		settings.consultantNumber, // 11 Beraternummer
 		settings.clientNumber, // 12 Mandantennummer
 		yyyymmdd(fiscalYearStart), // 13 WJ-Beginn
@@ -267,10 +284,19 @@ export function headerLine({ settings, month, created, label }) {
 		'""', // 18 Diktatkürzel
 		'1', // 19 Buchungstyp: Finanzbuchführung
 		'0', // 20 Rechnungslegungszweck: unabhängig
-		'0', // 21 Festschreibung: nein
-		'"EUR"' // 22 WKZ
+		LOCKED, // 21 Festschreibung: nein – as column 114 of every booking
+		'"EUR"', // 22 WKZ
+		'', // 23 reserviert
+		'""', // 24 Derivatskennzeichen
+		'', // 25 reserviert
+		'', // 26 reserviert
+		// 27 Sachkontenrahmen: "03" or "04" where the books name it, else empty
+		/^\d{2}$/.test(String(settings.accountChart ?? '')) ? `"${settings.accountChart}"` : '""',
+		'', // 28 ID der Branchenlösung
+		'', // 29 reserviert
+		'""', // 30 reserviert
+		'""' // 31 Anwendungsinformation
 	];
-	while (fields.length < HEADER_FIELDS) fields.push(''); // 23–31: reserviert, SKR, …
 	return fields.join(';');
 }
 
@@ -286,6 +312,9 @@ export function headerLine({ settings, month, created, label }) {
  * @property {string} text Buchungstext
  * @property {string} [costCentre] KOST1, '' or absent for none
  * @property {string} [serviceDate] Leistungsdatum, YYYY-MM-DD; absent for none (#934)
+ * @property {string} [taxPeriodDate] Datum Zuord. Steuerperiode, YYYY-MM-DD: the day that decides
+ *   the VAT period, which DATEV requires beside a Leistungsdatum (#1241); the Leistungsdatum
+ *   itself where none is given. Without a Leistungsdatum it is not written
  * @property {string} [vatMethod] Abw. Versteuerungsart, 'I' for Ist; absent for none (#934)
  * @property {string} [receiptInfo] the receipt's number in the ZIP, as Beleginfo 1, when
  *   Belegfeld 1 carries the invoice's own number (#934); absent for none
@@ -296,6 +325,8 @@ export function headerLine({ settings, month, created, label }) {
 /** The column of KOST1 (Kostenstelle). */
 const KOST1 = COLUMNS.indexOf('KOST1 – Kostenstelle');
 const SERVICE_DATE = COLUMNS.indexOf('Leistungsdatum');
+const TAX_PERIOD_DATE = COLUMNS.indexOf('Datum Zuord. Steuerperiode');
+const LOCK = COLUMNS.indexOf('Festschreibung');
 const VAT_METHOD = COLUMNS.indexOf('Abw. Versteuerungsart');
 const INFO_KIND = COLUMNS.indexOf('Beleginfo – Art 1');
 const INFO_TEXT = COLUMNS.indexOf('Beleginfo – Inhalt 1');
@@ -334,7 +365,11 @@ export function bookingLine(b) {
 	];
 	while (fields.length < COLUMNS.length) fields.push('');
 	if (b.costCentre) fields[KOST1] = text(b.costCentre, 36);
-	if (b.serviceDate) fields[SERVICE_DATE] = ddmmyyyy(b.serviceDate);
+	fields[LOCK] = LOCKED;
+	if (b.serviceDate) {
+		fields[SERVICE_DATE] = ddmmyyyy(b.serviceDate);
+		fields[TAX_PERIOD_DATE] = ddmmyyyy(b.taxPeriodDate || b.serviceDate);
+	}
 	if (b.vatMethod) fields[VAT_METHOD] = text(b.vatMethod, 1);
 	const infos = [
 		...(b.receiptInfo ? [{ kind: 'Beleg', text: b.receiptInfo }] : []),

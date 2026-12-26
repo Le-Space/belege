@@ -25,6 +25,8 @@ import { cleanYearEndAccounts } from '../holdings/year-end-accounts.js';
  * @property {string} clientNumber Mandantennummer, 1–99999
  * @property {number} fiscalYearStartMonth 1–12; the fiscal year starts on the 1st of it
  * @property {number} accountLength Sachkontenlänge, 4–8
+ * @property {'' | '03' | '04'} accountChart the chart of accounts the books use, for the DATEV
+ *   header's field "Sachkontenrahmen" (#1241); '' not named: the field stays empty
  * @property {TaxKeys} taxKeys
  * @property {{ account: string, landline: number, mobile: number }} privateShare the private share of
  *   telecommunication bills in percent (private-share.js); 0: none
@@ -44,7 +46,8 @@ import { cleanYearEndAccounts } from '../holdings/year-end-accounts.js';
  *   bookings, the invoice on its date and the payment on its day (#934, export/invoice-bookings.js);
  *   off by default: one line per payment, as always
  * @property {string} creditorAccount the suppliers' personal account for those bookings; one
- *   collective account, 70000 "Diverse Kreditoren", unless the tax adviser names another
+ *   collective account, 70000 "Diverse Kreditoren", unless the tax adviser names another. A
+ *   personal account has exactly one digit more than the Sachkontenlänge (`personalAccount`)
  * @property {string} debtorAccount the customers' personal account; 10000 "Diverse Debitoren" unless set
  * @property {'' | 'fifo' | 'average'} cryptoCostMethod the acquisition cost of crypto disposals (#1224):
  *   FIFO or the moving weighted average; '' not chosen here yet (holdings/settings.js `costMethodOf`
@@ -57,9 +60,39 @@ import { cleanYearEndAccounts } from '../holdings/year-end-accounts.js';
  *   a kind is booked only once saved; null until the settings page saved them once
  */
 
-/** The collective personal accounts (#934; decided 2026-12-14 until the tax adviser decides). */
+/**
+ * The collective personal accounts (#934; decided 2026-12-14 until the tax adviser decides),
+ * as they are with four-digit ledger accounts.
+ */
 export const DEFAULT_CREDITOR_ACCOUNT = '70000';
 export const DEFAULT_DEBTOR_ACCOUNT = '10000';
+
+/**
+ * A personal account for a Sachkontenlänge (#1241). DATEV: "Die Personenkontenlänge darf nur
+ * 1 Stelle länger sein als die definierte Sachkontennummernlänge" – with four-digit ledger
+ * accounts 10000–69999 are debtors and 70000–99999 creditors, with five digits 100000–699999
+ * and 700000–999999.
+ *
+ * - None or a bad number: the default, with zeros at its end to that length, as DATEV
+ *   lengthens account numbers (70000 → 700000). The default itself, stored from before with a
+ *   longer Sachkontenlänge, is lengthened the same way: it was never a ledger account.
+ * - A number with one digit more than the ledger accounts: kept.
+ * - Another number as long as the ledger accounts or shorter: kept – the books put a ledger
+ *   account there (a collective payables account, on the tax adviser's word).
+ * - A number with more digits than a personal account can have: the default.
+ *
+ * @param {unknown} value
+ * @param {number} accountLength 4–8
+ * @param {string} fallback the default with four-digit ledger accounts
+ */
+export function personalAccount(value, accountLength, fallback) {
+	const digits = accountLength + 1;
+	const s = String(value ?? '').trim();
+	if (!/^\d{4,9}$/.test(s) || s.length > digits || s === fallback) {
+		return fallback.padEnd(digits, '0');
+	}
+	return s;
+}
 
 /**
  * SKR 03 keys as DATEV documents them; 94 for §13b is the usual key for a
@@ -131,6 +164,8 @@ export function defaultDatevSettings() {
 		clientNumber: '1',
 		fiscalYearStartMonth: 1,
 		accountLength: 4,
+		// The chart of accounts, for the DATEV header (#1241): not named until the books say so.
+		accountChart: /** @type {'' | '03' | '04'} */ (''),
 		taxKeys: { ...DEFAULT_TAX_KEYS },
 		// The private share of telecommunication bills (private-share.js): off
 		// until an account and a percentage are set.
@@ -171,6 +206,7 @@ function accountOr(v, fallback) {
 export function cleanDatevSettings(value) {
 	const d = defaultDatevSettings();
 	const keys = value?.taxKeys ?? {};
+	const accountLength = int(value?.accountLength, 4, 8, d.accountLength);
 	return {
 		legalForm: LEGAL_FORMS.includes(value?.legalForm) ? value.legalForm : '',
 		shareholderAccount: /^\d{4,8}$/.test(String(value?.shareholderAccount ?? '').trim())
@@ -192,8 +228,13 @@ export function cleanDatevSettings(value) {
 		rewardAccount: accountOr(value?.rewardAccount, REWARD_ACCOUNT),
 		cloudCreditsAccount: accountOr(value?.cloudCreditsAccount, CLOUD_CREDITS_ACCOUNT),
 		invoiceBookings: value?.invoiceBookings === true,
-		creditorAccount: accountOr(value?.creditorAccount, DEFAULT_CREDITOR_ACCOUNT),
-		debtorAccount: accountOr(value?.debtorAccount, DEFAULT_DEBTOR_ACCOUNT),
+		// One digit more than the ledger accounts (#1241).
+		creditorAccount: personalAccount(
+			value?.creditorAccount,
+			accountLength,
+			DEFAULT_CREDITOR_ACCOUNT
+		),
+		debtorAccount: personalAccount(value?.debtorAccount, accountLength, DEFAULT_DEBTOR_ACCOUNT),
 		cryptoCostMethod:
 			value?.cryptoCostMethod === 'fifo' || value?.cryptoCostMethod === 'average'
 				? value.cryptoCostMethod
@@ -204,7 +245,9 @@ export function cleanDatevSettings(value) {
 		consultantNumber: String(int(value?.consultantNumber, 1001, 9999999, 1001)),
 		clientNumber: String(int(value?.clientNumber, 1, 99999, 1)),
 		fiscalYearStartMonth: int(value?.fiscalYearStartMonth, 1, 12, d.fiscalYearStartMonth),
-		accountLength: int(value?.accountLength, 4, 8, d.accountLength),
+		accountLength,
+		accountChart:
+			value?.accountChart === '03' || value?.accountChart === '04' ? value.accountChart : '',
 		taxKeys: {
 			input19: key(keys.input19, d.taxKeys.input19),
 			input7: key(keys.input7, d.taxKeys.input7),

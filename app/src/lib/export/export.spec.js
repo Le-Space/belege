@@ -67,7 +67,7 @@ describe('DATEV fields', () => {
 			label: 'Belege 2026-09'
 		});
 		expect(line).toBe(
-			'"EXTF";700;21;"Buchungsstapel";13;20261002083015123;;"";"";;1001;1;20260101;4;20260901;20260930;"Belege 2026-09";"";1;0;0;"EUR";;;;;;;;;'
+			'"EXTF";700;21;"Buchungsstapel";13;20261002083015123;;"RE";"";"";1001;1;20260101;4;20260901;20260930;"Belege 2026-09";"";1;0;0;"EUR";;"";;;"";;;"";""'
 		);
 		expect(line.split(';')).toHaveLength(HEADER_FIELDS);
 	});

@@ -212,13 +212,13 @@ Standardmäßig aus: eine Zeile je Zahlung, wie oben beschrieben. Unter _Einstel
 | Rechnung | Datum der Rechnung | der Rechnung | Kreditoren 70000 (eigene Rechnung: Debitoren 10000) | das übernommene Konto | der übernommene | die Rechnungsnummer |
 | Zahlung  | Buchungstag        | der Zahlung  | Sachkonto der Bank                                  | 70000 / 10000         | keiner          | dieselbe            |
 
-- _Leistungsdatum_ der Rechnungszeile ist das Ende des Leistungszeitraums, wenn der Beleg einen nennt.
+- _Leistungsdatum_ der Rechnungszeile ist das Ende des Leistungszeitraums, wenn der Beleg einen nennt. DATEV nimmt es nur zusammen mit _Datum Zuord. Steuerperiode_ (Spalte 116), dem Tag, der die Umsatzsteuer-Periode bestimmt (#1241): bei einer eigenen Rechnung der Tag der Leistung, bei einer Lieferantenrechnung der spätere von Leistung und Rechnungsdatum (die Vorsteuer braucht beides). DATEV sagt, das Leistungsdatum sei in Absprache mit dem Steuerberater einzusetzen – kläre diese Wahl mit der Steuerberatung.
 - Belegfeld 1 ist die eigene Nummer der Rechnung, damit DATEV den offenen Posten ausgleichen kann; Zeichen, die das Feld nicht nimmt, werden zu „-“. Die Nummer des Belegs im ZIP steht dann in _Beleginfo – Inhalt 1_. Ohne brauchbare Rechnungsnummer tragen beide Zeilen die Nummer aus dem ZIP.
 - Eine Differenz zwischen Rechnung und Zahlung (Skonto, Gebühr, Preisänderung) bleibt auf dem Personenkonto, bis sie in der Buchhaltung gebucht wird.
 - Die Vorsteuer steht immer bei der Rechnungsbuchung. Eigene Rechnungen bei Ist-Versteuerung (Voreinstellung von _Versteuerung_) tragen _Abw. Versteuerungsart_ „I“.
 - Welche Belege: eine Rechnung in Euro, datiert vor dem Tag ihrer Zahlung, nicht per Karte oder PayPal bezahlt und nicht als bezahlt vermerkt. Ein Avis ist keine Rechnung. Ein Beleg vom Tag der Zahlung bleibt eine Zeile.
 - Die Rechnungszeile kommt in den Stapel des **Monats der Rechnung**, die Zahlungszeile in den der Zahlung. Eine Rechnung, die in einem späteren Monat bezahlt wird, steht im Stapel ihres Monats, sobald die Zahlung verbunden und ihr Konto übernommen ist. Die Prüfliste sagt, wenn die Rechnungszeile einer Zahlung in einem früheren Monat steht (diesen Monat erneut exportieren, falls er schon hinausging), und wenn einer späteren Zahlung noch das Konto fehlt.
-- Die Personenkonten sind je ein Sammelkonto, 70000 „Diverse Kreditoren“ und 10000 „Diverse Debitoren“ (Sachkontenlänge 4), in den Einstellungen änderbar – so festgelegt, bis die Steuerberatung entscheidet. Gedacht für Bücher mit Bilanz; eine EÜR braucht keine offenen Posten.
+- Die Personenkonten sind je ein Sammelkonto, 70000 „Diverse Kreditoren“ und 10000 „Diverse Debitoren“ bei Sachkontenlänge 4, in den Einstellungen änderbar. Ein Personenkonto hat in DATEV genau eine Stelle mehr als die Sachkonten; die Vorgaben folgen darum der Sachkontenlänge: 700000 / 100000 bei 5 und so weiter (Nullen am Ende, wie DATEV Kontonummern verlängert; #1241). Ein Sachkonto, das stattdessen dort steht, bleibt, wie es ist – so festgelegt, bis die Steuerberatung entscheidet. Gedacht für Bücher mit Bilanz; eine EÜR braucht keine offenen Posten.
 
 Ausgeschaltet ist der Export Byte für Byte, was er vor der Einstellung war (`app/src/lib/export/invoice-bookings.spec.js`).
 
@@ -336,7 +336,7 @@ Dieser Teil ist für alle, die den Buchungsstapel prüfen oder anpassen wollen.
 - EXTF, Version 700, Kategorie 21 „Buchungsstapel“, Formatversion 13.
 - Zeile 1 enthält 31 Kopffelder.
 - Zeile 2 enthält die 125 Spaltenüberschriften.
-- Danach folgt eine Zeile je Buchung mit 125 Feldern. Gefüllt sind die ersten 14 Felder und, wenn es eine Kostenstelle gibt, _KOST1_.
+- Danach folgt eine Zeile je Buchung mit 125 Feldern. Gefüllt sind die ersten 14 Felder, _KOST1_, wenn es eine Kostenstelle gibt, und _Festschreibung_ = 0 in Spalte 114.
 
 ### Zeichen und Trennzeichen
 
@@ -410,12 +410,27 @@ Die einzelnen Gebühren stehen im Nachweis. Eine einzelne Gebühr bleibt eine ei
 
 ### Was an einer Quelle geprüft ist und was nicht
 
-- **Feldliste, Reihenfolge und Regeln** folgen dem quelloffenen Ruby-Gem [ledermann/datev](https://github.com/ledermann/datev). Geprüft sind Kopf, Buchungsfelder und seine Beispieldatei `EXTF_Buchungsstapel.csv` für Formatversion 13. Das Gem folgt der Entwicklerdokumentation von DATEV. Die Seiten von DATEV selbst ließen sich hier nicht lesen.
-- **Zwei Überschriften** folgen dem Auftrag für diesen Export: `Basis-Umsatz` und `WKZ Basis-Umsatz`. Das Gem schreibt `Basisumsatz`. DATEV liest die Felder nach ihrer Position, nicht nach der Überschrift.
-- **Leer bleiben** die Kopffelder 8–10 und 18 (Herkunft, Exportiert von, Importiert von, Diktatkürzel) und das Feld 27 (SKR). Will deine Buchhaltung sie haben, ist `headerLine` in `datev.js` die eine Stelle dafür.
-- **Die SKR-03-Namen** im Katalog sind mit den öffentlichen Kontoseiten von buchungssatz.de verglichen. Mit dem Kontenrahmen von DATEV sind sie nicht verglichen.
-- **Die BU-Schlüssel** 9, 8, 3, 2 und 94 für §13b sind die üblich dokumentierten Schlüssel für SKR 03. Quellen sind die DATEV-Community und Hilfeseiten von Buchhaltungssoftware. Bei DATEV selbst sind sie nicht geprüft.
-- **Mit einem echten Import ist das noch nicht ausprobiert.** Der erste echte Import ist der Test.
+- **Kopf, Spalten und Feldregeln** sind an DATEVs eigener Beschreibung des DATEV-Formats im Entwicklerportal geprüft (#1241): [Header](https://developer.datev.de/de/file-formats/details/datev-format/format-description/header) und [Buchungsstapel](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch), gelesen am 26.12.2026. Jedes Feld hat dort einen regulären Ausdruck. `app/src/lib/export/datev-format.fixtures.js` hält die 31 Kopffelder, die 125 Spalten und DATEVs Beispielkopf fest; `datev-format.spec.js` prüft den ganzen Kopf, die Reihenfolge der Spalten und jedes Feld einer Buchung dagegen. Das Modul entstand zuerst nach dem quelloffenen Ruby-Gem [ledermann/datev](https://github.com/ledermann/datev). Aufbau, Formatversion 13, Zeichensatz und Feldregeln stimmten; fünf Punkte nicht, sie sind behoben:
+  1. Kopffeld 8 _Herkunft_ ist `"RE"`.
+  2. Kopffeld 27 _Sachkontenrahmen_ ist `"03"` oder `"04"`, sobald _Einstellungen → Buchhaltung (DATEV)_ den Kontenrahmen nennt, sonst leer.
+  3. _Festschreibung_ ist 0 im Kopf (Feld 21) **und** in Spalte 114 jeder Buchung. Eine leere Spalte 114 heißt in DATEVs Beschreibung „wird automatisch festgeschrieben“. Der Import schreibt nichts fest; das macht die Steuerberatung.
+  4. Die Personenkonten haben eine Stelle mehr als die Sachkonten (siehe oben).
+  5. Ein _Leistungsdatum_ (Spalte 115) steht nie ohne _Datum Zuord. Steuerperiode_ (116).
+
+  Die leeren Textfelder 10, 24, 30 und 31 des Kopfs sind `""` wie in DATEVs Beispiel. Die Felder 9 und 18 (Exportiert von, Diktatkürzel) bleiben leer.
+
+- **Die Überschriften der Zeile 2** sind die der Beispieldatei des Gems (`Basis-Umsatz` und `WKZ Basis-Umsatz`, wie der Auftrag für diesen Export es wollte; Spalte 116 heißt wie bei DATEV). DATEVs Tabelle nennt vierzehn Spalten anders (_Umsatz_, _Basisumsatz_, _KOST-Menge_, …; die Fixture führt beide). DATEV liest die Felder nach ihrer Position, nicht nach der Überschrift.
+- **Die vorgeschlagenen Jahresabschluss-Konten** sind am DATEV-Kontenrahmen 2026 geprüft (#1237, oben). Die übrigen **SKR-03-Namen** im Katalog sind mit den öffentlichen Kontoseiten von buchungssatz.de verglichen, nicht mit dem Kontenrahmen von DATEV. **Die BU-Schlüssel** 9, 8, 3, 2 und 94 für §13b sind die üblich dokumentierten Schlüssel für SKR 03 (DATEV-Community, Hilfeseiten von Buchhaltungssoftware); bei DATEV selbst sind sie nicht geprüft.
+- **Mit einem echten Import ist das noch nicht ausprobiert**, weder in DATEV noch in einem Übungsmandanten der Steuerberatung. Bis dahin ist ungeprüft:
+  - ob DATEV die Datei als Ganzes annimmt und was es aus Kopf 0 und Spalte 114 = 0 macht (erwartet: nicht festgeschrieben);
+  - ein Feld ohne Inhalt in einer Buchung ist ganz leer, wo DATEVs Ausdruck für ein Textfeld `""` nähme;
+  - ein BU-Schlüssel steht mit ein bis vier Ziffern da (`"9"`), wo das Portal genau vier druckt;
+  - die Überschriften der Zeile 2, wo sie von DATEVs Tabelle abweichen;
+  - _Datum Zuord. Steuerperiode_ wie oben gewählt, und ein _Leistungsdatum_ außerhalb des Zeitraums des Stapels;
+  - eine _Bezeichnung_ oder ein Text mit Zeichen außerhalb von DATEVs `\w` (Umlaute);
+  - eine Zeile in Fremdwährung, der Kurs und Basisumsatz fehlen (#1239).
+
+  Der erste echte Import ist der Test; sein Ergebnis gehört hierher.
 
 ## Monatsauszüge
 

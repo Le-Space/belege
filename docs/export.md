@@ -74,13 +74,13 @@ Off by default: one line per payment, as described above. Under _Einstellungen �
 | invoice | the invoice's date | the invoice's | Kreditoren 70000 (our own invoice: Debitoren 10000) | the confirmed account | the confirmed one | the invoice number |
 | payment | the booking day    | the payment's | the bank's ledger account                           | 70000 / 10000         | none              | the same           |
 
-- _Leistungsdatum_ on the invoice line is the end of the receipt's service period where it has one.
+- _Leistungsdatum_ on the invoice line is the end of the receipt's service period where it has one. DATEV takes it only together with _Datum Zuord. Steuerperiode_ (column 116), the day that decides the VAT period (#1241): for an own invoice the day of the supply, for a supplier's invoice the later of the supply and the invoice date (input VAT needs both). DATEV says the Leistungsdatum is to be used in agreement with the tax adviser – confirm this choice with them.
 - Belegfeld 1 is the invoice's own number, so DATEV can clear the open item; characters the field does not take become "-". The receipt's number in the ZIP is then in _Beleginfo – Inhalt 1_. Without a usable invoice number both lines carry the ZIP's number.
 - A difference between invoice and payment (a discount, a fee, a price change) stays on the personal account, to be booked in the bookkeeping.
 - Input VAT always goes with the invoice line. Our own invoices with VAT on payment (_Ist_, the default of _Versteuerung_) carry _Abw. Versteuerungsart_ "I".
 - Which receipts: an invoice in euros dated before the day of its payment, not paid by card or PayPal and not marked as paid. Advices are no invoices. A receipt of the payment's own day stays one line.
 - The invoice line goes into the stack of the **invoice's month**, the payment line into the payment's. An invoice paid in a later month is in its month's stack once the payment is linked and its account confirmed; the check list says so when a payment's invoice line lies in an earlier month (export that month again if it went out before) and when a later payment still lacks its account.
-- The personal accounts are one collective account each, 70000 "Diverse Kreditoren" and 10000 "Diverse Debitoren" (Sachkontenlänge 4), changeable in the settings – decided until the tax adviser decides. Meant for books with a balance sheet; cash-basis accounts (EÜR) need no open items.
+- The personal accounts are one collective account each, 70000 "Diverse Kreditoren" and 10000 "Diverse Debitoren" with a Sachkontenlänge of 4, changeable in the settings. A personal account has exactly one digit more than the ledger accounts in DATEV, so the defaults follow the Sachkontenlänge: 700000 / 100000 with 5, and so on (zeros at the end, as DATEV lengthens account numbers; #1241). A ledger account put there instead stays as typed – decided until the tax adviser decides. Meant for books with a balance sheet; cash-basis accounts (EÜR) need no open items.
 
 Off, the export is byte for byte what it was before the setting existed (`app/src/lib/export/invoice-bookings.spec.js`).
 
@@ -197,7 +197,7 @@ Bookkeeping programs and DATEV import a Buchungsstapel through their DATEV impor
 
 ## The format
 
-- EXTF, version 700, category 21 "Buchungsstapel", format version 13. Line 1: 31 header fields; line 2: the 125 column headings; then one line per booking with 125 fields (the first 14 are filled, and KOST1 where there is a cost centre).
+- EXTF, version 700, category 21 "Buchungsstapel", format version 13. Line 1: 31 header fields; line 2: the 125 column headings; then one line per booking with 125 fields (the first 14 are filled, KOST1 where there is a cost centre, and _Festschreibung_ = 0 in column 114).
 - `;` between fields, CRLF after each line, text in double quotes with inner quotes doubled, empty fields completely empty. Windows-1252 (ANSI); a character it lacks loses its accent, Cyrillic and Greek are written in Latin letters (`Москва` → `Moskva`), and what is still missing (Arabic, Chinese) becomes `?`. The PDFs in the ZIP (receipts made from a mail, statements, Eigenbelege) carry text in any script their fonts have – Latin, Cyrillic, Greek, Arabic – with IBM Plex Sans, DejaVu Sans Mono and Noto Sans Arabic embedded as subsets (`packages/pdf`, `@le-space/pdf`). The Eigenbelege are PDF/A-2b.
 - Amount positive, decimal comma, no thousands separator; a booking not in euros carries its currency in _WKZ Umsatz_. **S/H refers to _Konto_**, the bank's ledger account: money in is S, money out is H. _Gegenkonto_ is the confirmed account.
 - _Belegdatum_ `DDMM` = the booking date (DATEV takes the year from the fiscal year, and every line lies in the stack's period). _Belegfeld 1_ = the receipt number `YYYY-MM-NNN` (at most 36 characters). _Buchungstext_ = the receipt's vendor, else the counterparty, else the purpose (at most 60). A crypto booking adds the quantity (`… 0,015 BTC`), cut in front of it so it is never lost; wages, payroll tax, contributions and tax payments say what they are and for when instead (#233).
@@ -212,10 +212,27 @@ Bookkeeping programs and DATEV import a Buchungsstapel through their DATEV impor
 
 ### What was checked against a source, and what not
 
-- **Field list, order and rules** follow the open-source Ruby gem [ledermann/datev](https://github.com/ledermann/datev) (header, booking fields, its example `EXTF_Buchungsstapel.csv` for format version 13), which follows DATEV's developer documentation. DATEV's own pages could not be read here. Two headings follow the task that asked for this export (`Basis-Umsatz`, `WKZ Basis-Umsatz`; the gem writes `Basisumsatz`); DATEV reads by position.
-- Header fields 8–10 and 18 (Herkunft, Exportiert von, Importiert von, Diktatkürzel) are left empty; 27 (SKR) too. If your bookkeeping wants them, `headerLine` in `datev.js` is the one place.
-- **SKR 03 names** in the catalogue were compared with the public account pages of buchungssatz.de, not with DATEV's chart. **BU keys** 9/8/3/2 and 94 for §13b are the commonly documented SKR 03 keys (DATEV community, tax-software help pages); not checked with DATEV itself.
-- **Not yet tried with a real import.** The first real import is the test.
+- **Header, columns and field rules** are checked against DATEV's own description of the DATEV-Format on its developer portal (#1241): [Header](https://developer.datev.de/de/file-formats/details/datev-format/format-description/header) and [Buchungsstapel](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch), read 2026-12-26. Every field there has a regular expression; `app/src/lib/export/datev-format.fixtures.js` holds the 31 header fields, the 125 columns and DATEV's example header, and `datev-format.spec.js` checks the whole header, the column order and every field a booking carries against them. The module was first written from the open-source Ruby gem [ledermann/datev](https://github.com/ledermann/datev); structure, format version 13, code page and field rules were right, five points were not and are fixed:
+  1. header field 8 _Herkunft_ is `"RE"`;
+  2. header field 27 _Sachkontenrahmen_ is `"03"` or `"04"` once _Einstellungen → Buchhaltung (DATEV)_ names the chart (_Kontenrahmen_), else empty;
+  3. _Festschreibung_ is 0 in the header (field 21) **and** in column 114 of every booking – an empty column 114 means "locked automatically" in DATEV's description. The import locks nothing; the tax adviser locks the batch;
+  4. the personal accounts have one digit more than the ledger accounts (above);
+  5. a _Leistungsdatum_ (column 115) is never written without _Datum Zuord. Steuerperiode_ (116).
+
+  The header's empty text fields 10, 24, 30 and 31 are `""` as in DATEV's example. Fields 9 and 18 (Exportiert von, Diktatkürzel) stay empty.
+
+- **The headings of line 2** are those of the gem's example file (`Basis-Umsatz` and `WKZ Basis-Umsatz` as the task for this export asked; column 116 is named as DATEV names it). DATEV's table names fourteen columns differently (_Umsatz_, _Basisumsatz_, _KOST-Menge_, …; the fixture lists both). DATEV reads the fields by position, not by heading.
+- **The proposed year-end accounts** are checked against DATEV's Kontenrahmen for 2026 (#1237, above). The other **SKR 03 names** in the catalogue were compared with the public account pages of buchungssatz.de, not with DATEV's chart. **BU keys** 9/8/3/2 and 94 for §13b are the commonly documented SKR 03 keys (DATEV community, tax-software help pages); not checked with DATEV itself.
+- **Not yet tried with a real import**, into DATEV or a practice client at the tax adviser's. Until one is, this stays unverified:
+  - whether DATEV accepts the file as a whole, and what it does with header 0 and column 114 = 0 (expected: not locked);
+  - a field without content in a booking is completely empty, where DATEV's expression for a text field would take `""`;
+  - a BU key is written with one to four digits (`"9"`), where the portal prints exactly four;
+  - the headings of line 2 where they differ from DATEV's table;
+  - _Datum Zuord. Steuerperiode_ as chosen above, and a _Leistungsdatum_ outside the stack's period;
+  - a _Bezeichnung_ or text with characters outside DATEV's `\w` (umlauts);
+  - a line in a foreign currency, which lacks rate and base amount (#1239).
+
+  The first real import is the test; note its result here.
 
 ## Monthly statements
 
