@@ -36,6 +36,7 @@
 		YEAR_END_FIELDS,
 		YEAR_END_KINDS,
 		YEAR_END_PROPOSALS,
+		changedProposals,
 		chartNamedAccounts,
 		chartSystem,
 		yearEndAccounts,
@@ -574,6 +575,14 @@
 			);
 		return '';
 	}
+
+	/**
+	 * Saved accounts that were once the proposal and no longer are (#1237):
+	 * kept as saved, with a hint what is proposed now.
+	 */
+	let yearEndChanged = $derived(
+		changedProposals(/** @type {any} */ ($state.snapshot(yearEndSaved)), app.chart)
+	);
 
 	/** @param {import('./matching/classify.js').Rule} r */
 	const ruleText = (r) =>
@@ -1218,6 +1227,25 @@
 									</label>
 								{/each}
 							</div>
+							{#each yearEndChanged.filter((c) => c.kind === kind) as c (c.field)}
+								<p
+									class="mt-1 text-xs text-warning"
+									role="note"
+									data-testid="year-end-changed"
+									data-field={c.field}
+								>
+									{t(`anweisungen.books.yearEnd.changed.${kind}`, {
+										account: c.account,
+										proposal: c.proposal
+									})}
+									{t('anweisungen.books.yearEnd.changed.keep')}
+								</p>
+							{/each}
+							{#if kind !== 'fx'}
+								<p class="mt-1 text-xs text-faint">
+									{t(`anweisungen.books.yearEnd.${kind}Note`)}
+								</p>
+							{/if}
 						</div>
 					{/each}
 					<p class="mt-2 text-xs text-faint">{t('anweisungen.books.yearEnd.exported')}</p>
