@@ -447,9 +447,12 @@ const METHOD_TEXT = /** @type {const} */ ({ fifo: 'FIFO', average: 'gl. Durchsch
  * ledger account (S), a loss lowers it (H): with them, the ledger account
  * carries the acquisition cost of what is still held, and nothing at
  * quantity 0. Derived from the books each time, so an export made again
- * gives the same lines, never one more. A disposal sent as the other side of
- * an own transfer is none; one whose result is not known gets no line and
- * is listed.
+ * gives the same lines, never one more. An own transfer is no disposal and
+ * has no result. A swap whose two legs were confirmed on Geldtransit is
+ * exported like a transfer, as one line between the two ledger accounts
+ * (#1233): its outgoing leg is a disposal all the same, whichever of the two
+ * legs carries the line, and gets its result line on its own ledger account.
+ * A disposal whose result is not known gets no line and is listed.
  *
  * @param {PlannedLine[]} lines
  * @param {RealisedBookings} realised
@@ -462,9 +465,15 @@ export function realisedLines(lines, realised) {
 	const unknown = [];
 	const seen = new Set();
 	for (const l of lines) {
-		if (l.transferWith || l.realised || l.invoice === 'invoice') continue;
-		const txs = [...(l.collected ?? [l.tx]), ...(l.vatPairTax ? [l.vatPairTax] : [])];
-		for (const tx of txs) {
+		if (l.realised || l.invoice === 'invoice') continue;
+		/** @type {{ tx: Rec, account: string, costCentre: string }[]} */
+		const sides = [...(l.collected ?? [l.tx]), ...(l.vatPairTax ? [l.vatPairTax] : [])].map(
+			(tx) => ({ tx, account: l.line.account, costCentre: String(l.bank?.costCentre ?? '') })
+		);
+		// The other side of a line between two ledger accounts: on the contra account.
+		if (l.transferWith && !l.scopedTransit)
+			sides.push({ tx: l.transferWith, account: l.line.contra, costCentre: '' });
+		for (const { tx, account, costCentre } of sides) {
 			const r = realised.results.get(String(tx.id));
 			if (!r || seen.has(r.id)) continue;
 			seen.add(r.id);
@@ -486,13 +495,13 @@ export function realisedLines(lines, realised) {
 				line: {
 					amountCents: r.result,
 					currency: 'EUR',
-					account: l.line.account,
+					account,
 					contra: gain ? realised.gain : realised.loss,
 					taxKey: '',
 					date: String(tx.bookedOn),
 					receiptNumber: l.line.receiptNumber,
 					text: `${head} ${q}`.trim().slice(0, 60),
-					costCentre: String(l.bank?.costCentre ?? '')
+					costCentre
 				}
 			});
 		}
