@@ -67,6 +67,25 @@ import { ledgerOf } from '../booking/settings.js';
 /** `BL-2026-12-31` @param {string} date */
 export const listNumber = (date) => `BL-${date}`;
 
+/** @param {string} account @param {string} asset */
+const positionKey = (account, asset) => `${account}\u0000${asset}`;
+
+/**
+ * The Bestandsliste's row numbers: 1, 2, … in the order of the valuation's
+ * rows (@le-space/holdings valueHoldings). One numbering for the list and the
+ * year's statements, which name the row of their account (#1220), so the two
+ * cannot drift.
+ *
+ * @param {{ account: string, asset: string }[]} rows the valuation's rows
+ * @returns {(account: string, asset: string) => number | null}
+ */
+export function listPositions(rows) {
+	const byKey = new Map(
+		rows.map((r, i) => [positionKey(String(r.account), String(r.asset)), i + 1])
+	);
+	return (account, asset) => byKey.get(positionKey(String(account), String(asset))) ?? null;
+}
+
 /**
  * @param {import('./report.js').HoldingsReport} report
  * @returns {HoldingsList}
@@ -81,11 +100,12 @@ export function holdingsList(report) {
 			.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 		return mine.find((c) => Date.parse(c.at) >= cutoff.ms) ?? mine[mine.length - 1] ?? null;
 	};
-	const lines = v.rows.map((r, i) => {
+	const positionOf = listPositions(v.rows);
+	const lines = v.rows.map((r) => {
 		const a = report.accounts.get(r.account) ?? { id: r.account, name: r.account };
 		const rate = report.rates[r.asset];
 		return {
-			position: i + 1,
+			position: /** @type {number} */ (positionOf(r.account, r.asset)),
 			accountId: r.account,
 			account: accountLabel(a),
 			ledger: String(ledgerOf(a) ?? ''),

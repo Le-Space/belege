@@ -8,8 +8,13 @@
 // source has none) the statement says "nicht bewertet – siehe Bestandsliste",
 // never a guess.
 //
-// Market value only: the value by the lower of cost or market stays in the
-// Bestandsliste. A bank account's statement and a month's statement get none.
+// Market value only (Nico's decision on #1220): the value to recognise and
+// the write-down stay in the Bestandsliste. The lower of cost or market is
+// taken per asset across wallets by default, so a figure per account would
+// be an invented split; the statement names the list's row of its account
+// instead (list.js listPositions, the list's own numbering), and the method
+// of the cost the list used. A bank account's statement and a month's
+// statement get none.
 
 import { cutoffAt } from '@le-space/holdings/cutoff';
 import { marketCents } from '@le-space/holdings/value';
@@ -24,6 +29,9 @@ import { listNumber } from '../holdings/list.js';
  * @typedef {object} ClosingValuation
  * @property {Cutoff} cutoff the balance-sheet date as the Bestandsliste takes it
  * @property {string} list the Bestandsliste's number, `BL-2026-12-31`
+ * @property {number | null} row the account's row in that list; null when the list has
+ *   none for it (no booking leads to a holding)
+ * @property {'average' | 'fifo'} method the method of the cost the list uses
  * @property {string} asset
  * @property {string} units the closing balance, smallest units
  * @property {number} decimals
@@ -37,6 +45,8 @@ import { listNumber } from '../holdings/list.js';
  * @typedef {object} ClosingRates
  * @property {Cutoff} cutoff
  * @property {Record<string, ClosingRate | { error: string }>} rates by asset
+ * @property {(account: string, asset: string) => number | null} [position] the list's row
+ * @property {'average' | 'fifo'} [method]
  */
 
 /**
@@ -73,12 +83,13 @@ export function closingAssets(statements) {
  * @param {ClosingRates} closing
  * @returns {ClosingValuation | null}
  */
-export function closingValuation(statement, { cutoff, rates }) {
+export function closingValuation(statement, { cutoff, rates, position, method = 'average' }) {
 	if (!valued(statement)) return null;
 	const asset = String(statement.account.asset);
 	const decimals = Number(statement.account.decimals);
 	const units = /** @type {string} */ (statement.balances?.closing.units);
-	const base = { cutoff, list: listNumber(cutoff.date), asset, units, decimals };
+	const row = position ? position(String(statement.account.id), asset) : null;
+	const base = { cutoff, list: listNumber(cutoff.date), row, method, asset, units, decimals };
 	const r = rates[asset];
 	const none = (/** @type {string} */ missing) => ({ ...base, rate: null, cents: null, missing });
 	// Nothing held: worth nothing, whatever the rate.
@@ -123,6 +134,7 @@ export async function withClosingValuations(statements, { books, settings, fetch
 		const cutoff = cutoffAt({ date, time: settings.cutoffTime, timeZone: settings.timeZone });
 		closing = {
 			cutoff,
+			method: settings.method,
 			rates: Object.fromEntries(closingAssets(statements).map((a) => [a, { error: why }]))
 		};
 	}

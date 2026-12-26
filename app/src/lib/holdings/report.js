@@ -12,8 +12,10 @@ import {
 	cutoffAt,
 	earlierDates,
 	holdingsAt,
-	valuationSeries
+	valuationSeries,
+	valueHoldings
 } from '@le-space/holdings';
+import { listPositions } from './list.js';
 import { movementsOf, reportedBalances } from './books.js';
 import { fiscalYearOf } from '../year/year.js';
 
@@ -84,7 +86,9 @@ async function ratesAt({ movements, settings, date, fetchRates, also = [] }) {
 /**
  * The closing rates at a balance-sheet date, for the year's statements
  * (#1220): the same cut-off, rates set by hand and way of asking as
- * holdingsReport's for that date.
+ * holdingsReport's for that date – with the Bestandsliste's row number of
+ * each account and asset (list.js listPositions over valueHoldings' rows,
+ * whose order does not depend on the rates) and the method of the cost.
  *
  * @param {object} p
  * @param {{ transactions: Rec[], accounts: Rec[], classifications: Record<string, any> }} p.books
@@ -93,8 +97,15 @@ async function ratesAt({ movements, settings, date, fetchRates, also = [] }) {
  * @param {FetchRates} p.fetchRates
  * @param {string[]} [p.also] assets the statements hold besides those the bookings give
  */
-export function closingRatesAt({ books, settings, date, fetchRates, also = [] }) {
-	return ratesAt({ movements: movementsOf(books), settings, date, fetchRates, also });
+export async function closingRatesAt({ books, settings, date, fetchRates, also = [] }) {
+	const movements = movementsOf(books);
+	const { cutoff, rates } = await ratesAt({ movements, settings, date, fetchRates, also });
+	const holdings = holdingsAt({ movements, cutoff, scope: settings.scope });
+	/** @type {Record<string, ClosingRate | null>} */
+	const usable = {};
+	for (const [asset, r] of Object.entries(rates)) usable[asset] = 'error' in r ? null : r;
+	const { rows } = valueHoldings({ holdings, rates: usable, method: settings.method });
+	return { cutoff, rates, position: listPositions(rows), method: settings.method };
 }
 
 /**

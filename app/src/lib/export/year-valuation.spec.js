@@ -161,6 +161,8 @@ describe('the closing balance valued at the balance-sheet date (#1220)', () => {
 		const fil = byId(valued, 'fil').closingValuation;
 		expect(fil).toMatchObject({
 			list: 'BL-2026-12-31',
+			row: 2, // ETH, FIL, USDC
+			method: 'average',
 			asset: 'FIL',
 			units: '4500000000000000000',
 			cents: 1856, // 4,5 × 4,1234567891 = 18,5555…
@@ -181,8 +183,12 @@ describe('the closing balance valued at the balance-sheet date (#1220)', () => {
 			cents: 300075, // 1,5 × 2000,50
 			rate: { basis: 'manual', reason: 'made-up figure for the test' }
 		});
-		// Nothing held: worth nothing. A bank account gets no line.
-		expect(byId(valued, 'empty').closingValuation).toMatchObject({ cents: 0, missing: null });
+		// Nothing held: worth nothing, and no row in the list. A bank account gets no line.
+		expect(byId(valued, 'empty').closingValuation).toMatchObject({
+			cents: 0,
+			missing: null,
+			row: null
+		});
 		expect(byId(valued, 'bank').closingValuation).toBeUndefined();
 
 		// The Bestandsliste of the same date: the same rates and the same market values.
@@ -198,6 +204,29 @@ describe('the closing balance valued at the balance-sheet date (#1220)', () => {
 			const v = byId(valued, line.accountId).closingValuation;
 			expect(v.rate).toEqual(line.rate);
 			expect(v.cents).toBe(line.market);
+			expect(v.row).toBe(line.position);
+		}
+	});
+
+	it('per wallet and by FIFO: the row is still the list’s, the method the setting’s', async () => {
+		const perWallet = holdingsSettings({ ...settings, scope: 'wallet', method: 'fifo' });
+		const valued = await withClosingValuations(yearOf(), {
+			books,
+			settings: perWallet,
+			fetchRates: fetcher({ client: client() })
+		});
+		const list = holdingsList(
+			await holdingsReport({
+				books,
+				settings: perWallet,
+				date: '2026-12-31',
+				fetchRates: fetcher({ client: client() })
+			})
+		);
+		expect(list.lines.length).toBe(3);
+		for (const line of list.lines) {
+			const v = byId(valued, line.accountId).closingValuation;
+			expect(v).toMatchObject({ row: line.position, method: 'fifo', cents: line.market });
 		}
 	});
 
@@ -283,11 +312,19 @@ describe('on the PDF (#1220)', () => {
 			'4,5 FIL × 4,1234567891 EUR = 18,56 EUR (Marktwert)',
 			'Marktkurs · Quelle Kraken',
 			'Paar FILEUR',
-			'Die Bewertung zum Niederstwert steht in der Bestandsliste BL-2026-12-31.'
+			'Anzusetzender Wert und Abschreibung: Bestandsliste BL-2026-12-31, Zeile 2.',
+			'Anschaffungskosten der Bestandsliste: gleitender Durchschnitt.',
+			// The euro sum is no value at the date, and says so.
+			'Saldo der Euro-Beträge 4,5 18,00',
+			'Saldo der Euro-Beträge der Buchungen zu ihren Tageskursen (kein Stichtagswert).',
+			'Keine Bewertung des Bestands: den Wert zum Stichtag nennt die Zeile „Wert zum Stichtag“ oben'
 		])
 			expect(fil).toContain(part);
+		// No write-down or value to recognise on the statement: those are the list's.
+		expect(fil).not.toContain('Niederstwert');
+		expect(fil).not.toContain('Summe des Jahres');
 		// The totals are below it, unchanged; the value is no part of them.
-		expect(fil.indexOf('Wert zum Stichtag')).toBeLessThan(fil.indexOf('Summe des Jahres'));
+		expect(fil.indexOf('Wert zum Stichtag')).toBeLessThan(fil.indexOf('Saldo der Euro-Beträge'));
 
 		const eth = await text(byId(valued, 'eth'));
 		expect(eth).toContain('von Hand');
@@ -307,7 +344,21 @@ describe('on the PDF (#1220)', () => {
 		const fil = await text(byId(paused, 'fil'));
 		expect(fil).toContain('Wert zum Stichtag 31.12.2026 4,5 nicht bewertet');
 		expect(fil).toContain(
-			'nicht bewertet – siehe Bestandsliste BL-2026-12-31. Kein Schlusskurs: Netzwerk pausiert.'
+			'nicht bewertet – siehe Bestandsliste BL-2026-12-31, Zeile 2. Kein Schlusskurs: Netzwerk pausiert.'
 		);
+	});
+
+	it('quantity 0 with a euro remainder: the realised result, see the Bestandsliste', async () => {
+		const s = byId(yearOf(), 'fil');
+		const sold = {
+			...s,
+			balances: { ...s.balances, closing: { ...s.balances.closing, units: '0' } },
+			totals: { ...s.totals, netCents: -150 }
+		};
+		expect(await text(sold)).toContain(
+			'Restsaldo bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Bestandsliste.'
+		);
+		const even = { ...sold, totals: { ...sold.totals, netCents: 0 } };
+		expect(await text(even)).not.toContain('Restsaldo');
 	});
 });

@@ -20,6 +20,7 @@ import { DOCUMENT_LOCALE } from '../i18n/index.js';
 import { formatQuantity } from '../assets/quantity.js';
 import { formatRate, formatRateRounded } from '../assets/valuation.js';
 import { MISSING, localTime, rateDetail } from '../holdings/rate-text.js';
+import { methodName } from '../holdings/list-csv.js';
 import { amount } from './datev.js';
 import { monthPeriod } from './statement.js';
 import { pdfFonts, pdfText } from '@le-space/pdf';
@@ -371,12 +372,16 @@ export async function statementPdf(statement, { created }) {
 		const when = `Bewertung zum Stichtag ${local(v.cutoff.instant)} (${v.cutoff.timeZone}) = ${v.cutoff.instant.replace('T', ' ').replace('Z', '')} UTC`;
 		const quantity = formatQuantity(v.units, v.decimals, v.asset, { locale: DOCUMENT_LOCALE });
 		const why = MISSING[v.missing ?? ''] ?? `Quelle: ${v.missing}`;
+		// Market value only: the value to recognise and the write-down are the list's, per asset by
+		// default – a figure per account would be an invented split (#1220).
+		const where = `${v.list}${v.row === null ? '' : `, Zeile ${v.row}`}`;
+		const method = `Anschaffungskosten der Bestandsliste: ${methodName(v.method)}.`;
 		const text =
 			v.cents === null
-				? `${when}: nicht bewertet – siehe Bestandsliste ${v.list}. ${v.rate ? why : `Kein Schlusskurs: ${why}`}.`
+				? `${when}: nicht bewertet – siehe Bestandsliste ${where}. ${v.rate ? why : `Kein Schlusskurs: ${why}`}. ${method}`
 				: v.rate
-					? `${when}: ${quantity} × ${formatRate(v.rate.rate, DOCUMENT_LOCALE)} EUR = ${euros(v.cents)} EUR (Marktwert). Schlusskurs: ${rateDetail(v.rate, local, { rate: false }).join(' · ')}. Die Bewertung zum Niederstwert steht in der Bestandsliste ${v.list}.`
-					: `${when}: Bestand 0, Wert 0,00 EUR.`;
+					? `${when}: ${quantity} × ${formatRate(v.rate.rate, DOCUMENT_LOCALE)} EUR = ${euros(v.cents)} EUR (Marktwert). Schlusskurs: ${rateDetail(v.rate, local, { rate: false }).join(' · ')}. Anzusetzender Wert und Abschreibung: Bestandsliste ${where}. ${method}`
+					: `${when}: Bestand 0, Wert 0,00 EUR. ${method}`;
 		y += 2;
 		paragraph(text, {
 			size: 6.5,
@@ -397,14 +402,35 @@ export async function statementPdf(statement, { created }) {
 	});
 	row({ text: 'Eingänge', amount: euros(statement.totals.inCents) });
 	row({ text: 'Ausgänge', amount: euros(statement.totals.outCents) });
+	// A crypto account's year (#1220): the euro sum is the bookings' amounts at their day's rates,
+	// no value at the balance-sheet date – it says so, and what a remainder means.
+	const euroSum = year && crypto;
 	row(
 		{
-			text: `Summe ${span}`,
+			text: euroSum ? 'Saldo der Euro-Beträge' : `Summe ${span}`,
 			quantity: statement.totals.quantity === null ? '' : qty(statement.totals.quantity),
 			amount: euros(statement.totals.netCents)
 		},
 		bold
 	);
+	if (euroSum) {
+		const closingUnits = statement.balances?.closing.units ?? null;
+		const empty = closingUnits !== null && BigInt(closingUnits) === 0n;
+		const note = [
+			'Saldo der Euro-Beträge der Buchungen zu ihren Tageskursen (kein Stichtagswert).',
+			empty && statement.totals.netCents !== 0
+				? 'Restsaldo bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Bestandsliste.'
+				: '',
+			!empty && closingUnits !== null
+				? `Keine Bewertung des Bestands: den Wert zum Stichtag nennt die Zeile „Wert zum Stichtag“${statement.closingValuation ? ' oben' : ''}, anzusetzender Wert und Abschreibung die Bestandsliste.`
+				: ''
+		]
+			.filter(Boolean)
+			.join(' ');
+		y += 2;
+		paragraph(note, { size: 6.5, color: GREY, indent: columns[0].width });
+		y -= 2;
+	}
 
 	// How the rates are shown, and their sources (#1220).
 	if (crypto && sources.length) {
