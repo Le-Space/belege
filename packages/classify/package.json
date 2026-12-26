@@ -1,6 +1,6 @@
 {
 	"name": "@le-space/classify",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "What a blockchain movement is for the books, shared by Le Space's tools: the kinds the account statement documents (fees, rewards, own transfers, swaps, deposits), and the contract heuristic that finds a payment for a service consumed (an Eigenbeleg) on EVM chains and NEAR, with the reason for every line. Known contracts as an MIT data list. Browser and Node; lookups handed in.",
 	"license": "AGPL-3.0-or-later AND MIT",
 	"type": "module",
