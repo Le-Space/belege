@@ -4761,6 +4761,76 @@ export default {
 		deleteConfirm: 'Diese Reise löschen? Ihre Belege bleiben und sind ihr nicht mehr zugeordnet.'
 	},
 	// Krypto-Bestände zum Stichtag (#1193, routes/bestaende): prepared from the books, the tax adviser decides.
+	tagessalden: {
+		title: 'Tagessalden',
+		back: 'Zu den Zahlungen',
+		intro:
+			'Jedes Wallet und Börsenkonto mit seinem Saldo am Ende eines Tages, aus den Buchungen, in Euro zum Tageskurs – abgeglichen mit den Salden, die die Quellen gemeldet haben. Ein Tag vor der ersten Buchung eines Kontos hat keinen Saldo.',
+		date: 'Datum',
+		dayEnd: 'Tagesende: {local} ({zone}) = {utc}',
+		zoneNote: 'Die Zeitzone ist die des Bilanzstichtags (Krypto-Bestände → Einstellungen).',
+		total: 'Summe',
+		totalIncomplete: 'Summe (ohne die Konten ohne Kurs)',
+		empty: 'Kein Krypto-Konto hat an diesem Tag einen Saldo.',
+		csv: 'CSV dieses Tages',
+		col: {
+			account: 'Konto',
+			balance: 'Saldo',
+			change: 'Veränderung am Tag',
+			rate: 'Kurs EUR',
+			value: 'Wert EUR',
+			check: 'Abgleich',
+			date: 'Tag',
+			bookings: 'Buchungen'
+		},
+		check: {
+			ok: 'stimmt mit {source}',
+			off: 'weicht um {difference} von {source} ab',
+			none: '—'
+		},
+		carried: 'Kurs einer früheren Buchung',
+		rates: {
+			loading: 'Kurse werden abgefragt … {done} von {count}',
+			paused: 'Das Netzwerk ist pausiert: Werte nur, wo die Bücher den Tageskurs haben.',
+			'no-bridge': 'Keine Bridge verbunden: Werte nur, wo die Bücher den Tageskurs haben.'
+		},
+		without: {
+			summary: '{count} Konten haben am {date} keinen Saldo',
+			summaryOne: '1 Konto hat am {date} keinen Saldo',
+			'before-first': 'noch kein Saldo – erste Buchung am {first}',
+			'no-bookings': 'gar keine Buchung',
+			'no-rate': 'kein Kurs für diesen Tag – kein Wert in Euro'
+		},
+		account: {
+			title: '{account} Tag für Tag',
+			open: 'Tag für Tag',
+			close: 'Schließen',
+			month: 'Monat',
+			csv: 'CSV dieses Monats',
+			before: 'vor der ersten Buchung',
+			first: 'Erste Buchung: {first}'
+		},
+		manual: {
+			title: 'Saldo von Hand',
+			intro:
+				'Für eine Quelle, die sich nicht lesen lässt: der Saldo am Ende eines Tages, mit Begründung. Er wird wie ein gemeldeter Saldo mit den Buchungen abgeglichen.',
+			date: 'Tag',
+			balance: 'Saldo ({asset})',
+			reason: 'Begründung',
+			save: 'Speichern',
+			remove: 'Entfernen',
+			invalid: 'Eine Zahl mit höchstens {decimals} Nachkommastellen eingeben.'
+		},
+		sources: {
+			explorer: 'dem Explorer',
+			history: 'der Wallet-Historie',
+			kraken: 'Kraken',
+			sync: 'dem letzten Abgleich',
+			manual: 'dem Saldo von Hand',
+			chain: 'der Chain'
+		},
+		failed: 'Die Berechnung ist fehlgeschlagen: {error}'
+	},
 	bestaende: {
 		title: 'Krypto-Bestände zum Stichtag',
 		back: 'Zu den Zahlungen',
@@ -4906,6 +4976,7 @@ export default {
 			button: 'Export',
 			title: 'Bestandsliste zum Stichtag und Jahresauszüge der Konten',
 			holdings: 'Bestandsliste zum Stichtag (alle Wallets)',
+			daily: 'Tagessalden (alle Wallets)',
 			year: 'Geschäftsjahr',
 			all: 'Jahresauszüge aller Konten (ZIP)',
 			one: 'Jahresauszug {account} (PDF)',

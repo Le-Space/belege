@@ -4690,6 +4690,76 @@ export default {
 		deleteConfirm: 'Delete this trip? Its receipts stay and are no longer assigned to it.'
 	},
 	// Crypto holdings at the balance-sheet date (#1193, routes/bestaende).
+	tagessalden: {
+		title: 'Daily balances',
+		back: 'To payments',
+		intro:
+			'Every wallet and exchange account with its balance at the end of a day, from the bookings, in euros at the day’s rate – checked against the balances the sources reported. A day before an account’s first booking has no balance.',
+		date: 'Date',
+		dayEnd: 'End of the day: {local} ({zone}) = {utc}',
+		zoneNote: 'The time zone is that of the balance-sheet date (Crypto holdings → Settings).',
+		total: 'Total',
+		totalIncomplete: 'Total (without the accounts lacking a rate)',
+		empty: 'No crypto account has a balance on this date.',
+		csv: 'CSV of this date',
+		col: {
+			account: 'Account',
+			balance: 'Balance',
+			change: 'Change on the day',
+			rate: 'Rate EUR',
+			value: 'Value EUR',
+			check: 'Check',
+			date: 'Day',
+			bookings: 'Bookings'
+		},
+		check: {
+			ok: 'matches {source}',
+			off: 'differs by {difference} from {source}',
+			none: '—'
+		},
+		carried: 'rate of an earlier booking',
+		rates: {
+			loading: 'Asking for rates … {done} of {count}',
+			paused: 'The network is paused: values only where the books have the day’s rate.',
+			'no-bridge': 'No bridge connected: values only where the books have the day’s rate.'
+		},
+		without: {
+			summary: '{count} accounts have no balance on {date}',
+			summaryOne: '1 account has no balance on {date}',
+			'before-first': 'no balance yet – first booking on {first}',
+			'no-bookings': 'no booking at all',
+			'no-rate': 'no rate for this day – no value in euros'
+		},
+		account: {
+			title: '{account} day by day',
+			open: 'Day by day',
+			close: 'Close',
+			month: 'Month',
+			csv: 'CSV of this month',
+			before: 'before the first booking',
+			first: 'First booking: {first}'
+		},
+		manual: {
+			title: 'Balance by hand',
+			intro:
+				'For a source that cannot be read: the balance at the end of a day, with the reason. It is compared with the bookings like a reported balance.',
+			date: 'Day',
+			balance: 'Balance ({asset})',
+			reason: 'Reason',
+			save: 'Save',
+			remove: 'Remove',
+			invalid: 'Enter a number with at most {decimals} decimals.'
+		},
+		sources: {
+			explorer: 'the explorer',
+			history: 'the wallet history',
+			kraken: 'Kraken',
+			sync: 'the last sync',
+			manual: 'the balance by hand',
+			chain: 'the chain'
+		},
+		failed: 'The computation failed: {error}'
+	},
 	bestaende: {
 		title: 'Crypto holdings at the balance-sheet date',
 		back: 'To payments',
@@ -4830,6 +4900,7 @@ export default {
 			button: 'Export',
 			title: 'Holdings list at the balance-sheet date and the accounts’ yearly statements',
 			holdings: 'Holdings list at the balance-sheet date (all wallets)',
+			daily: 'Daily balances (all wallets)',
 			year: 'Fiscal year',
 			all: 'Yearly statements of all accounts (ZIP)',
 			one: 'Yearly statement {account} (PDF)',

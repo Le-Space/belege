@@ -99,6 +99,7 @@ Was Le Space Belege heute kann, nach Themen geordnet. Eine kürzere Fassung dies
 - **Erkannt werden** DEX-Swaps, Swaps über Chains, Token-Migrationen und Staub. Absender mit ähnlich aussehender Adresse benennt Belege.
 - **Aleph-Cloud-Guthaben** als Monatsauszug je Konto. Siehe [crypto.de.md](crypto.de.md).
 - **Filecoin Pay** (Speicher in der Filecoin Onchain Cloud) als monatlicher Verbrauchsnachweis je Wallet: was der Zahlungsvertrag aus dem Guthaben der Wallet an welchen Anbieter abgerechnet hat. Siehe [crypto.de.md](crypto.de.md).
+- **Tagessalden** ([#1208](https://github.com/Le-Space/belege/issues/1208)): der Saldo jedes Krypto-Kontos am Ende jedes Tages, in Euro zum Tageskurs, abgeglichen mit den Salden der Quellen und mit einem Saldo von Hand; die Konten ohne Saldo an dem Tag und warum; ein Konto Tag für Tag; CSV. Siehe [crypto.de.md](crypto.de.md#tagessalden-1208).
 
 ## Vorbereitende Buchhaltung und Export
 

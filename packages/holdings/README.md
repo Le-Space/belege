@@ -1,6 +1,6 @@
 # @le-space/holdings
 
-Holdings at a balance-sheet date, from the bookings: what each account holds of each asset, what it cost, and the value to recognise. For the annual accounts of a company that holds crypto ([belege#1193](https://github.com/Le-Space/belege/issues/1193)); the [Eigenbeleg](https://github.com/Le-Space/eigenbeleg-agent) web app can use the same code for a statement of holdings per address. Browser and Node; no dependency, no network, rates handed in. Integers only: quantities as `BigInt` of the smallest unit, money in cents.
+Holdings at a balance-sheet date, and the balance on every day, from the bookings: what each account holds of each asset, what it cost, and the value to recognise. For the annual accounts of a company that holds crypto ([belege#1193](https://github.com/Le-Space/belege/issues/1193)); the [Eigenbeleg](https://github.com/Le-Space/eigenbeleg-agent) web app can use the same code for a statement of holdings per address. Browser and Node; no dependency, no network, rates handed in. Integers only: quantities as `BigInt` of the smallest unit, money in cents.
 
 It prepares figures from the books. Which method counts, and which rate, is for the company and its tax adviser to decide; this is not tax advice.
 
@@ -58,6 +58,14 @@ For each pool and both methods: `cost`, `market` (quantity × rate), `value` = t
 ## Checked against a reported balance
 
 `checkBalances({ movements, balances })`, each balance `{ account, asset, units, at, source, ref? }` as a chain, an explorer or an exchange reports it at an instant: the bookings are summed up to that same instant and the difference given (`reported`, `booked`, `difference`, `ok`). A balance a little after the balance-sheet date (the end of a UTC month, today) checks the books as well; a difference means a booking is missing or wrong before it.
+
+## Every day
+
+`dailyBalances({ movements, from, to, timeZone?, time?, balances?, accounts? })` gives each account and asset its balance at the end of every day of the period (`daysBetween`, both ends included, at most `MAX_DAYS`), in one walk over the bookings: `units` at the end of the day, `change` and `count` of the day, and `checks`, the reported `balances` whose instant falls on that day, compared as `checkBalances` does. A day ends at `time` (`23:59:59`) in `timeZone` (`Europe/Berlin`): a booking at 23:30 UTC on 31 Dec counts on 1 Jan in Berlin; a day-only booking counts on its day. **A day before an account's first booking has no balance** (`units: null`), not zero; `first` names that day. `accounts` lists accounts that have no booking at all.
+
+`balancesOn({ movements, date, … })` is the same for one date: `rows` with a balance, and `without`, each with its `reason` – `before-first` (with `first`) or `no-bookings`.
+
+A reported balance may carry a `reason` (`source: 'manual'`, a balance typed by hand); the check keeps it.
 
 ```bash
 pnpm --filter @le-space/holdings test   # Node, and the same scenario in Chromium

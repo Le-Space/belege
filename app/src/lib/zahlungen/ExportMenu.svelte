@@ -1,6 +1,7 @@
 <script>
 	// The export icon on Zahlungen (#1193): the holdings list at the
-	// balance-sheet date (the page /bestaende), the year's statements of every
+	// balance-sheet date (the page /bestaende), the daily balances (/tagessalden,
+	// #1208), the year's statements of every
 	// account as one ZIP, and the chosen account's statement of the year –
 	// each with the balance at the start and the end of the fiscal year, also
 	// for an account without a booking in it. The statement code and the PDF
@@ -189,6 +190,13 @@
 				href={resolve('/bestaende')}
 				onclick={() => (open = false)}
 				data-testid="payments-export-holdings">{t('zahlungen.export.holdings')}</a
+			>
+			<a
+				role="menuitem"
+				class={item}
+				href={resolve('/tagessalden')}
+				onclick={() => (open = false)}
+				data-testid="payments-export-daily">{t('zahlungen.export.daily')}</a
 			>
 			<hr class="my-1 border-border" />
 		{/if}
