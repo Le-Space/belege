@@ -13,6 +13,7 @@ import { yearStatements } from '../export/statement.js';
 import { holdingsReport } from './report.js';
 import { holdingsList } from './list.js';
 import { holdingsSettings } from './settings.js';
+import { buildMonthZip } from '../export/build.js';
 
 /** `1.5` FIL → its smallest unit (18 decimals). @param {string} amount */
 const fil = (amount) => {
@@ -360,5 +361,46 @@ describe('in the Bestandsliste', () => {
 			unknown: 0,
 			other: 2937
 		});
+	});
+});
+
+describe('with the write-down lines of the balance-sheet date (#1221)', () => {
+	it('both kinds in one stack, each once, and an export made again is the same', async () => {
+		const books = booksOf([
+			tx('acc-ex', '10', 4000, '2026-02-01T10:00:00Z'),
+			tx('acc-ex', '-5', -2500, '2026-12-10T10:00:00Z')
+		]);
+		const writeDown = {
+			key: 'BL-2026-12-31/1',
+			line: {
+				amountCents: -300,
+				currency: 'EUR',
+				account: '1340',
+				contra: '4880',
+				taxKey: '',
+				date: '2026-12-31',
+				receiptNumber: 'BL-2026-12-31/1',
+				text: 'Abschreibung FIL 31.12.2026 BL Z. 1'
+			}
+		};
+		const build = () =>
+			buildMonthZip({
+				plan: plan(books, '2026-12'),
+				settings: defaultDatevSettings(),
+				accounts: ACCOUNTS,
+				classifications: {},
+				blobs: { get: async () => new Uint8Array() },
+				created: new Date('2027-01-05T00:00:00Z'),
+				// the same year-end line handed in twice is still one line
+				yearEndLines: [writeDown, writeDown]
+			});
+		const first = await build();
+		const again = await build();
+		expect(again.csv).toBe(first.csv);
+		const rows = first.csv.trimEnd().split('\r\n').slice(2);
+		// the disposal, its result (5 FIL of 4.000 for 10 → cost 2.000, +500), the write-down
+		expect(rows).toHaveLength(3);
+		expect(rows.filter((r) => r.includes(';1340;2660;'))).toHaveLength(1);
+		expect(rows.filter((r) => r.includes(';1340;4880;'))).toHaveLength(1);
 	});
 });
