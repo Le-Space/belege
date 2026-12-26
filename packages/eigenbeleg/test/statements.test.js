@@ -163,10 +163,10 @@ test('Aleph: a purchase of credits is credits in on the statement; its payment h
 	const text = (await pages(await statementPdf(st))).join('\n').replace(/\s+/g, ' ');
 	for (const expected of [
 		'Monatsübersicht',
-		'Verbrauch Speicher (storage) 200 0,0003',
-		'Verbrauch wolkenfabrik-web 2.000 0,0032',
-		'Verbrauch gesamt (Aufwand) 2.200 0,0035',
-		'Käufe von Guthaben (Vorauszahlung; Eigenbeleg je Kauf) 1.500.000 2,6000',
+		'Verbrauch Speicher (storage) 200 < 0,01',
+		'Verbrauch wolkenfabrik-web 2.000 < 0,01',
+		'Verbrauch gesamt (Aufwand) 2.200 < 0,01',
+		'Käufe von Guthaben (Vorauszahlung; Eigenbeleg je Kauf) 1.500.000 2,60',
 		'Eingänge von anderen Konten 50.000 —'
 	])
 		assert.ok(text.includes(expected), expected);

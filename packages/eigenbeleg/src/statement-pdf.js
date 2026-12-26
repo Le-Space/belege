@@ -16,13 +16,19 @@
 import { asset, createPdfA, LOGOS, savePdfA, wrapText } from '@le-space/pdf';
 import { round, sum } from '@le-space/ledger';
 
-import { DATA_SOURCES, DATA_SOURCES_EN, conversionText, formats } from './document.js';
+import {
+	DATA_SOURCES,
+	DATA_SOURCES_EN,
+	conversionText,
+	currencyPlaces,
+	formats
+} from './document.js';
 import { localizeSource, say } from './language.js';
 import { CREATOR, PRODUCER } from './pdf.js';
 import { isDust, reconciled } from './statement.js';
 import { drawScene, sceneMeasure } from './chart-pdf.js';
 import { statementChart } from './statement-chart.js';
-import { BLACK, GREY, INK, MARK_SIZE, TYPE, WARN, pageLayout } from './layout.js';
+import { ACCENT, BLACK, GREY, INK, MARK_SIZE, TYPE, WARN, pageLayout } from './layout.js';
 
 // The same frame as every other document of the package (layout.js).
 const M = 48;
@@ -124,6 +130,16 @@ export async function statementPdf(
 		return deNumber(/^-?0(\.0*)?$/.test(short) ? round(q, 12) : short);
 	};
 	const COLS = columns(cur, L);
+	// Values in the ledger in the currency's own decimals (2 for the euro), as a bank statement shows
+	// them; one that rounds to nothing reads `< 0,01`, never as none. The CSV keeps every decimal.
+	const places = currencyPlaces(cur);
+	/** @param {string} v */
+	const value = (v) => {
+		const f = deFixed(v, places);
+		return /^[−-]?0([.,]0*)?$/.test(f) && !/^-?0(\.0*)?$/.test(v)
+			? `< ${deFixed(places ? `0.${'0'.repeat(places - 1)}1` : '1', places)}`
+			: f;
+	};
 	/** @param {string} amount */
 	const money = (amount) => fmtMoney(amount, cur);
 	/** What the values are: in euro as it always said, or how they became another currency. @param {string} eur @param {string} rate */
@@ -387,7 +403,7 @@ export async function statementPdf(
 				size: TYPE.lead
 			});
 			text(s.contract, { face: mono, size: TYPE.body });
-		} else text(`${s.asset} · ${st.account}`, { face: bold, size: TYPE.lead });
+		} else text(`${s.asset} · ${st.account}`, { face: bold, size: TYPE.lead, color: ACCENT });
 		l.y -= 3;
 		l.rule();
 		l.y -= 10;
@@ -420,13 +436,7 @@ export async function statementPdf(
 					const f = total ? bold : regular;
 					l.at(ml.label, M, TYPE.table, f);
 					l.right(qty(ml.amount), edge(CREDIT), TYPE.table, f);
-					l.right(
-						ml.eur ? deFixed(ml.eur, 4) : '—',
-						edge(VALUE),
-						TYPE.table,
-						f,
-						ml.eur ? BLACK : GREY
-					);
+					l.right(ml.eur ? value(ml.eur) : '—', edge(VALUE), TYPE.table, f, ml.eur ? BLACK : GREY);
 					l.y -= 12;
 				}
 				l.y -= 1;
@@ -493,13 +503,7 @@ export async function statementPdf(
 			x += COLS[3].width;
 			l.right(qty(r.balance), x + COLS[4].width - 4, 8, regular);
 			x += COLS[4].width;
-			l.right(
-				r.eur ? deFixed(r.eur, 4) : '—',
-				x + COLS[5].width - 4,
-				8,
-				regular,
-				r.eur ? BLACK : GREY
-			);
+			l.right(r.eur ? value(r.eur) : '—', x + COLS[5].width - 4, 8, regular, r.eur ? BLACK : GREY);
 			l.y -= h;
 			l.y += 1;
 			l.rule();
