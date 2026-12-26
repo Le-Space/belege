@@ -289,6 +289,8 @@ export function headerLine({ settings, month, created, label }) {
  * @property {string} [vatMethod] Abw. Versteuerungsart, 'I' for Ist; absent for none (#934)
  * @property {string} [receiptInfo] the receipt's number in the ZIP, as Beleginfo 1, when
  *   Belegfeld 1 carries the invoice's own number (#934); absent for none
+ * @property {{ kind: string, text: string }[]} [info] further Beleginfo pairs after it (#1221):
+ *   kind at most 20, text at most 210 characters; at most 8 pairs in all
  */
 
 /** The column of KOST1 (Kostenstelle). */
@@ -334,10 +336,14 @@ export function bookingLine(b) {
 	if (b.costCentre) fields[KOST1] = text(b.costCentre, 36);
 	if (b.serviceDate) fields[SERVICE_DATE] = ddmmyyyy(b.serviceDate);
 	if (b.vatMethod) fields[VAT_METHOD] = text(b.vatMethod, 1);
-	if (b.receiptInfo) {
-		fields[INFO_KIND] = text('Beleg', 20);
-		fields[INFO_TEXT] = text(b.receiptInfo, 210);
-	}
+	const infos = [
+		...(b.receiptInfo ? [{ kind: 'Beleg', text: b.receiptInfo }] : []),
+		...(b.info ?? [])
+	].slice(0, 8);
+	infos.forEach((info, i) => {
+		fields[INFO_KIND + 2 * i] = text(info.kind, 20);
+		fields[INFO_TEXT + 2 * i] = text(info.text, 210);
+	});
 	return fields.join(';');
 }
 

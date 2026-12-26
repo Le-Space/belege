@@ -37,7 +37,8 @@ test('the holdings at the balance-sheet date with rates set by hand', async ({ p
 				kind: 'wallet',
 				asset: 'FIL',
 				decimals: 18,
-				walletAddress: FIL_ADDRESS
+				walletAddress: FIL_ADDRESS,
+				ledgerAccount: '1520'
 			});
 			const b = await e2e.addAccount({
 				source: 'base',
@@ -48,7 +49,8 @@ test('the holdings at the balance-sheet date with rates set by hand', async ({ p
 				kind: 'wallet',
 				asset: 'USDC',
 				decimals: 6,
-				walletAddress: EVM
+				walletAddress: EVM,
+				ledgerAccount: '1521'
 			});
 			await e2e.addTransaction({
 				...common,
@@ -164,6 +166,29 @@ test('the holdings at the balance-sheet date with rates set by hand', async ({ p
 	const bytes = await readFile(/** @type {string} */ (await pdf.path()));
 	expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
 	expect(bytes.toString('latin1')).toContain('pdfaid:part');
+
+	// The DATEV lines (#1221): none until the two accounts are set; the SKR 03 proposal fills them.
+	await expect(page.getByTestId('holdings-datev-state')).toContainText('nicht gesetzt');
+	await expect(page.getByTestId('holdings-datev')).toBeDisabled();
+	await page.getByTestId('holdings-settings-open').click();
+	await page.getByTestId('holdings-propose-skr03').click();
+	await expect(page.getByTestId('holdings-write-down-account')).toHaveValue('4880');
+	await expect(page.getByTestId('holdings-write-up-account')).toHaveValue('2715');
+	await page.getByTestId('holdings-settings-save').click();
+	await expect(page.getByTestId('holdings-datev-state')).toContainText('BL-2025-12-31');
+	const [datev] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByTestId('holdings-datev').click()
+	]);
+	expect(datev.suggestedFilename()).toBe('EXTF_Buchungsstapel_Bewertung_BL-2025-12-31.csv');
+	const stapel = (await readFile(/** @type {string} */ (await datev.path()))).toString('latin1');
+	const lines = stapel.trimEnd().split('\r\n');
+	// Header, headings, one line: FIL written down by 10,00 € against 4880, the rate by hand named.
+	expect(lines).toHaveLength(3);
+	expect(lines[2]).toMatch(
+		/^10,00;"H";;;;;1520;4880;;3112;"BL-2025-12-31\/1";;;"Abschreibung FIL 31\.12\.2025 BL Z\. 1; Kurs manuell: /
+	);
+	expect(lines[2]).toContain('"Kurs manuell";"erfundener Kurs für den Test"');
 
 	// FIFO by the settings: kept in the books, there after a reload.
 	await page.getByTestId('holdings-settings-open').click();

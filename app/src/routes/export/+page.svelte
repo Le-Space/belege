@@ -21,9 +21,11 @@
 		app,
 		currentBlobs,
 		currentStore,
+		pairedClient,
 		refreshNow,
 		runMatchingNow
 	} from '#lib/session.svelte.js';
+	import { yearEndDateOf } from '#lib/holdings/datev-lines.js';
 	import { EXPORT_SCOPES, planMonth } from '#lib/export/plan.js';
 	import { cleanDatevSettings } from '#lib/booking/settings.js';
 	import { transitAccounts } from '#lib/booking/chart.js';
@@ -235,6 +237,75 @@
 		})
 	);
 
+	/**
+	 * The balance-sheet date when this month ends the fiscal year (#1221): the
+	 * write-down and write-up of the crypto holdings go into its export.
+	 */
+	let yearEndDate = $derived(
+		month ? yearEndDateOf(month, settings.fiscalYearStartMonth, scope) : null
+	);
+
+	/**
+	 * The balance-sheet date's lines (#1221), computed as the holdings page
+	 * computes the Bestandsliste, and a note on what went in or why not.
+	 *
+	 * @param {string} m
+	 */
+	async function yearEndFor(m) {
+		const [{ yearEndLines }, { fetchClosingRates }, settingsMod, { getSetting }] =
+			await Promise.all([
+				import('#lib/holdings/datev-lines.js'),
+				import('#lib/holdings/closing-rates.js'),
+				import('#lib/holdings/settings.js'),
+				import('#lib/store/settings.js')
+			]);
+		const store = currentStore();
+		const hs = settingsMod.holdingsSettings(
+			store ? await getSetting(store.settings, settingsMod.SETTINGS_KEY) : null
+		);
+		const paused = Boolean(app.network.paused);
+		const books = {
+			transactions: $state.snapshot(app.transactions),
+			accounts: $state.snapshot(app.accounts),
+			classifications: $state.snapshot(app.classifications)
+		};
+		try {
+			const out = await yearEndLines({
+				month: m,
+				startMonth: settings.fiscalYearStartMonth,
+				scope,
+				books,
+				settings: hs,
+				fetchRates: async (assets, cutoff, manual) =>
+					fetchClosingRates({
+						client: paused ? null : await pairedClient(),
+						paused,
+						assets,
+						cutoff,
+						manual,
+						pegged: hs.pegged,
+						accounts: books.accounts
+					})
+			});
+			if (!out) return { lines: [], note: '' };
+			if (out.blocked.length) {
+				const why = out.blocked
+					.map((b) => t(`bestaende.datev.blocked.${b}`, { accounts: out.noLedger.join(', ') }))
+					.join(' ');
+				return { lines: [], note: ` ${t('export.yearEnd.left', { number: out.list, why })}` };
+			}
+			return {
+				lines: out.lines.map((l) => ({ key: l.key, line: l.line })),
+				note: out.lines.length
+					? ` ${t('export.yearEnd.added', { count: out.lines.length, number: out.list })}`
+					: ''
+			};
+		} catch (e) {
+			const why = e instanceof Error ? e.message : String(e);
+			return { lines: [], note: ` ${t('export.yearEnd.failed', { error: why })}` };
+		}
+	}
+
 	/** Consumption Eigenbelege of the month not made yet (#1034): a warning, no blocker. */
 	let consumptionPending = $state(0);
 
@@ -291,6 +362,7 @@
 			const release = releaseName();
 			const confirmed = await acknowledge('export', { month: plan.month, app: release });
 			const { runMonthExport } = await import('#lib/export/build.js');
+			const yearEnd = yearEndDate ? await yearEndFor(plan.month) : { lines: [], note: '' };
 			const counts = {
 				bookings: plan.lines.length,
 				receipts: plan.receipts.length,
@@ -303,12 +375,13 @@
 				settings,
 				accounts: app.accounts,
 				classifications: app.classifications,
-				notice: { acknowledgedAt: confirmed.at, version: ACK_TEXTS.export, app: release }
+				notice: { acknowledgedAt: confirmed.at, version: ACK_TEXTS.export, app: release },
+				yearEndLines: yearEnd.lines
 			});
 			// Asked again for the next one.
 			checked = false;
 			saveFile(new Blob([/** @type {BlobPart} */ (zip)], { type: 'application/zip' }), fileName);
-			done = t('export.done', { file: fileName, ...counts });
+			done = t('export.done', { file: fileName, ...counts }) + yearEnd.note;
 			await refreshNow();
 		} catch (e) {
 			error = failed(e);
@@ -877,6 +950,11 @@
 				</p>
 			{/if}
 		</div>
+		{#if yearEndDate && !done}
+			<p class="mt-2 text-xs text-faint" data-testid="export-year-end">
+				{t('export.yearEnd.hint', { date: formatDate(yearEndDate) })}
+			</p>
+		{/if}
 		{#if done}
 			<p class="mt-2 text-sm text-heading" role="status" data-testid="export-done">{done}</p>
 		{/if}

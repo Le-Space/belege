@@ -34,6 +34,7 @@ import { mailReceiptPdf } from './mail-pdf.js';
 import { isMailText } from './plan.js';
 import { t } from '../i18n/index.js';
 import { REPORT_ADDRESS } from './report.js';
+import { mergeYearEndLines } from '../holdings/datev-lines.js';
 
 /** @typedef {Record<string, any>} Rec */
 
@@ -146,6 +147,8 @@ export function statementPath(statement) {
  * @param {{ get: (cid: string) => Promise<Uint8Array> }} params.blobs
  * @param {Date} params.created
  * @param {ExportNotice} [params.notice] the confirmation before the download
+ * @param {import('../holdings/datev-lines.js').YearEndLine[]} [params.yearEndLines] lines of the
+ *   balance-sheet date (#1221: the crypto write-down and write-up), after the month's; each key once
  * @returns {Promise<{ zip: Uint8Array, fileName: string, paths: string[], csv: string }>}
  */
 export async function buildMonthZip({
@@ -155,14 +158,18 @@ export async function buildMonthZip({
 	classifications,
 	blobs,
 	created,
-	notice
+	notice,
+	yearEndLines = []
 }) {
 	if (plan.blocked) throw new Error(t('messages.export.notReady'));
 	const csv = buchungsstapel({
 		settings,
 		month: plan.month,
 		created,
-		lines: plan.lines.map((l) => l.line)
+		lines: [
+			...plan.lines.map((l) => l.line),
+			...mergeYearEndLines([], yearEndLines).map((l) => l.line)
+		]
 	});
 	const readMe = exportNotice({ month: plan.month, created, notice });
 	/** @type {Record<string, Uint8Array>} */
@@ -232,6 +239,7 @@ export async function buildMonthZip({
  * @param {Rec[]} params.accounts
  * @param {Record<string, any>} params.classifications
  * @param {ExportNotice} [params.notice]
+ * @param {import('../holdings/datev-lines.js').YearEndLine[]} [params.yearEndLines]
  * @param {() => Date} [params.now]
  */
 export async function runMonthExport({
@@ -242,6 +250,7 @@ export async function runMonthExport({
 	accounts,
 	classifications,
 	notice,
+	yearEndLines = [],
 	now = () => new Date()
 }) {
 	const built = await buildMonthZip({
@@ -251,7 +260,8 @@ export async function runMonthExport({
 		classifications,
 		blobs,
 		created: now(),
-		notice
+		notice,
+		yearEndLines
 	});
 	for (const { receiptId, number } of plan.newNumbers) {
 		const r = await store.receipts.get(receiptId);
@@ -264,7 +274,8 @@ export async function runMonthExport({
 		statements: plan.statements.length,
 		skipped: plan.transferSides.length,
 		...(plan.scope && plan.scope !== 'all' ? { scope: plan.scope } : {}),
-		...(plan.checks.suspense.length ? { suspense: plan.checks.suspense.length } : {})
+		...(plan.checks.suspense.length ? { suspense: plan.checks.suspense.length } : {}),
+		...(yearEndLines.length ? { yearEnd: yearEndLines.length } : {})
 	});
 	return built;
 }

@@ -21,6 +21,9 @@ export const SETTINGS_KEY = 'holdings';
  * @property {string[]} pegged stablecoins valued as 1 USD
  * @property {Record<string, Record<string, { rate: string, reason: string }>>} manualRates
  *   by balance-sheet date, then asset
+ * @property {{ writeDown: string, writeUp: string }} datevAccounts the expense account for the
+ *   write-down and the income account for the write-up in the DATEV export (#1221); '' until set –
+ *   proposals in ACCOUNT_PROPOSALS, the tax adviser decides
  */
 
 /** @type {Readonly<HoldingsSettings>} */
@@ -30,8 +33,48 @@ export const DEFAULTS = Object.freeze({
 	method: 'average',
 	scope: 'asset',
 	pegged: ['USDC', 'USDT'],
-	manualRates: {}
+	manualRates: {},
+	datevAccounts: Object.freeze({ writeDown: '', writeUp: '' })
 });
+
+/**
+ * Proposals for the two accounts of the write-down and write-up (#1221), to
+ * be confirmed with the tax adviser – none of them is set by itself:
+ *   SKR 03 4880 "Abschreibungen auf Umlaufvermögen außer Vorräte und
+ *     Wertpapiere des UV (soweit unübliche Höhen)", 2715 "Erträge aus
+ *     Zuschreibungen des Umlaufvermögens"
+ *   SKR 04 6280 "Abschreibungen auf Vermögensgegenstände des Umlaufvermögens
+ *     (soweit unübliche Höhen)", 4915 "Erträge aus Zuschreibungen des
+ *     Umlaufvermögens"
+ * Whether a write-down in the usual amount belongs on another account (and
+ * which, for crypto) is exactly what the tax adviser decides. The person's
+ * imported chart may name its own (chartProposal).
+ */
+export const ACCOUNT_PROPOSALS = Object.freeze({
+	skr03: Object.freeze({ writeDown: '4880', writeUp: '2715' }),
+	skr04: Object.freeze({ writeDown: '6280', writeUp: '4915' })
+});
+
+/**
+ * The accounts the person's imported chart names for a write-down on and a
+ * write-up of current assets, '' where it names none: the first account
+ * whose name says "Abschreibung … Umlaufvermögen" (not receivables, stock or
+ * securities) and "Zuschreibung … Umlaufvermögen".
+ *
+ * @param {{ accounts: { number: string, name: string }[] } | null | undefined} chart
+ * @returns {{ writeDown: string, writeUp: string }}
+ */
+export function chartProposal(chart) {
+	const accounts = chart?.accounts ?? [];
+	// "außer Vorräte und Wertpapiere" is the general one; one *on* receivables, stock or securities is not.
+	const other = (/** @type {string} */ name) =>
+		/forderung|vorr.te|wertpapier/i.test(name) && !/au(\u00df|ss)er/i.test(name);
+	const down = accounts.find(
+		(a) => /abschreibung/i.test(a.name) && /umlaufverm/i.test(a.name) && !other(a.name)
+	);
+	const up = accounts.find((a) => /zuschreibung/i.test(a.name) && /umlaufverm/i.test(a.name));
+	return { writeDown: down?.number ?? '', writeUp: up?.number ?? '' };
+}
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -56,6 +99,10 @@ export function holdingsSettings(raw) {
 			(manualRates[date] ??= {})[asset] = { rate: String(m.rate), reason: reason.slice(0, 500) };
 		}
 	}
+	const account = (/** @type {unknown} */ v) => {
+		const t = String(v ?? '').trim();
+		return /^\d{4,8}$/.test(t) ? t : '';
+	};
 	const time = TIME.test(String(r.cutoffTime ?? '')) ? String(r.cutoffTime) : DEFAULTS.cutoffTime;
 	return {
 		timeZone: isTimeZone(r.timeZone) ? r.timeZone : DEFAULTS.timeZone,
@@ -65,7 +112,11 @@ export function holdingsSettings(raw) {
 		pegged: Array.isArray(r.pegged)
 			? [...new Set(r.pegged.filter((a) => typeof a === 'string' && ASSET.test(a)))]
 			: [...DEFAULTS.pegged],
-		manualRates
+		manualRates,
+		datevAccounts: {
+			writeDown: account(r.datevAccounts?.writeDown),
+			writeUp: account(r.datevAccounts?.writeUp)
+		}
 	};
 }
 

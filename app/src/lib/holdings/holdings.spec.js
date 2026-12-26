@@ -100,7 +100,8 @@ describe('settings', () => {
 			method: 'average',
 			scope: 'asset',
 			pegged: ['USDC', 'USDT'],
-			manualRates: {}
+			manualRates: {},
+			datevAccounts: { writeDown: '', writeUp: '' }
 		});
 		const s = holdingsSettings({
 			timeZone: 'Mars/Olympus',

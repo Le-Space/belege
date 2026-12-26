@@ -244,6 +244,21 @@ Warum: Ein Schlüssel nur auf der Nettogebühr zöge aus 12,34 € noch einmal 1
 - Mit _Nur Krypto-Buchungen_ oder _Ohne Krypto_ (#294) folgt das Paar dem Bereich seines Kontos: Beide Zeilen stehen auf demselben Konto, also sind beide im Paket oder keine.
 - Eine Buchung ohne ein solches Paar wird Byte für Byte wie bisher exportiert (`app/src/lib/export/vat-pair-export.spec.js`).
 
+### Ab- und Zuschreibung der Krypto-Bestände zum Stichtag (#1221)
+
+Der Export des **letzten Monats des Geschäftsjahres** (nicht das Paket nur mit Bankbuchungen) nimmt die Ab- und Zuschreibungen der Bestandsliste (_Krypto-Bestände zum Stichtag_, siehe [crypto.de.md](crypto.de.md)) in den Buchungsstapel auf. Dieselben Zeilen gibt es auf dieser Seite als eigenen Download (_DATEV-Buchungen Ab-/Zuschreibung_, `EXTF_Buchungsstapel_Bewertung_BL-<Datum>.csv`). Code: `app/src/lib/holdings/datev-lines.js`.
+
+|              | Belegdatum | Konto                           | Gegenkonto                       | Belegfeld 1           |
+| ------------ | ---------- | ------------------------------- | -------------------------------- | --------------------- |
+| Abschreibung | Stichtag   | Sachkonto des Krypto-Kontos (H) | Konto der Abschreibung (Aufwand) | `BL-<Datum>/<Zeilen>` |
+| Zuschreibung | Stichtag   | Sachkonto des Krypto-Kontos (S) | Konto der Zuschreibung (Ertrag)  | `BL-<Datum>/<Zeilen>` |
+
+- **Dieselben Zahlen wie die Liste**, keine zweite Rechnung. Bei der Bewertungseinheit _je Asset_ (Voreinstellung) eine Zeile je Asset und Sachkonto: Liegen alle Konten eines Assets auf einem Sachkonto, ist es eine Zeile mit der Ab- oder Zuschreibung des Assets. Verteilt es sich auf mehrere Sachkonten, bekommt jedes die Summe der Zeilen der Liste auf ihm (ihre Spalte _Ab-/Zuschreibung_, die die Liste nach gehaltener Menge aufteilt) – so lässt sich jede Buchung an gedruckten Zeilen abhaken. Bei _je Wallet_ eine Buchung je Zeile.
+- _Buchungstext_: `Abschreibung FIL 31.12.2026 BL Z. 1+2`; ein von Hand gesetzter Kurs hängt `; Kurs manuell: <Grund>` an (auf 60 Zeichen gekürzt), der ganze Grund steht in _Beleginfo – Inhalt 2_. _Beleginfo – Inhalt 1_: `Bestandsliste BL-<Datum>, Zeile 1, 2`.
+- **Die beiden Konten sind Einstellungen** der Bestände-Seite, leer bis gesetzt, mit Vorschlägen: SKR 03 4880 / 2715, SKR 04 6280 / 4915, oder die Konten, die der eingelesene Kontenplan für Abschreibungen auf und Zuschreibungen zum Umlaufvermögen nennt. Welches richtig ist, entscheidet die Steuerberatung.
+- **Nichts wird gebucht**, solange der Stichtag nicht vorbei ist, ein Stichtagskurs (oder ein Kurs eines früheren Stichtags, dessen Abschreibung fortgeführt wird) fehlt, ein Konto mit Krypto kein Sachkonto hat oder die beiden Konten nicht gesetzt sind; der Download sagt, woran es liegt.
+- **Ein zweiter Export verdoppelt nichts**: Die Zeilen folgen aus der Liste und tragen ihre Nummer und Zeilen als Schlüssel; ein Schlüssel kommt einmal in einen Buchungsstapel. Importiere entweder den Monatsexport oder die eigene Datei, nicht beide.
+
 ## Offene Posten (#934)
 
 Unter dem Export zeigt _Offene Posten_, was an einem Tag offen ist – am Ende des gewählten Monats, wenn du keinen anderen Tag wählst –, nach Monaten:

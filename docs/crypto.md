@@ -366,7 +366,7 @@ _Zahlungen → Export → Bestandsliste zum Stichtag_ opens the page **Krypto-Be
 
 **The Bestandsliste** as PDF/A and CSV (`BL-<date>`): numbered lines with account, ledger account, quantity, rate, market value, cost by both methods, value, write-down; every rate with basis, source, time and reason; the method, the cut-off in local time and UTC, the check, and the note to check it with the tax adviser.
 
-The settings (method, scope, time zone, time, stablecoins, rates by hand) are kept in the sealed settings of the books. DATEV lines for the write-down come later.
+The settings (method, scope, time zone, time, stablecoins, rates by hand) are kept in the sealed settings of the books. The write-down and write-up go into the DATEV export of the fiscal year's last month, and are a download of their own on the page (_DATEV-Buchungen Ab-/Zuschreibung_, #1221): dated at the balance-sheet date, the crypto account's ledger account against an expense account for the write-down and an income account for the write-up, each line naming the list and its rows (`BL-<date>/<rows>`) as its receipt. The two accounts are settings with SKR 03 and SKR 04 proposals; which are right, and the method itself, are the tax adviser's call. Details in [export.md](export.md#the-write-down-and-write-up-of-crypto-holdings-at-the-balance-sheet-date-1221).
 
 **Yearly statements**: the same menu gives every account's statement of a fiscal year (one ZIP) or one account's, with the balance at the start and the end – also for an account without a booking in the year, as the confirmation of its balance.
 
