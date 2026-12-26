@@ -4186,6 +4186,9 @@ export default {
 		download: 'Download DATEV export',
 		building: 'Creating ZIP …',
 		done: 'Downloaded: {file} – {bookings} bookings, {receipts} receipts, {statements} bank statements.',
+		fxLines:
+			'Plus {count} booking(s) of the exchange difference of foreign-currency accounts at the balance-sheet date.',
+		fxSkipped: '{count} exchange difference(s) without a booking – reasons on the “Holdings” page.',
 		blocked: 'Sort out the items marked in red first.',
 		failed: 'The export failed: {error}',
 		// Draft (#1053): notice and noticeFile for the lawyer's review before they are final.
@@ -4790,6 +4793,19 @@ export default {
 			pegged: 'Stablecoins at 1 USD (comma-separated)',
 			zoneNote:
 				'Time zone and cut-off apply to the balance-sheet date: which bookings count, the rate and the check. The monthly export and statements still use German time.',
+			fx: {
+				title: 'Bank accounts in a foreign currency',
+				difference: 'Exchange difference at the date',
+				show: 'show only',
+				datev: 'also as DATEV bookings',
+				gainAccount: 'Account for exchange gains',
+				lossAccount: 'Account for exchange losses',
+				proposeSkr03: 'SKR 03 (2660 / 2150)',
+				proposeSkr04: 'SKR 04 (4840 / 6880)',
+				proposeChart: 'own chart of accounts ({gain} / {loss})',
+				proposals:
+					'Income / expense. Agree accounts and treatment with your tax adviser. Without an account no booking is made.'
+			},
 			save: 'Save',
 			cancel: 'Cancel',
 			writeDownAccount: 'Account for the write-down (expense)',
@@ -4835,7 +4851,7 @@ export default {
 			change: 'Write-down/-up',
 			check: 'Check'
 		},
-		basis: { market: 'market', peg: '1 USD', manual: 'by hand' },
+		basis: { market: 'market', peg: '1 USD', reference: 'reference rate', manual: 'by hand' },
 		sources: {
 			kraken: 'Kraken',
 			coingecko: 'CoinGecko',
@@ -4884,6 +4900,41 @@ export default {
 				'no-accounts': 'The accounts for the write-down and write-up are not set (Settings).'
 			},
 			blockedIntro: 'No DATEV bookings yet:'
+		},
+		fx: {
+			title: 'Bank accounts in a foreign currency (§ 256a HGB)',
+			intro:
+				"Balance from the bookings, converted at the spot middle rate of the balance-sheet date (the ECB reference rate, or the last one before it). The book value is the bookings' euro amounts at their day's rates; the difference is the exchange gain or loss at the date. Stablecoins stay crypto accounts.",
+			col: {
+				balance: 'Balance',
+				value: 'Value EUR',
+				book: 'Book value',
+				difference: 'Difference',
+				change: 'to book'
+			},
+			reference: 'reference rate · {source} · {day}',
+			earlierDay: 'last before the date',
+			incomplete: 'incomplete: bookings without a rate',
+			gain: 'gain {amount}',
+			loss: 'loss {amount}',
+			checkOff: 'Balance per bank {reported}, per bookings {booked}',
+			changeNote:
+				'To book is the change of the difference since {date}: what was booked then is not booked again.',
+			mode: {
+				show: 'The difference is only shown (setting).',
+				datev:
+					"The difference goes as {count} DATEV booking(s) into the export of the fiscal year's last month."
+			},
+			skipped: {
+				'no-ledger': 'Row {position}: no DATEV booking – the bank account has no ledger account.',
+				'no-account':
+					'Row {position}: no DATEV booking – the account for exchange gains or losses is missing (settings).',
+				'not-valued': 'Row {position}: no DATEV booking – no rate at the date or the year before.',
+				incomplete:
+					'Row {position}: no DATEV booking – bookings without a rate, the book value is incomplete.'
+			},
+			adviser:
+				'Agree the treatment (show or book) and the accounts with your tax adviser – this is not tax advice.'
 		},
 		adviser:
 			'Prepared from the bookings. Agree method, rate, value and the accounts of the write-down and write-up with your tax adviser – this is not tax advice.'

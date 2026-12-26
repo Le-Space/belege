@@ -107,7 +107,8 @@ describe('settings', () => {
 			scope: 'asset',
 			pegged: ['USDC', 'USDT'],
 			manualRates: {},
-			datevAccounts: { writeDown: '', writeUp: '' }
+			datevAccounts: { writeDown: '', writeUp: '' },
+			fx: { difference: 'show', gainAccount: '', lossAccount: '' }
 		});
 		const s = holdingsSettings({
 			timeZone: 'Mars/Olympus',

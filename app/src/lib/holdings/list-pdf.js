@@ -87,7 +87,7 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 	}
 
 	/** @type {{ key: string, title: string, width: number, align: 'left' | 'right' }[]} */
-	const columns = [
+	let columns = [
 		{ key: 'nr', title: 'Nr.', width: 22, align: 'left' },
 		{ key: 'account', title: 'Konto', width: 106, align: 'left' },
 		{ key: 'quantity', title: 'Menge', width: 88, align: 'right' },
@@ -243,6 +243,72 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 		line(
 			`Realisiertes Ergebnis aus ${list.realised.count} ${list.realised.count === 1 ? 'Abgang' : 'Abgängen'} seit dem Stichtag des Vorjahres: ${euro(list.realised.sum)} nach ${methodName(list.method)}${list.realised.unknown ? ` (bei ${list.realised.unknown} nicht bekannt: Anschaffungskosten fehlen)` : ''} – Methode und Konten mit der Steuerberatung abzustimmen`
 		);
+
+	// Bank accounts in another currency (#1222), numbered after the crypto rows.
+	const fx = list.foreign?.lines ?? [];
+	if (fx.length) {
+		y -= ROW / 2;
+		line('Bankkonten in Fremdwährung (§ 256a HGB)', bold, 10);
+		line(
+			'Umrechnung zum Devisenkassamittelkurs des Stichtags (EZB-Referenzkurs, oder der letzte davor); Restlaufzeit bis ein Jahr: ohne Anschaffungskosten- und Realisationsprinzip. Buchwert = Euro-Beträge der Buchungen zu ihren Tageskursen.'
+		);
+		columns = [
+			{ key: 'nr', title: 'Nr.', width: 22, align: 'left' },
+			{ key: 'account', title: 'Konto', width: 150, align: 'left' },
+			{ key: 'quantity', title: 'Saldo', width: 96, align: 'right' },
+			{ key: 'rate', title: 'Kurs EUR', width: 66, align: 'right' },
+			{ key: 'source', title: 'Kurs: Grundlage, Quelle, Tag', width: 140, align: 'left' },
+			{ key: 'value', title: 'Wert EUR', width: 70, align: 'right' },
+			{ key: 'book', title: 'Buchwert', width: 70, align: 'right' },
+			{ key: 'difference', title: 'Differenz', width: 70, align: 'right' },
+			{ key: 'change', title: 'zu buchen', width: 70, align: 'right' },
+			{ key: 'check', title: 'Abgleich', width: 44, align: 'right' }
+		];
+		room(3);
+		tableHeader();
+		for (const l of fx) {
+			room(2, true);
+			row({
+				nr: String(l.position),
+				account: l.ledger ? `${l.account} (${l.ledger})` : l.account,
+				quantity: qty(l.units, l.decimals, l.currency),
+				rate: l.rate ? formatRate(l.rate.rate, DOCUMENT_LOCALE) : '—',
+				source: l.rate
+					? `${rateBasis(l.rate)} · ${l.rate.fxDay ?? local(l.rate.at).slice(0, 10)}`
+					: 'kein Kurs',
+				value: euro(l.value),
+				book: `${euro(l.bookCents)}${l.incomplete ? '*' : ''}`,
+				difference: euro(l.difference),
+				change: euro(l.change),
+				check: !l.check ? '—' : l.check.ok ? 'stimmt' : 'Differenz'
+			});
+		}
+		rule();
+		const t = /** @type {import('./foreign.js').ForeignList} */ (list.foreign).total;
+		room(1, true);
+		row(
+			{
+				account: 'Gesamt Fremdwährung',
+				value: euro(t.value),
+				book: euro(t.bookCents),
+				difference: euro(t.difference),
+				change: t.complete ? euro(t.change) : 'unvollständig'
+			},
+			bold
+		);
+		y -= ROW / 2;
+		line(
+			`Differenz = Wert − Buchwert (> 0 Kursgewinn, < 0 Kursverlust); zu buchen = Differenz − Differenz zum Stichtag ${list.foreign?.previousDate}.${fx.some((l) => l.incomplete) ? ' * Buchwert unvollständig: Buchungen ohne Kurs oder ohne Betrag in der Währung.' : ''}`
+		);
+		for (const l of fx) {
+			if (l.rate) line(`Nr. ${l.position}: ${rateDetail(l.rate, local).join(' · ')}`);
+			else if (l.missing) line(`Nr. ${l.position}: ${l.currency}: kein Kurs (${l.missing})`);
+			if (l.check && !l.check.ok)
+				line(
+					`Nr. ${l.position}: Buchungen ${qty(l.check.booked, l.decimals, l.currency)}, Saldo laut Bank am ${local(l.check.at).slice(0, 10)} ${qty(l.check.reported, l.decimals, l.currency)} – Differenz ${qty(l.check.difference, l.decimals, l.currency)}: eine Buchung fehlt oder ist falsch.`
+				);
+		}
+	}
 
 	// The rates.
 	y -= ROW / 2;

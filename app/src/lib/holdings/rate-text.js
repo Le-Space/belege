@@ -11,6 +11,7 @@ import { DOCUMENT_LOCALE } from '../i18n/index.js';
 export const BASIS = /** @type {Record<string, string>} */ ({
 	market: 'Marktkurs',
 	peg: '1 USD (EZB)',
+	reference: 'Devisenkassamittelkurs',
 	manual: 'von Hand'
 });
 
@@ -69,6 +70,19 @@ export function localTime(iso, timeZone) {
  * @returns {string[]}
  */
 export function rateDetail(r, local, { rate = true } = {}) {
+	if (r.basis === 'reference') {
+		const day = String(r.fxDay ?? r.at).slice(0, 10);
+		// The balance-sheet date as the books' time zone has it: `31.12.2026, 23:59:59` → 2026-12-31.
+		const [dd, mm, yyyy] = local(r.askedAt).slice(0, 10).split('.');
+		const earlier = day < `${yyyy}-${mm}-${dd}` ? ' (letzter vor dem Stichtag)' : '';
+		return [
+			rate ? `${r.asset}: ${formatRate(r.rate, DOCUMENT_LOCALE)} EUR` : '',
+			BASIS.reference,
+			`Quelle ${SOURCE[r.source] ?? r.source}`,
+			`Referenzkurs vom ${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}${earlier}`,
+			r.perEur ? `1 EUR = ${r.perEur.replace('.', ',')} ${r.asset}` : ''
+		].filter(Boolean);
+	}
 	return [
 		rate ? `${r.asset}: ${formatRate(r.rate, DOCUMENT_LOCALE)} EUR` : '',
 		BASIS[r.basis] ?? r.basis,

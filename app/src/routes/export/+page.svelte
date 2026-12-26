@@ -374,6 +374,55 @@
 		}
 	}
 
+	/**
+	 * The lines dated at the balance-sheet date, in the fiscal year's last
+	 * month: the exchange difference of bank accounts in another currency
+	 * (#1222), when the holdings settings want DATEV lines for it.
+	 *
+	 * @param {any} store
+	 * @param {import('#lib/export/plan.js').MonthPlan} p
+	 */
+	async function fxYearEnd(store, p) {
+		const none = { lines: [], skipped: [] };
+		if (p.scope === 'crypto') return none;
+		// Bank accounts count in the scope "bank" too, unlike the crypto lines.
+		const date = yearEndDateOf(p.month, settings.fiscalYearStartMonth);
+		if (!date) return none;
+		const [settingsMod, { getSetting }, { fxLinesAt }, { fetchClosingRates }] = await Promise.all([
+			import('#lib/holdings/settings.js'),
+			import('#lib/store/settings.js'),
+			import('#lib/holdings/foreign-datev.js'),
+			import('#lib/holdings/closing-rates.js')
+		]);
+		const holdings = settingsMod.holdingsSettings(
+			await getSetting(store.settings, settingsMod.SETTINGS_KEY),
+			// The books' cost method, as yearEndFor and the Bestände page: the rows number alike.
+			app.datevSettings
+		);
+		if (holdings.fx.difference !== 'datev') return none;
+		const paused = Boolean(app.network.paused);
+		const accounts = $state.snapshot(app.accounts);
+		return fxLinesAt({
+			books: {
+				transactions: $state.snapshot(app.transactions),
+				accounts,
+				classifications: $state.snapshot(app.classifications)
+			},
+			settings: holdings,
+			date,
+			fetchRates: async (assets, cutoff, manual) =>
+				fetchClosingRates({
+					client: paused ? null : await pairedClient(),
+					paused,
+					assets,
+					cutoff,
+					manual,
+					pegged: holdings.pegged,
+					accounts
+				})
+		});
+	}
+
 	async function download() {
 		const store = currentStore();
 		const blobs = currentBlobs();
@@ -391,6 +440,7 @@
 				receipts: plan.receipts.length,
 				statements: plan.statements.length
 			};
+			const fx = await fxYearEnd(store, plan);
 			const { zip, fileName } = await runMonthExport({
 				store,
 				blobs,
@@ -399,12 +449,16 @@
 				accounts: app.accounts,
 				classifications: app.classifications,
 				notice: { acknowledgedAt: confirmed.at, version: ACK_TEXTS.export, app: release },
-				yearEndLines: yearEnd.lines
+				yearEndLines: [...yearEnd.lines, ...fx.lines]
 			});
 			// Asked again for the next one.
 			checked = false;
 			saveFile(new Blob([/** @type {BlobPart} */ (zip)], { type: 'application/zip' }), fileName);
-			done = t('export.done', { file: fileName, ...counts }) + yearEnd.note;
+			done =
+				t('export.done', { file: fileName, ...counts }) +
+				yearEnd.note +
+				(fx.lines.length ? ` ${t('export.fxLines', { count: fx.lines.length })}` : '') +
+				(fx.skipped.length ? ` ${t('export.fxSkipped', { count: fx.skipped.length })}` : '');
 			await refreshNow();
 		} catch (e) {
 			error = failed(e);

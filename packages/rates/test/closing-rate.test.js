@@ -120,3 +120,41 @@ test('a cut-off without an instant is refused', async () => {
 		/instant/
 	);
 });
+
+test('a currency of a bank account: the ECB reference rate of the date (§ 256a HGB)', async () => {
+	const asked = /** @type {any[]} */ ([]);
+	/** @type {import('../src/closing-rate.js').RateFn} */
+	const rate = async (asset, date, options = {}) => {
+		asked.push([asset, date, options]);
+		// 31.12. a holiday: the last rate before it.
+		return { asset, date, rate: '1.0625', source: 'ecb', at: '2026-12-30' };
+	};
+	const r = await closingRate(rate, { asset: 'CHF', cutoff, reference: true });
+	assert.deepEqual(asked, [['CHF', '2026-12-31', {}]]);
+	assert.deepEqual(r, {
+		asset: 'CHF',
+		rate: '1.0625',
+		basis: 'reference',
+		source: 'ecb',
+		at: '2026-12-30',
+		askedAt: '2026-12-31T22:59:59Z',
+		fxDay: '2026-12-30',
+		perEur: '0.941176470588'
+	});
+});
+
+test('a reference rate after the date is refused, a rate by hand wins', async () => {
+	const rate = async () => ({ rate: '0.9', source: 'ecb', at: '2027-01-04' });
+	await assert.rejects(
+		closingRate(rate, { asset: 'USD', cutoff, reference: true }),
+		/after the date/
+	);
+	const out = await closingRates(rate, {
+		assets: ['USD', 'CHF'],
+		cutoff,
+		reference: ['USD', 'CHF'],
+		manual: { CHF: { rate: '1.05', reason: 'Kurs des Steuerberaters' } }
+	});
+	assert.equal(/** @type {any} */ (out.CHF).basis, 'manual');
+	assert.match(/** @type {any} */ (out.USD).error, /after the date/);
+});

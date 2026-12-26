@@ -937,6 +937,16 @@ Verfahren und die beiden Konten sind **mit der Steuerberatung abzustimmen**; Bel
 
 **Jahresauszüge**: Dasselbe Menü gibt die Auszüge aller Konten eines Geschäftsjahres (ein ZIP) oder eines Kontos, mit Anfangs- und Endbestand – auch für ein Konto ohne Buchung im Jahr, als Saldenbestätigung.
 
+### Bankkonten in Fremdwährung (§ 256a HGB, #1222)
+
+Ein Bankkonto in einer anderen Währung als Euro (ein USD- oder CHF-Konto aus einer CAMT-Datei oder über Enable Banking) bekommt auf derselben Seite und in der Bestandsliste einen eigenen Abschnitt, nummeriert nach den Krypto-Zeilen: den **Saldo zum Stichtag** aus den Buchungen, abgeglichen mit dem Saldo, den die Bank gemeldet hat, wo es einen gibt (Monatsendsaldo eines Auszugs oder der des letzten Abrufs); den **Kurs**; den **Euro-Wert**; den **Buchwert** – die Summe der Euro-Beträge der Buchungen zu ihren Tageskursen –; und die **Differenz**, ein Kursgewinn (> 0) oder Kursverlust (< 0) zum Stichtag.
+
+- **Kurs**: der EZB-Referenzkurs des Stichtags oder der letzte davor (das Dokument sagt es: _Referenzkurs vom 30.12., letzter vor dem Stichtag_), als Devisenkassamittelkurs nach § 256a HGB. Er kommt über `@le-space/rates` (`closingRate(…, { reference: true })`, Grundlage `reference`), so wie die App die EZB schon fragt – kein neuer Host. Ein Kurs von Hand mit Begründung geht vor, wie bei Krypto. Bei einer Restlaufzeit bis zu einem Jahr gelten Anschaffungskosten- und Realisationsprinzip nicht; der Wert ist der Saldo zu diesem Kurs, ob über oder unter dem Buchwert.
+- **Zu buchen** ist die Änderung der Differenz seit dem vorigen Stichtag: was damals gebucht wurde, wird nicht noch einmal gebucht. Die Differenz enthält auch die Kursergebnisse der Zahlungen des Jahres (jede zu ihrem Tageskurs gebucht); nach der Buchung steht das Sachkonto der Bank auf Saldo × Referenzkurs.
+- **Eine Einstellung** (_Einstellungen → Bankkonten in Fremdwährung_) entscheidet, ob die Differenz **nur angezeigt** (Vorgabe) oder **auch gebucht** wird: dann enthält der DATEV-Export des letzten Monats des Geschäftsjahres je Konto eine Zeile zum Stichtag – ein Gewinn auf dem Sachkonto der Bank gegen das Ertragskonto, ein Verlust gegen das Aufwandskonto – mit `BL-<Datum>/<Zeile>` in Belegfeld 1, das auch einen zweiten Export vor doppelten Zeilen schützt. Die beiden Konten sind Einstellungen, leer bis gesetzt, mit Vorschlägen zum Übernehmen (SKR03 2660 / 2150, SKR04 4840 / 6880 oder die Konten, die der importierte Kontenplan für Kursdifferenzen nennt), wie bei den Konten der Abschreibung; ohne Konto, ohne Sachkonto am Bankkonto, ohne Kurs oder mit Buchungen ohne Euro-Betrag entsteht keine Zeile, und die Seite sagt warum. **Behandlung und Konten mit dem Steuerberater abstimmen.**
+- **Der Jahresauszug** eines solchen Kontos bekommt dieselbe Zeile wie ein Krypto-Konto: _Wert zum Stichtag_, Saldo × Referenzkurs = Wert, der Buchwert, die Differenz und die Zeile in der Bestandsliste (`BL-<Datum>, Zeile <n>`) – die Zahlen der Liste.
+- **Stablecoin-Wallets** (USDC, USDT) bleiben Krypto-Konten, bewertet zu 1 USD × EZB-Kurs.
+
 ## Tagessalden (#1208)
 
 _Zahlungen → Export → Tagessalden_ öffnet die Seite **Tagessalden**: den Saldo jedes Wallets und Börsenkontos am Ende eines Tages, berechnet aus den Buchungen (`@le-space/holdings/daily`, im Browser wie in Node).

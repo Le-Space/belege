@@ -4253,6 +4253,8 @@ export default {
 		download: 'DATEV-Export herunterladen',
 		building: 'Erstelle ZIP …',
 		done: 'Heruntergeladen: {file} – {bookings} Buchungen, {receipts} Belege, {statements} Kontoauszüge.',
+		fxLines: 'Dazu {count} Buchung(en) der Kursdifferenz von Fremdwährungskonten zum Stichtag.',
+		fxSkipped: '{count} Kursdifferenz(en) ohne Buchung – Gründe auf der Seite „Bestände“.',
 		blocked: 'Erst die rot markierten Punkte erledigen.',
 		failed: 'Der Export ist fehlgeschlagen: {error}',
 		// Draft (#1053): notice and noticeFile for the lawyer's review before they are final.
@@ -4861,6 +4863,19 @@ export default {
 			pegged: 'Stablecoins zu 1 USD (kommagetrennt)',
 			zoneNote:
 				'Zeitzone und Uhrzeit gelten für den Stichtag: welche Buchungen zählen, der Kurs und der Abgleich. Monatsexport und Kontoauszüge rechnen weiter mit deutscher Zeit.',
+			fx: {
+				title: 'Bankkonten in Fremdwährung',
+				difference: 'Kursdifferenz zum Stichtag',
+				show: 'nur anzeigen',
+				datev: 'auch als DATEV-Buchungen',
+				gainAccount: 'Konto Kursgewinn',
+				lossAccount: 'Konto Kursverlust',
+				proposeSkr03: 'SKR 03 (2660 / 2150)',
+				proposeSkr04: 'SKR 04 (4840 / 6880)',
+				proposeChart: 'eigener Kontenplan ({gain} / {loss})',
+				proposals:
+					'Ertrag / Aufwand. Konten und Behandlung mit der Steuerberatung abstimmen. Ohne Konto entsteht keine Buchung.'
+			},
 			save: 'Speichern',
 			cancel: 'Abbrechen',
 			writeDownAccount: 'Konto für die Abschreibung (Aufwand)',
@@ -4910,7 +4925,7 @@ export default {
 			change: 'Ab-/Zuschreibung',
 			check: 'Abgleich'
 		},
-		basis: { market: 'Markt', peg: '1 USD', manual: 'von Hand' },
+		basis: { market: 'Markt', peg: '1 USD', reference: 'Referenzkurs', manual: 'von Hand' },
 		sources: {
 			kraken: 'Kraken',
 			coingecko: 'CoinGecko',
@@ -4959,6 +4974,42 @@ export default {
 				'no-accounts': 'Die Konten für Ab- und Zuschreibung sind nicht gesetzt (Einstellungen).'
 			},
 			blockedIntro: 'Noch keine DATEV-Buchungen:'
+		},
+		fx: {
+			title: 'Bankkonten in Fremdwährung (§ 256a HGB)',
+			intro:
+				'Saldo laut Buchungen, umgerechnet zum Devisenkassamittelkurs des Stichtags (EZB-Referenzkurs, oder der letzte davor). Der Buchwert sind die Euro-Beträge der Buchungen zu ihren Tageskursen; die Differenz ist der Kursgewinn oder -verlust zum Stichtag. Stablecoins bleiben Krypto-Konten.',
+			col: {
+				balance: 'Saldo',
+				value: 'Wert EUR',
+				book: 'Buchwert',
+				difference: 'Differenz',
+				change: 'zu buchen'
+			},
+			reference: 'Referenzkurs · {source} · {day}',
+			earlierDay: 'letzter vor dem Stichtag',
+			incomplete: 'unvollständig: Buchungen ohne Kurs',
+			gain: 'Gewinn {amount}',
+			loss: 'Verlust {amount}',
+			checkOff: 'Saldo laut Bank {reported}, laut Buchungen {booked}',
+			changeNote:
+				'Zu buchen ist die Änderung der Differenz seit dem Stichtag {date}: was damals gebucht wurde, wird nicht noch einmal gebucht.',
+			mode: {
+				show: 'Die Differenz wird nur angezeigt (Einstellung).',
+				datev:
+					'Die Differenz geht als {count} DATEV-Buchung(en) in den Export des letzten Monats des Geschäftsjahres.'
+			},
+			skipped: {
+				'no-ledger': 'Zeile {position}: keine DATEV-Buchung – das Bankkonto hat kein Sachkonto.',
+				'no-account':
+					'Zeile {position}: keine DATEV-Buchung – Konto für Kursgewinn bzw. -verlust fehlt (Einstellungen).',
+				'not-valued':
+					'Zeile {position}: keine DATEV-Buchung – kein Kurs zum Stichtag oder Vorjahr.',
+				incomplete:
+					'Zeile {position}: keine DATEV-Buchung – Buchungen ohne Kurs, der Buchwert ist unvollständig.'
+			},
+			adviser:
+				'Behandlung (nur anzeigen oder buchen) und Konten mit der Steuerberatung abstimmen – keine Steuerberatung.'
 		},
 		adviser:
 			'Aus den Buchungen vorbereitet. Methode, Kurs, Ansatz und die Konten der Ab- und Zuschreibung mit der Steuerberatung abstimmen – keine Steuerberatung.'

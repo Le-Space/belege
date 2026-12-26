@@ -11,6 +11,9 @@
 //            before it – the market's wobble around the peg is no value of
 //            its own (`via` keeps the way: price 1 USD, USD per EUR, the ECB
 //            day)
+//   reference a currency held in a bank account (§ 256a HGB): the ECB
+//            reference rate of the date, or the last one before it (`at`
+//            says which day; `fxDay` too), as the Devisenkassamittelkurs
 //   market   the price at the cut-off minute: Kraken's EUR pair first (its
 //            15-minute candle, else its first trade at or after the minute,
 //            else its USD pair through the ECB), else CoinGecko's nearest
@@ -52,7 +55,7 @@ const DECIMAL = /^\d+(\.\d+)?$/;
  * @typedef {object} ClosingRate
  * @property {string} asset
  * @property {string} rate EUR per whole unit
- * @property {'manual' | 'peg' | 'market'} basis how it was set
+ * @property {'manual' | 'peg' | 'reference' | 'market'} basis how it was set
  * @property {string} source who gave the figure: `manual`, `ecb`, `kraken`, `coingecko`, …
  * @property {string} at the moment the figure is for, ISO 8601
  * @property {string} askedAt the cut-off it was asked for
@@ -61,6 +64,8 @@ const DECIMAL = /^\d+(\.\d+)?$/;
  * @property {string} [pair]
  * @property {'time' | 'block' | 'day'} [precision]
  * @property {{ quote: 'USD', price: string, perEur: string, fxSource: 'ecb', fxDay: string }} [via]
+ * @property {string} [fxDay] a reference rate: the day it is of, YYYY-MM-DD
+ * @property {string} [perEur] a reference rate: the currency's units per euro, as the ECB quotes it
  */
 
 /**
@@ -76,13 +81,22 @@ const DECIMAL = /^\d+(\.\d+)?$/;
  * @param {Cutoff} p.cutoff
  * @param {{ rate: string, reason: string } | null} [p.manual] a rate set by hand; a reason is required
  * @param {readonly string[]} [p.pegged] assets valued as 1 USD; USD_PEGGED by default
+ * @param {boolean} [p.reference] a currency: the reference rate of the date (§ 256a HGB)
  * @param {string | null} [p.contract] a token by its contract (with `chain`)
  * @param {string | null} [p.chain]
  * @returns {Promise<ClosingRate>}
  */
 export async function closingRate(
 	rate,
-	{ asset, cutoff, manual = null, pegged = USD_PEGGED, contract = null, chain = null }
+	{
+		asset,
+		cutoff,
+		manual = null,
+		pegged = USD_PEGGED,
+		reference = false,
+		contract = null,
+		chain = null
+	}
 ) {
 	if (
 		!/^\d{4}-\d{2}-\d{2}$/.test(String(cutoff?.date)) ||
@@ -102,6 +116,22 @@ export async function closingRate(
 			at: askedAt,
 			askedAt,
 			reason
+		};
+	}
+	if (reference) {
+		// The day's rate, no minute: the reference rate of the date or the last before it.
+		const r = await rate(asset, cutoff.date);
+		const fxDay = String(r.at).slice(0, 10);
+		if (fxDay > cutoff.date) throw new Error(`reference rate after the date: ${fxDay}`);
+		return {
+			asset,
+			rate: String(r.rate),
+			basis: 'reference',
+			source: String(r.source),
+			at: String(r.at),
+			askedAt,
+			fxDay,
+			perEur: invert(String(r.rate))
 		};
 	}
 	if (pegged.includes(asset)) {
@@ -154,10 +184,14 @@ export async function closingRate(
  * @param {Cutoff} p.cutoff
  * @param {Record<string, { rate: string, reason: string }>} [p.manual] by asset
  * @param {readonly string[]} [p.pegged]
+ * @param {readonly string[]} [p.reference] currencies valued at the reference rate of the date
  * @param {Record<string, { contract: string, chain: string }>} [p.tokens] by asset
  * @returns {Promise<Record<string, ClosingRate | { error: string }>>}
  */
-export async function closingRates(rate, { assets, cutoff, manual = {}, pegged, tokens = {} }) {
+export async function closingRates(
+	rate,
+	{ assets, cutoff, manual = {}, pegged, reference = [], tokens = {} }
+) {
 	/** @type {Record<string, ClosingRate | { error: string }>} */
 	const out = {};
 	for (const asset of [...new Set(assets)].sort()) {
@@ -167,6 +201,7 @@ export async function closingRates(rate, { assets, cutoff, manual = {}, pegged, 
 				cutoff,
 				manual: Object.hasOwn(manual, asset) ? manual[asset] : null,
 				pegged,
+				reference: reference.includes(asset),
 				contract: tokens[asset]?.contract ?? null,
 				chain: tokens[asset]?.chain ?? null
 			});

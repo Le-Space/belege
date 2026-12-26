@@ -141,6 +141,22 @@ export async function closingRatesAt({ books, settings, date, fetchRates, also =
 }
 
 /**
+ * The number of crypto rows in the Bestandsliste at a date, without asking a
+ * rate: valueHoldings' rows do not depend on the rates. The bank accounts in
+ * another currency (#1222) are numbered after them.
+ *
+ * @param {object} p
+ * @param {{ transactions: Rec[], accounts: Rec[], classifications: Record<string, any> }} p.books
+ * @param {import('./settings.js').HoldingsSettings} p.settings
+ * @param {string} p.date YYYY-MM-DD
+ */
+export function cryptoRowCount({ books, settings, date }) {
+	const cutoff = cutoffAt({ date, time: settings.cutoffTime, timeZone: settings.timeZone });
+	const holdings = holdingsAt({ movements: movementsOf(books), cutoff, scope: settings.scope });
+	return valueHoldings({ holdings, rates: {}, method: settings.method }).rows.length;
+}
+
+/**
  * @param {object} p
  * @param {{ transactions: Rec[], accounts: Rec[], classifications: Record<string, any> }} p.books
  * @param {import('./settings.js').HoldingsSettings} p.settings
