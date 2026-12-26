@@ -6,7 +6,12 @@
 // than the euro. Each of its bookings with a quantity is a movement: what
 // came in at the euro value it was booked at (its acquisition cost), what
 // went out as a disposal. An own transfer (classified so) moves cost from
-// one account to the other. A fake token is no holding and stays out.
+// one account to the other – where its other side is the same asset on
+// another crypto account, or is not in the books. The two legs of a trade on
+// an exchange are classified as an own transfer too (paired by their
+// reference: one line between the two ledger accounts in the export), but a
+// leg against euros or another asset moves no cost: it is a disposal, or an
+// acquisition at its value (#1247). A fake token is no holding and stays out.
 
 import { hasQuantity } from '../assets/valuation.js';
 import { lastDay } from '../export/statement.js';
@@ -35,6 +40,21 @@ export const isCryptoAccount = (a) =>
  */
 export function movementsOf({ transactions, accounts, classifications }) {
 	const crypto = new Map(accounts.filter(isCryptoAccount).map((a) => [a.id, a]));
+	const live = new Map(transactions.filter((t) => !t.deleted).map((t) => [String(t.id), t]));
+	/**
+	 * An own transfer that moves cost: not the leg of a trade, whose other side
+	 * (the counter-booking the classification names) is euros or another asset.
+	 * Without a known other side it is a transfer sent or received on its own.
+	 *
+	 * @param {Rec} tx
+	 */
+	const movesCost = (tx) => {
+		const c = classifications[tx.id];
+		if (c?.kind !== 'own-transfer') return false;
+		const other = c.counterBookingId ? live.get(String(c.counterBookingId)) : undefined;
+		if (!other) return true;
+		return crypto.has(other.accountId) && hasQuantity(other) && other.asset === tx.asset;
+	};
 	/** @type {import('@le-space/holdings/holdings').Movement[]} */
 	const out = [];
 	for (const tx of transactions) {
@@ -52,7 +72,7 @@ export function movementsOf({ transactions, accounts, classifications }) {
 			units: String(tx.quantity),
 			costCents: Math.abs(Number(tx.amountCents ?? 0)),
 			...(at ? { at } : { day: String(tx.bookedOn) }),
-			...(kind === 'own-transfer' ? { transfer: true } : {}),
+			...(movesCost(tx) ? { transfer: true } : {}),
 			// No euro value: what came in has no known cost, what went out no known proceeds (#1224).
 			...(tx.rateMissing ? { costMissing: true } : {})
 		});
