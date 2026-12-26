@@ -4,7 +4,9 @@
 // carries. Every crypto booking is booked at the euro value of its day, so
 // without this the difference stays on the asset's ledger account; the
 // export books it as a gain or a loss (export/plan.js), the booking's detail,
-// the yearly statement and the Bestandsliste show it. Pure.
+// the yearly statement and the Bestandsliste show it. Its accounts are saved
+// in Einstellungen → Buchhaltung (#1230, year-end-accounts.js); until they
+// are, the export holds the lines back. Pure.
 //
 // A disposal is what goes out other than by an own transfer: a sale, a
 // swap's outgoing side, a payment in crypto, a network fee booked on its own.
@@ -15,49 +17,7 @@
 import { cutoffAt, holdingsAt } from '@le-space/holdings';
 import { movementsOf } from './books.js';
 
-/* eslint-disable belege/no-german -- SKR account names are German by nature (#192) */
-
 /** @typedef {Record<string, any>} Rec */
-
-/**
- * Proposals for the two accounts, to be confirmed with the tax adviser –
- * never "the right one". SKR 03 as the maintainer named them; SKR 04 as the
- * usual counterparts (not checked against a chart in this repository).
- */
-export const REALISED_PROPOSALS = Object.freeze({
-	skr03: Object.freeze({
-		gain: { number: '2660', name: 'Erträge aus Kursdifferenzen' },
-		loss: { number: '2150', name: 'Aufwendungen aus Kursdifferenzen' }
-	}),
-	skr04: Object.freeze({
-		gain: { number: '4840', name: 'Erträge aus Kursdifferenzen' },
-		loss: { number: '6880', name: 'Aufwendungen aus Kursdifferenzen' }
-	})
-});
-
-/**
- * The accounts a realised gain and loss go on: the DATEV settings' when set;
- * else the person's chart's account of that name (an SKR 04 chart gives its
- * own numbers); else the SKR 03 proposal.
- *
- * @param {import('../booking/settings.js').DatevSettings} settings cleaned
- * @param {{ accounts: { number: string, name: string }[] } | null | undefined} [chart]
- * @returns {{ gain: string, loss: string }}
- */
-export function realisedAccounts(settings, chart = null) {
-	const named = (/** @type {RegExp} */ re) =>
-		(chart?.accounts ?? []).find((a) => re.test(a.name))?.number ?? null;
-	return {
-		gain:
-			settings.cryptoGainAccount ||
-			named(/^erträge\s+aus\s+kursdifferenzen$/i) ||
-			REALISED_PROPOSALS.skr03.gain.number,
-		loss:
-			settings.cryptoLossAccount ||
-			named(/^aufwendungen\s+aus\s+kursdifferenzen$/i) ||
-			REALISED_PROPOSALS.skr03.loss.number
-	};
-}
 
 /**
  * @typedef {object} Realised one disposal's result under the books' method

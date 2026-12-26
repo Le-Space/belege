@@ -91,12 +91,28 @@ test('a foreign-currency bank account valued at the balance-sheet date', async (
 	await expect(fx.getByTestId('holdings-fx-rate-source')).toContainText('von Hand');
 	await expect(fx.getByTestId('holdings-fx-mode')).toContainText('nur angezeigt');
 
-	// Also as DATEV bookings, with both accounts: one line for the export.
+	// Also as DATEV bookings: held back until the accounts are saved in Einstellungen →
+	// Buchhaltung (#1230), where they are prefilled with the SKR 03 proposal.
 	await page.getByTestId('holdings-settings-open').click();
+	await expect(page.getByTestId('holdings-fx-gain-input')).toHaveCount(0);
 	await page.getByTestId('holdings-fx-difference-select').selectOption('datev');
-	await page.getByTestId('holdings-fx-gain-input').fill('2660');
-	await page.getByTestId('holdings-fx-loss-input').fill('2150');
 	await page.getByTestId('holdings-settings-save').click();
+	await expect(fx.getByTestId('holdings-fx-mode')).toContainText('noch nicht gebucht');
+	await fx.getByTestId('holdings-fx-accounts-link').click();
+	await expect(page).toHaveURL(/\/einstellungen\/buchhaltung/);
+	const kind = page.locator('[data-testid="year-end-kind"][data-kind="fx"]');
+	await expect(kind).toHaveAttribute('data-saved', 'no');
+	await expect(page.getByTestId('year-end-fx-gain')).toHaveValue('2660');
+	await expect(page.getByTestId('year-end-fx-loss')).toHaveValue('2150');
+	await expect(kind.getByTestId('year-end-proposal').first()).toContainText('SKR 03');
+	await page.getByTestId('year-end-confirm').click();
+	await expect(page.getByTestId('year-end-done')).toBeVisible();
+	await expect(kind).toHaveAttribute('data-saved', 'yes');
+
+	// Back on the Bestandsliste: one line for the export.
+	await page.goBack();
+	await expect(page).toHaveURL(/\/bestaende/);
+	await page.getByTestId('holdings-year').selectOption('2025');
 	await expect(fx.getByTestId('holdings-fx-mode')).toContainText('1 DATEV-Buchung');
 	await expect(page.getByTestId('holdings-fx-skipped')).toHaveCount(0);
 

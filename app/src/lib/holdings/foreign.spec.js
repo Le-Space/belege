@@ -8,7 +8,8 @@ import { holdingsReport } from './report.js';
 import { holdingsList } from './list.js';
 import { holdingsCsv } from './list-csv.js';
 import { holdingsPdf } from './list-pdf.js';
-import { DEFAULTS, FX_ACCOUNT_PROPOSALS, holdingsSettings } from './settings.js';
+import { DEFAULTS, holdingsSettings } from './settings.js';
+import { YEAR_END_PROPOSALS } from './year-end-accounts.js';
 import { statementPdf } from '../export/statement-pdf.js';
 import { statementsOfYear } from '../export/year-statements.js';
 import { withClosingValuations } from '../export/year-valuation.js';
@@ -320,20 +321,30 @@ describe('the setting and the DATEV lines of the exchange difference', () => {
 			gainAccount: '2660',
 			lossAccount: ''
 		});
-		expect(FX_ACCOUNT_PROPOSALS.skr03).toEqual({ gain: '2660', loss: '2150' });
-		expect(FX_ACCOUNT_PROPOSALS.skr04).toEqual({ gain: '4840', loss: '6880' });
+		expect(YEAR_END_PROPOSALS.skr03.fx).toEqual({ gain: '2660', loss: '2150' });
+		expect(YEAR_END_PROPOSALS.skr04.fx).toEqual({ gain: '4840', loss: '6880' });
 	});
 
 	it('a gain on the bank ledger account against income, a loss against expense; keyed by the list row', async () => {
-		const settings = holdingsSettings({
-			fx: { difference: 'datev', gainAccount: '2660', lossAccount: '2150' }
-		});
-		const { lines, skipped } = await fxLinesAt({
+		const settings = holdingsSettings({ fx: { difference: 'datev' } });
+		// The accounts never saved (#1230): held back, nothing asked.
+		expect(
+			await fxLinesAt({
+				books,
+				settings,
+				accounts: null,
+				date: '2026-12-31',
+				fetchRates: fetcher(client())
+			})
+		).toEqual({ lines: [], skipped: [], held: true });
+		const { lines, skipped, held } = await fxLinesAt({
 			books,
 			settings,
+			accounts: { gain: '2660', loss: '2150' },
 			date: '2026-12-31',
 			fetchRates: fetcher(client())
 		});
+		expect(held).toBe(false);
 		expect(skipped).toEqual([]);
 		expect(lines).toEqual([
 			{

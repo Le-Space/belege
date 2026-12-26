@@ -21,8 +21,9 @@
 // Nothing is booked before the cut-off has passed, while a closing rate (or
 // an earlier date's rate the carried write-down depends on) is missing, while
 // an account holding crypto has no ledger account, or while the two accounts
-// are not set. Which accounts are right is the tax adviser's call: the
-// settings only propose (settings.js ACCOUNT_PROPOSALS).
+// were never saved in Einstellungen → Buchhaltung (#1230). Which accounts
+// are right is the tax adviser's call: the settings only propose
+// (year-end-accounts.js).
 //
 // Idempotent: the lines are a function of the list and carry its number and
 // rows as their key, so a second export for the same cut-off gives the same
@@ -117,7 +118,8 @@ function manualOf(list, asset) {
 /**
  * @param {object} p
  * @param {HoldingsList} p.list
- * @param {{ writeDown: string, writeUp: string }} p.accounts the expense and income accounts
+ * @param {{ writeDown: string, writeUp: string } | null} p.accounts the expense and income
+ *   accounts as saved (year-end-accounts.js); null while never saved
  * @param {Date} [p.now] the cut-off must have passed
  * @returns {ValuationLines}
  */
@@ -132,8 +134,9 @@ export function valuationLines({ list, accounts, now = new Date() }) {
 	if (Object.keys(list.rateErrors).length) blocked.push('earlier-rates');
 	if (noLedger.length) blocked.push('no-ledger');
 	const valid = (/** @type {string} */ a) => /^\d{4,8}$/.test(String(a ?? ''));
-	if (!valid(accounts?.writeDown) || !valid(accounts?.writeUp)) blocked.push('no-accounts');
-	if (blocked.length) return { list: list.number, lines: [], blocked, noLedger };
+	if (!accounts || !valid(accounts.writeDown) || !valid(accounts.writeUp))
+		blocked.push('no-accounts');
+	if (blocked.length || !accounts) return { list: list.number, lines: [], blocked, noLedger };
 
 	/** @type {Map<string, { asset: string, ledger: string, cents: number, positions: number[] }>} */
 	const groups = new Map();
@@ -258,11 +261,21 @@ export function yearEndDateOf(month, startMonth, scope = 'all') {
  * @param {'all' | 'crypto' | 'bank'} [p.scope]
  * @param {{ transactions: Record<string, any>[], accounts: Record<string, any>[], classifications: Record<string, any> }} p.books
  * @param {import('./settings.js').HoldingsSettings} p.settings
+ * @param {{ writeDown: string, writeUp: string } | null} p.accounts as saved (year-end-accounts.js)
  * @param {import('./report.js').FetchRates} p.fetchRates
  * @param {Date} [p.now]
  * @returns {Promise<ValuationLines | null>} null for a month without
  */
-export async function yearEndLines({ month, startMonth, scope, books, settings, fetchRates, now }) {
+export async function yearEndLines({
+	month,
+	startMonth,
+	scope,
+	books,
+	settings,
+	accounts,
+	fetchRates,
+	now
+}) {
 	const date = yearEndDateOf(month, startMonth, scope);
 	if (!date) return null;
 	const crypto = books.accounts.some((a) => a.kind === 'wallet' || a.kind === 'exchange');
@@ -272,5 +285,5 @@ export async function yearEndLines({ month, startMonth, scope, books, settings, 
 		import('./list.js')
 	]);
 	const report = await holdingsReport({ books, settings, date, fetchRates });
-	return valuationLines({ list: holdingsList(report), accounts: settings.datevAccounts, now });
+	return valuationLines({ list: holdingsList(report), accounts, now });
 }

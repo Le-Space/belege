@@ -8,6 +8,7 @@
 // without one. Pure.
 
 import { CLOUD_CREDITS_ACCOUNT, REWARD_ACCOUNT, isAccountNumber } from './skr03.js';
+import { cleanYearEndAccounts } from '../holdings/year-end-accounts.js';
 
 /**
  * @typedef {object} TaxKeys the BU keys per case; '' leaves the field empty
@@ -48,9 +49,12 @@ import { CLOUD_CREDITS_ACCOUNT, REWARD_ACCOUNT, isAccountNumber } from './skr03.
  * @property {'' | 'fifo' | 'average'} cryptoCostMethod the acquisition cost of crypto disposals (#1224):
  *   FIFO or the moving weighted average; '' not chosen here yet (holdings/settings.js `costMethodOf`
  *   then takes an earlier choice of the Bestandsliste, else FIFO)
- * @property {string} cryptoGainAccount where a realised gain on a crypto disposal goes (#1224); ''
- *   for the proposal (holdings/realised.js `realisedAccounts`), to be confirmed with the tax adviser
- * @property {string} cryptoLossAccount where a realised loss goes; '' for the proposal
+ * @property {string} cryptoGainAccount where a realised gain went before #1230; read only to move
+ *   it into `yearEndAccounts` (holdings/year-end-accounts.js)
+ * @property {string} cryptoLossAccount where a realised loss went before #1230; as cryptoGainAccount
+ * @property {import('../holdings/year-end-accounts.js').YearEndAccounts | null} yearEndAccounts the
+ *   accounts of the realised result, the write-down/write-up and the exchange difference (#1230):
+ *   a kind is booked only once saved; null until the settings page saved them once
  */
 
 /** The collective personal accounts (#934; decided 2026-12-14 until the tax adviser decides). */
@@ -120,6 +124,8 @@ export function defaultDatevSettings() {
 		cryptoCostMethod: /** @type {'' | 'fifo' | 'average'} */ (''),
 		cryptoGainAccount: '',
 		cryptoLossAccount: '',
+		// The accounts of the lines for the annual accounts (#1230): none booked until saved once.
+		yearEndAccounts: null,
 		// The usual numbers for a company doing its own books; check what the bookkeeping expects.
 		consultantNumber: '1001',
 		clientNumber: '1',
@@ -194,6 +200,7 @@ export function cleanDatevSettings(value) {
 				: '',
 		cryptoGainAccount: accountOr(value?.cryptoGainAccount, ''),
 		cryptoLossAccount: accountOr(value?.cryptoLossAccount, ''),
+		yearEndAccounts: cleanYearEndAccounts(value?.yearEndAccounts),
 		consultantNumber: String(int(value?.consultantNumber, 1001, 9999999, 1001)),
 		clientNumber: String(int(value?.clientNumber, 1, 99999, 1)),
 		fiscalYearStartMonth: int(value?.fiscalYearStartMonth, 1, 12, d.fiscalYearStartMonth),

@@ -3,7 +3,7 @@
 // in FIL, one wallet in FIL, made-up amounts and rates; no real data.
 
 import { describe, expect, it } from 'vitest';
-import { REALISED_PROPOSALS, realisedAccounts, realisedResults, realisedSum } from './realised.js';
+import { realisedResults, realisedSum } from './realised.js';
 import { planMonth } from '../export/plan.js';
 import { buchungsstapel } from '../export/datev.js';
 import { cleanDatevSettings, defaultDatevSettings } from '../booking/settings.js';
@@ -15,6 +15,8 @@ import { holdingsList } from './list.js';
 import { holdingsSettings } from './settings.js';
 import { buildMonthZip } from '../export/build.js';
 import { fxLinesAt } from './foreign-datev.js';
+import { yearEndLines } from './datev-lines.js';
+import { yearEndAccounts } from './year-end-accounts.js';
 
 /** `1.5` FIL → its smallest unit (18 decimals). @param {string} amount */
 const fil = (amount) => {
@@ -263,21 +265,24 @@ describe('in the DATEV export', () => {
 	});
 });
 
-describe('the accounts', () => {
-	it('the settings’ accounts, else the chart’s of that name, else the SKR 03 proposal', () => {
-		const plain = cleanDatevSettings({});
-		expect(realisedAccounts(plain)).toEqual({ gain: '2660', loss: '2150' });
-		const chart = {
-			accounts: [
-				{ number: '4840', name: 'Erträge aus Kursdifferenzen' },
-				{ number: '6880', name: 'Aufwendungen aus Kursdifferenzen' }
-			]
-		};
-		expect(realisedAccounts(plain, chart)).toEqual({ gain: '4840', loss: '6880' });
-		const set = cleanDatevSettings({ cryptoGainAccount: '2700', cryptoLossAccount: '4900' });
-		expect(realisedAccounts(set, chart)).toEqual({ gain: '2700', loss: '4900' });
+describe('held back until the accounts are saved (#1230)', () => {
+	it('no result line, the disposal listed; saved, the line is in', () => {
+		const books = booksOf([
+			tx('acc-ex', '10', 4000, '2026-02-01T10:00:00Z'),
+			tx('acc-ex', '-5', -2500, '2026-02-02T10:00:00Z')
+		]);
+		const held = planMonth({
+			month: '2026-02',
+			...books,
+			withStatements: false,
+			realised: { ...realisedFor(books, 'fifo'), gain: '', loss: '', held: true }
+		});
+		expect(held.lines).toHaveLength(2);
+		expect(held.checks.realisedHeld.map((t) => t.id)).toEqual([books.transactions[1].id]);
+		const saved = plan(books, '2026-02');
+		expect(saved.lines).toHaveLength(3);
+		expect(saved.checks.realisedHeld).toEqual([]);
 		expect(cleanDatevSettings({ cryptoGainAccount: 'x' }).cryptoGainAccount).toBe('');
-		expect(REALISED_PROPOSALS.skr04.gain.number).toBe('4840');
 	});
 });
 
@@ -440,7 +445,7 @@ describe('with the exchange difference of a foreign-currency bank account too (#
 			transactions: [...crypto.transactions, usdTx]
 		};
 		const settings = holdingsSettings(
-			{ fx: { difference: 'datev', gainAccount: '2660', lossAccount: '2150' } },
+			{ fx: { difference: 'datev' } },
 			{ cryptoCostMethod: 'fifo' }
 		);
 		/** @type {import('./report.js').FetchRates} */
@@ -461,7 +466,13 @@ describe('with the exchange difference of a foreign-currency bank account too (#
 						: { error: 'not-asked' }
 				])
 			);
-		const fx = await fxLinesAt({ books, settings, date: '2026-12-31', fetchRates });
+		const fx = await fxLinesAt({
+			books,
+			settings,
+			accounts: { gain: '2660', loss: '2150' },
+			date: '2026-12-31',
+			fetchRates
+		});
 		// 1000 USD × 0,95 = 950,00 € against 920,00 € booked; the row after the crypto row.
 		expect(fx.lines.map((l) => [l.key, l.line.amountCents])).toEqual([
 			['fx:BL-2026-12-31/2', 3000]
@@ -500,5 +511,141 @@ describe('with the exchange difference of a foreign-currency bank account too (#
 		expect(rows.filter((r) => r.includes(';1340;4880;'))).toHaveLength(1);
 		expect(rows.filter((r) => r.includes(';1210;2660;'))).toHaveLength(1);
 		expect(rows.filter((r) => r.includes('"BL-2026-12-31/2"'))).toHaveLength(1);
+	});
+});
+
+describe('one place, one rule for the accounts (#1230)', () => {
+	const usd = {
+		id: 'acc-usd',
+		source: 'camt',
+		name: 'Konto C USD',
+		currency: 'USD',
+		asset: 'USD',
+		decimals: 2,
+		ledgerAccount: '1210'
+	};
+	const usdTx = {
+		id: 'tx-usd-1',
+		accountId: 'acc-usd',
+		source: 'camt',
+		bookedOn: '2026-03-01',
+		asset: 'USD',
+		decimals: 2,
+		quantity: '100000',
+		amountCents: 92000,
+		currency: 'EUR',
+		counterparty: 'Stromwerk Test AG',
+		booking: { account: '8400', taxKey: '', confirmedAt: '2026-12-01T00:00:00Z' }
+	};
+	const crypto = booksOf([
+		tx('acc-ex', '10', 4000, '2026-02-01T10:00:00Z'),
+		tx('acc-ex', '-5', -2500, '2026-12-10T10:00:00Z')
+	]);
+	const books = {
+		...crypto,
+		accounts: [...ACCOUNTS, usd],
+		transactions: [...crypto.transactions, usdTx]
+	};
+	/** @type {import('./report.js').FetchRates} */
+	const fetchRates = async (assets, cutoff) =>
+		Object.fromEntries(
+			assets.map((a) => {
+				const at = cutoff.instant;
+				if (a === 'USD')
+					return [
+						a,
+						{
+							asset: 'USD',
+							rate: '0.95',
+							basis: 'reference',
+							source: 'ecb',
+							at: '2026-12-31',
+							askedAt: at,
+							fxDay: '2026-12-31'
+						}
+					];
+				// 5 FIL left at 4 € each; 3,40 € at the date: a write-down of 3,00 €.
+				return [a, { asset: a, rate: '3.4', basis: 'market', source: 'kraken', at, askedAt: at }];
+			})
+		);
+	const holdingsRaw = { fx: { difference: 'datev' } };
+
+	/** The December stack as the export page builds it, from the stored settings. @param {unknown} datevRaw */
+	async function exportDecember(datevRaw) {
+		const { saved } = yearEndAccounts(datevRaw, holdingsRaw, null);
+		const settings = holdingsSettings(holdingsRaw, { cryptoCostMethod: 'fifo' });
+		const p = planMonth({
+			month: '2026-12',
+			...crypto,
+			withStatements: false,
+			realised: {
+				results: realisedResults(crypto, { method: 'fifo' }),
+				gain: saved.realised?.gain ?? '',
+				loss: saved.realised?.loss ?? '',
+				held: !saved.realised
+			}
+		});
+		const valuation = await yearEndLines({
+			month: '2026-12',
+			startMonth: 1,
+			books,
+			settings,
+			accounts: saved.valuation,
+			fetchRates,
+			now: new Date('2027-01-05T00:00:00Z')
+		});
+		const fx = await fxLinesAt({
+			books,
+			settings,
+			accounts: saved.fx,
+			date: '2026-12-31',
+			fetchRates
+		});
+		const { csv } = await buildMonthZip({
+			plan: p,
+			settings: defaultDatevSettings(),
+			accounts: books.accounts,
+			classifications: {},
+			blobs: { get: async () => new Uint8Array() },
+			created: new Date('2027-01-05T00:00:00Z'),
+			yearEndLines: [...(valuation?.lines ?? []), ...fx.lines]
+		});
+		return { csv, plan: p, valuation, fx };
+	}
+	const rowsOf = (/** @type {string} */ csv) => csv.trimEnd().split('\r\n').slice(2);
+
+	it('nothing saved: every kind held back and said, only the disposal itself', async () => {
+		const out = await exportDecember({});
+		expect(rowsOf(out.csv)).toHaveLength(1);
+		expect(out.plan.checks.realisedHeld).toHaveLength(1);
+		expect(out.valuation?.blocked).toEqual(['no-accounts']);
+		expect(out.fx.held).toBe(true);
+		// #1227's silent fallback is gone: a single account set before is no kind saved.
+		const one = await exportDecember({ cryptoGainAccount: '2660' });
+		expect(one.plan.checks.realisedHeld).toHaveLength(1);
+	});
+
+	it('saved: all three kinds in the stack, each once; a second export byte for byte the same', async () => {
+		const datev = {
+			yearEndAccounts: {
+				realised: { gain: '2660', loss: '2150' },
+				valuation: { writeDown: '4880', writeUp: '2715' },
+				fx: { gain: '2660', loss: '2150' }
+			}
+		};
+		const first = await exportDecember(datev);
+		const again = await exportDecember(datev);
+		expect(again.csv).toBe(first.csv);
+		const rows = rowsOf(first.csv);
+		expect(rows).toHaveLength(4);
+		expect(rows.filter((r) => r.includes(';1340;2660;'))).toHaveLength(1);
+		expect(rows.filter((r) => r.includes(';1340;4880;'))).toHaveLength(1);
+		expect(rows.filter((r) => r.includes(';1210;2660;'))).toHaveLength(1);
+	});
+
+	it('moved from before: the stored accounts count as saved, unchanged', async () => {
+		const before = await exportDecember({ cryptoGainAccount: '2700', cryptoLossAccount: '2400' });
+		expect(before.plan.checks.realisedHeld).toEqual([]);
+		expect(rowsOf(before.csv).filter((r) => r.includes(';1340;2700;'))).toHaveLength(1);
 	});
 });

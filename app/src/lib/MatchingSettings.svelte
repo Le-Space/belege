@@ -32,7 +32,15 @@
 	import { recordEvent } from './activity/events.js';
 	import { setSetting } from './store/settings.js';
 	import { costMethodOf } from './holdings/settings.js';
-	import { REALISED_PROPOSALS } from './holdings/realised.js';
+	import {
+		YEAR_END_FIELDS,
+		YEAR_END_KINDS,
+		YEAR_END_PROPOSALS,
+		chartNamedAccounts,
+		chartSystem,
+		yearEndAccounts,
+		yearEndToStore
+	} from './holdings/year-end-accounts.js';
 	import {
 		cleanMatchingSettings,
 		DEFAULT_GRACE_DAYS,
@@ -92,6 +100,20 @@
 	let costMethodSaved = $state('fifo');
 	/** @type {string | null} */
 	let invalid = $state(null);
+	/**
+	 * The accounts of the lines for the annual accounts (#1230): what is saved
+	 * (a kind is booked only then), and the fields as shown – saved, or set
+	 * before, else the proposal.
+	 * @type {import('./holdings/year-end-accounts.js').YearEndAccounts}
+	 */
+	let yearEndSaved = $state({ realised: null, valuation: null, fx: null });
+	/** @type {Record<string, Record<string, string>>} */
+	let yearEndDraft = $state(/** @type {any} */ (yearEndAccounts(null, null, null).draft));
+	/** @type {string | null} */
+	let yearEndDone = $state(null);
+	/** @type {string | null} */
+	let yearEndInvalid = $state(null);
+	let yearEndBusy = $state(false);
 	const MONTHS = Array.from({ length: 12 }, (_, i) =>
 		new Intl.DateTimeFormat(intlLocale(), { month: 'long', timeZone: 'UTC' }).format(
 			new Date(Date.UTC(2026, i, 1))
@@ -158,6 +180,9 @@
 		paymentAccount = current.paymentAccountLedger;
 		datev = cleanDatevSettings(app.datevSettings);
 		costMethod = costMethodSaved = costMethodOf(app.datevSettings, app.holdingsSettings);
+		const yearEnd = yearEndAccounts(app.datevSettings, app.holdingsSettings, app.chart);
+		yearEndSaved = yearEnd.saved;
+		yearEndDraft = /** @type {any} */ (yearEnd.draft);
 		ledgers = Object.fromEntries(app.accounts.map((a) => [a.id, String(a.ledgerAccount ?? '')]));
 		const store = currentStore();
 		if (store)
@@ -439,8 +464,28 @@
 			}
 			if (bankAccounts.some((a) => a.kind === 'wallet'))
 				wallets = await loadWallets(store.settings);
-			datev = cleanDatevSettings({ ...$state.snapshot(datev), cryptoCostMethod: costMethod });
+			if (!yearEndValid()) {
+				invalid = t('anweisungen.books.yearEnd.invalid');
+				return;
+			}
+			// The accounts of the annual accounts' lines (#1230): the kinds saved
+			// before (or moved from before) keep what is typed; a kind never saved
+			// stays held back – only "Konten übernehmen" saves it.
+			const nextYearEnd = yearEndToStore(
+				/** @type {any} */ ($state.snapshot(yearEndDraft)),
+				$state.snapshot(yearEndSaved),
+				[]
+			);
+			const keepNull =
+				!cleanDatevSettings(app.datevSettings).yearEndAccounts &&
+				YEAR_END_KINDS.every((k) => !nextYearEnd[k]);
+			datev = cleanDatevSettings({
+				...$state.snapshot(datev),
+				cryptoCostMethod: costMethod,
+				yearEndAccounts: keepNull ? null : nextYearEnd
+			});
 			await setSetting(store.settings, 'datev', datev);
+			if (!keepNull) yearEndSaved = nextYearEnd;
 			costMethodSaved = costMethod;
 			const value = cleanMatchingSettings({
 				// Not edited here – links made by hand, learned fees, prepaid vendors,
@@ -462,6 +507,72 @@
 		} finally {
 			saving = false;
 		}
+	}
+
+	/** Every account typed in the group is 4–8 digits or empty. */
+	function yearEndValid() {
+		return YEAR_END_KINDS.every((k) =>
+			YEAR_END_FIELDS[k].every((f) => {
+				const v = String(yearEndDraft[k][f] ?? '').trim();
+				return !v || /^\d{4,8}$/.test(v);
+			})
+		);
+	}
+
+	/**
+	 * "Konten übernehmen" (#1230): every kind whose two fields are filled is
+	 * saved, and booked from now on; a kind with an empty field stays held back.
+	 */
+	async function confirmYearEnd() {
+		const store = currentStore();
+		if (!store) return;
+		yearEndDone = null;
+		yearEndInvalid = null;
+		const draft = /** @type {any} */ ($state.snapshot(yearEndDraft));
+		const incomplete = YEAR_END_KINDS.some((k) =>
+			YEAR_END_FIELDS[k].some((f) => !String(draft[k][f] ?? '').trim())
+		);
+		if (!yearEndValid() || incomplete) {
+			yearEndInvalid = t('anweisungen.books.yearEnd.invalid');
+			if (!yearEndValid()) return;
+		}
+		yearEndBusy = true;
+		try {
+			const next = yearEndToStore(draft, $state.snapshot(yearEndSaved), YEAR_END_KINDS);
+			// Only this group: the rest of the DATEV settings as stored.
+			const value = cleanDatevSettings({
+				...cleanDatevSettings(app.datevSettings),
+				yearEndAccounts: next
+			});
+			await setSetting(store.settings, 'datev', value);
+			datev = cleanDatevSettings({ ...$state.snapshot(datev), yearEndAccounts: next });
+			yearEndSaved = next;
+			yearEndDone = t('anweisungen.books.yearEnd.confirmed');
+			await refreshNow();
+		} finally {
+			yearEndBusy = false;
+		}
+	}
+
+	/**
+	 * Where a field's value comes from while its kind is not saved: the
+	 * imported chart, SKR 03 or SKR 04; '' for a number typed or set before.
+	 * @param {string} kind
+	 * @param {string} field
+	 */
+	function proposalLabel(kind, field) {
+		const value = String(yearEndDraft[kind]?.[field] ?? '').trim();
+		if (!value) return '';
+		if (value === /** @type {any} */ (chartNamedAccounts(app.chart))[kind][field])
+			return t('anweisungen.books.yearEnd.proposalChart');
+		const system = chartSystem(app.chart);
+		if (value === /** @type {any} */ (YEAR_END_PROPOSALS)[system][kind][field])
+			return t(
+				system === 'skr04'
+					? 'anweisungen.books.yearEnd.proposalSkr04'
+					: 'anweisungen.books.yearEnd.proposalSkr03'
+			);
+		return '';
 	}
 
 	/** @param {import('./matching/classify.js').Rule} r */
@@ -1055,42 +1166,81 @@
 							<option value="average">{t('bestaende.method.average')}</option>
 						</select>
 					</label>
-					<label class="flex flex-col">
-						<span class="text-faint">{t('anweisungen.books.crypto.gain')}</span>
-						<input
-							class="{input} w-28 font-mono"
-							inputmode="numeric"
-							list={chart ? 'ledger-chart' : undefined}
-							placeholder={REALISED_PROPOSALS.skr03.gain.number}
-							bind:value={datev.cryptoGainAccount}
-							data-testid="datev-gain-account"
-						/>
-					</label>
-					<label class="flex flex-col">
-						<span class="text-faint">{t('anweisungen.books.crypto.loss')}</span>
-						<input
-							class="{input} w-28 font-mono"
-							inputmode="numeric"
-							list={chart ? 'ledger-chart' : undefined}
-							placeholder={REALISED_PROPOSALS.skr03.loss.number}
-							bind:value={datev.cryptoLossAccount}
-							data-testid="datev-loss-account"
-						/>
-					</label>
 				</div>
 				{#if costMethod !== costMethodSaved}
 					<p class="mt-1 text-xs text-warning" data-testid="datev-cost-method-warning">
 						{t('anweisungen.books.crypto.methodChanged')}
 					</p>
 				{/if}
-				<p class="mt-1 text-xs text-faint">
-					{t('anweisungen.books.crypto.hint', {
-						skr03Gain: REALISED_PROPOSALS.skr03.gain.number,
-						skr03Loss: REALISED_PROPOSALS.skr03.loss.number,
-						skr04Gain: REALISED_PROPOSALS.skr04.gain.number,
-						skr04Loss: REALISED_PROPOSALS.skr04.loss.number
-					})}
-				</p>
+				<p class="mt-1 text-xs text-faint">{t('anweisungen.books.crypto.hint')}</p>
+				<!-- The accounts of the lines for the annual accounts (#1230): one place, one rule –
+				     prefilled with a proposal, booked only once saved. -->
+				<div
+					class="mt-3 scroll-mt-4 rounded-md border border-border p-3"
+					id="jahresabschluss"
+					data-testid="year-end-accounts"
+				>
+					<p class="font-medium text-heading">{t('anweisungen.books.yearEnd.title')}</p>
+					<p class="mt-1 text-xs text-faint">{t('anweisungen.books.yearEnd.intro')}</p>
+					{#each YEAR_END_KINDS as kind (kind)}
+						<div
+							class="mt-3"
+							data-testid="year-end-kind"
+							data-kind={kind}
+							data-saved={yearEndSaved[kind] ? 'yes' : 'no'}
+						>
+							<p class="text-text">
+								{t(`anweisungen.books.yearEnd.${kind}`)}
+								<span
+									class="ml-1 text-xs {yearEndSaved[kind] ? 'text-success' : 'text-warning'}"
+									data-testid="year-end-state"
+									>{yearEndSaved[kind]
+										? t('anweisungen.books.yearEnd.saved')
+										: t('anweisungen.books.yearEnd.held')}</span
+								>
+							</p>
+							<div class="mt-1 flex flex-wrap items-start gap-3">
+								{#each YEAR_END_FIELDS[kind] as field (field)}
+									<label class="flex flex-col">
+										<span class="text-faint">{t(`anweisungen.books.yearEnd.${field}`)}</span>
+										<input
+											class="{input} w-28 font-mono"
+											inputmode="numeric"
+											list={chart ? 'ledger-chart' : undefined}
+											bind:value={yearEndDraft[kind][field]}
+											data-testid="year-end-{kind}-{field}"
+										/>
+										{#if !yearEndSaved[kind] && proposalLabel(kind, field)}
+											<span class="mt-0.5 text-xs text-faint" data-testid="year-end-proposal"
+												>{proposalLabel(kind, field)}</span
+											>
+										{/if}
+									</label>
+								{/each}
+							</div>
+						</div>
+					{/each}
+					<p class="mt-2 text-xs text-faint">{t('anweisungen.books.yearEnd.exported')}</p>
+					<div class="mt-2 flex flex-wrap items-center gap-3">
+						<button
+							type="button"
+							class="rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-surface-2 hover:text-heading disabled:opacity-50"
+							onclick={confirmYearEnd}
+							disabled={yearEndBusy}
+							data-testid="year-end-confirm">{t('anweisungen.books.yearEnd.confirm')}</button
+						>
+						{#if yearEndDone}
+							<span class="text-xs text-success" role="status" data-testid="year-end-done"
+								>{yearEndDone}</span
+							>
+						{/if}
+					</div>
+					{#if yearEndInvalid}
+						<p class="mt-1 text-xs text-warning" data-testid="year-end-invalid">
+							{yearEndInvalid}
+						</p>
+					{/if}
+				</div>
 				<label class="mt-3 flex min-h-11 items-center gap-2">
 					<input
 						type="checkbox"

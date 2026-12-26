@@ -255,8 +255,8 @@ Der Export des **letzten Monats des Geschäftsjahres** (nicht das Paket nur mit 
 
 - **Dieselben Zahlen wie die Liste**, keine zweite Rechnung. Bei der Bewertungseinheit _je Asset_ (Voreinstellung) eine Zeile je Asset und Sachkonto: Liegen alle Konten eines Assets auf einem Sachkonto, ist es eine Zeile mit der Ab- oder Zuschreibung des Assets. Verteilt es sich auf mehrere Sachkonten, bekommt jedes die Summe der Zeilen der Liste auf ihm (ihre Spalte _Ab-/Zuschreibung_, die die Liste nach gehaltener Menge aufteilt) – so lässt sich jede Buchung an gedruckten Zeilen abhaken. Bei _je Wallet_ eine Buchung je Zeile.
 - _Buchungstext_: `Abschreibung FIL 31.12.2026 BL Z. 1+2`; ein von Hand gesetzter Kurs hängt `; Kurs manuell: <Grund>` an (auf 60 Zeichen gekürzt), der ganze Grund steht in _Beleginfo – Inhalt 2_. _Beleginfo – Inhalt 1_: `Bestandsliste BL-<Datum>, Zeile 1, 2`.
-- **Die beiden Konten sind Einstellungen** der Bestände-Seite, leer bis gesetzt, mit Vorschlägen: SKR 03 4880 / 2715, SKR 04 6280 / 4915, oder die Konten, die der eingelesene Kontenplan für Abschreibungen auf und Zuschreibungen zum Umlaufvermögen nennt. Welches richtig ist, entscheidet die Steuerberatung.
-- **Nichts wird gebucht**, solange der Stichtag nicht vorbei ist, ein Stichtagskurs (oder ein Kurs eines früheren Stichtags, dessen Abschreibung fortgeführt wird) fehlt, ein Konto mit Krypto kein Sachkonto hat oder die beiden Konten nicht gesetzt sind; der Download sagt, woran es liegt.
+- **Die beiden Konten** werden unter _Einstellungen → Buchhaltung (DATEV)_ gespeichert, vorbelegt mit einem Vorschlag (SKR 03 4880 / 2715, SKR 04 6280 / 4915, oder die Konten, die der eingelesene Kontenplan für Abschreibungen auf und Zuschreibungen zum Umlaufvermögen nennt); siehe [unten](#die-konten-dieser-zeilen-ein-ort-gebucht-erst-nach-dem-speichern-1230). Welches richtig ist, entscheidet die Steuerberatung.
+- **Nichts wird gebucht**, solange der Stichtag nicht vorbei ist, ein Stichtagskurs (oder ein Kurs eines früheren Stichtags, dessen Abschreibung fortgeführt wird) fehlt, ein Konto mit Krypto kein Sachkonto hat oder die beiden Konten nie gespeichert wurden; der Download sagt, woran es liegt.
 - **Ein zweiter Export verdoppelt nichts**: Die Zeilen folgen aus der Liste und tragen ihre Nummer und Zeilen als Schlüssel; ein Schlüssel kommt einmal in einen Buchungsstapel. Importiere entweder den Monatsexport oder die eigene Datei, nicht beide.
 
 ### Krypto-Abgänge: der realisierte Kursgewinn oder -verlust (#1224)
@@ -269,9 +269,29 @@ Eine Krypto-Buchung geht mit dem Euro-Wert ihres Tages in den Export. Gehen Einh
 
 Eine Zeile je Abgang, nicht eine je Monat: Jedes Ergebnis steht neben der Buchung, aus der es kommt, und lässt sich an ihr prüfen. Die Zeilen werden jedes Mal aus den Büchern abgeleitet; ein erneuter Export gibt dieselben Zeilen, nie eine mehr. Ein Ergebnis von 0 gibt keine Zeile. Ein Abgang ohne bekannte Anschaffungskosten (etwas kam ohne Kurs herein, es ging mehr ab, als gebucht war, oder er selbst hat keinen Kurs) bekommt **keine Zeile, nie eine Schätzung**: Die Prüfliste nennt ihn (_Krypto-Abgänge ohne bekannte Anschaffungskosten_), als Hinweis, nicht als Sperre. Früher exportierte Monate bleiben, wie sie waren; ein erneuter Export fügt die Zeilen hinzu.
 
-**Die Konten** stehen neben dem Verfahren: _Konto Kursgewinne_ und _Konto Kursverluste_. Leer genommen wird das Konto dieses Namens aus deinem Kontenplan (_Erträge aus Kursdifferenzen_, _Aufwendungen aus Kursdifferenzen_), sonst der SKR-03-Vorschlag **2660 / 2150**; in SKR 04 sind **4840 / 6880** die üblichen Gegenstücke. Das sind Vorschläge, mit der Steuerberatung abzustimmen, nicht die richtigen Konten für jedes Unternehmen.
+**Die Konten** werden neben dem Verfahren gespeichert, vorbelegt mit dem Konto dieses Namens aus deinem Kontenplan (_Erträge aus Kursdifferenzen_, _Aufwendungen aus Kursdifferenzen_), sonst **2660 / 2150** (SKR 03) oder **4840 / 6880** (SKR 04). Bis sie gespeichert sind, werden die Zeilen zurückgehalten: Die Prüfliste nennt die Abgänge (_Krypto-Abgänge mit Kursgewinn oder -verlust: ihre Buchung wartet …_), der Export geht ohne sie (#1230, unten). Das sind Vorschläge, mit der Steuerberatung abzustimmen, nicht die richtigen Konten für jedes Unternehmen.
 
 Bei einer eigenen Umbuchung zwischen zwei Krypto-Konten behalten beide Seiten ihren gebuchten Euro-Wert; die Anschaffungskosten wandern zu Anschaffungskosten. Mit der Bewertungseinheit _je Asset_ kann darum das Sachkonto einer einzelnen Wallet einen kleinen Rest behalten, den das der anderen ausgleicht.
+
+### Die Konten dieser Zeilen: ein Ort, gebucht erst nach dem Speichern (#1230)
+
+Der realisierte Kursgewinn und -verlust (#1224), die Ab- und Zuschreibung zum Stichtag (#1221) und die Kursdifferenz von Bankkonten in Fremdwährung (#1222) brauchen je zwei Konten. Alle sechs stehen unter _Einstellungen → Buchhaltung (DATEV)_ neben dem Verfahren, in der Gruppe _Jahresabschluss: Krypto und Fremdwährung_; die Bestände-Seite verweist dorthin und hat keine eigenen Kontenfelder mehr.
+
+- **Mit einem Vorschlag vorbelegt**: das Konto dieses Namens aus deinem eingelesenen Kontenplan (_Erträge/Aufwendungen aus Kursdifferenzen_, _Abschreibungen auf Umlaufvermögen außer …_, _Erträge aus Zuschreibungen des Umlaufvermögens_), sonst SKR 03 oder SKR 04 nach deinem Kontenplan (SKR 04: Geldtransit 1460 oder Bank 1800):
+
+  |                                | SKR 03      | SKR 04      |
+  | ------------------------------ | ----------- | ----------- |
+  | Kursgewinn / -verlust          | 2660 / 2150 | 4840 / 6880 |
+  | Abschreibung / Zuschreibung    | 4880 / 2715 | 6280 / 4915 |
+  | Kursdifferenz Ertrag / Aufwand | 2660 / 2150 | 4840 / 6880 |
+
+  Bis zum Speichern zeigt ein Feld, woher sein Vorschlag kommt.
+
+- **Gebucht erst nach dem Speichern**: Eine Art Buchung kommt erst in den Export, wenn ihre beiden Konten mit _Konten übernehmen_ gespeichert sind. Das allgemeine _Speichern_ der Seite bestätigt nie einen Vorschlag. Bis dahin hält der Export die Zeilen zurück und sagt es (_Krypto-Abgänge mit Kursgewinn oder -verlust: ihre Buchung wartet …_, und unter dem Download, welche Zeilen zum Stichtag zurückgehalten sind), mit Link zu den Einstellungen; die Bestände-Seite sagt dasselbe. Ein leeres Feld bucht nie auf eine Vorgabe. Wird ein Feld einer gespeicherten Art geleert, ist die Art wieder zurückgehalten.
+- **Was vorher gesetzt war, zieht unverändert um und gilt als gespeichert**: die Konten für Kursgewinne und -verluste aus _Einstellungen → Buchhaltung_ (#1224), die Konten der Abschreibung und der Kursdifferenz aus den Einstellungen der Bestände-Seite (#1221, #1222) – jede Art, deren beide Konten gesetzt waren. Bücher, die die Felder von #1224 leer ließen und sich auf die stille Vorgabe verließen (oder nur eines der beiden setzten), sehen den Vorschlag, nicht gespeichert.
+- **Schon exportierte Zeilen bleiben, wie sie sind.** Wird ein solcher Monat erneut exportiert, solange eine Art zurückgehalten ist, entsteht keine ihrer Zeilen; nach dem Speichern bringt ein neuer Export sie – jede einmal, wie bisher (die Zeilen folgen aus den Büchern und tragen ihren Schlüssel).
+
+Code: `app/src/lib/holdings/year-end-accounts.js`. **Die Konten mit der Steuerberatung abstimmen** – die Vorschläge legen nichts fest.
 
 ## Offene Posten (#934)
 

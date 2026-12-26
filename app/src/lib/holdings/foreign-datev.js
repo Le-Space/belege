@@ -10,8 +10,9 @@
 //
 // Shaped for the DATEV export's year-end lines (`{ key, line }`, the hook
 // the crypto write-down lines of #1221 use). The accounts are the tax
-// adviser's call; with one missing, or the account without a ledger account,
-// no line is made and the reason is returned. Pure.
+// adviser's call and are saved in Einstellungen → Buchhaltung (#1230,
+// year-end-accounts.js): until they are, no line is made (`held`); with the
+// account without a ledger account, no line and the reason. Pure.
 
 import { listNumber } from './list.js';
 import { foreignList } from './foreign.js';
@@ -85,16 +86,20 @@ export function fxYearEndLines(list, fx) {
 /**
  * The exchange-difference lines at a balance-sheet date, for the DATEV
  * export of the fiscal year's last month: nothing asked unless the settings
- * want lines and the books have a bank account in another currency.
+ * want lines and the books have a bank account in another currency; nothing
+ * either while the two accounts were never saved (`held`).
  *
  * @param {object} p
  * @param {{ transactions: Record<string, any>[], accounts: Record<string, any>[], classifications: Record<string, any> }} p.books
  * @param {import('./settings.js').HoldingsSettings} p.settings
+ * @param {{ gain: string, loss: string } | null} p.accounts the saved accounts (year-end-accounts.js)
  * @param {string} p.date YYYY-MM-DD, the balance-sheet date
  * @param {import('./report.js').FetchRates} p.fetchRates
+ * @returns {Promise<{ lines: YearEndLine[], skipped: SkippedLine[], held: boolean }>}
  */
-export async function fxLinesAt({ books, settings, date, fetchRates }) {
-	if (settings.fx.difference !== 'datev') return { lines: [], skipped: [] };
+export async function fxLinesAt({ books, settings, accounts, date, fetchRates }) {
+	if (settings.fx.difference !== 'datev') return { lines: [], skipped: [], held: false };
+	if (!accounts) return { lines: [], skipped: [], held: true };
 	const list = await foreignList({
 		books,
 		settings,
@@ -102,5 +107,6 @@ export async function fxLinesAt({ books, settings, date, fetchRates }) {
 		fetchRates,
 		offset: cryptoRowCount({ books, settings, date })
 	});
-	return fxYearEndLines(list, settings.fx);
+	const fx = { ...settings.fx, gainAccount: accounts.gain, lossAccount: accounts.loss };
+	return { ...fxYearEndLines(list, fx), held: false };
 }

@@ -17,12 +17,8 @@
 	import { formatQuantity } from '#lib/assets/quantity.js';
 	import { formatRate } from '#lib/assets/valuation.js';
 	import {
-		ACCOUNT_PROPOSALS,
-		FX_ACCOUNT_PROPOSALS,
-		fxChartProposal,
 		SETTINGS_KEY,
 		balanceSheetDate,
-		chartProposal,
 		holdingsSettings,
 		holdingsToStore,
 		withManualRate
@@ -35,6 +31,7 @@
 	import { holdingsList } from '#lib/holdings/list.js';
 	import { foreignCurrencies, foreignList, isForeignBankAccount } from '#lib/holdings/foreign.js';
 	import { fxYearEndLines } from '#lib/holdings/foreign-datev.js';
+	import { yearEndAccounts } from '#lib/holdings/year-end-accounts.js';
 	import { fetchClosingRates } from '#lib/holdings/closing-rates.js';
 	import { holdingsCsv } from '#lib/holdings/list-csv.js';
 	import { cleanMatchingSettings } from '#lib/matching/classify.js';
@@ -235,23 +232,17 @@
 		);
 	}
 
+	/**
+	 * The accounts of the lines for the annual accounts, as saved in
+	 * Einstellungen → Buchhaltung (#1230): a kind never saved is held back.
+	 */
+	let yearEndSaved = $derived(
+		yearEndAccounts(app.datevSettings, app.holdingsSettings, app.chart).saved
+	);
+	/** Where they are saved. */
+	const yearEndSettings = `${resolve('/einstellungen/[id]', { id: 'buchhaltung' })}#jahresabschluss`;
 	/** The DATEV lines of the write-down and write-up (#1221), from the list as shown. */
-	let datev = $derived(list ? valuationLines({ list, accounts: settings.datevAccounts }) : null);
-	/** The accounts the imported chart names, if any. */
-	let fromChart = $derived(chartProposal(app.chart));
-
-	/** The exchange-difference accounts the imported chart names, if any (#1222). */
-	let fxFromChart = $derived(fxChartProposal(app.chart));
-
-	/** @param {{ gain: string, loss: string }} accounts */
-	function proposeFx(accounts) {
-		draft.fx = { ...draft.fx, gainAccount: accounts.gain, lossAccount: accounts.loss };
-	}
-
-	/** @param {{ writeDown: string, writeUp: string }} accounts */
-	function propose(accounts) {
-		draft.datevAccounts = { writeDown: accounts.writeDown, writeUp: accounts.writeUp };
-	}
+	let datev = $derived(list ? valuationLines({ list, accounts: yearEndSaved.valuation }) : null);
 
 	function downloadDatev() {
 		if (!list || !datev?.lines.length) return;
@@ -282,7 +273,9 @@
 	]);
 	let fxDatev = $derived.by(() => {
 		const foreign = current()?.foreign;
-		return foreign ? fxYearEndLines(foreign, settings.fx) : { lines: [], skipped: [] };
+		const fx = yearEndSaved.fx;
+		if (!foreign || !fx) return { lines: [], skipped: [] };
+		return fxYearEndLines(foreign, { ...settings.fx, gainAccount: fx.gain, lossAccount: fx.loss });
 	});
 	let fxCurrencies = $derived(foreignCurrencies(app.accounts));
 
@@ -412,12 +405,17 @@
 							t(`bestaende.datev.blocked.${b}`, { accounts: datev?.noLedger.join(', ') ?? '' })
 						)
 						.join(' ')}
+					{#if datev.blocked.includes('no-accounts')}
+						<a class="underline" href={yearEndSettings} data-testid="holdings-accounts-link"
+							>{t('yearEndAccounts.link')}</a
+						>
+					{/if}
 				{:else if datev.lines.length}
 					{t('bestaende.datev.ready', {
 						count: datev.lines.length,
 						number: list.number,
-						writeDown: settings.datevAccounts.writeDown,
-						writeUp: settings.datevAccounts.writeUp
+						writeDown: yearEndSaved.valuation?.writeDown ?? '',
+						writeUp: yearEndSaved.valuation?.writeUp ?? ''
 					})}
 				{:else}
 					{t('bestaende.datev.nothing')}
@@ -494,55 +492,13 @@
 			</label>
 		</div>
 		<p class="mt-2 text-xs text-faint">{t('bestaende.settings.zoneNote')}</p>
-		<div class="mt-3 grid gap-3 sm:grid-cols-2">
-			<label class="text-sm text-faint">
-				{t('bestaende.settings.writeDownAccount')}
-				<input
-					type="text"
-					inputmode="numeric"
-					maxlength="8"
-					class="mt-1 block w-28 {input}"
-					bind:value={draft.datevAccounts.writeDown}
-					data-testid="holdings-write-down-account"
-				/>
-			</label>
-			<label class="text-sm text-faint">
-				{t('bestaende.settings.writeUpAccount')}
-				<input
-					type="text"
-					inputmode="numeric"
-					maxlength="8"
-					class="mt-1 block w-28 {input}"
-					bind:value={draft.datevAccounts.writeUp}
-					data-testid="holdings-write-up-account"
-				/>
-			</label>
-		</div>
-		<div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-faint">
-			{t('bestaende.settings.propose')}
-			<button
-				type="button"
-				class="underline"
-				onclick={() => propose(ACCOUNT_PROPOSALS.skr03)}
-				data-testid="holdings-propose-skr03">{t('bestaende.settings.proposeSkr03')}</button
+		<!-- The accounts of the DATEV lines are saved in Einstellungen → Buchhaltung (#1230). -->
+		<p class="mt-3 text-xs text-faint" data-testid="holdings-accounts-where">
+			{t('bestaende.settings.accountsWhere')}
+			<a class="underline" href={yearEndSettings} data-testid="holdings-accounts-settings-link"
+				>{t('yearEndAccounts.link')}</a
 			>
-			<button
-				type="button"
-				class="underline"
-				onclick={() => propose(ACCOUNT_PROPOSALS.skr04)}
-				data-testid="holdings-propose-skr04">{t('bestaende.settings.proposeSkr04')}</button
-			>
-			{#if fromChart.writeDown && fromChart.writeUp}
-				<button
-					type="button"
-					class="underline"
-					onclick={() => propose(fromChart)}
-					data-testid="holdings-propose-chart"
-					>{t('bestaende.settings.proposeChart', fromChart)}</button
-				>
-			{/if}
-		</div>
-		<p class="mt-1 text-xs text-faint">{t('bestaende.settings.accountsNote')}</p>
+		</p>
 		{#if fxCurrencies.length}
 			<h3 class="mt-4 text-sm font-semibold text-heading">{t('bestaende.settings.fx.title')}</h3>
 			<div class="mt-2 grid gap-3 sm:grid-cols-3">
@@ -557,54 +513,7 @@
 						<option value="datev">{t('bestaende.settings.fx.datev')}</option>
 					</select>
 				</label>
-				<label class="text-sm text-faint">
-					{t('bestaende.settings.fx.gainAccount')}
-					<input
-						type="text"
-						inputmode="numeric"
-						maxlength="8"
-						class="mt-1 block w-28 {input}"
-						bind:value={draft.fx.gainAccount}
-						data-testid="holdings-fx-gain-input"
-					/>
-				</label>
-				<label class="text-sm text-faint">
-					{t('bestaende.settings.fx.lossAccount')}
-					<input
-						type="text"
-						inputmode="numeric"
-						maxlength="8"
-						class="mt-1 block w-28 {input}"
-						bind:value={draft.fx.lossAccount}
-						data-testid="holdings-fx-loss-input"
-					/>
-				</label>
 			</div>
-			<div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-faint">
-				{t('bestaende.settings.propose')}
-				<button
-					type="button"
-					class="underline"
-					onclick={() => proposeFx(FX_ACCOUNT_PROPOSALS.skr03)}
-					data-testid="holdings-fx-propose-skr03">{t('bestaende.settings.fx.proposeSkr03')}</button
-				>
-				<button
-					type="button"
-					class="underline"
-					onclick={() => proposeFx(FX_ACCOUNT_PROPOSALS.skr04)}
-					data-testid="holdings-fx-propose-skr04">{t('bestaende.settings.fx.proposeSkr04')}</button
-				>
-				{#if fxFromChart.gain && fxFromChart.loss}
-					<button
-						type="button"
-						class="underline"
-						onclick={() => proposeFx(fxFromChart)}
-						data-testid="holdings-fx-propose-chart"
-						>{t('bestaende.settings.fx.proposeChart', fxFromChart)}</button
-					>
-				{/if}
-			</div>
-			<p class="mt-1 text-xs text-faint">{t('bestaende.settings.fx.proposals')}</p>
 		{/if}
 		<div class="mt-3 flex gap-2">
 			<button
@@ -908,9 +817,16 @@
 				{t('bestaende.fx.changeNote', { date: fx.previousDate })}
 			</p>
 			<p class="mt-1 text-xs text-text" data-testid="holdings-fx-mode">
-				{settings.fx.difference === 'datev'
-					? t('bestaende.fx.mode.datev', { count: fxDatev.lines.length })
-					: t('bestaende.fx.mode.show')}
+				{settings.fx.difference !== 'datev'
+					? t('bestaende.fx.mode.show')
+					: yearEndSaved.fx
+						? t('bestaende.fx.mode.datev', { count: fxDatev.lines.length })
+						: t('bestaende.fx.mode.held')}
+				{#if settings.fx.difference === 'datev' && !yearEndSaved.fx}
+					<a class="underline" href={yearEndSettings} data-testid="holdings-fx-accounts-link"
+						>{t('yearEndAccounts.link')}</a
+					>
+				{/if}
 			</p>
 			{#if fxDatev.skipped.length}
 				<ul class="mt-1 list-disc pl-5 text-xs text-warning" data-testid="holdings-fx-skipped">

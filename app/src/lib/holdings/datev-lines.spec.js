@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { holdingsSettings, ACCOUNT_PROPOSALS, chartProposal } from './settings.js';
+import { holdingsSettings } from './settings.js';
+import { YEAR_END_PROPOSALS, chartNamedAccounts } from './year-end-accounts.js';
 import { holdingsReport } from './report.js';
 import { holdingsList } from './list.js';
 import {
@@ -19,8 +20,8 @@ import { splitCsvLine } from '../booking/chart.js';
 // Made-up rates: FIL 4 € at the end of 2025; USDC 1 USD = 0.85 €.
 
 const AFTER = new Date('2027-01-10T12:00:00Z');
-const SKR03 = ACCOUNT_PROPOSALS.skr03;
-const SKR04 = ACCOUNT_PROPOSALS.skr04;
+const SKR03 = YEAR_END_PROPOSALS.skr03.valuation;
+const SKR04 = YEAR_END_PROPOSALS.skr04.valuation;
 
 /**
  * @param {{ fil2026?: string, usdc?: string, manual?: boolean }} [p]
@@ -186,7 +187,12 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 			['writeUp', '2799'],
 			['writeDown', '4999']
 		]);
-		// The defaults set none.
+		// Never saved (#1230): nothing booked, the reason said.
+		expect(valuationLines({ list, accounts: null, now: AFTER })).toMatchObject({
+			lines: [],
+			blocked: ['no-accounts']
+		});
+		// What the holdings settings stored before #1230 is kept for the move, cleaned.
 		expect(holdingsSettings({}).datevAccounts).toEqual({ writeDown: '', writeUp: '' });
 		expect(
 			holdingsSettings({ datevAccounts: { writeDown: ' 4880 ', writeUp: 'abc' } }).datevAccounts
@@ -288,7 +294,8 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 		const p = {
 			startMonth: 1,
 			books: booksWith(),
-			settings: holdingsSettings({ method: 'average', datevAccounts: SKR03 }),
+			settings: holdingsSettings({ method: 'average' }),
+			accounts: SKR03,
 			fetchRates: ratesWith(),
 			now: AFTER
 		};
@@ -305,7 +312,7 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 
 	it('the imported chart’s own accounts as proposal', () => {
 		expect(
-			chartProposal({
+			chartNamedAccounts({
 				accounts: [
 					{ number: '4875', name: 'Abschreibungen auf Wertpapiere des Umlaufvermögens' },
 					{
@@ -314,8 +321,8 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 					},
 					{ number: '2715', name: 'Erträge aus Zuschreibungen des Umlaufvermögens' }
 				]
-			})
+			}).valuation
 		).toEqual({ writeDown: '4880', writeUp: '2715' });
-		expect(chartProposal(null)).toEqual({ writeDown: '', writeUp: '' });
+		expect(chartNamedAccounts(null).valuation).toEqual({ writeDown: '', writeUp: '' });
 	});
 });
