@@ -80,6 +80,7 @@ import { TRANSFER_ACCOUNT } from '../booking/skr03.js';
 import { quantityText } from '../assets/valuation.js';
 import { DOCUMENT_LOCALE } from '../i18n/index.js';
 import { monthStatements } from './statement.js';
+import { inBooksDays } from '../holdings/books-day.js';
 import { consumptionReceipt } from './consumption.js';
 import { isTestBooking } from '../sample/test-bookings.js';
 import { invoicePlannedLines, isInvoiceFirst } from './invoice-bookings.js';
@@ -530,11 +531,14 @@ export function realisedLines(lines, realised) {
  *   crypto accounts', or only the others
  * @param {RealisedBookings | null} [params.realised] the realised result of each crypto disposal as
  *   a line of its own (#1224); null (the default) adds none
+ * @param {string} [params.timeZone] the books' time zone (holdings/settings.js); Europe/Berlin
+ *   by default. A wallet's or an exchange's booking belongs to the day – and so the month and
+ *   the year – its moment has there, as the Bestandsliste counts it (#1236, holdings/books-day.js)
  * @returns {MonthPlan}
  */
 export function planMonth({
 	month,
-	transactions,
+	transactions: stored,
 	accounts,
 	receipts,
 	matches,
@@ -546,8 +550,10 @@ export function planMonth({
 	transitAccounts = [TRANSFER_ACCOUNT],
 	invoiceBookings = null,
 	scope = 'all',
-	realised = null
+	realised = null,
+	timeZone
 }) {
+	const transactions = inBooksDays(stored, accounts, timeZone);
 	const suspense = /^\d{4,8}$/.test(suspenseAccount) ? suspenseAccount : '';
 	const transitList = transitAccounts.filter((a) => /^\d{4,8}$/.test(String(a)));
 	const transit = transitList.length ? new Set(transitList) : DEFAULT_TRANSIT;

@@ -15,6 +15,7 @@
 // the cost or the value is not known, it is null and says why.
 
 import { cutoffAt, holdingsAt } from '@le-space/holdings';
+import { inBooksDays } from './books-day.js';
 import { movementsOf } from './books.js';
 
 /** @typedef {Record<string, any>} Rec */
@@ -41,11 +42,18 @@ const ALL = cutoffAt({ date: '2999-12-31' });
  * The result of every crypto disposal in the books, by booking id.
  *
  * @param {{ transactions: Rec[], accounts: Rec[], classifications: Record<string, any> }} books
- * @param {{ method: 'fifo' | 'average', scope?: 'asset' | 'wallet' }} how
+ * @param {{ method: 'fifo' | 'average', scope?: 'asset' | 'wallet', timeZone?: string }} how
+ *   `timeZone`: the books' (holdings/settings.js), Europe/Berlin by default; a disposal's day is
+ *   the day of its moment there, as the export and the Bestandsliste cut (#1236)
  * @returns {Map<string, Realised>}
  */
-export function realisedResults(books, { method, scope = 'asset' }) {
-	const day = new Map(books.transactions.map((t) => [String(t.id), String(t.bookedOn ?? '')]));
+export function realisedResults(books, { method, scope = 'asset', timeZone }) {
+	const day = new Map(
+		inBooksDays(books.transactions, books.accounts, timeZone).map((t) => [
+			String(t.id),
+			String(t.bookedOn ?? '')
+		])
+	);
 	const { disposals } = holdingsAt({ movements: movementsOf(books), cutoff: ALL, scope });
 	/** @type {Map<string, Realised>} */
 	const out = new Map();

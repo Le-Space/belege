@@ -175,12 +175,16 @@ export function closingValuation(statement, { cutoff, rates, position, method = 
  * @param {import('./statement.js').Statement[]} statements
  * @param {object} p
  * @param {{ transactions: Rec[], accounts: Rec[], classifications: Record<string, any> }} p.books
- * @param {Pick<import('../holdings/settings.js').HoldingsSettings, 'method' | 'scope'>} p.settings
+ * @param {Pick<import('../holdings/settings.js').HoldingsSettings, 'method' | 'scope'> & { timeZone?: string }} p.settings
  * @returns {import('./statement.js').Statement[]}
  */
 export function withRealisedResults(statements, { books, settings }) {
 	if (!statements.some(cryptoYear)) return statements;
-	const results = realisedResults(books, { method: settings.method, scope: settings.scope });
+	const results = realisedResults(books, {
+		method: settings.method,
+		scope: settings.scope,
+		timeZone: settings.timeZone
+	});
 	return statements.map((s) => {
 		if (!cryptoYear(s)) return s;
 		const sum = realisedSum(results, {

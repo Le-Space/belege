@@ -31,6 +31,7 @@ import { hasQuantity } from '../assets/valuation.js';
 import { coverageBadge } from '../matching/view.js';
 import { withFeeGroups, isFeeGroup } from '../booking/fee-groups.js';
 import { amount } from './datev.js';
+import { sourceDay } from '../holdings/books-day.js';
 
 /** What stands in the Beleg column for a booking without a receipt, by its kind. */
 const STANDS_IN = /** @type {Record<string, string>} */ ({
@@ -468,6 +469,14 @@ export function reconcile(account, own, month, { opening, closing }) {
  * month); its start the end of the last month before the year, or the
  * start of its first month.
  *
+ * The source's month ends with the UTC day; a booking's day is the one in the
+ * books' time zone (#1236, holdings/books-day.js). A movement between the two
+ * ends – 31.12. 23:30 UTC is 01.01. in Berlin – is in the source's balance
+ * and not among the period's bookings, or the other way round. The source's
+ * balance is carried to the books' end of the day by exactly those movements
+ * (`carried`), so start, bookings and end fit, and a movement missing still
+ * shows as a gap.
+ *
  * @param {Rec} account
  * @param {Rec[]} own
  * @param {Period} period
@@ -479,9 +488,9 @@ function fromSource(account, own, period) {
 	if (!known || !/^-?\d+$/.test(String(known.closing ?? '')) || !Number.isInteger(account.decimals))
 		return null;
 	const decimals = /** @type {number} */ (account.decimals);
-	const closing = BigInt(known.closing);
-	const during = own.filter((tx) => inPeriod(tx, period));
 	const crypto = Boolean(account.asset && account.asset !== 'EUR');
+	const closing = BigInt(known.closing) + carried(own, (day) => day <= period.to, crypto, decimals);
+	const during = own.filter((tx) => inPeriod(tx, period));
 	const units = (/** @type {bigint} */ u) => (crypto ? u.toString() : null);
 	const cents = (/** @type {bigint} */ u) => (crypto ? 0 : valueCents(u.toString(), decimals, '1'));
 	/** @type {Balance['source']} */
@@ -489,7 +498,8 @@ function fromSource(account, own, period) {
 	/** @type {Balance} */
 	const end = { cents: cents(closing), units: units(closing), source };
 	if (/^-?\d+$/.test(String(known.opening ?? ''))) {
-		const opening = BigInt(known.opening);
+		const opening =
+			BigInt(known.opening) + carried(own, (day) => day < period.from, crypto, decimals);
 		return {
 			opening: { cents: cents(opening), units: units(opening), source },
 			closing: end
@@ -502,6 +512,34 @@ function fromSource(account, own, period) {
 	}
 	const opening = end.cents - during.reduce((s, tx) => s + Number(tx.amountCents ?? 0), 0);
 	return { opening: { cents: opening, units: null, source: 'derived' }, closing: end };
+}
+
+/**
+ * What carries a source's balance at the end of a UTC day to the end of that
+ * day in the books' time zone, in the account's smallest unit: less the
+ * movements the source counted by then and the books count later, plus those
+ * the books count by then and the source later. 0 where no booking's day
+ * moved.
+ *
+ * @param {Rec[]} own
+ * @param {(day: string) => boolean} by whether a day counts up to the boundary
+ * @param {boolean} crypto
+ * @param {number} decimals
+ */
+function carried(own, by, crypto, decimals) {
+	let sum = 0n;
+	for (const tx of own) {
+		if (tx.sourceDay === undefined) continue;
+		const atSource = by(sourceDay(tx));
+		if (atSource === by(String(tx.bookedOn ?? ''))) continue;
+		const units = crypto
+			? hasQuantity(tx)
+				? BigInt(tx.quantity)
+				: 0n
+			: BigInt(Math.round(Number(tx.amountCents ?? 0))) * 10n ** BigInt(Math.max(decimals - 2, 0));
+		sum += atSource ? -units : units;
+	}
+	return sum;
 }
 
 /**

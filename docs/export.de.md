@@ -244,6 +244,15 @@ Warum: Ein Schlüssel nur auf der Nettogebühr zöge aus 12,34 € noch einmal 1
 - Mit _Nur Krypto-Buchungen_ oder _Ohne Krypto_ (#294) folgt das Paar dem Bereich seines Kontos: Beide Zeilen stehen auf demselben Konto, also sind beide im Paket oder keine.
 - Eine Buchung ohne ein solches Paar wird Byte für Byte wie bisher exportiert (`app/src/lib/export/vat-pair-export.spec.js`).
 
+### Der Tag einer Chain- oder Börsenbuchung (#1236)
+
+Eine Buchung einer Wallet oder eines Börsenkontos mit Zeitpunkt (die Zeit des Blocks, die Ledger-Zeit der Börse) gehört zu dem Tag, den dieser Zeitpunkt in der Zeitzone der Bücher hat – der des Stichtags der Bestandsliste (_Bestände zum Stichtag_ → Einstellungen, voreingestellt Europe/Berlin) –, nicht zum UTC-Tag, den die Quelle nennt. Monat, Geschäftsjahr und Belegdatum folgen ihm: Eine Bewegung am 31.12. um 23:30 UTC wird am 01.01. im Januar-Export gebucht. Export und Bestandsliste zählen so dieselben Bewegungen bis zum Stichtag (§ 252 Abs. 1 Nr. 5 HGB). Das gilt an jedem Monatsende, nicht nur am Jahresende. Eine Bankbuchung behält den Tag der Bank.
+
+- Die Monats- und Jahresauszüge listen nach demselben Tag. Der Monatsend-Bestand einer Quelle gilt zum Ende des UTC-Tages; er wird um die dazwischen gebuchten Bewegungen auf das Tagesende der Bücher fortgeschrieben. Anfang, Buchungen und Ende passen so weiter zusammen, und eine fehlende Bewegung zeigt sich weiter als Lücke.
+- Der Tageskurs einer Buchung ändert sich nicht: Es ist der mit ihr gespeicherte (der ihres Zeitpunkts oder ihres UTC-Tages).
+- **Ein vor dieser Version exportierter Monat** kann um die Bewegungen der letzten Stunde (im Sommer: zwei Stunden) seines letzten UTC-Tages abweichen: Sie stehen jetzt im Folgemonat, mit dessen erstem Tag als Datum. Exportiere beide Monate neu, wenn es solche gab, oder sag der Steuerberatung, welche Zeilen gewandert sind.
+- Tests: `app/src/lib/holdings/books-day.spec.js`.
+
 ### Ab- und Zuschreibung der Krypto-Bestände zum Stichtag (#1221)
 
 Der Export des **letzten Monats des Geschäftsjahres** (nicht das Paket nur mit Bankbuchungen) nimmt die Ab- und Zuschreibungen der Bestandsliste (_Krypto-Bestände zum Stichtag_, siehe [crypto.de.md](crypto.de.md)) in den Buchungsstapel auf. Dieselben Zeilen gibt es auf dieser Seite als eigenen Download (_DATEV-Buchungen Ab-/Zuschreibung_, `EXTF_Buchungsstapel_Bewertung_BL-<Datum>.csv`). Code: `app/src/lib/holdings/datev-lines.js`.

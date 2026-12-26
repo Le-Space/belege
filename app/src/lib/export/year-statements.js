@@ -12,6 +12,7 @@ import { zipSync } from 'fflate';
 import { planMonth } from './plan.js';
 import { statementPath } from './build.js';
 import { periodMonths, yearPeriod, yearStatements } from './statement.js';
+import { inBooksDays } from '../holdings/books-day.js';
 
 /** @typedef {Record<string, any>} Rec */
 
@@ -22,6 +23,7 @@ import { periodMonths, yearPeriod, yearStatements } from './statement.js';
  * @property {Rec[]} receipts
  * @property {Rec[]} matches
  * @property {Record<string, any>} classifications
+ * @property {string} [timeZone] the books' time zone (plan.js `planMonth`, #1236)
  */
 
 /** @param {string | number} year */
@@ -51,7 +53,10 @@ export function statementsOfYear({ year, startMonth = 1, ...books }) {
 		year,
 		startMonth,
 		accounts: books.accounts,
-		transactions: books.transactions.filter((t) => classifications[t.id]?.kind !== 'token-spam'),
+		// By the day in the books' time zone, as the months' statements (#1236).
+		transactions: inBooksDays(books.transactions, books.accounts, books.timeZone).filter(
+			(t) => classifications[t.id]?.kind !== 'token-spam'
+		),
 		classifications,
 		receiptNumbers
 	});

@@ -63,6 +63,7 @@
 	import { readBridgeRecord } from '#lib/bridge-connection/record.js';
 	import { keepView, startView } from '#lib/zahlungen/view.js';
 	import { incomingToCheck } from '#lib/receipts/invoice-afterwards.js';
+	import { booksZone } from '#lib/holdings/books-day.js';
 
 	/** @typedef {{ id: string, bookedOn: string, counterparty?: string, purpose?: string, amountCents?: number, currency?: string, accountId?: string, source?: string, receiptId?: string | null, noReceipt?: any, booking?: any, importChange?: any }} Tx */
 
@@ -96,7 +97,8 @@
 				accounts: app.accounts,
 				receipts: app.receipts,
 				matches: app.matches,
-				classifications: app.classifications
+				classifications: app.classifications,
+				timeZone: booksZone(app.holdingsSettings)
 			});
 			if (!statement) {
 				statementNote = t('zahlungen.statement.none');

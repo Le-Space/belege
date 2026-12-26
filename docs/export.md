@@ -116,6 +116,15 @@ Why: a key on the net fee alone would take 19 % out of 12,34 € once more – D
 - With _Nur Krypto-Buchungen_ or _Ohne Krypto_ (#294), the pair follows the scope of its account: both lines sit on the same account, so both are in the package or neither is.
 - A booking without such a pair is exported byte for byte as before (`app/src/lib/export/vat-pair-export.spec.js`).
 
+### The day of a chain or exchange booking (#1236)
+
+A wallet's or an exchange account's booking that has a moment (a block's time, the exchange's ledger time) belongs to the day that moment has in the books' time zone – the one of the Bestandsliste's cut-off (_Bestände zum Stichtag_ → settings, default Europe/Berlin) –, not to the UTC day its source names. Month, fiscal year and _Belegdatum_ follow it: a movement on 31.12. at 23:30 UTC is booked on 01.01. in January's export. The export and the Bestandsliste so count the same movements up to the balance-sheet date (§ 252 Abs. 1 Nr. 5 HGB). It holds at every month's end, not only the year's. A bank booking keeps the bank's day.
+
+- The monthly and yearly statements list by the same day. A source's month-end balance is taken at the end of the UTC day; it is carried to the end of the books' day by the movements booked in between, so start, bookings and end still fit and a missing movement still shows as a gap.
+- The day's rate of a booking is unchanged: it is the one stored with it (its moment's, or its UTC day's).
+- **A month exported before this version** can differ by the movements in the last hour (in summer: two hours) of its last UTC day: they are in the following month now, dated its first day. Export both months again if there were any, or tell the tax adviser which lines moved.
+- Tests: `app/src/lib/holdings/books-day.spec.js`.
+
 ### The write-down and write-up of crypto holdings at the balance-sheet date (#1221)
 
 The export of the **fiscal year's last month** (not the bank-only package) adds the Bestandsliste's write-down and write-up (_Krypto-Bestände zum Stichtag_, see [crypto.md](crypto.md)) to the Buchungsstapel. The same lines are a download of their own on that page (_DATEV-Buchungen Ab-/Zuschreibung_, `EXTF_Buchungsstapel_Bewertung_BL-<date>.csv`). Code: `app/src/lib/holdings/datev-lines.js`.
