@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.76.1] – 2026-12-26
+
 ### Changed
 
 - **Statements show their values like a bank statement, and every document has one accent colour** (`@le-space/eigenbeleg` 0.23.0). The value column of a Kontoauszug's and a Verbrauchsauszug's bookings and their month in sums show the currency's own decimals – two for the euro, none for the króna – instead of four; a value that would round to nothing reads `< 0,01`, never as none. The rate keeps its six significant digits, the annex of network fees its four decimals, the CSV every digit. The title, the rule under the head and a statement section's heading are now night blue, the colour of the diagrams' first series, on every document of the package (Eigenbeleg, Kontoauszug, Verbrauchsauszug, a booking's Eigenbeleg, the app's statements); figures stay ink and red stays the warning. No logo is added.
