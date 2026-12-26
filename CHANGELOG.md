@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.77.1] – 2026-12-26
+
 ### Fixed
 
 - **A swap whose two legs are confirmed on Geldtransit books its realised result** (#1233). Two legs of the same euro value on two ledger accounts are exported as one line between them, like an own transfer – and the line with the gain or loss of the outgoing leg was left out with it, so the gain was missing in the P&L and the ledger account of the asset given away did not end at nothing. The result line is now written whichever leg carries the transfer line, on the ledger account of the asset that went out. An own transfer still has none. A month with such a swap already exported: export it again.
