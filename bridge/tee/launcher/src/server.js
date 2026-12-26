@@ -97,6 +97,9 @@ export function launcherServer(
 			}
 			if (url.pathname === '/v1/bridge-quote' && req.method === 'POST') {
 				const r = await launcher.quote(await json());
+				// The registrar does not retry a 4xx and the start just times out, so say why here.
+				// Only the status and launcher.quote's own fixed reason: nothing from the body.
+				if (r.status >= 400) log(`quote refused: HTTP ${r.status} (${r.error})`);
 				return send(r.status, r.body ?? { error: r.error });
 			}
 			send(404, { error: 'not found' });
