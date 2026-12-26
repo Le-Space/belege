@@ -12,7 +12,10 @@
 // An own transfer moves cost, it does not create it: what one account sends
 // to another is taken off the sender's lots and put on the receiver's, at the
 // cost it had. Its two sides are paired by asset, in time order; a side
-// without its counterpart is reported.
+// without its counterpart is reported. Every side of a transfer is listed
+// with the cost that moved (`transfers`): the books book a transfer at that
+// cost, not at the day's value, so it realises nothing and both sides carry
+// the same amount.
 //
 // Both methods are computed side by side, which one counts is the tax
 // adviser's choice (value.js takes it):
@@ -128,12 +131,38 @@ import { countsBy } from './cutoff.js';
  */
 
 /**
+ * @typedef {object} Transfer one side of an own transfer: what it moved, at cost
+ * @property {string} id the movement's
+ * @property {string} account
+ * @property {string} asset
+ * @property {number} decimals
+ * @property {'out' | 'in'} side sent or received
+ * @property {string} units what moved, positive
+ * @property {string} [at]
+ * @property {string} [day]
+ * @property {string} paired of the units, those whose other side is in the movements by the
+ *   cut-off: sent and received since, or received from a send. The rest of a send is still on
+ *   its way (`unpaired-out`); the rest of a receipt came in as an acquisition at its value
+ *   (`unpaired-in`), which is then its cost here
+ * @property {Costs} cost the acquisition cost of the units, by method: off the sender's lots,
+ *   onto the receiver's. Two sides of the same quantity carry the same cost
+ * @property {{ fifo: Unknown | null, average: Unknown | null }} unknown why that cost is not
+ *   known (never guessed): `negative` more was sent than was held, `cost-missing` some of the
+ *   units came in without a euro value
+ * @property {Costs} writeDown the earlier date's write-down that moved with the units
+ *   (`previous`), by method; 0 without one
+ * @property {{ account: string, writeDown: Costs }[]} [from] on a receipt whose units carried
+ *   a write-down: the accounts they were sent from, each with its part
+ */
+
+/**
  * @typedef {object} Holdings
  * @property {import('./cutoff.js').Cutoff} cutoff
  * @property {'asset' | 'wallet'} scope
  * @property {Row[]} rows by asset, then account
  * @property {Pool[]} pools
  * @property {Disposal[]} disposals up to the cut-off, in time order
+ * @property {Transfer[]} transfers every side of an own transfer up to the cut-off, in time order
  * @property {Warning[]} warnings
  */
 
@@ -181,6 +210,7 @@ export function allocate(whole, weights) {
  * @property {boolean} prev held at the earlier date
  * @property {boolean} [missing] came in without a euro value
  * @property {bigint} [wd] the earlier date's write-down on it, cents
+ * @property {string} [from] on its way: the account that sent it
  */
 
 /** A part of a lot: the lot's cost and write-down in proportion, the whole rest when it is all. */
@@ -279,6 +309,7 @@ class Fifo {
  * @property {bigint} prev
  * @property {bigint} [missing] of the units, those that came in without a euro value
  * @property {bigint} [wd] the earlier date's write-down on them, cents
+ * @property {string} [from] on its way: the account that sent them
  */
 
 /** The moving weighted average: each pool its quantity and its cost. */
@@ -444,8 +475,23 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 	const fifoTransit = new Map();
 	/** @type {Map<string, Share[]>} */
 	const avgTransit = new Map();
-	/** @type {Map<string, { m: Movement, units: bigint }[]>} which sends the transit holds */
+	/** @type {Map<string, { m: Movement, units: bigint, t: Transfer }[]>} which sends the transit holds */
 	const sends = new Map();
+	/** @type {Transfer[]} */
+	const transfers = [];
+	/** @type {Map<Transfer, bigint>} units of a side whose other side is there */
+	const pairedOf = new Map();
+	/** @param {Movement} m @param {'out' | 'in'} side @param {bigint} n */
+	const transferOf = (m, side, n) => ({
+		id: m.id,
+		account: m.account,
+		asset: m.asset,
+		decimals: m.decimals,
+		side,
+		units: n.toString(),
+		...(m.at !== undefined ? { at: m.at } : {}),
+		...(m.day !== undefined ? { day: m.day } : {})
+	});
 	/** @type {Map<string, { account: string, asset: string, units: bigint }>} */
 	const quantities = new Map();
 	/** @type {Disposal[]} */
@@ -476,8 +522,53 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 				warnings.push({ code: 'cost-missing', asset: m.asset, account: m.account, id: m.id });
 			if (m.transfer) {
 				const { lots, shares, short } = receive(m.asset, units);
-				for (const l of lots) fifo.put(key, l);
-				for (const s of shares) avg.put(key, s);
+				const part = short > 0n ? mulDiv(cost, short, units) : 0n;
+				const noValue = short > 0n && Boolean(m.costMissing);
+				/** @type {Map<string, { fifo: bigint, average: bigint }>} write-downs by sender */
+				const carried = new Map();
+				/** @param {string | undefined} from @param {'fifo' | 'average'} k @param {bigint} wd */
+				const carry = (from, k, wd) => {
+					if (wd <= 0n || from === undefined || from === m.account) return;
+					const c = carried.get(from) ?? { fifo: 0n, average: 0n };
+					c[k] += wd;
+					carried.set(from, c);
+				};
+				for (const l of lots) carry(l.from, 'fifo', l.wd ?? 0n);
+				for (const s of shares) carry(s.from, 'average', s.wd ?? 0n);
+				/** @type {Transfer} */
+				const t = {
+					...transferOf(m, 'in', units),
+					paired: (units - short).toString(),
+					cost: {
+						fifo: Number(lots.reduce((s, l) => s + l.cost, part)),
+						average: Number(shares.reduce((s, x) => s + x.cost, part))
+					},
+					unknown: {
+						fifo: noValue || lots.some((l) => l.missing) ? 'cost-missing' : null,
+						average: noValue || shares.some((x) => (x.missing ?? 0n) > 0n) ? 'cost-missing' : null
+					},
+					writeDown: {
+						fifo: Number(lots.reduce((s, l) => s + (l.wd ?? 0n), 0n)),
+						average: Number(shares.reduce((s, x) => s + (x.wd ?? 0n), 0n))
+					},
+					...(carried.size
+						? {
+								from: [...carried].map(([account, c]) => ({
+									account,
+									writeDown: { fifo: Number(c.fifo), average: Number(c.average) }
+								}))
+							}
+						: {})
+				};
+				transfers.push(t);
+				for (const l of lots) {
+					delete l.from;
+					fifo.put(key, l);
+				}
+				for (const s of shares) {
+					delete s.from;
+					avg.put(key, s);
+				}
 				if (short > 0n) {
 					warnings.push({
 						code: 'unpaired-in',
@@ -486,7 +577,6 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 						id: m.id,
 						units: short.toString()
 					});
-					const part = mulDiv(cost, short, units);
 					const missing = Boolean(m.costMissing);
 					fifo.put(key, { units: short, cost: part, seq: seq++, prev: false, missing });
 					avg.put(key, { units: short, cost: part, prev: 0n, missing: missing ? short : 0n });
@@ -503,9 +593,35 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 		const f = fifo.take(key, out);
 		const a = avg.take(key, out);
 		if (m.transfer) {
+			/** @returns {Unknown | null} */
+			const why = (/** @type {bigint} */ short, /** @type {boolean} */ missing) =>
+				short > 0n ? 'negative' : missing ? 'cost-missing' : null;
+			/** @type {Transfer} */
+			const t = {
+				...transferOf(m, 'out', out),
+				paired: '0',
+				cost: {
+					fifo: Number(f.parts.reduce((s, l) => s + l.cost, 0n)),
+					average: Number(a.part.cost)
+				},
+				unknown: {
+					fifo: why(
+						f.short,
+						f.parts.some((l) => l.missing)
+					),
+					average: why(a.short, (a.part.missing ?? 0n) > 0n)
+				},
+				writeDown: {
+					fifo: Number(f.parts.reduce((s, l) => s + (l.wd ?? 0n), 0n)),
+					average: Number(a.part.wd ?? 0n)
+				}
+			};
+			transfers.push(t);
+			for (const l of f.parts) l.from = m.account;
+			a.part.from = m.account;
 			fifoTransit.set(m.asset, [...(fifoTransit.get(m.asset) ?? []), ...f.parts]);
 			avgTransit.set(m.asset, [...(avgTransit.get(m.asset) ?? []), a.part]);
-			sends.set(m.asset, [...(sends.get(m.asset) ?? []), { m, units: out }]);
+			sends.set(m.asset, [...(sends.get(m.asset) ?? []), { m, units: out, t }]);
 		} else {
 			const proceeds = Math.abs(Math.round(Number(m.costCents ?? 0)));
 			const fifoCost = f.parts.reduce((s, l) => s + l.cost, 0n);
@@ -576,7 +692,8 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 					cost: mulDiv(s.cost, needA, s.units),
 					prev: (s.prev * needA) / s.units,
 					missing: sm === 0n ? 0n : (sm * needA + s.units - 1n) / s.units,
-					wd: mulDiv(s.wd ?? 0n, needA, s.units)
+					wd: mulDiv(s.wd ?? 0n, needA, s.units),
+					from: s.from
 				};
 				shares.push(part);
 				at[0] = {
@@ -584,7 +701,8 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 					cost: s.cost - part.cost,
 					prev: s.prev - part.prev,
 					missing: sm - part.missing,
-					wd: (s.wd ?? 0n) - part.wd
+					wd: (s.wd ?? 0n) - part.wd,
+					from: s.from
 				};
 				needA = 0n;
 			}
@@ -592,13 +710,11 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 		const sent = sends.get(asset) ?? [];
 		let needS = units;
 		while (needS > 0n && sent.length) {
-			if (sent[0].units <= needS) {
-				needS -= sent[0].units;
-				sent.shift();
-			} else {
-				sent[0].units -= needS;
-				needS = 0n;
-			}
+			const took = sent[0].units <= needS ? sent[0].units : needS;
+			pairedOf.set(sent[0].t, (pairedOf.get(sent[0].t) ?? 0n) + took);
+			needS -= took;
+			if (took === sent[0].units) sent.shift();
+			else sent[0].units -= took;
 		}
 		// A send of more than its account held carried fewer lots than units:
 		// what it sent beyond them arrives without cost.
@@ -619,6 +735,7 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 	}
 
 	if (!marked) mark();
+	for (const [t, n] of pairedOf) t.paired = n.toString();
 	// What is still on its way stays out of every pool (reported below).
 
 	for (const [asset, sent] of sends) {
@@ -695,5 +812,5 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 		a.asset === b.asset ? (a.account < b.account ? -1 : 1) : a.asset < b.asset ? -1 : 1
 	);
 	pools.sort((a, b) => (a.key < b.key ? -1 : 1));
-	return { cutoff, scope, rows, pools, disposals, warnings };
+	return { cutoff, scope, rows, pools, disposals, transfers, warnings };
 }

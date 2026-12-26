@@ -20,6 +20,13 @@
 // is booked against cost. With it: earlier value + what came in at cost − cost
 // of what went out + released + change = value.
 //
+// An own transfer moves the units at cost, and the write-down made on them
+// with them (holdings.js `transfers`): `moved` lists what crossed from one
+// account to another since the earlier date. Where the two accounts have
+// different ledger accounts, the books move it there too at this date – the
+// transfer itself is booked at cost, so the sender's ledger account would stay
+// below nothing by the write-down and the receiver's above its value.
+//
 // This prepares the figures from the books. It is not tax advice.
 
 import { allocate } from './holdings.js';
@@ -95,6 +102,19 @@ export const METHODS = Object.freeze(/** @type {const} */ (['fifo', 'average']))
  */
 
 /**
+ * @typedef {object} Moved a write-down of the earlier date that an own transfer took from one
+ *   account to another
+ * @property {string} id the receiving movement's
+ * @property {string} from the account it left
+ * @property {string} to the account it arrived on
+ * @property {string} asset
+ * @property {number} decimals
+ * @property {string} [at]
+ * @property {string} [day]
+ * @property {{ fifo: number, average: number }} writeDown cents, by method
+ */
+
+/**
  * @typedef {object} Carry what the next balance-sheet date needs from this one
  * @property {string} date
  * @property {'asset' | 'wallet'} scope
@@ -113,6 +133,8 @@ export const METHODS = Object.freeze(/** @type {const} */ (['fifo', 'average']))
  * @property {{ fifo: Totals, average: Totals }} byMethod the totals of both methods
  * @property {Released[]} released the disposals since the earlier date whose units were
  *   written down then, in time order; empty unless holdingsAt was given the earlier `carry`
+ * @property {Moved[]} moved the write-downs of the earlier date that own transfers took to
+ *   another account since, in time order; empty unless holdingsAt was given the earlier `carry`
  * @property {Array<import('./holdings.js').Warning | { code: 'no-rate' | 'bad-rate' | 'carry-mismatch', asset?: string, pool?: string }>} warnings
  * @property {Carry} carry
  */
@@ -331,6 +353,24 @@ export function valueHoldings({ holdings, rates, method = 'average', previous })
 			byMethod.average.released += d.released.average;
 		}
 	}
+	/** @type {Moved[]} */
+	const moved = [];
+	if (previous) {
+		for (const t of holdings.transfers ?? []) {
+			for (const f of t.from ?? []) {
+				moved.push({
+					id: t.id,
+					from: f.account,
+					to: t.account,
+					asset: t.asset,
+					decimals: t.decimals,
+					...(t.at !== undefined ? { at: t.at } : {}),
+					...(t.day !== undefined ? { day: t.day } : {}),
+					writeDown: { ...f.writeDown }
+				});
+			}
+		}
+	}
 	return {
 		method,
 		scope: holdings.scope,
@@ -341,6 +381,7 @@ export function valueHoldings({ holdings, rates, method = 'average', previous })
 		total: byMethod[method],
 		byMethod,
 		released,
+		moved,
 		warnings,
 		carry: { date: holdings.cutoff.date, scope: holdings.scope, pools: carry }
 	};

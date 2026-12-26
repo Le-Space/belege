@@ -90,6 +90,10 @@
 			const { accountStatement, accountStatementFile } = await import(
 				'#lib/export/account-statement.js'
 			);
+			const [{ transferCosts }, { costMethodOf, holdingsSettings }] = await Promise.all([
+				import('#lib/holdings/transfers.js'),
+				import('#lib/holdings/settings.js')
+			]);
 			const statement = accountStatement({
 				month,
 				accountId,
@@ -98,7 +102,19 @@
 				receipts: app.receipts,
 				matches: app.matches,
 				classifications: app.classifications,
-				timeZone: booksZone(app.holdingsSettings)
+				timeZone: booksZone(app.holdingsSettings),
+				// An own crypto transfer stands at cost, as the export books it (#1234).
+				transfers: transferCosts(
+					{
+						transactions: app.transactions,
+						accounts: app.accounts,
+						classifications: app.classifications
+					},
+					{
+						method: costMethodOf(app.datevSettings, app.holdingsSettings),
+						scope: holdingsSettings(app.holdingsSettings).scope
+					}
+				)
 			});
 			if (!statement) {
 				statementNote = t('zahlungen.statement.none');

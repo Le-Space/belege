@@ -16,6 +16,8 @@
 	import { yearLabel } from '#lib/year/year.js';
 	import { isForeignBankAccount } from '#lib/holdings/foreign.js';
 	import { booksZone } from '#lib/holdings/books-day.js';
+	import { transferCosts } from '#lib/holdings/transfers.js';
+	import { costMethodOf, holdingsSettings } from '#lib/holdings/settings.js';
 
 	/** @type {{ accountId?: string }} */
 	let { accountId = '' } = $props();
@@ -55,7 +57,19 @@
 		receipts: app.receipts,
 		matches: app.matches,
 		classifications: app.classifications,
-		timeZone: booksZone(app.holdingsSettings)
+		timeZone: booksZone(app.holdingsSettings),
+		// An own crypto transfer stands at cost, as the export books it (#1234).
+		transfers: transferCosts(
+			{
+				transactions: app.transactions,
+				accounts: app.accounts,
+				classifications: app.classifications
+			},
+			{
+				method: costMethodOf(app.datevSettings, app.holdingsSettings),
+				scope: holdingsSettings(app.holdingsSettings).scope
+			}
+		)
 	});
 
 	/**

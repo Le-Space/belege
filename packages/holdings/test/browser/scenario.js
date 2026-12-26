@@ -45,6 +45,7 @@ export default async function scenario() {
 		rows: series[0].rows.map((r) => [r.account, r.asset, r.fifo.cost, r.fifo.value]),
 		totals: series.map((v) => [v.total.value, v.total.writeDownNow, v.total.writeUp]),
 		average: series.map((v) => v.byMethod.average.value),
-		realised: sold.disposals.map((d) => [d.result.fifo, d.result.average])
+		realised: sold.disposals.map((d) => [d.result.fifo, d.result.average]),
+		transfers: utc.transfers.map((t) => [t.side, t.paired === t.units, t.cost.fifo, t.cost.average])
 	};
 }

@@ -4277,6 +4277,8 @@ export default {
 				'{count} Krypto-Abgänge mit Kursgewinn oder -verlust: ihre Buchung wartet, bis die Konten dafür einmal gespeichert sind.',
 			realisedUnknown:
 				'{count} Krypto-Abgänge ohne bekannte Anschaffungskosten (ein Eingang ohne Kurs, oder mehr abgegangen als gebucht war): für sie fehlt die Buchung des Kursgewinns oder -verlusts. Belege rät keine Kosten – trag den fehlenden Kurs nach oder prüfe die Buchungen.',
+			transferUnknown:
+				'{count} eigene Krypto-Umbuchungen ohne bekannte Anschaffungskosten (ein Eingang ohne Kurs, oder mehr abgegangen als gebucht war): sie stehen nicht im Buchungsstapel. Eine Umbuchung wird zu den Anschaffungskosten der bewegten Einheiten gebucht, nicht zum Tageswert, und Belege rät keine Kosten – trag den fehlenden Kurs nach oder prüfe die Buchungen, dann exportiere den Monat erneut.',
 			openTransit:
 				'{count} eigene Umbuchungen, deren Gegenseite nicht in den Büchern ist – Geldtransit ({account}) bleibt um ihren Betrag offen, bis das andere Konto gebucht ist. Importiere dessen Kontoauszug oder buche seine Seite in der Buchhaltung.',
 			missingReceipt:
@@ -4322,7 +4324,10 @@ export default {
 				settings: 'Eine Einstellung des Exports wurde geändert.',
 				accounts: 'Die Konten wurden geändert.',
 				bookingAdded: 'Die Buchung kam nach dem Export in die Bücher.',
-				bookingDeleted: 'Die Buchung wurde gelöscht.'
+				bookingDeleted: 'Die Buchung wurde gelöscht.',
+				transferCost:
+					'Eine eigene Krypto-Umbuchung wird zu den Anschaffungskosten ihrer Einheiten gebucht, nicht mehr zum Tageswert; beide Seiten tragen denselben Betrag.',
+				transferSide: 'Die Buchung ist jetzt in der Zeile ihrer Gegenbuchung enthalten.'
 			},
 			settings: 'Seit dem Export geänderte Einstellungen: {list}.',
 			setting: {
@@ -4499,6 +4504,8 @@ export default {
 			collected:
 				'Sammelbuchung: {count} Netzwerkgebühren vom {from} bis {until}, einzeln im Nachweis',
 			transferSide: 'nicht im Buchungsstapel: enthalten in der Gegenbuchung vom {date} ({bank})',
+			atCost: 'eigene Umbuchung zu Anschaffungskosten nach {method}, nicht zum Tageswert ({value})',
+			transferUnknown: 'nicht im Buchungsstapel: Anschaffungskosten der Umbuchung nicht bekannt',
 			suspense: 'auf Sammelkonto, umbuchen',
 			vatPair: 'Gebühr {fee} und USt {tax} vom {date} als eine Buchung',
 			share: {
@@ -5051,6 +5058,8 @@ export default {
 		realised:
 			'Realisiertes Ergebnis aus {count} Abgängen seit dem Stichtag des Vorjahres: {sum} nach {method} – wie der Export es bucht.',
 		realisedUnknown: 'Bei {count} nicht bekannt: Anschaffungskosten fehlen.',
+		moved:
+			'Abschreibungen des Vorjahres auf Einheiten, die seither auf ein Konto mit anderem Sachkonto umgebucht wurden: {sum} – eine eigene Umbuchung wird zu Anschaffungskosten gebucht, deshalb bucht der Export die Abschreibung zum Stichtag den Einheiten nach.',
 		released:
 			'Abschreibungen des Vorjahres auf seither abgegangene Einheiten: {sum} – der Export löst sie zum Stichtag auf, weil das Ergebnis des Abgangs gegen die Anschaffungskosten gebucht ist.',
 		earlier: 'Abschreibungen fortgeführt über die Stichtage {dates}.',

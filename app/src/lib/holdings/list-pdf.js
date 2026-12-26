@@ -248,6 +248,11 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 		line(
 			`Auflösung der Abschreibung des Vorjahres auf ${r.count} ${r.count === 1 ? 'Abgang' : 'Abgänge'} ${r.asset}${r.ledger ? ` (Sachkonto ${r.ledger})` : ''}: ${euro(r.cents)} – das Ergebnis des Abgangs ist gegen die Anschaffungskosten gebucht`
 		);
+	// Write-downs of the date before that went with transferred units to another ledger account (#1234).
+	for (const x of list.moves ?? [])
+		line(
+			`Abschreibung des Vorjahres auf umgebuchte Einheiten ${x.asset} (${x.accounts.join(', ')}): ${euro(x.cents)} von Sachkonto ${x.from || '–'} nach ${x.to || '–'} – die Umbuchung selbst ist zu Anschaffungskosten gebucht`
+		);
 
 	// Bank accounts in another currency (#1222), numbered after the crypto rows.
 	const fx = list.foreign?.lines ?? [];

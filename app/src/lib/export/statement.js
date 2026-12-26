@@ -15,6 +15,13 @@
 // booking; `shown` is what the table shows. The statement number and each
 // fee's Belegfeld 1 stay as they are.
 //
+// An own transfer of a crypto asset stands at the acquisition cost of the
+// units it moved, as the export books it (#1234, holdings/transfers.js) – the
+// statement is that line's receipt, so both show the same euro amount. The
+// rate column says "AK" in place of the day's rate, a note says why. A
+// transfer whose cost is not known keeps its day's value and is marked: it is
+// not in the Buchungsstapel.
+//
 // The same statement for a whole year (#1193): every booking of the year,
 // the balance at its start and its end – also for an account without a
 // booking in it, where the statement confirms the balance. The month's
@@ -69,6 +76,10 @@ const STANDS_IN = /** @type {Record<string, string>} */ ({
  * @property {Rec | null} valuation
  * @property {string} receipt a receipt number, or what stands in for one
  * @property {string} group the collective line a network fee is in (`NG-<month>-<asset>`), '' when none
+ * @property {{ method: 'fifo' | 'average', dayCents: number }} [atCost] an own crypto transfer
+ *   (#1234): `amountCents` is the acquisition cost of the units moved; the day's value beside it
+ * @property {boolean} [costUnknown] an own crypto transfer whose cost is not known: `amountCents`
+ *   is its day's value, and it is not in the Buchungsstapel
  * @property {FeeGroup} [collective] on a collective line only: what it sums
  */
 
@@ -238,6 +249,8 @@ function lineText(tx) {
  * @param {Record<string, any>} params.classifications
  * @param {Map<string, string>} params.receiptNumbers transaction id → its first receipt's number
  * @param {boolean} [params.collectFees] network fees as one collective line, from two (#1044); on by default
+ * @param {Map<string, import('./plan.js').TransferAmount> | null} [params.transferAmounts] what the
+ *   export books each own crypto transfer at (#1234, plan.js); without, every booking at its value
  * @returns {Statement}
  */
 export function buildStatement({
@@ -248,7 +261,8 @@ export function buildStatement({
 	transactions,
 	classifications,
 	receiptNumbers,
-	collectFees = true
+	collectFees = true,
+	transferAmounts = null
 }) {
 	const period = given ?? monthPeriod(String(month));
 	const number = statementNumber(period.key, account, index, period.kind === 'year' ? 'KJ' : 'KA');
@@ -264,11 +278,15 @@ export function buildStatement({
 		const cover = coverageBadge(/** @type {any} */ (tx), classifications);
 		const receipt = receiptNumbers.get(tx.id) ?? (cover ? STANDS_IN[cover] : null) ?? '—';
 		const crypto = hasQuantity(tx);
+		const dayCents = Number(tx.amountCents ?? 0);
+		const booked = transferAmounts?.get(String(tx.id)) ?? null;
 		return {
 			tx,
 			date: String(tx.bookedOn),
 			text: lineText(tx),
-			amountCents: Number(tx.amountCents ?? 0),
+			amountCents: booked && 'cents' in booked ? booked.cents : dayCents,
+			...(booked && 'cents' in booked ? { atCost: { method: booked.cost.method, dayCents } } : {}),
+			...(booked && 'unknown' in booked ? { costUnknown: true } : {}),
 			quantity: crypto ? String(tx.quantity) : null,
 			decimals: crypto ? Number(tx.decimals) : null,
 			asset: crypto ? String(tx.asset) : null,
@@ -623,6 +641,8 @@ function derived(account, own, period) {
  * @param {Record<string, any>} params.classifications
  * @param {Map<string, string>} params.receiptNumbers
  * @param {boolean} [params.collectFees] network fees as one collective line (#1044); on by default
+ * @param {Map<string, import('./plan.js').TransferAmount> | null} [params.transferAmounts] own
+ *   crypto transfers at cost (#1234)
  * @returns {Statement[]}
  */
 export function monthStatements({
@@ -631,7 +651,8 @@ export function monthStatements({
 	transactions,
 	classifications,
 	receiptNumbers,
-	collectFees = true
+	collectFees = true,
+	transferAmounts = null
 }) {
 	const used = new Set(
 		transactions
@@ -653,7 +674,8 @@ export function monthStatements({
 			transactions,
 			classifications,
 			receiptNumbers,
-			collectFees
+			collectFees,
+			transferAmounts
 		})
 	);
 }
@@ -673,6 +695,8 @@ export function monthStatements({
  * @param {Map<string, string>} params.receiptNumbers transaction id → what the month's
  *   statement names in its Beleg column
  * @param {boolean} [params.collectFees]
+ * @param {Map<string, import('./plan.js').TransferAmount> | null} [params.transferAmounts] own
+ *   crypto transfers at cost (#1234), of every month of the year
  * @returns {Statement[]}
  */
 export function yearStatements({
@@ -682,7 +706,8 @@ export function yearStatements({
 	transactions,
 	classifications,
 	receiptNumbers,
-	collectFees = true
+	collectFees = true,
+	transferAmounts = null
 }) {
 	const period = yearPeriod(year, startMonth);
 	const live = transactions.filter((tx) => !tx.deleted);
@@ -701,7 +726,8 @@ export function yearStatements({
 			transactions: live,
 			classifications,
 			receiptNumbers,
-			collectFees
+			collectFees,
+			transferAmounts
 		})
 	);
 }

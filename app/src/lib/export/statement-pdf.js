@@ -66,7 +66,8 @@ export function rateSources(lines) {
 	/** @type {string[]} */
 	const sources = [];
 	for (const l of lines) {
-		const source = l.valuation?.rate ? String(l.valuation.source ?? '') : '';
+		// An own transfer at cost shows no rate (#1234).
+		const source = l.valuation?.rate && !l.atCost ? String(l.valuation.source ?? '') : '';
 		if (source && !sources.includes(source)) sources.push(source);
 	}
 	const several = sources.length > 1;
@@ -231,9 +232,11 @@ export async function statementPdf(statement, { created }) {
 	]);
 	/** The rate as the column shows it: rounded, its source's footnote after it. @param {import('./statement.js').StatementLine} l */
 	const rateText = (l) =>
-		l.valuation?.rate
-			? `${formatRateRounded(String(l.valuation.rate), DOCUMENT_LOCALE)}${mark(String(l.valuation.source ?? ''))}`
-			: '';
+		l.atCost
+			? 'AK'
+			: l.valuation?.rate
+				? `${formatRateRounded(String(l.valuation.rate), DOCUMENT_LOCALE)}${mark(String(l.valuation.source ?? ''))}`
+				: '';
 
 	/**
 	 * Text over the whole width below the table, wrapped.
@@ -401,6 +404,10 @@ export async function statementPdf(statement, { created }) {
 		y -= 2;
 	}
 
+	/** Own transfers at cost (#1234), and those whose cost is not known. */
+	const atCost = statement.lines.filter((l) => l.atCost);
+	const unknown = statement.lines.filter((l) => l.costUnknown).length;
+
 	// Totals.
 	newPageIfNeeded(5);
 	y -= 4;
@@ -440,7 +447,9 @@ export async function statementPdf(statement, { created }) {
 		const closingUnits = statement.balances?.closing.units ?? null;
 		const empty = closingUnits !== null && BigInt(closingUnits) === 0n;
 		const note = [
-			'Saldo der Euro-Beträge der Buchungen zu ihren Tageskursen (kein Stichtagswert).',
+			atCost.length
+				? 'Saldo der Euro-Beträge der Buchungen zu ihren Tageskursen, eigene Umbuchungen zu Anschaffungskosten (kein Stichtagswert).'
+				: 'Saldo der Euro-Beträge der Buchungen zu ihren Tageskursen (kein Stichtagswert).',
 			realised && realised.count
 				? `Realisiertes Ergebnis: ${realised.count} ${realised.count === 1 ? 'Abgang' : 'Abgänge'} des Jahres (Verkauf, Tausch, Zahlung, Gebühr), Wert der Buchung abzüglich Anschaffungskosten nach ${costBy(realised.method)}: Kursgewinne ${euros(realised.gains)} EUR, Kursverluste ${euros(realised.losses)} EUR${realised.unknown ? `; bei ${realised.unknown} nicht bekannt (Anschaffungskosten fehlen), nicht enthalten` : ''}. Als eigene Buchung im DATEV-Export. Methode und Konten mit der Steuerberatung abzustimmen.`
 				: '',
@@ -461,6 +470,25 @@ export async function statementPdf(statement, { created }) {
 		y += 2;
 		paragraph(note, { size: 6.5, color: GREY, indent: columns[0].width });
 		y -= 2;
+	}
+
+	// Own transfers at cost (#1234): what "AK" means, and that the export books the same amount.
+	if (atCost.length || unknown) {
+		const by = [...new Set(atCost.map((l) => l.atCost?.method))]
+			.map((m) => (m === 'fifo' ? 'FIFO' : 'gleitendem Durchschnitt'))
+			.join(' / ');
+		const note = [
+			atCost.length
+				? `AK: Eigene Umbuchung zu den Anschaffungskosten der bewegten Einheiten nach ${by}, nicht zum Tageswert – so steht sie im DATEV-Export. Sie realisiert kein Ergebnis; beide Seiten tragen denselben Betrag.`
+				: '',
+			unknown
+				? `${unknown} ${unknown === 1 ? 'eigene Umbuchung' : 'eigene Umbuchungen'} ohne bekannte Anschaffungskosten: hier zum Tageswert gezeigt, nicht im DATEV-Export.`
+				: ''
+		]
+			.filter(Boolean)
+			.join(' ');
+		y -= 4;
+		paragraph(note, { size: 7, color: GREY });
 	}
 
 	// How the rates are shown, and their sources (#1220).
