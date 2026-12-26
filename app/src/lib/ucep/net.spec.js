@@ -167,6 +167,19 @@ describe('relayAddrs', () => {
 		]);
 	});
 
+	it('keeps the relays last known as dialable 2n6.me names on port 443, two at least', () => {
+		expect(FALLBACK_RELAYS.length).toBeGreaterThanOrEqual(2);
+		for (const addr of FALLBACK_RELAYS) {
+			expect(browserDialable(addr)).toBe(true);
+			const parts = addr.split('/');
+			expect(parts[2]).toMatch(/^[a-z]+-[a-z]+-[a-z]+-[a-z]+\.2n6\.me$/);
+			expect(parts[4]).toBe('443');
+		}
+		expect(new Set(FALLBACK_RELAYS.map((addr) => addr.split('/')[2])).size).toBe(
+			FALLBACK_RELAYS.length
+		);
+	});
+
 	it('falls back to the relays last known when Aleph cannot be asked or knows none', async () => {
 		expect(
 			await relayAddrs({ configured: '', fetch: () => Promise.reject(new Error('down')) })

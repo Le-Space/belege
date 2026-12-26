@@ -129,7 +129,8 @@ export default {
 				lan: {
 					up: 'connected to your bridge’s relay',
 					down: 'your bridge’s relay not reachable'
-				}
+				},
+				tried: 'Tried: {relays}'
 			},
 			modeHints: {
 				public: 'Anywhere; the relay sees IP addresses and times, never the content.',

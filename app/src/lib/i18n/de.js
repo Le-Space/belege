@@ -138,7 +138,8 @@ export default {
 				lan: {
 					up: 'verbunden mit dem Relay deiner Bridge',
 					down: 'Relay deiner Bridge nicht erreichbar'
-				}
+				},
+				tried: 'Versucht: {relays}'
 			},
 			modeHints: {
 				public: 'Überall; der Relay sieht IP-Adressen und Zeitpunkte, nie den Inhalt.',
