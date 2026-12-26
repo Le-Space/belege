@@ -129,8 +129,14 @@ async function online(browser, label, seed, alephUrl = '') {
 }
 
 /** @param {import('@playwright/test').Page} page */
-const transactions = (page) =>
-	page.evaluate(async () => /** @type {any} */ (window).__belegeE2E.transactions());
+const transactions = async (page) => {
+	// The books' name shows before the session installs its E2E hook at the end
+	// of an unlock: wait for the hook, then read what the open books hold.
+	await page.waitForFunction(() => Boolean(/** @type {any} */ (window).__belegeE2E), null, {
+		timeout: 60_000
+	});
+	return page.evaluate(async () => /** @type {any} */ (window).__belegeE2E.transactions());
+};
 /**
  * How many bookings the open books hold, for `expect.poll`: null while the page
  * has no E2E hook yet – after a restore or an unlock the books' name shows
