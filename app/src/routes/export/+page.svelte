@@ -41,6 +41,8 @@
 	import { ownInvoiceTest } from '#lib/vat/own-invoice.js';
 	import { cleanMatchingSettings } from '#lib/matching/classify.js';
 	import { invoiceBookingsOf } from '#lib/export/invoice-bookings.js';
+	import { costMethodOf, holdingsSettings } from '#lib/holdings/settings.js';
+	import { realisedAccounts, realisedResults } from '#lib/holdings/realised.js';
 	import { acknowledge } from '#lib/acknowledgments.svelte.js';
 	import { ACK_TEXTS } from '#lib/acknowledgments.js';
 	import { REPORT_ADDRESS, reportMailto } from '#lib/export/report.js';
@@ -97,6 +99,24 @@
 	);
 	/** Two bookings for an invoice paid after its date (#934): null while the books are not set to it. */
 	let invoiceBookings = $derived(invoiceBookingsOf(settings, isOwn));
+	/**
+	 * The realised gain or loss of each crypto disposal (#1224), by the books'
+	 * cost method, in the pool the Bestandsliste values in: a line of its own.
+	 */
+	let realised = $derived({
+		results: realisedResults(
+			{
+				transactions: app.transactions,
+				accounts: app.accounts,
+				classifications: app.classifications
+			},
+			{
+				method: costMethodOf(app.datevSettings, app.holdingsSettings),
+				scope: holdingsSettings(app.holdingsSettings).scope
+			}
+		),
+		...realisedAccounts(settings, app.chart)
+	});
 	/** Test bookings into the package too (sample/test-bookings.js) – off unless asked for. */
 	let includeTests = $state(false);
 	/**
@@ -210,7 +230,8 @@
 					// Geldtransit: 1360, or what the person's chart calls so (SKR 04 1460, #29).
 					transitAccounts: transitAccounts(app.chart),
 					invoiceBookings,
-					scope
+					scope,
+					realised
 				})
 			: null
 	);
@@ -261,7 +282,9 @@
 			]);
 		const store = currentStore();
 		const hs = settingsMod.holdingsSettings(
-			store ? await getSetting(store.settings, settingsMod.SETTINGS_KEY) : null
+			store ? await getSetting(store.settings, settingsMod.SETTINGS_KEY) : null,
+			// The cost method is the books' (Einstellungen → Buchhaltung, #1224), as on the Bestände page.
+			app.datevSettings
 		);
 		const paused = Boolean(app.network.paused);
 		const books = {
@@ -843,6 +866,19 @@
 					'warning',
 					t('export.check.invoicePending', { count: plan.invoiceChecks.invoicePending.length }),
 					plan.invoiceChecks.invoicePending.map((tx) => ({
+						id: tx.id,
+						text: txText(tx),
+						href: txLink(tx.id)
+					}))
+				)}
+			{/if}
+			{#if plan.checks.realisedUnknown.length}
+				<!-- A crypto disposal whose acquisition cost is not known (#1224): no result line, never a guess. -->
+				{@render item(
+					'realised-unknown',
+					'warning',
+					t('export.check.realisedUnknown', { count: plan.checks.realisedUnknown.length }),
+					plan.checks.realisedUnknown.map((tx) => ({
 						id: tx.id,
 						text: txText(tx),
 						href: txLink(tx.id)

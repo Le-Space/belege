@@ -413,13 +413,31 @@ export async function statementPdf(statement, { created }) {
 		},
 		bold
 	);
+	// The realised results of the year's disposals (#1224), as the export books them.
+	const realised = euroSum ? statement.realised : undefined;
+	const costBy = (/** @type {'fifo' | 'average'} */ m) =>
+		m === 'fifo' ? 'FIFO' : 'gleitendem Durchschnitt';
+	if (realised && realised.count) {
+		row(
+			{
+				text: `Realisiertes Ergebnis aus Abgängen (${realised.method === 'fifo' ? 'FIFO' : 'gl. Durchschnitt'})`,
+				amount: euros(realised.sum)
+			},
+			bold
+		);
+	}
 	if (euroSum) {
 		const closingUnits = statement.balances?.closing.units ?? null;
 		const empty = closingUnits !== null && BigInt(closingUnits) === 0n;
 		const note = [
 			'Saldo der Euro-Beträge der Buchungen zu ihren Tageskursen (kein Stichtagswert).',
+			realised && realised.count
+				? `Realisiertes Ergebnis: ${realised.count} ${realised.count === 1 ? 'Abgang' : 'Abgänge'} des Jahres (Verkauf, Tausch, Zahlung, Gebühr), Wert der Buchung abzüglich Anschaffungskosten nach ${costBy(realised.method)}: Kursgewinne ${euros(realised.gains)} EUR, Kursverluste ${euros(realised.losses)} EUR${realised.unknown ? `; bei ${realised.unknown} nicht bekannt (Anschaffungskosten fehlen), nicht enthalten` : ''}. Als eigene Buchung im DATEV-Export. Methode und Konten mit der Steuerberatung abzustimmen.`
+				: '',
 			empty && statement.totals.netCents !== 0
-				? 'Restsaldo bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Bestandsliste.'
+				? realised && realised.count
+					? 'Restsaldo bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Zeile „Realisiertes Ergebnis“.'
+					: 'Restsaldo bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Bestandsliste.'
 				: '',
 			!empty && closingUnits !== null
 				? `Keine Bewertung des Bestands: den Wert zum Stichtag nennt die Zeile „Wert zum Stichtag“${statement.closingValuation ? ' oben' : ''}, anzusetzender Wert und Abschreibung die Bestandsliste.`

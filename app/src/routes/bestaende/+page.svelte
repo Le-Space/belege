@@ -19,6 +19,7 @@
 		balanceSheetDate,
 		chartProposal,
 		holdingsSettings,
+		holdingsToStore,
 		withManualRate
 	} from '#lib/holdings/settings.js';
 	import { valuationLines, valuationStapel } from '#lib/holdings/datev-lines.js';
@@ -39,6 +40,8 @@
 	/** @type {import('#lib/holdings/settings.js').HoldingsSettings} */
 	let draft = $state(holdingsSettings(null));
 	let settingsOpen = $state(false);
+	/** @type {unknown} the holdings settings as stored, for a method chosen here before (#1224) */
+	let stored = null;
 	let year = $state(0);
 	let date = $state('');
 	/** @type {import('#lib/holdings/list.js').HoldingsList | null} */
@@ -86,7 +89,11 @@
 
 	onMount(async () => {
 		const store = currentStore();
-		if (store) settings = holdingsSettings(await getSetting(store.settings, SETTINGS_KEY));
+		if (store) {
+			stored = await getSetting(store.settings, SETTINGS_KEY);
+			// The method is the books' (Einstellungen → Buchhaltung, #1224).
+			settings = holdingsSettings(stored, app.datevSettings);
+		}
 		year = defaultYear();
 		date = balanceSheetDate(year, startMonth());
 		await compute();
@@ -141,8 +148,9 @@
 	/** @param {import('#lib/holdings/settings.js').HoldingsSettings} next */
 	async function save(next) {
 		const store = currentStore();
-		settings = holdingsSettings(next);
-		const value = $state.snapshot(settings);
+		settings = holdingsSettings(next, app.datevSettings ?? { cryptoCostMethod: next.method });
+		const value = holdingsToStore($state.snapshot(settings), stored);
+		stored = value;
 		if (store) {
 			writing = writing.catch(() => {}).then(() => setSetting(store.settings, SETTINGS_KEY, value));
 			await writing;
@@ -151,7 +159,7 @@
 	}
 
 	function openSettings() {
-		draft = holdingsSettings($state.snapshot(settings));
+		draft = holdingsSettings($state.snapshot(settings), { cryptoCostMethod: settings.method });
 		settingsOpen = true;
 	}
 
@@ -385,17 +393,15 @@
 		<h2 class="text-sm font-semibold text-heading">{t('bestaende.settings.title')}</h2>
 		<p class="mt-1 text-xs text-faint">{t('bestaende.settings.intro')}</p>
 		<div class="mt-3 grid gap-3 sm:grid-cols-2">
-			<label class="text-sm text-faint">
+			<p class="text-sm text-faint" data-testid="holdings-method-setting">
 				{t('bestaende.settings.method')}
-				<select
-					class="mt-1 block {input}"
-					bind:value={draft.method}
-					data-testid="holdings-method-select"
+				<span class="mt-1 block text-text">{t(`bestaende.method.${draft.method}`)}</span>
+				<!-- The method is a setting of the books since #1224: one place for the
+				     Bestandsliste, the yearly statement and the export. -->
+				<a class="text-xs underline" href={resolve('/einstellungen/[id]', { id: 'buchhaltung' })}
+					>{t('bestaende.settings.methodWhere')}</a
 				>
-					<option value="average">{t('bestaende.method.average')}</option>
-					<option value="fifo">{t('bestaende.method.fifo')}</option>
-				</select>
-			</label>
+			</p>
 			<label class="text-sm text-faint">
 				{t('bestaende.settings.scope')}
 				<select
@@ -670,6 +676,19 @@
 					fifo: money(list.byMethod.fifo.complete ? list.byMethod.fifo.value : null)
 				})}
 			</p>
+			{#if list.realised.count}
+				<!-- The realised results of the year's disposals (#1224), as the export books them. -->
+				<p class="mt-1 text-xs text-faint" data-testid="holdings-realised">
+					{t('bestaende.realised', {
+						count: list.realised.count,
+						sum: money(list.realised.sum),
+						method: t(`bestaende.method.${list.method}`)
+					})}
+					{#if list.realised.unknown}
+						{t('bestaende.realisedUnknown', { count: list.realised.unknown })}
+					{/if}
+				</p>
+			{/if}
 			{#if list.earlier.length}
 				<p class="mt-1 text-xs text-faint">
 					{t('bestaende.earlier', { dates: list.earlier.join(', ') })}

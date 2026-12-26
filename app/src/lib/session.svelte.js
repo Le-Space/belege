@@ -216,6 +216,8 @@ export const app = $state({
 	matchingSettings: null,
 	/** @type {any} the stored DATEV values (settings key `datev`, booking/settings.js) */
 	datevSettings: null,
+	/** @type {any} the stored holdings settings (settings key `holdings`, holdings/settings.js) */
+	holdingsSettings: null,
 	/** @type {import('./booking/chart.js').StoredChart | null} the person's chart of accounts (settings key `chart`) */
 	chart: null,
 	/** whether an "Abgleich" is running */

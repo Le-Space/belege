@@ -44,7 +44,6 @@ export function movementsOf({ transactions, accounts, classifications }) {
 		if (kind && NOT_HELD.has(kind)) continue;
 		const at = typeof tx.bookedAt === 'string' && tx.bookedAt.includes('T') ? tx.bookedAt : null;
 		if (!at && !/^\d{4}-\d{2}-\d{2}$/.test(String(tx.bookedOn ?? ''))) continue;
-		const inflow = BigInt(tx.quantity) > 0n;
 		out.push({
 			id: String(tx.id),
 			account: String(tx.accountId),
@@ -54,7 +53,8 @@ export function movementsOf({ transactions, accounts, classifications }) {
 			costCents: Math.abs(Number(tx.amountCents ?? 0)),
 			...(at ? { at } : { day: String(tx.bookedOn) }),
 			...(kind === 'own-transfer' ? { transfer: true } : {}),
-			...(inflow && tx.rateMissing ? { costMissing: true } : {})
+			// No euro value: what came in has no known cost, what went out no known proceeds (#1224).
+			...(tx.rateMissing ? { costMissing: true } : {})
 		});
 	}
 	return out;

@@ -3366,6 +3366,15 @@ export default {
 				'Aus: eine Buchung je Zahlung, wie bisher. An: eine Rechnung, die vor ihrer Zahlung kommt, geht zweimal in den Export – die Rechnung an ihrem Datum (Aufwand oder Erlös mit BU-Schlüssel gegen das Personenkonto), die Zahlung an ihrem Tag (Personenkonto gegen Bank, ohne BU-Schlüssel), beide mit der Rechnungsnummer in Belegfeld 1. Eine Differenz bleibt auf dem Personenkonto. Für eine Bilanz gedacht, nicht für die EÜR; ob und mit welchen Konten, klärt ihr mit dem Steuerberater. Bei Ist-Versteuerung tragen eigene Rechnungen die abweichende Versteuerungsart I.',
 			creditorAccount: 'Kreditoren (Sammelkonto)',
 			debtorAccount: 'Debitoren (Sammelkonto)',
+			crypto: {
+				title: 'Krypto-Abgänge',
+				method: 'Methode der Anschaffungskosten',
+				gain: 'Konto Kursgewinne',
+				loss: 'Konto Kursverluste',
+				methodChanged:
+					'Die Methode soll von Jahr zu Jahr gleich bleiben (Stetigkeit). Ein Wechsel ist Sache der Steuerberatung – mitten im Jahr nur, wenn sie es so festlegt. Er ändert die Bestandsliste, den Jahresauszug und den Export, auch bereits exportierter Monate, wenn du sie noch einmal exportierst.',
+				hint: 'Gilt für die Bestandsliste, den Jahresauszug und den Export. Verkauf, Tausch, Zahlung oder Gebühr in Krypto gehen zum Wert ihres Tages vom Konto ab; der Export bucht die Differenz zu den Anschaffungskosten als Kursgewinn oder -verlust, eine eigene Zeile je Abgang. Ohne Eingabe: das Konto gleichen Namens aus deinem Kontenplan, sonst {skr03Gain} / {skr03Loss} (SKR 03); in SKR 04 üblich {skr04Gain} / {skr04Loss}. Nur Vorschläge – Methode und Konten mit der Steuerberatung abstimmen.'
+			},
 			suspenseHint:
 				'Optional. Wenn hier ein Konto steht, kann der Export Buchungen ohne übernommenes Konto darauf buchen, statt zu warten. Belege schlägt keine Nummer vor: Welches Konto (bei SKR 03 meist eines der Durchlaufenden oder ungeklärten Posten) und wer umbucht, legt ihr mit dem Steuerberater fest.',
 			legalFormHint:
@@ -4225,6 +4234,8 @@ export default {
 				'{count} Zahlungen dieses Monats gehören zu Rechnungen eines früheren Monats: deren Rechnungsbuchung steht im Export jenes Monats. Ging er hinaus, bevor die Zahlung verbunden und ihr Konto übernommen war, exportiere ihn noch einmal.',
 			invoicePending:
 				'{count} Rechnungen dieses Monats werden später bezahlt, die Zahlung hat aber noch kein übernommenes Konto: ihre Rechnungsbuchung fehlt in diesem Stapel, bis es übernommen ist.',
+			realisedUnknown:
+				'{count} Krypto-Abgänge ohne bekannte Anschaffungskosten (ein Eingang ohne Kurs, oder mehr abgegangen als gebucht war): für sie fehlt die Buchung des Kursgewinns oder -verlusts. Belege rät keine Kosten – trag den fehlenden Kurs nach oder prüfe die Buchungen.',
 			openTransit:
 				'{count} eigene Umbuchungen, deren Gegenseite nicht in den Büchern ist – Geldtransit ({account}) bleibt um ihren Betrag offen, bis das andere Konto gebucht ist. Importiere dessen Kontoauszug oder buche seine Seite in der Buchhaltung.',
 			missingReceipt:
@@ -4357,6 +4368,8 @@ export default {
 			]
 		},
 		overview: {
+			realised:
+				'Realisiertes Ergebnis des Abgangs vom {date}: Wert {value} abzüglich Anschaffungskosten {cost} nach {method}',
 			noReceipt: 'ohne Beleg',
 			noFile: 'Beleg {number} ohne Datei (E-Mail-Text)',
 			mailPdf: 'Beleg {number}: aus dem E-Mail-Text erzeugtes PDF (die E-Mail hatte keinen Anhang)',
@@ -4771,6 +4784,7 @@ export default {
 			intro:
 				'Was das Unternehmen mit der Steuerberatung festlegt. Gilt für diese Bücher auf allen Geräten.',
 			method: 'Methode der Anschaffungskosten',
+			methodWhere: 'Festgelegt in Einstellungen → Buchhaltung (DATEV)',
 			scope: 'Bewertungseinheit',
 			timeZone: 'Zeitzone der Bücher',
 			cutoffTime: 'Uhrzeit des Stichtags',
@@ -4843,6 +4857,9 @@ export default {
 		assetTotal: 'Summe {asset}',
 		total: 'Gesamt',
 		bothMethods: 'Ansatz nach gleitendem Durchschnitt: {average} · nach FIFO: {fifo}',
+		realised:
+			'Realisiertes Ergebnis aus {count} Abgängen seit dem Stichtag des Vorjahres: {sum} nach {method} – wie der Export es bucht.',
+		realisedUnknown: 'Bei {count} nicht bekannt: Anschaffungskosten fehlen.',
 		earlier: 'Abschreibungen fortgeführt über die Stichtage {dates}.',
 		manual: {
 			title: 'Kurs von Hand',
@@ -5334,6 +5351,15 @@ export default {
 			unlinkTransfer: 'Verknüpfung lösen – Beleg nötig',
 			notRefund: 'Keine Erstattung – Beleg nötig',
 			linkRefund: 'Als Erstattung verknüpfen …',
+			realised: {
+				line: 'Abgang: Anschaffungskosten {cost} nach {method}, Ergebnis {result}',
+				unknown: 'Abgang: Ergebnis nach {method} nicht bekannt – {reason}.',
+				why: {
+					'cost-missing': 'ein Teil der Menge kam ohne Kurs herein',
+					negative: 'es ging mehr ab, als gebucht war',
+					'value-missing': 'diese Buchung hat noch keinen Kurs'
+				}
+			},
 			rate: {
 				missing:
 					'Kurs fehlt: {reason}. Die Menge ist gebucht, der Euro-Betrag noch nicht – frag ihn mit „Kurs abrufen“ noch einmal ab, oder trag ihn ein.',

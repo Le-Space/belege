@@ -41,8 +41,8 @@ import { countsBy } from './cutoff.js';
  * @property {string} [at] ISO 8601 with time, where the booking has one
  * @property {string} [day] YYYY-MM-DD, the booking's day, where it has no time
  * @property {boolean} [transfer] an own transfer between two accounts of the books
- * @property {boolean} [costMissing] what came in has no euro value in the books (a rate not found):
- *   it comes in at nothing, and is reported
+ * @property {boolean} [costMissing] the booking has no euro value in the books (a rate not found):
+ *   what came in comes in at nothing, and is reported; what went out has no known proceeds
  */
 
 /**
@@ -86,11 +86,36 @@ import { countsBy } from './cutoff.js';
  */
 
 /**
+ * @typedef {'cost-missing' | 'negative' | 'value-missing'} Unknown why a disposal's result
+ *   is not known: `cost-missing` some of the units taken came in without a euro value;
+ *   `negative` more went out than was held (a booking missing or wrong); `value-missing`
+ *   the disposal itself has no euro value
+ */
+
+/**
+ * @typedef {object} Disposal what went out other than by an own transfer: a sale, a swap's
+ *   outgoing side, a payment in crypto, a network fee
+ * @property {string} id the movement's
+ * @property {string} account
+ * @property {string} asset
+ * @property {number} decimals
+ * @property {string} units what went out, positive
+ * @property {string} [at]
+ * @property {string} [day]
+ * @property {number} proceeds its euro value as booked, in cents
+ * @property {Costs} cost the acquisition cost of the units, by method
+ * @property {{ fifo: number | null, average: number | null }} result proceeds − cost: above
+ *   zero a realised gain, below a loss; null when not known (never guessed)
+ * @property {{ fifo: Unknown | null, average: Unknown | null }} unknown why not
+ */
+
+/**
  * @typedef {object} Holdings
  * @property {import('./cutoff.js').Cutoff} cutoff
  * @property {'asset' | 'wallet'} scope
  * @property {Row[]} rows by asset, then account
  * @property {Pool[]} pools
+ * @property {Disposal[]} disposals up to the cut-off, in time order
  * @property {Warning[]} warnings
  */
 
@@ -136,6 +161,7 @@ export function allocate(whole, weights) {
  * @property {bigint} cost cents
  * @property {number} seq the order of acquisition
  * @property {boolean} prev held at the earlier date
+ * @property {boolean} [missing] came in without a euro value
  */
 
 /** A part of a lot: the lot's cost in proportion, the whole rest when it is all. */
@@ -204,6 +230,7 @@ class Fifo {
  * @property {bigint} units
  * @property {bigint} cost
  * @property {bigint} prev
+ * @property {bigint} [missing] of the units, those that came in without a euro value
  */
 
 /** The moving weighted average: each pool its quantity and its cost. */
@@ -215,7 +242,7 @@ class Average {
 	/** @param {string} key */
 	pool(key) {
 		let p = this.pools.get(key);
-		if (!p) this.pools.set(key, (p = { units: 0n, cost: 0n, prev: 0n }));
+		if (!p) this.pools.set(key, (p = { units: 0n, cost: 0n, prev: 0n, missing: 0n }));
 		return p;
 	}
 	/** @param {string} key @param {Share} s */
@@ -224,6 +251,7 @@ class Average {
 		p.units += s.units;
 		p.cost += s.cost;
 		p.prev += s.prev;
+		p.missing = (p.missing ?? 0n) + (s.missing ?? 0n);
 	}
 	/**
 	 * @param {string} key @param {bigint} units
@@ -231,20 +259,26 @@ class Average {
 	 */
 	take(key, units) {
 		const p = this.pool(key);
-		if (p.units <= 0n) return { part: { units: 0n, cost: 0n, prev: 0n }, short: units };
+		if (p.units <= 0n)
+			return { part: { units: 0n, cost: 0n, prev: 0n, missing: 0n }, short: units };
 		if (units >= p.units) {
 			const part = { ...p };
-			p.units = p.cost = p.prev = 0n;
+			p.units = p.cost = p.prev = p.missing = 0n;
 			return { part, short: units - part.units };
 		}
+		// Units without a euro value leave in proportion, rounded up: what is
+		// unknown is not made smaller than it is.
+		const missing = p.missing ?? 0n;
 		const part = {
 			units,
 			cost: mulDiv(p.cost, units, p.units),
-			prev: (p.prev * units) / p.units
+			prev: (p.prev * units) / p.units,
+			missing: missing === 0n ? 0n : (missing * units + p.units - 1n) / p.units
 		};
 		p.units -= part.units;
 		p.cost -= part.cost;
 		p.prev -= part.prev;
+		p.missing = missing - part.missing;
 		return { part, short: 0n };
 	}
 	markPrevious() {
@@ -252,7 +286,7 @@ class Average {
 	}
 	/** @param {string} key */
 	state(key) {
-		const p = this.pools.get(key) ?? { units: 0n, cost: 0n, prev: 0n };
+		const p = this.pools.get(key) ?? { units: 0n, cost: 0n, prev: 0n, missing: 0n };
 		return { ...p };
 	}
 }
@@ -341,6 +375,8 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
 	const sends = new Map();
 	/** @type {Map<string, { account: string, asset: string, units: bigint }>} */
 	const quantities = new Map();
+	/** @type {Disposal[]} */
+	const disposals = [];
 	let seq = 0;
 	let marked = !since;
 
@@ -379,12 +415,14 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
 						units: short.toString()
 					});
 					const part = mulDiv(cost, short, units);
-					fifo.put(key, { units: short, cost: part, seq: seq++, prev: false });
-					avg.put(key, { units: short, cost: part, prev: 0n });
+					const missing = Boolean(m.costMissing);
+					fifo.put(key, { units: short, cost: part, seq: seq++, prev: false, missing });
+					avg.put(key, { units: short, cost: part, prev: 0n, missing: missing ? short : 0n });
 				}
 			} else {
-				fifo.put(key, { units, cost, seq: seq++, prev: false });
-				avg.put(key, { units, cost, prev: 0n });
+				const missing = Boolean(m.costMissing);
+				fifo.put(key, { units, cost, seq: seq++, prev: false, missing });
+				avg.put(key, { units, cost, prev: 0n, missing: missing ? units : 0n });
 			}
 			continue;
 		}
@@ -396,6 +434,36 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
 			fifoTransit.set(m.asset, [...(fifoTransit.get(m.asset) ?? []), ...f.parts]);
 			avgTransit.set(m.asset, [...(avgTransit.get(m.asset) ?? []), a.part]);
 			sends.set(m.asset, [...(sends.get(m.asset) ?? []), { m, units: out }]);
+		} else {
+			const proceeds = Math.abs(Math.round(Number(m.costCents ?? 0)));
+			const fifoCost = f.parts.reduce((s, l) => s + l.cost, 0n);
+			/** @returns {Unknown | null} */
+			const why = (/** @type {bigint} */ short, /** @type {boolean} */ missing) =>
+				m.costMissing ? 'value-missing' : short > 0n ? 'negative' : missing ? 'cost-missing' : null;
+			const unknown = {
+				fifo: why(
+					f.short,
+					f.parts.some((l) => l.missing)
+				),
+				average: why(a.short, (a.part.missing ?? 0n) > 0n)
+			};
+			const cost = { fifo: Number(fifoCost), average: Number(a.part.cost) };
+			disposals.push({
+				id: m.id,
+				account: m.account,
+				asset: m.asset,
+				decimals: m.decimals,
+				units: out.toString(),
+				...(m.at !== undefined ? { at: m.at } : {}),
+				...(m.day !== undefined ? { day: m.day } : {}),
+				proceeds,
+				cost,
+				result: {
+					fifo: unknown.fifo ? null : proceeds - cost.fifo,
+					average: unknown.average ? null : proceeds - cost.average
+				},
+				unknown
+			});
 		}
 	}
 
@@ -425,13 +493,20 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
 				needA -= s.units;
 				at.shift();
 			} else {
+				const sm = s.missing ?? 0n;
 				const part = {
 					units: needA,
 					cost: mulDiv(s.cost, needA, s.units),
-					prev: (s.prev * needA) / s.units
+					prev: (s.prev * needA) / s.units,
+					missing: sm === 0n ? 0n : (sm * needA + s.units - 1n) / s.units
 				};
 				shares.push(part);
-				at[0] = { units: s.units - part.units, cost: s.cost - part.cost, prev: s.prev - part.prev };
+				at[0] = {
+					units: s.units - part.units,
+					cost: s.cost - part.cost,
+					prev: s.prev - part.prev,
+					missing: sm - part.missing
+				};
 				needA = 0n;
 			}
 		}
@@ -450,9 +525,17 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
 		// what it sent beyond them arrives without cost.
 		const covered = units - needS;
 		if (covered > units - need)
-			lots.push({ units: covered - (units - need), cost: 0n, seq: seq++, prev: false });
-		if (covered > units - needA)
-			shares.push({ units: covered - (units - needA), cost: 0n, prev: 0n });
+			lots.push({
+				units: covered - (units - need),
+				cost: 0n,
+				seq: seq++,
+				prev: false,
+				missing: true
+			});
+		if (covered > units - needA) {
+			const u = covered - (units - needA);
+			shares.push({ units: u, cost: 0n, prev: 0n, missing: u });
+		}
 		return { lots, shares, short: needS };
 	}
 
@@ -535,5 +618,5 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset' }) {
 		a.asset === b.asset ? (a.account < b.account ? -1 : 1) : a.asset < b.asset ? -1 : 1
 	);
 	pools.sort((a, b) => (a.key < b.key ? -1 : 1));
-	return { cutoff, scope, rows, pools, warnings };
+	return { cutoff, scope, rows, pools, disposals, warnings };
 }

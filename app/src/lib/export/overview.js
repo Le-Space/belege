@@ -84,6 +84,14 @@ export function overviewCsv(plan, { accounts, classifications }) {
 					})
 				: '',
 			l.suspense ? t('export.overview.suspense') : '',
+			l.realised
+				? t('export.overview.realised', {
+						date: formatDate(String(l.tx.bookedOn), DOCUMENT_LOCALE),
+						value: signed(l.realised.proceeds),
+						cost: signed(l.realised.cost),
+						method: t(`bestaende.method.${l.realised.method}`)
+					})
+				: '',
 			l.vatPairTax
 				? t('export.overview.vatPair', {
 						fee: signed(l.line.amountCents - Number(l.vatPairTax.amountCents ?? 0)),

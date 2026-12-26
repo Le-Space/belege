@@ -21,4 +21,6 @@ test('holdings, both methods and a write-up are the same in Chromium and in Node
 		[96000, 7000, 2000]
 	]);
 	assert.deepEqual(r.average, [100000, 96000]);
+	// 5 FIL of the first lot (2.000) sold for 3.500; the average 5 × 10.000/20 less the 5 sent
+	assert.deepEqual(r.realised, [[1500, 1000]]);
 });

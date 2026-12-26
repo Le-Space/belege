@@ -259,6 +259,20 @@ Der Export des **letzten Monats des Geschäftsjahres** (nicht das Paket nur mit 
 - **Nichts wird gebucht**, solange der Stichtag nicht vorbei ist, ein Stichtagskurs (oder ein Kurs eines früheren Stichtags, dessen Abschreibung fortgeführt wird) fehlt, ein Konto mit Krypto kein Sachkonto hat oder die beiden Konten nicht gesetzt sind; der Download sagt, woran es liegt.
 - **Ein zweiter Export verdoppelt nichts**: Die Zeilen folgen aus der Liste und tragen ihre Nummer und Zeilen als Schlüssel; ein Schlüssel kommt einmal in einen Buchungsstapel. Importiere entweder den Monatsexport oder die eigene Datei, nicht beide.
 
+### Krypto-Abgänge: der realisierte Kursgewinn oder -verlust (#1224)
+
+Eine Krypto-Buchung geht mit dem Euro-Wert ihres Tages in den Export. Gehen Einheiten anders als durch eine eigene Umbuchung ab – ein Verkauf, die abgehende Seite eines Tauschs, eine Zahlung in Krypto, eine eigene gebuchte Netzwerkgebühr –, fügt der Export **je Abgang eine Zeile** für die Differenz zu ihren Anschaffungskosten hinzu (nach dem Verfahren der Bücher, FIFO, solange _Einstellungen → Buchhaltung (DATEV)_ nicht den gleitenden Durchschnitt nennt; siehe [Krypto](crypto.de.md#realisiertes-ergebnis-eines-abgangs-1224)):
+
+- am Tag des Abgangs, mit seinem Belegfeld 1;
+- _Konto_ das Sachkonto des Assets, _Gegenkonto_ das Konto für Kursgewinne (S, das Sachkonto steigt) oder für Kursverluste (H, es sinkt), ohne BU-Schlüssel;
+- Buchungstext `Kursgewinn FIFO Abgang 5 FIL` / `Kursverlust gl. Durchschnitt Abgang 5 FIL`; die Übersicht nennt den gebuchten Wert, die Anschaffungskosten und das Verfahren.
+
+Eine Zeile je Abgang, nicht eine je Monat: Jedes Ergebnis steht neben der Buchung, aus der es kommt, und lässt sich an ihr prüfen. Die Zeilen werden jedes Mal aus den Büchern abgeleitet; ein erneuter Export gibt dieselben Zeilen, nie eine mehr. Ein Ergebnis von 0 gibt keine Zeile. Ein Abgang ohne bekannte Anschaffungskosten (etwas kam ohne Kurs herein, es ging mehr ab, als gebucht war, oder er selbst hat keinen Kurs) bekommt **keine Zeile, nie eine Schätzung**: Die Prüfliste nennt ihn (_Krypto-Abgänge ohne bekannte Anschaffungskosten_), als Hinweis, nicht als Sperre. Früher exportierte Monate bleiben, wie sie waren; ein erneuter Export fügt die Zeilen hinzu.
+
+**Die Konten** stehen neben dem Verfahren: _Konto Kursgewinne_ und _Konto Kursverluste_. Leer genommen wird das Konto dieses Namens aus deinem Kontenplan (_Erträge aus Kursdifferenzen_, _Aufwendungen aus Kursdifferenzen_), sonst der SKR-03-Vorschlag **2660 / 2150**; in SKR 04 sind **4840 / 6880** die üblichen Gegenstücke. Das sind Vorschläge, mit der Steuerberatung abzustimmen, nicht die richtigen Konten für jedes Unternehmen.
+
+Bei einer eigenen Umbuchung zwischen zwei Krypto-Konten behalten beide Seiten ihren gebuchten Euro-Wert; die Anschaffungskosten wandern zu Anschaffungskosten. Mit der Bewertungseinheit _je Asset_ kann darum das Sachkonto einer einzelnen Wallet einen kleinen Rest behalten, den das der anderen ausgleicht.
+
 ## Offene Posten (#934)
 
 Unter dem Export zeigt _Offene Posten_, was an einem Tag offen ist – am Ende des gewählten Monats, wenn du keinen anderen Tag wählst –, nach Monaten:
@@ -487,6 +501,7 @@ Code: `app/src/lib/export/crypto-ledger.js`, `crypto-ledger-import.js`.
 - **Das Belegdatum:** Ist der Buchungstag als _Belegdatum_ für dich richtig, oder das Datum des Belegs?
 - **Rechnung und Zahlung getrennt** (#934): Nutzen deine Bücher das überhaupt? Personen- oder Sammelkonten und ihre Nummern? Wann zählt die Vorsteuer bei Rechnungen, die vor der Leistung bezahlt oder nach ihr empfangen werden?
 - **Gebühr und Umsatzsteuer als zwei Bankzeilen** (#927): eine Bruttobuchung mit Vorsteuer-Schlüssel, oder die Gebühr als Aufwand und die Steuer auf dem Vorsteuerkonto?
+- **Krypto-Abgänge** (#1224): FIFO oder gleitender Durchschnitt, von Jahr zu Jahr gleich, und die Konten für realisierte Kursgewinne und -verluste (vorgeschlagen: SKR 03 2660 / 2150, SKR 04 4840 / 6880)?
 
 ## Dein eigener Kontenplan
 

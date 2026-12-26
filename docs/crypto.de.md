@@ -144,7 +144,7 @@ Zwei Seiten gehören manchmal über die Referenz zusammen, sind aber unterschied
 
 Findet Belege für einen Eintrag keinen Kurs, bleibt er samt seinem Handel draußen. Er wird nach dem Abruf aufgeführt und beim nächsten Mal erneut geholt.
 
-**Hier nicht entschieden:** Gewinne und Verluste beim Verkauf. Jede Buchung behält Menge, Kurs und Quelle. So lässt sich das Verfahren des Steuerberaters darauf anwenden. Zur Bewertung zum Jahresende siehe [Bestände zum Stichtag](#bestände-zum-stichtag-1193).
+**Gewinne und Verluste beim Verkauf** bucht der Export als realisiertes Ergebnis, nach dem Verfahren der Bücher (siehe [Realisiertes Ergebnis eines Abgangs](#realisiertes-ergebnis-eines-abgangs-1224)). Jede Buchung behält Menge, Kurs und Quelle. So lässt sich ein anderes Verfahren des Steuerberaters darauf anwenden. Zur Bewertung zum Jahresende siehe [Bestände zum Stichtag](#bestände-zum-stichtag-1193).
 
 ### Auf welcher Blockchain der Hash einer Einzahlung liegt (Issue #215)
 
@@ -906,7 +906,7 @@ _Zahlungen → Export → Bestandsliste zum Stichtag_ öffnet die Seite **Krypto
 **Was berechnet wird** (`@le-space/holdings`, im Browser wie in Node gleich):
 
 - **Die Menge zum Stichtag**: jede Buchung bis zum Stichtagszeitpunkt, nach ihrer Uhrzeit (nach ihrem Tag, wo sie keine hat). Eigene Umbuchungen bewegen Menge und Anschaffungskosten von einem Konto zum anderen; Netzwerkgebühren und Fake-Token bringen keine Anschaffungskosten.
-- **Anschaffungskosten nach beiden Verfahren nebeneinander**: FIFO-Posten und gleitender Durchschnitt. Eine Einstellung wählt, welches in den Wert eingeht; voreingestellt ist der **gleitende Durchschnitt**, weil er keinen Posten je Wallet braucht und gleich bleibt, in welcher Wallet eine Einheit liegt. Die Zahlen des anderen Verfahrens stehen daneben.
+- **Anschaffungskosten nach beiden Verfahren nebeneinander**: FIFO-Posten und gleitender Durchschnitt. Das Verfahren der Bücher (_Einstellungen → Buchhaltung (DATEV)_, #1224) wählt, welches in den Wert eingeht; voreingestellt ist **FIFO**. Die Zahlen des anderen Verfahrens stehen daneben.
 - **Strenges Niederstwertprinzip** (Krypto als Umlaufvermögen, § 253 Abs. 4 HGB): je Asset (voreingestellt) oder je Wallet der niedrigere Wert aus Anschaffungskosten und Menge × Stichtagskurs. Eine Abschreibung eines früheren Stichtags bleibt für die noch gehaltenen Einheiten bestehen; steigt der Kurs wieder, wird zugeschrieben, nie über die Anschaffungskosten (§ 253 Abs. 5 HGB). Die Seite zeigt die Abschreibung des Jahres, die Zuschreibung und die Summe.
 
 **Der Stichtagskurs** (`@le-space/rates` `closingRate`), jeder mit Grundlage, Quelle und dem Zeitpunkt, für den er gefragt wurde:
@@ -921,7 +921,19 @@ _Zahlungen → Export → Bestandsliste zum Stichtag_ öffnet die Seite **Krypto
 
 **Die Bestandsliste** als PDF/A und CSV (`BL-<Datum>`): nummerierte Zeilen mit Konto, Sachkonto, Menge, Kurs, Marktwert, Anschaffungskosten nach beiden Verfahren, Ansatz, Abschreibung; jeder Kurs mit Grundlage, Quelle, Zeitpunkt und Begründung; das Verfahren, der Stichtag in Ortszeit und UTC, der Abgleich und der Hinweis, alles mit dem Steuerberater zu prüfen.
 
-Die Einstellungen (Verfahren, Bewertungseinheit, Zeitzone, Uhrzeit, Stablecoins, Kurse von Hand) liegen in den versiegelten Einstellungen der Bücher. Ab- und Zuschreibung kommen in den DATEV-Export des letzten Monats des Geschäftsjahres und sind auf der Seite ein eigener Download (_DATEV-Buchungen Ab-/Zuschreibung_, #1221): zum Stichtag, das Sachkonto des Krypto-Kontos gegen ein Aufwandskonto für die Abschreibung und ein Ertragskonto für die Zuschreibung, jede Zeile mit der Liste und ihren Zeilen (`BL-<Datum>/<Zeilen>`) als Beleg. Die beiden Konten sind Einstellungen mit Vorschlägen für SKR 03 und SKR 04; welche richtig sind und das Verfahren selbst entscheidet die Steuerberatung. Einzelheiten in [export.de.md](export.de.md#ab--und-zuschreibung-der-krypto-bestände-zum-stichtag-1221).
+Die Einstellungen (Bewertungseinheit, Zeitzone, Uhrzeit, Stablecoins, Kurse von Hand) liegen in den versiegelten Einstellungen der Bücher. Das Verfahren ist die Einstellung der Bücher unter _Einstellungen → Buchhaltung (DATEV)_, auf die die Einstellungen der Seite verweisen (#1224). Ab- und Zuschreibung kommen in den DATEV-Export des letzten Monats des Geschäftsjahres und sind auf der Seite ein eigener Download (_DATEV-Buchungen Ab-/Zuschreibung_, #1221): zum Stichtag, das Sachkonto des Krypto-Kontos gegen ein Aufwandskonto für die Abschreibung und ein Ertragskonto für die Zuschreibung, jede Zeile mit der Liste und ihren Zeilen (`BL-<Datum>/<Zeilen>`) als Beleg. Die beiden Konten sind Einstellungen mit Vorschlägen für SKR 03 und SKR 04; welche richtig sind und das Verfahren selbst entscheidet die Steuerberatung. Einzelheiten in [export.de.md](export.de.md#ab--und-zuschreibung-der-krypto-bestände-zum-stichtag-1221).
+
+### Realisiertes Ergebnis eines Abgangs (#1224)
+
+Jede Krypto-Buchung geht mit dem Euro-Wert ihres Tages auf das Sachkonto ihres Kontos. Gehen Einheiten ab – ein Verkauf, die abgehende Seite eines Tauschs, eine Zahlung in Krypto, eine eigene gebuchte Netzwerkgebühr –, gehen sie zum Wert dieses Tages ab, nicht zu ihren Anschaffungskosten. Die Differenz ist das **realisierte Ergebnis**: ein Kursgewinn, wo der Wert über den Anschaffungskosten liegt, ein Kursverlust, wo darunter. Belege rechnet es für jeden Abgang mit `@le-space/holdings` aus, demselben Code wie die Bestandsliste, in derselben Bewertungseinheit (je Asset oder je Wallet), und bucht es im DATEV-Export als eigene Zeile (siehe [den Export](export.de.md#krypto-abgänge-der-realisierte-kursgewinn-oder--verlust-1224)). Mit diesen Zeilen trägt ein Krypto-Sachkonto die Anschaffungskosten dessen, was noch gehalten wird – bei Menge 0 also nichts.
+
+- **Das Verfahren ist eine Einstellung der Bücher**: _Einstellungen → Buchhaltung (DATEV)_, neben dem Geschäftsjahr, **FIFO** (voreingestellt) oder **gleitender Durchschnitt**. Bestandsliste, Jahresauszug und Export lesen diese eine Einstellung. Bücher, die in den Einstellungen der Bestandsliste schon ein Verfahren gewählt hatten, behalten es, bis dort eines gewählt wird. Ein Wechsel zeigt einen Hinweis: Das Verfahren soll von Jahr zu Jahr gleich bleiben (Stetigkeit), ein Wechsel ist Sache der Steuerberatung.
+- **Eine eigene Umbuchung ist kein Abgang**: Sie bewegt die Einheiten samt Anschaffungskosten auf das andere Konto.
+- **Ein Ergebnis wird nie geraten.** Kam ein Teil der abgehenden Menge ohne Kurs herein, ging mehr ab, als gebucht war, oder hat der Abgang selbst keinen Kurs, ist sein Ergebnis nicht bekannt: Der Export bucht dafür keine Zeile und nennt ihn bei den Prüfungen, die Buchungsdetails sagen, warum.
+- **Wo man nachsieht**: in den Details der Buchung (_Abgang: Anschaffungskosten 20,00 EUR nach FIFO, Ergebnis +15,00 EUR_), im Jahresauszug eines Krypto-Kontos (eine Zeile _Realisiertes Ergebnis aus Abgängen_ mit der Summe des Jahres, Gewinnen und Verlusten und dem Verfahren) und in der Bestandsliste (die Ergebnisse seit dem vorigen Stichtag, Seite und PDF).
+- **Die crypto-ledger-Datei** (`schema/crypto-ledger.v1.schema.json`) hat kein Feld für Anschaffungskosten oder Ergebnis, und ihre Bewegungen erlauben keine weiteren Felder: Sie bleibt, wie sie ist. Das Ergebnis folgt aus den Bewegungen und dem Verfahren.
+
+Verfahren und die beiden Konten sind **mit der Steuerberatung abzustimmen**; Belege macht Vorschläge, nie „das richtige“. Das ist keine Steuerberatung.
 
 **Jahresauszüge**: Dasselbe Menü gibt die Auszüge aller Konten eines Geschäftsjahres (ein ZIP) oder eines Kontos, mit Anfangs- und Endbestand – auch für ein Konto ohne Buchung im Jahr, als Saldenbestätigung.
 

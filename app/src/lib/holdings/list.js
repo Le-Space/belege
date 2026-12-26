@@ -62,6 +62,8 @@ import { ledgerOf } from '../booking/settings.js';
  * @property {Record<string, string>} rateErrors the earlier dates' missing rates
  * @property {import('@le-space/holdings/balance-check').BalanceCheck[]} differences checks that do not add up
  * @property {Array<Record<string, any>>} warnings what the computation reports
+ * @property {{ sum: number, count: number, unknown: number, other: number }} realised the
+ *   realised results of the year's disposals by the method (#1224); `other` the sum by the other
  */
 
 /** `BL-2026-12-31` @param {string} date */
@@ -144,6 +146,12 @@ export function holdingsList(report) {
 		earlier: report.earlier,
 		rateErrors: report.rateErrors,
 		differences: lines.map((l) => l.check).filter((c) => c !== null && !c.ok),
-		warnings: v.warnings
+		warnings: v.warnings,
+		realised: {
+			sum: report.realised.sum[m],
+			count: report.realised.count,
+			unknown: report.realised.unknown[m],
+			other: report.realised.sum[m === 'fifo' ? 'average' : 'fifo']
+		}
 	};
 }

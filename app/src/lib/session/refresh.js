@@ -65,7 +65,8 @@ async function readAll() {
 		matchingSettings,
 		datevSettings,
 		chart,
-		alephSettings
+		alephSettings,
+		holdingsSettings
 	] = await Promise.all([
 		host.session.store.transactions.list(),
 		host.session.store.receipts.list(),
@@ -78,7 +79,8 @@ async function readAll() {
 		getSetting(host.session.store.settings, 'matching'),
 		getSetting(host.session.store.settings, 'datev'),
 		getSetting(host.session.store.settings, 'chart'),
-		getSetting(host.session.store.settings, 'aleph')
+		getSetting(host.session.store.settings, 'aleph'),
+		getSetting(host.session.store.settings, 'holdings')
 	]);
 	const ctx = await buildMatchingContext({
 		accounts,
@@ -105,6 +107,7 @@ async function readAll() {
 	host.app.matchingSettings = matchingSettings;
 	host.app.datevSettings = datevSettings;
 	host.app.chart = cleanChart(chart);
+	host.app.holdingsSettings = holdingsSettings;
 	host.afterRead?.();
 }
 

@@ -238,6 +238,11 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 	);
 	if (list.earlier.length)
 		line(`Abschreibungen fortgeführt über die Stichtage ${list.earlier.join(', ')}.`);
+	// The realised results of the year's disposals (#1224), as the export books them.
+	if (list.realised.count)
+		line(
+			`Realisiertes Ergebnis aus ${list.realised.count} ${list.realised.count === 1 ? 'Abgang' : 'Abgängen'} seit dem Stichtag des Vorjahres: ${euro(list.realised.sum)} nach ${methodName(list.method)}${list.realised.unknown ? ` (bei ${list.realised.unknown} nicht bekannt: Anschaffungskosten fehlen)` : ''} – Methode und Konten mit der Steuerberatung abzustimmen`
+		);
 
 	// The rates.
 	y -= ROW / 2;
