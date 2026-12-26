@@ -1,8 +1,14 @@
 // The settings of the crypto holdings at a balance-sheet date (#1193), kept
 // in the sealed settings collection under `holdings`. What the company and
 // its tax adviser decide: the books' time zone and the cut-off time, the end
-// of the fiscal year, the method of the acquisition cost, which stablecoins
-// count as one US dollar, and rates set by hand with their reason.
+// of the fiscal year, which stablecoins count as one US dollar, and rates set
+// by hand with their reason.
+//
+// The method of the acquisition cost is a setting of the books (#1224):
+// Einstellungen → Buchhaltung (DATEV), `cryptoCostMethod` (booking/settings.js).
+// The Bestandsliste, the yearly statement and the export all read it through
+// `costMethodOf`. Books that chose a method here before keep it until one is
+// chosen there; books that chose none get FIFO.
 //
 // Belege has no books-wide time zone yet: elsewhere (the monthly export, the
 // statements, the booking times shown) Europe/Berlin is assumed. This one
@@ -30,7 +36,7 @@ export const SETTINGS_KEY = 'holdings';
 export const DEFAULTS = Object.freeze({
 	timeZone: 'Europe/Berlin',
 	cutoffTime: '23:59:59',
-	method: 'average',
+	method: 'fifo',
 	scope: 'asset',
 	pegged: ['USDC', 'USDT'],
 	manualRates: {},
@@ -82,12 +88,31 @@ const RATE = /^\d+(\.\d+)?$/;
 const ASSET = /^[A-Za-z0-9.-]{1,20}$/;
 
 /**
+ * The cost method of the books (#1224): the one chosen in the DATEV settings;
+ * else one the holdings' settings were saved with before it moved there (a
+ * choice the books made, kept as it is); else FIFO.
+ *
+ * @param {unknown} datev the stored DATEV settings, raw or cleaned
+ * @param {unknown} [holdings] the stored holdings settings, raw
+ * @returns {'fifo' | 'average'}
+ */
+export function costMethodOf(datev, holdings = null) {
+	const chosen = /** @type {any} */ (datev)?.cryptoCostMethod;
+	if (chosen === 'fifo' || chosen === 'average') return chosen;
+	const before = /** @type {any} */ (holdings)?.method;
+	if (before === 'fifo' || before === 'average') return before;
+	return 'fifo';
+}
+
+/**
  * The stored settings, checked, with the defaults for what is missing or wrong.
+ * The method is the books' (`costMethodOf`): pass the DATEV settings.
  *
  * @param {unknown} raw
+ * @param {unknown} [datev] the stored DATEV settings
  * @returns {HoldingsSettings}
  */
-export function holdingsSettings(raw) {
+export function holdingsSettings(raw, datev = null) {
 	const r = /** @type {Record<string, any>} */ (raw && typeof raw === 'object' ? raw : {});
 	/** @type {HoldingsSettings['manualRates']} */
 	const manualRates = {};
@@ -107,7 +132,7 @@ export function holdingsSettings(raw) {
 	return {
 		timeZone: isTimeZone(r.timeZone) ? r.timeZone : DEFAULTS.timeZone,
 		cutoffTime: time.length === 5 ? `${time}:00` : time,
-		method: r.method === 'fifo' ? 'fifo' : 'average',
+		method: costMethodOf(datev, r),
 		scope: r.scope === 'wallet' ? 'wallet' : 'asset',
 		pegged: Array.isArray(r.pegged)
 			? [...new Set(r.pegged.filter((a) => typeof a === 'string' && ASSET.test(a)))]
@@ -151,5 +176,20 @@ export function withManualRate(s, date, asset, manual) {
 	else delete byDate[asset];
 	const manualRates = { ...s.manualRates, [date]: byDate };
 	if (!Object.keys(byDate).length) delete manualRates[date];
-	return holdingsSettings({ ...s, manualRates });
+	return holdingsSettings({ ...s, manualRates }, { cryptoCostMethod: s.method });
+}
+
+/**
+ * What the Bestandsliste writes back under `holdings`: everything but the
+ * method, which is the DATEV settings' now – except a method the books chose
+ * here before (`stored.method`), which stays until one is chosen there.
+ *
+ * @param {HoldingsSettings} s
+ * @param {unknown} stored the raw value read before
+ */
+export function holdingsToStore(s, stored) {
+	const rest = /** @type {Partial<HoldingsSettings>} */ ({ ...s });
+	delete rest.method;
+	const before = /** @type {any} */ (stored)?.method;
+	return before === 'fifo' || before === 'average' ? { ...rest, method: before } : rest;
 }

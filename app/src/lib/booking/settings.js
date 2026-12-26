@@ -45,6 +45,12 @@ import { CLOUD_CREDITS_ACCOUNT, REWARD_ACCOUNT, isAccountNumber } from './skr03.
  * @property {string} creditorAccount the suppliers' personal account for those bookings; one
  *   collective account, 70000 "Diverse Kreditoren", unless the tax adviser names another
  * @property {string} debtorAccount the customers' personal account; 10000 "Diverse Debitoren" unless set
+ * @property {'' | 'fifo' | 'average'} cryptoCostMethod the acquisition cost of crypto disposals (#1224):
+ *   FIFO or the moving weighted average; '' not chosen here yet (holdings/settings.js `costMethodOf`
+ *   then takes an earlier choice of the Bestandsliste, else FIFO)
+ * @property {string} cryptoGainAccount where a realised gain on a crypto disposal goes (#1224); ''
+ *   for the proposal (holdings/realised.js `realisedAccounts`), to be confirmed with the tax adviser
+ * @property {string} cryptoLossAccount where a realised loss goes; '' for the proposal
  */
 
 /** The collective personal accounts (#934; decided 2026-12-14 until the tax adviser decides). */
@@ -110,6 +116,10 @@ export function defaultDatevSettings() {
 		invoiceBookings: false,
 		creditorAccount: DEFAULT_CREDITOR_ACCOUNT,
 		debtorAccount: DEFAULT_DEBTOR_ACCOUNT,
+		// Crypto disposals (#1224): the method and the accounts of the realised result.
+		cryptoCostMethod: /** @type {'' | 'fifo' | 'average'} */ (''),
+		cryptoGainAccount: '',
+		cryptoLossAccount: '',
 		// The usual numbers for a company doing its own books; check what the bookkeeping expects.
 		consultantNumber: '1001',
 		clientNumber: '1',
@@ -178,6 +188,12 @@ export function cleanDatevSettings(value) {
 		invoiceBookings: value?.invoiceBookings === true,
 		creditorAccount: accountOr(value?.creditorAccount, DEFAULT_CREDITOR_ACCOUNT),
 		debtorAccount: accountOr(value?.debtorAccount, DEFAULT_DEBTOR_ACCOUNT),
+		cryptoCostMethod:
+			value?.cryptoCostMethod === 'fifo' || value?.cryptoCostMethod === 'average'
+				? value.cryptoCostMethod
+				: '',
+		cryptoGainAccount: accountOr(value?.cryptoGainAccount, ''),
+		cryptoLossAccount: accountOr(value?.cryptoLossAccount, ''),
 		consultantNumber: String(int(value?.consultantNumber, 1001, 9999999, 1001)),
 		clientNumber: String(int(value?.clientNumber, 1, 99999, 1)),
 		fiscalYearStartMonth: int(value?.fiscalYearStartMonth, 1, 12, d.fiscalYearStartMonth),

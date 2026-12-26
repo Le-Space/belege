@@ -79,6 +79,8 @@
 	import { acknowledgeImportChange, confirmBooking, setManualRate } from './booking/actions.js';
 	import { canRetryRate, retryMissingRates } from './wallets/rate-retry.js';
 	import { isBookingConfirmed } from './booking/suggest.js';
+	import { costMethodOf, holdingsSettings } from './holdings/settings.js';
+	import { realisedResults } from './holdings/realised.js';
 	import {
 		SOURCE_NAMES,
 		quantityText,
@@ -193,6 +195,26 @@
 	let { txId, onclose, onopen } = $props();
 
 	let tx = $derived(app.transactions.find((x) => x.id === txId) ?? null);
+	/**
+	 * A crypto disposal's acquisition cost by the books' method and its
+	 * realised result (#1224), as the export books it; null for anything else.
+	 */
+	let disposal = $derived.by(() => {
+		if (!tx || !/^-\d+$/.test(String(tx.quantity ?? ''))) return null;
+		return (
+			realisedResults(
+				{
+					transactions: app.transactions,
+					accounts: app.accounts,
+					classifications: app.classifications
+				},
+				{
+					method: costMethodOf(app.datevSettings, app.holdingsSettings),
+					scope: holdingsSettings(app.holdingsSettings).scope
+				}
+			).get(String(tx.id)) ?? null
+		);
+	});
 	/** @param {string} id */
 	const receiptById = (id) => app.receipts.find((r) => r.id === id) ?? null;
 	let account = $derived(tx ? (app.accounts.find((a) => a.id === tx.accountId) ?? null) : null);
@@ -3144,6 +3166,23 @@
 						{/if}
 					</div>
 				{/each}
+				{#if disposal}
+					<!-- A crypto disposal (#1224): what it cost by the books' method, and the result. -->
+					<p class="mt-2 text-sm text-text" data-testid="tx-realised">
+						{#if disposal.result === null}
+							{t('zahlungen.detail.realised.unknown', {
+								method: t(`bestaende.method.${disposal.method}`),
+								reason: t(`zahlungen.detail.realised.why.${disposal.unknown}`)
+							})}
+						{:else}
+							{t('zahlungen.detail.realised.line', {
+								cost: formatMoney(disposal.cost),
+								method: t(`bestaende.method.${disposal.method}`),
+								result: `${disposal.result > 0 ? '+' : ''}${formatMoney(disposal.result)}`
+							})}
+						{/if}
+					</p>
+				{/if}
 				<!-- A fake token has no rate to find, nor one to enter. A rate just found says so. -->
 				{#if (tx.rateMissing && classification?.kind !== 'token-spam') || (showDetails && tx.quantity) || rateFetch === 'fetched'}
 					<div class="mt-2 text-sm" data-testid="tx-rate">

@@ -4,12 +4,14 @@
 // bridge in this run, so no rate is asked: the page says so, the rates are
 // set by hand with a reason (made-up figures), and the table shows the
 // quantity, the value to recognise (lower of cost and market) and the
-// write-down. The FIFO setting is kept in the sealed settings and survives a
-// reload. Every address, amount and rate is made up.
+// write-down. FIFO is the default; the method chosen in Einstellungen →
+// Buchhaltung is kept in the sealed settings, survives a reload and is the
+// one the Bestandsliste uses (#1224). Every address, amount and rate is made up.
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { addVirtualAuthenticator } from './webauthn.js';
 import { acceptConsent } from './consent.js';
+import { openSettings } from './settings.js';
 
 const FIL_ADDRESS = 'f1madeupwalletaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const EVM = '0x00000000000000000000000000000000000000b0';
@@ -190,14 +192,28 @@ test('the holdings at the balance-sheet date with rates set by hand', async ({ p
 	);
 	expect(lines[2]).toContain('"Kurs manuell";"erfundener Kurs für den Test"');
 
-	// FIFO by the settings: kept in the books, there after a reload.
-	await page.getByTestId('holdings-settings-open').click();
-	await page.getByTestId('holdings-method-select').selectOption('fifo');
-	await page.getByTestId('holdings-settings-save').click();
+	// FIFO unless the books chose otherwise (#1224); the method is a setting of the books,
+	// in Einstellungen → Buchhaltung, which the Bestandsliste's own settings point to.
 	await expect(page.getByTestId('holdings-method')).toContainText('FIFO');
+	await page.getByTestId('holdings-settings-open').click();
+	await expect(page.getByTestId('holdings-method-setting')).toContainText('Buchhaltung');
+	await openSettings(page, 'buchhaltung');
+	await expect(page.getByTestId('datev-cost-method')).toHaveValue('fifo');
+	await page.getByTestId('datev-cost-method').selectOption('average');
+	// a change is warned about: consistency, the tax adviser's call
+	await expect(page.getByTestId('datev-cost-method-warning')).toContainText('Stetigkeit');
+	await page.getByTestId('matching-save').click();
+	await expect(page.getByTestId('matching-saved')).toBeVisible();
+	await expect(page.getByTestId('datev-cost-method-warning')).toHaveCount(0);
+
+	// Kept in the books, there after a reload, and the Bestandsliste reads it.
 	await page.reload();
 	await page.getByRole('button', { name: 'Mit gespeichertem Passkey entsperren' }).click();
-	await expect(page.getByTestId('holdings-method')).toContainText('FIFO');
+	await expect(page.getByTestId('datev-cost-method')).toHaveValue('average');
+	await page.getByTestId('tab-zahlungen').click();
+	await page.getByTestId('payments-export').click();
+	await page.getByTestId('payments-export-holdings').click();
 	await page.getByTestId('holdings-year').selectOption('2025');
+	await expect(page.getByTestId('holdings-method')).toContainText('gleitender Durchschnitt');
 	await expect(page.getByTestId('holdings-total-value')).toContainText('960,00');
 });

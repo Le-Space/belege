@@ -135,6 +135,8 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  * @property {'invoice' | 'payment'} [invoice] one of the two bookings of an invoice paid after its date (#934):
  *   the invoice on its date, or the payment against the personal account
  * @property {Rec} [vatPairTax] a fee joined with its VAT line (#927): `tx` is the fee, this the VAT line
+ * @property {import('../holdings/realised.js').Realised} [realised] the realised gain or loss of a crypto
+ *   disposal (#1224): `tx` is the disposal, the line books the result on its ledger account
  */
 
 /**
@@ -148,7 +150,7 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  * @property {{ receiptId: string, number: string }[]} newNumbers numbers given in this export
  * @property {Rec[]} receipts the receipts that go into the ZIP (with a file, released)
  * @property {import('./statement.js').Statement[]} statements one per account with a booking in the month
- * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], suspense: Rec[], openTransit: Rec[] }} checks
+ * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], suspense: Rec[], openTransit: Rec[], realisedUnknown: Rec[] }} checks
  *   unpriced: crypto bookings whose rate is missing – no euro amount to export (#162);
  *   unlinkedReceipts: the month's receipts linked to no payment – not in this ZIP;
  *   copies: the month's receipts that copy one already linked (receipts/duplicates.js) – not counted
@@ -426,6 +428,77 @@ export function joinVatPairs(lines) {
 }
 
 /**
+ * @typedef {object} RealisedBookings what the export needs to book realised results (#1224)
+ * @property {Map<string, import('../holdings/realised.js').Realised>} results by booking id
+ *   (holdings/realised.js `realisedResults`, over all the books)
+ * @property {string} gain the account of a realised gain
+ * @property {string} loss the account of a realised loss
+ */
+
+/** How a method is named in a Buchungstext. */
+const METHOD_TEXT = /** @type {const} */ ({ fifo: 'FIFO', average: 'gl. Durchschnitt' });
+
+/**
+ * One line per crypto disposal in the stack with a known result other than
+ * nothing (#1224): on the disposal's day, the asset's ledger account against
+ * the gain or the loss account, the disposal's Belegfeld 1. A gain raises the
+ * ledger account (S), a loss lowers it (H): with them, the ledger account
+ * carries the acquisition cost of what is still held, and nothing at
+ * quantity 0. Derived from the books each time, so an export made again
+ * gives the same lines, never one more. A disposal sent as the other side of
+ * an own transfer is none; one whose result is not known gets no line and
+ * is listed.
+ *
+ * @param {PlannedLine[]} lines
+ * @param {RealisedBookings} realised
+ * @returns {{ lines: PlannedLine[], unknown: Rec[] }}
+ */
+export function realisedLines(lines, realised) {
+	/** @type {PlannedLine[]} */
+	const out = [];
+	/** @type {Rec[]} */
+	const unknown = [];
+	const seen = new Set();
+	for (const l of lines) {
+		if (l.transferWith || l.realised || l.invoice === 'invoice') continue;
+		const txs = [...(l.collected ?? [l.tx]), ...(l.vatPairTax ? [l.vatPairTax] : [])];
+		for (const tx of txs) {
+			const r = realised.results.get(String(tx.id));
+			if (!r || seen.has(r.id)) continue;
+			seen.add(r.id);
+			if (r.result === null) {
+				unknown.push(tx);
+				continue;
+			}
+			if (r.result === 0) continue;
+			const gain = r.result > 0;
+			const head = `${gain ? 'Kursgewinn' : 'Kursverlust'} ${METHOD_TEXT[r.method]} Abgang`;
+			const q = quantityText({ ...tx, quantity: r.units }, DOCUMENT_LOCALE).replace(/\u00a0/g, ' ');
+			out.push({
+				tx,
+				bank: l.bank,
+				receipts: [],
+				match: null,
+				transferWith: null,
+				realised: r,
+				line: {
+					amountCents: r.result,
+					currency: 'EUR',
+					account: l.line.account,
+					contra: gain ? realised.gain : realised.loss,
+					taxKey: '',
+					date: String(tx.bookedOn),
+					receiptNumber: l.line.receiptNumber,
+					text: `${head} ${q}`.trim().slice(0, 60),
+					costCentre: String(l.bank?.costCentre ?? '')
+				}
+			});
+		}
+	}
+	return { lines: out, unknown };
+}
+
+/**
  * @param {object} params
  * @param {string} params.month YYYY-MM
  * @param {Rec[]} params.transactions
@@ -444,6 +517,8 @@ export function joinVatPairs(lines) {
  *   for an invoice paid after its date (#934); null (the default) keeps one line per payment
  * @param {ExportScope} [params.scope] which bookings (#294): 'all' (the default), only the
  *   crypto accounts', or only the others
+ * @param {RealisedBookings | null} [params.realised] the realised result of each crypto disposal as
+ *   a line of its own (#1224); null (the default) adds none
  * @returns {MonthPlan}
  */
 export function planMonth({
@@ -459,7 +534,8 @@ export function planMonth({
 	suspenseAccount = '',
 	transitAccounts = [TRANSFER_ACCOUNT],
 	invoiceBookings = null,
-	scope = 'all'
+	scope = 'all',
+	realised = null
 }) {
 	const suspense = /^\d{4,8}$/.test(suspenseAccount) ? suspenseAccount : '';
 	const transitList = transitAccounts.filter((a) => /^\d{4,8}$/.test(String(a)));
@@ -743,6 +819,17 @@ export function planMonth({
 
 	lines = joinVatPairs(lines);
 	if (collectFees) lines = collectNetworkFees(lines, month);
+	/** @type {Rec[]} disposals in the stack whose result is not known (#1224) */
+	const realisedUnknown = [];
+	if (realised) {
+		const added = realisedLines(lines, realised);
+		realisedUnknown.push(...added.unknown);
+		if (added.lines.length) {
+			lines = [...lines, ...added.lines].sort((a, b) =>
+				String(a.line.date).localeCompare(String(b.line.date))
+			);
+		}
+	}
 
 	const monthReceipts = receipts.filter(
 		(r) => !r.deleted && String(receiptDate(/** @type {any} */ (r)) ?? '').slice(0, 7) === month
@@ -782,7 +869,8 @@ export function planMonth({
 		),
 		unverified: monthReceipts.filter((r) => needsConfirmation(r) && r.status !== 'ignoriert'),
 		suspense: lines.filter((l) => l.suspense).map((l) => l.tx),
-		openTransit
+		openTransit,
+		realisedUnknown
 	};
 	const zipReceipts = [...new Map(ordered.map((r) => [r.id, r])).values()].filter(
 		(r) => (r.fileCid || isMailText(r)) && !needsConfirmation(r)

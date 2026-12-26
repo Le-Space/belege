@@ -31,6 +31,8 @@
 	import { walletChain } from './wallets/chains.js';
 	import { recordEvent } from './activity/events.js';
 	import { setSetting } from './store/settings.js';
+	import { costMethodOf } from './holdings/settings.js';
+	import { REALISED_PROPOSALS } from './holdings/realised.js';
 	import {
 		cleanMatchingSettings,
 		DEFAULT_GRACE_DAYS,
@@ -79,6 +81,15 @@
 	/** When output VAT counts (#195), as cleanDatevSettings keeps it. */
 	const VAT_BASES = /** @type {const} */ (['ist', 'soll']);
 	let datev = $state(cleanDatevSettings(null));
+	/**
+	 * The cost method of crypto disposals (#1224): the books' one setting, read
+	 * by the Bestandsliste, the yearly statement and the export. FIFO unless
+	 * chosen; a choice made in the Bestandsliste before is kept.
+	 * @type {'fifo' | 'average'}
+	 */
+	let costMethod = $state('fifo');
+	/** @type {'fifo' | 'average'} as last saved: a change is warned about */
+	let costMethodSaved = $state('fifo');
 	/** @type {string | null} */
 	let invalid = $state(null);
 	const MONTHS = Array.from({ length: 12 }, (_, i) =>
@@ -146,6 +157,7 @@
 		graceDays = current.graceDays;
 		paymentAccount = current.paymentAccountLedger;
 		datev = cleanDatevSettings(app.datevSettings);
+		costMethod = costMethodSaved = costMethodOf(app.datevSettings, app.holdingsSettings);
 		ledgers = Object.fromEntries(app.accounts.map((a) => [a.id, String(a.ledgerAccount ?? '')]));
 		const store = currentStore();
 		if (store)
@@ -427,8 +439,9 @@
 			}
 			if (bankAccounts.some((a) => a.kind === 'wallet'))
 				wallets = await loadWallets(store.settings);
-			datev = cleanDatevSettings($state.snapshot(datev));
+			datev = cleanDatevSettings({ ...$state.snapshot(datev), cryptoCostMethod: costMethod });
 			await setSetting(store.settings, 'datev', datev);
+			costMethodSaved = costMethod;
 			const value = cleanMatchingSettings({
 				// Not edited here – links made by hand, learned fees, prepaid vendors,
 				// "Beleg ist richtig" and whatever comes later – kept as they are.
@@ -1032,6 +1045,52 @@
 					/>
 				</label>
 				<p class="mt-1 text-xs text-faint">{t('anweisungen.books.suspenseHint')}</p>
+				<!-- Crypto disposals (#1224): the cost method and where the realised result goes. -->
+				<p class="mt-3 text-text">{t('anweisungen.books.crypto.title')}</p>
+				<div class="mt-1 flex flex-wrap items-end gap-3">
+					<label class="flex flex-col">
+						<span class="text-faint">{t('anweisungen.books.crypto.method')}</span>
+						<select class={input} bind:value={costMethod} data-testid="datev-cost-method">
+							<option value="fifo">{t('bestaende.method.fifo')}</option>
+							<option value="average">{t('bestaende.method.average')}</option>
+						</select>
+					</label>
+					<label class="flex flex-col">
+						<span class="text-faint">{t('anweisungen.books.crypto.gain')}</span>
+						<input
+							class="{input} w-28 font-mono"
+							inputmode="numeric"
+							list={chart ? 'ledger-chart' : undefined}
+							placeholder={REALISED_PROPOSALS.skr03.gain.number}
+							bind:value={datev.cryptoGainAccount}
+							data-testid="datev-gain-account"
+						/>
+					</label>
+					<label class="flex flex-col">
+						<span class="text-faint">{t('anweisungen.books.crypto.loss')}</span>
+						<input
+							class="{input} w-28 font-mono"
+							inputmode="numeric"
+							list={chart ? 'ledger-chart' : undefined}
+							placeholder={REALISED_PROPOSALS.skr03.loss.number}
+							bind:value={datev.cryptoLossAccount}
+							data-testid="datev-loss-account"
+						/>
+					</label>
+				</div>
+				{#if costMethod !== costMethodSaved}
+					<p class="mt-1 text-xs text-warning" data-testid="datev-cost-method-warning">
+						{t('anweisungen.books.crypto.methodChanged')}
+					</p>
+				{/if}
+				<p class="mt-1 text-xs text-faint">
+					{t('anweisungen.books.crypto.hint', {
+						skr03Gain: REALISED_PROPOSALS.skr03.gain.number,
+						skr03Loss: REALISED_PROPOSALS.skr03.loss.number,
+						skr04Gain: REALISED_PROPOSALS.skr04.gain.number,
+						skr04Loss: REALISED_PROPOSALS.skr04.loss.number
+					})}
+				</p>
 				<label class="mt-3 flex min-h-11 items-center gap-2">
 					<input
 						type="checkbox"

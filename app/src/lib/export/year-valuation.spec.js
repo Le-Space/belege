@@ -80,6 +80,7 @@ const books = {
 };
 
 const settings = holdingsSettings({
+	method: 'average',
 	manualRates: { '2026-12-31': { ETH: { rate: '2000.5', reason: 'made-up figure for the test' } } }
 });
 

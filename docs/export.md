@@ -131,6 +131,20 @@ The export of the **fiscal year's last month** (not the bank-only package) adds 
 - **Nothing is booked** before the cut-off has passed, while a closing rate (or an earlier date's rate whose write-down is carried) is missing, while an account holding crypto has no ledger account, or while the two accounts are not set; the download says why.
 - **A second export does not double them**: the lines follow from the list and carry its number and rows as their key; a key goes into a Buchungsstapel once. Import either the month's export or the separate file, not both.
 
+### Crypto disposals: the realised gain or loss (#1224)
+
+A crypto booking goes out at the euro value of its day. When units leave other than by an own transfer – a sale, a swap's outgoing side, a payment in crypto, a network fee booked on its own – the export adds **one line per disposal** for the difference to their acquisition cost (by the books' method, FIFO unless _Einstellungen → Buchhaltung (DATEV)_ says the moving average; see [crypto](crypto.md#realised-gain-or-loss-of-a-disposal-1224)):
+
+- on the disposal's day, with its Belegfeld 1;
+- _Konto_ the asset's ledger account, _Gegenkonto_ the gain account (S, the ledger account rises) or the loss account (H, it falls), no BU key;
+- Buchungstext `Kursgewinn FIFO Abgang 5 FIL` / `Kursverlust gl. Durchschnitt Abgang 5 FIL`; the overview names the value booked, the cost and the method.
+
+One line per disposal, not one per month: each result stays next to the booking it comes from and can be checked against it. The lines are derived from the books every time, so an export made again gives the same lines and never one more. A result of 0 gives no line. A disposal whose cost is not known (something came in without a rate, more went out than was booked, or it has no rate itself) gets **no line, never a guess**: the check list names it (_Krypto-Abgänge ohne bekannte Anschaffungskosten_), as a hint, not a blocker. Months exported before keep what they had; export them again to add the lines.
+
+**The accounts** are settings beside the method: _Konto Kursgewinne_ and _Konto Kursverluste_. Left empty, the account of that name in your chart of accounts is taken (_Erträge aus Kursdifferenzen_, _Aufwendungen aus Kursdifferenzen_), else the SKR 03 proposal **2660 / 2150**; in SKR 04 the usual counterparts are **4840 / 6880**. These are proposals to confirm with the tax adviser, not the right accounts for every company.
+
+With an own transfer between two crypto accounts both sides keep their booked euro value; the cost moves at cost. So with the scope _per asset_ a single wallet's ledger account can keep a small remainder that the other wallet's evens out.
+
 ## Open items (#934)
 
 Below the export, _Offene Posten_ lists what is open on a day – the end of the chosen month unless you pick another – grouped by month:
@@ -228,6 +242,7 @@ Below the DATEV export, _Kryptobewegungen_ downloads every booking of your walle
 - Whether the booking date as _Belegdatum_ is right for you, or the receipt's date.
 - **Invoice and payment apart** (#934): whether your books use it at all, personal or collective accounts and their numbers, and the input VAT timing for invoices paid before the service or received after it.
 - **A fee and its VAT as two bank lines** (#927): one gross booking with the input VAT key, or the fee as expense and the tax on the input VAT account.
+- **Crypto disposals** (#1224): FIFO or the moving average, kept from year to year, and the accounts for the realised gain and loss (proposed: SKR 03 2660 / 2150, SKR 04 4840 / 6880).
 
 ## Your own chart of accounts
 

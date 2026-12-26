@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { movementsOf, reportedBalances } from './books.js';
-import { balanceSheetDate, holdingsSettings, withManualRate } from './settings.js';
+import {
+	balanceSheetDate,
+	costMethodOf,
+	holdingsSettings,
+	holdingsToStore,
+	withManualRate
+} from './settings.js';
 import { fiscalYears, holdingsReport } from './report.js';
 import { BOOKS } from './holdings.fixtures.js';
 
@@ -97,7 +103,7 @@ describe('settings', () => {
 		expect(holdingsSettings(undefined)).toEqual({
 			timeZone: 'Europe/Berlin',
 			cutoffTime: '23:59:59',
-			method: 'average',
+			method: 'fifo',
 			scope: 'asset',
 			pegged: ['USDC', 'USDT'],
 			manualRates: {},
@@ -117,6 +123,27 @@ describe('settings', () => {
 			method: 'fifo'
 		});
 		expect(s.manualRates).toEqual({ '2026-12-31': { XYZ: { rate: '0.4', reason: 'made up' } } });
+	});
+
+	it('the cost method is the books’: DATEV settings, else an earlier choice here, else FIFO (#1224)', () => {
+		expect(costMethodOf(null, null)).toBe('fifo');
+		expect(costMethodOf({}, {})).toBe('fifo');
+		// books that chose the average in the Bestandsliste before keep it
+		expect(costMethodOf({ cryptoCostMethod: '' }, { method: 'average' })).toBe('average');
+		// the DATEV settings decide once a method is chosen there
+		expect(costMethodOf({ cryptoCostMethod: 'fifo' }, { method: 'average' })).toBe('fifo');
+		expect(costMethodOf({ cryptoCostMethod: 'average' }, null)).toBe('average');
+		expect(holdingsSettings({ method: 'average' }, { cryptoCostMethod: 'fifo' }).method).toBe(
+			'fifo'
+		);
+		expect(holdingsSettings({ method: 'average' }).method).toBe('average');
+	});
+
+	it('the Bestandsliste writes back no method of its own, but keeps an earlier choice', () => {
+		const s = holdingsSettings({}, { cryptoCostMethod: 'average' });
+		expect(holdingsToStore(s, {})).not.toHaveProperty('method');
+		expect(holdingsToStore(s, { method: 'fifo' }).method).toBe('fifo');
+		expect(holdingsToStore(s, null)).toMatchObject({ timeZone: 'Europe/Berlin', scope: 'asset' });
 	});
 
 	it('a rate by hand is set and taken away again', () => {
@@ -146,7 +173,7 @@ describe('the report', () => {
 	it('values the holdings, carries the write-down of 2025 and checks against the chain', async () => {
 		const r = await holdingsReport({
 			books: BOOKS,
-			settings: holdingsSettings({}),
+			settings: holdingsSettings({ method: 'average' }),
 			date: '2026-12-31',
 			fetchRates
 		});
@@ -186,7 +213,7 @@ describe('the report', () => {
 	it('a missing rate leaves the value open and is named', async () => {
 		const r = await holdingsReport({
 			books: BOOKS,
-			settings: holdingsSettings({}),
+			settings: holdingsSettings({ method: 'average' }),
 			date: '2026-12-31',
 			fetchRates: async (assets) => Object.fromEntries(assets.map((a) => [a, { error: 'paused' }]))
 		});
@@ -202,7 +229,7 @@ describe('the Bestandsliste', () => {
 		const { holdingsCsv } = await import('./list-csv.js');
 		const report = await holdingsReport({
 			books: BOOKS,
-			settings: holdingsSettings({}),
+			settings: holdingsSettings({ method: 'average' }),
 			date: '2026-12-31',
 			fetchRates
 		});
@@ -244,7 +271,7 @@ describe('the Bestandsliste as PDF/A', () => {
 		const { pdfaStructure } = await import('@le-space/pdf/testing/pdfa-structure');
 		const report = await holdingsReport({
 			books: BOOKS,
-			settings: holdingsSettings({}),
+			settings: holdingsSettings({ method: 'average' }),
 			date: '2026-12-31',
 			fetchRates
 		});

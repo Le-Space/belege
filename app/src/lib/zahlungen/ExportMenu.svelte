@@ -68,7 +68,9 @@
 			]);
 		const store = currentStore();
 		const settings = settingsMod.holdingsSettings(
-			store ? await getSetting(store.settings, settingsMod.SETTINGS_KEY) : null
+			store ? await getSetting(store.settings, settingsMod.SETTINGS_KEY) : null,
+			// The cost method is the books' (Einstellungen → Buchhaltung, #1224).
+			app.datevSettings
 		);
 		const paused = Boolean(app.network.paused);
 		const b = books();

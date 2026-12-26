@@ -20,6 +20,7 @@ import { cutoffAt } from '@le-space/holdings/cutoff';
 import { marketCents } from '@le-space/holdings/value';
 import { closingRatesAt } from '../holdings/report.js';
 import { listNumber } from '../holdings/list.js';
+import { realisedResults, realisedSum } from '../holdings/realised.js';
 
 /** @typedef {Record<string, any>} Rec */
 /** @typedef {import('@le-space/rates/closing-rate').ClosingRate} ClosingRate */
@@ -59,6 +60,17 @@ const valued = (statement) =>
 	statement.period?.kind === 'year' &&
 	typeof statement.balances?.closing.units === 'string' &&
 	Boolean(statement.account.asset) &&
+	Number.isInteger(statement.account.decimals);
+
+/**
+ * A year's statement of a crypto account, whether or not it knows its balance.
+ *
+ * @param {import('./statement.js').Statement} statement
+ */
+const cryptoYear = (statement) =>
+	statement.period?.kind === 'year' &&
+	Boolean(statement.account.asset) &&
+	statement.account.asset !== 'EUR' &&
 	Number.isInteger(statement.account.decimals);
 
 /**
@@ -102,8 +114,44 @@ export function closingValuation(statement, { cutoff, rates, position, method = 
 }
 
 /**
+ * @typedef {object} RealisedOfYear the realised results of the year's disposals on one account (#1224)
+ * @property {'average' | 'fifo'} method
+ * @property {number} gains cents
+ * @property {number} losses cents, negative
+ * @property {number} sum cents
+ * @property {number} count disposals
+ * @property {number} unknown of them, those whose result is not known
+ */
+
+/**
+ * The year's statements of crypto accounts with the realised results of the
+ * year's disposals (#1224), by the books' cost method, as the export books
+ * them: one source for both. Other statements are returned as they are.
+ *
+ * @param {import('./statement.js').Statement[]} statements
+ * @param {object} p
+ * @param {{ transactions: Rec[], accounts: Rec[], classifications: Record<string, any> }} p.books
+ * @param {Pick<import('../holdings/settings.js').HoldingsSettings, 'method' | 'scope'>} p.settings
+ * @returns {import('./statement.js').Statement[]}
+ */
+export function withRealisedResults(statements, { books, settings }) {
+	if (!statements.some(cryptoYear)) return statements;
+	const results = realisedResults(books, { method: settings.method, scope: settings.scope });
+	return statements.map((s) => {
+		if (!cryptoYear(s)) return s;
+		const sum = realisedSum(results, {
+			from: s.period.from,
+			to: s.period.to,
+			accountId: String(s.account.id)
+		});
+		return { ...s, realised: { method: settings.method, ...sum } };
+	});
+}
+
+/**
  * The year's statements with their closing balances valued: asks the closing
- * rates once for every crypto asset among them, as the Bestandsliste does. A
+ * rates once for every crypto asset among them, as the Bestandsliste does.
+ * The year's realised results come with them (withRealisedResults). A
  * failed ask leaves each one "nicht bewertet" with the reason. Statements
  * without a crypto closing balance are returned as they are, and nothing is
  * asked when there is none.
@@ -116,6 +164,7 @@ export function closingValuation(statement, { cutoff, rates, position, method = 
  * @returns {Promise<import('./statement.js').Statement[]>}
  */
 export async function withClosingValuations(statements, { books, settings, fetchRates }) {
+	statements = withRealisedResults(statements, { books, settings });
 	const first = statements.find(valued);
 	if (!first) return statements;
 	const date = first.period.to;

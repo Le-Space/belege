@@ -66,7 +66,8 @@ const booksWith = (/** @type {Record<string, string>} */ ledgers = {}) => ({
 async function listOf({ books = booksWith(), settings = {}, fetchRates = ratesWith() } = {}) {
 	const report = await holdingsReport({
 		books,
-		settings: holdingsSettings(settings),
+		// the figures below were worked out with the moving average (the default before #1224)
+		settings: holdingsSettings({ method: 'average', ...settings }),
 		date: '2026-12-31',
 		fetchRates
 	});
@@ -287,7 +288,7 @@ describe('write-down and write-up at the balance-sheet date (#1221)', () => {
 		const p = {
 			startMonth: 1,
 			books: booksWith(),
-			settings: holdingsSettings({ datevAccounts: SKR03 }),
+			settings: holdingsSettings({ method: 'average', datevAccounts: SKR03 }),
 			fetchRates: ratesWith(),
 			now: AFTER
 		};

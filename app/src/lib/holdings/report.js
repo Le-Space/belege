@@ -9,6 +9,7 @@
 
 import {
 	checkBalances,
+	countsBy,
 	cutoffAt,
 	earlierDates,
 	holdingsAt,
@@ -33,7 +34,38 @@ import { fiscalYearOf } from '../year/year.js';
  * @property {Record<string, string>} rateErrors earlier dates' missing rates: `<date> <asset>` → why
  * @property {import('@le-space/holdings/balance-check').BalanceCheck[]} checks
  * @property {Map<string, Rec>} accounts by id
+ * @property {RealisedOfYear} realised the realised results of the disposals since the date a
+ *   year before, up to this one (#1224)
  */
+
+/**
+ * @typedef {object} RealisedOfYear
+ * @property {{ fifo: number, average: number }} sum cents, of the known results
+ * @property {number} count disposals
+ * @property {{ fifo: number, average: number }} unknown of them, those whose result is not known
+ */
+
+/**
+ * The realised results of the disposals after one cut-off up to another, by
+ * both methods (#1224).
+ *
+ * @param {import('@le-space/holdings/holdings').Disposal[]} disposals
+ * @param {import('@le-space/holdings/cutoff').Cutoff} since
+ * @returns {RealisedOfYear}
+ */
+export function realisedSince(disposals, since) {
+	const out = { sum: { fifo: 0, average: 0 }, count: 0, unknown: { fifo: 0, average: 0 } };
+	for (const d of disposals) {
+		if (countsBy(d, since)) continue;
+		out.count++;
+		for (const m of /** @type {const} */ (['fifo', 'average'])) {
+			const r = d.result[m];
+			if (r === null) out.unknown[m]++;
+			else out.sum[m] += r;
+		}
+	}
+	return out;
+}
 
 /**
  * The fiscal years of the books with crypto: from the first crypto booking's
@@ -157,9 +189,12 @@ export async function holdingsReport({ books, settings, date, fetchRates }) {
 		scope: settings.scope,
 		method: settings.method
 	});
+	const yearBefore = at(earlierDates(date, Number(date.slice(0, 4)) - 1)[0]);
+	const { disposals } = holdingsAt({ movements, cutoff, scope: settings.scope });
 	return {
 		cutoff,
 		settings,
+		realised: realisedSince(disposals, yearBefore),
 		valuation: series[series.length - 1],
 		previous: series.length > 1 ? series[series.length - 2] : null,
 		earlier,

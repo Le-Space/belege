@@ -3313,6 +3313,15 @@ export default {
 				'Off: one booking per payment, as before. On: an invoice that comes before its payment goes into the export twice – the invoice on its date (expense or revenue with its BU key against the personal account), the payment on its day (personal account against the bank, no BU key), both with the invoice number in Belegfeld 1. A difference stays on the personal account. Meant for a balance sheet, not for cash-basis accounts (EÜR); whether and with which accounts is for you and your tax advisor to agree. With cash-basis VAT (Ist), own invoices carry the deviating taxation method I.',
 			creditorAccount: 'Creditors (collective account)',
 			debtorAccount: 'Debtors (collective account)',
+			crypto: {
+				title: 'Crypto disposals',
+				method: 'Acquisition cost method',
+				gain: 'Account for exchange gains',
+				loss: 'Account for exchange losses',
+				methodChanged:
+					'The method should stay the same from year to year (consistency). Changing it is for your tax adviser to decide – in the middle of a year only if they say so. It changes the holdings list, the yearly statement and the export, also of months already exported when you export them again.',
+				hint: 'Used by the holdings list, the yearly statement and the export. A sale, swap, payment or fee in crypto leaves the account at the value of its day; the export books the difference to the acquisition cost as an exchange gain or loss, one line per disposal. Left empty: the account of that name in your chart of accounts, else {skr03Gain} / {skr03Loss} (SKR 03); usual in SKR 04: {skr04Gain} / {skr04Loss}. Proposals only – agree the method and the accounts with your tax adviser.'
+			},
 			suspenseHint:
 				'Optional. With an account here, the export can book bookings without a confirmed account onto it instead of waiting. Belege suggests no number: which account (in SKR 03 usually one of the transit or unclear items) and who re-books is for you and your tax advisor to agree.',
 			legalFormHint:
@@ -4158,6 +4167,8 @@ export default {
 				'{count} payments of this month belong to invoices of an earlier month: their invoice booking is in that month’s export. If it went out before the payment was linked and its account confirmed, export it again.',
 			invoicePending:
 				'{count} invoices of this month are paid later, but the payment has no confirmed account yet: their invoice booking is missing from this stack until it has one.',
+			realisedUnknown:
+				'{count} crypto disposals without a known acquisition cost (something came in without a rate, or more went out than was booked): their exchange gain or loss is not booked. Belege does not guess a cost – add the missing rate or check the bookings.',
 			openTransit:
 				'{count} own transfers whose other side is not in the books – Geldtransit ({account}) stays open by their amount until the other account is booked. Import that account’s statement, or book its side in the bookkeeping.',
 			missingReceipt:
@@ -4289,6 +4300,8 @@ export default {
 			]
 		},
 		overview: {
+			realised:
+				'Realised result of the disposal on {date}: value {value} less acquisition cost {cost} by {method}',
 			noReceipt: 'no receipt',
 			noFile: 'Receipt {number} without a file (email text)',
 			mailPdf: 'Receipt {number}: a PDF made from the mail text (the mail had no attachment)',
@@ -4700,6 +4713,7 @@ export default {
 			intro:
 				'What the company decides with its tax adviser. Applies to these books on every device.',
 			method: 'Acquisition cost method',
+			methodWhere: 'Set in Settings → Accounting (DATEV)',
 			scope: 'Unit of valuation',
 			timeZone: 'Time zone of the books',
 			cutoffTime: 'Cut-off time',
@@ -4768,6 +4782,9 @@ export default {
 		assetTotal: 'Total {asset}',
 		total: 'Total',
 		bothMethods: 'Value by moving average: {average} · by FIFO: {fifo}',
+		realised:
+			'Realised result of {count} disposals since last year’s balance-sheet date: {sum} by {method} – as the export books it.',
+		realisedUnknown: 'Not known for {count}: acquisition cost missing.',
 		earlier: 'Write-downs carried through the balance-sheet dates {dates}.',
 		manual: {
 			title: 'Rate by hand',
@@ -5260,6 +5277,15 @@ export default {
 			unlinkTransfer: 'Unlink – receipt needed',
 			notRefund: 'Not a refund – receipt needed',
 			linkRefund: 'Link as refund …',
+			realised: {
+				line: 'Disposal: acquisition cost {cost} by {method}, result {result}',
+				unknown: 'Disposal: result by {method} not known – {reason}.',
+				why: {
+					'cost-missing': 'part of the quantity came in without a rate',
+					negative: 'more went out than was booked',
+					'value-missing': 'this booking has no rate yet'
+				}
+			},
 			rate: {
 				missing:
 					'Rate missing: {reason}. The quantity is booked, the euro amount not yet – ask for it again with “Fetch rate”, or enter it.',
