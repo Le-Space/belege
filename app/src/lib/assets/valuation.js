@@ -274,9 +274,10 @@ export function formatRateRounded(rate, locale = intlLocale(), digits = 6) {
 
 /**
  * The placeholder of the "EUR per unit" field: the rate the booking has, as it
- * is typed – the locale's decimal mark, no grouping, and never `2,345`, which
- * the field refuses as ambiguous (parseRateInput) – or nothing when it has
- * none. Never a fixed example: one number cannot be right for BTC and for a
+ * is typed – the locale's decimal mark, no grouping (a grouping mark before
+ * three digits is what the field refuses as ambiguous, parseRateInput; the
+ * decimal mark before three digits it reads as decimals) – or nothing when it
+ * has none. Never a fixed example: one number cannot be right for BTC and for a
  * cent token at once.
  *
  * @param {string | null | undefined} rate
@@ -284,8 +285,7 @@ export function formatRateRounded(rate, locale = intlLocale(), digits = 6) {
  */
 export function rateInputPlaceholder(rate, locale = intlLocale()) {
 	if (typeof rate !== 'string' || !/^\d+(\.\d+)?$/.test(rate)) return '';
-	const typed = /^[1-9]\d{0,2}\.\d{3}$/.test(rate) ? `${rate}0` : rate;
-	return typed.replace('.', separators(locale).decimal);
+	return rate.replace('.', separators(locale).decimal);
 }
 
 /**

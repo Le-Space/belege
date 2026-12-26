@@ -138,7 +138,8 @@ export default {
 				lan: {
 					up: 'verbunden mit dem Relay deiner Bridge',
 					down: 'Relay deiner Bridge nicht erreichbar'
-				}
+				},
+				tried: 'Versucht: {relays}'
 			},
 			modeHints: {
 				public: 'Überall; der Relay sieht IP-Adressen und Zeitpunkte, nie den Inhalt.',
@@ -410,7 +411,7 @@ export default {
 			privateShareSame: 'Der Privatanteil braucht ein anderes Konto als der betriebliche Teil.',
 			rateFormat: 'Der Kurs ist eine Zahl ab 0, z. B. 0,0042 – oder 0 für einen wertlosen Token.',
 			rateAmbiguous:
-				'„{value}“ kann beides sein: mit Tausenderpunkt oder mit drei Nachkommastellen – ein Unterschied um das Tausendfache. Schreib den Kurs ohne Tausendertrennzeichen (58123) oder mit einer Nachkommastelle mehr (2,3450).',
+				'„{value}“ kann beides sein: ein Tausenderpunkt oder ein Dezimalpunkt aus einer englischen Quelle – ein Unterschied um das Tausendfache. Schreib den Kurs ohne Tausendertrennzeichen (58123) oder mit Dezimalkomma (58,123).',
 			rateNoQuantity: 'Diese Buchung hat keine Menge, zu der ein Kurs gehört.'
 		},
 		camt: {

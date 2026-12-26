@@ -5,6 +5,12 @@ name: Aleph smoke test
 # (app/src/lib/backup/vault-index.live.spec.js). The E2E restore asks the same
 # Aleph; when it fails, this run says whether Aleph was down. A failed run is
 # mailed by GitHub to whoever last changed the schedule.
+#
+# The same run checks the fallback relays written into the app (#1216,
+# app/src/lib/ucep/net.live.spec.js): each must still be a running VM of a
+# trusted account on Aleph, active at 2n6.me and answer the WebSocket upgrade.
+# Relays are redeployed regularly; a failure here means FALLBACK_RELAYS in
+# app/src/lib/ucep/net.js needs the relays the lookup finds now.
 
 permissions:
   contents: read
@@ -38,3 +44,22 @@ jobs:
         env:
           ALEPH_LIVE: '1'
         run: pnpm exec vitest --run src/lib/backup/vault-index.live.spec.js
+
+  fallback-relays:
+    name: Fallback relays still running
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Ask Aleph and 2n6.me
+        working-directory: app
+        env:
+          ALEPH_LIVE: '1'
+        run: pnpm exec vitest --run src/lib/ucep/net.live.spec.js

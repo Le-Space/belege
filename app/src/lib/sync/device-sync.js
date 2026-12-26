@@ -760,6 +760,7 @@ export async function startDeviceSync({
 			reachable: addrs.some((a) => a.includes('/p2p-circuit')),
 			hangUps,
 			addrs,
+			relays,
 			asking: [...asking].filter((p) => !blocked.has(p)),
 			devices: [...known].map((peerId) => ({
 				peerId,
@@ -1033,9 +1034,10 @@ export async function startDeviceSync({
 }
 
 /**
- * @typedef {{ self: string, reachable: boolean, hangUps?: number, addrs?: string[], asking?: string[], devices: { peerId: string, label: string, connected: boolean, direct: boolean, gossiping?: boolean, bridge?: boolean, hosted?: { host: string } | null, links?: { addr: string, direct: boolean, rtt: number | null }[] }[] }} SyncState
+ * @typedef {{ self: string, reachable: boolean, hangUps?: number, addrs?: string[], relays?: string[], asking?: string[], devices: { peerId: string, label: string, connected: boolean, direct: boolean, gossiping?: boolean, bridge?: boolean, hosted?: { host: string } | null, links?: { addr: string, direct: boolean, rtt: number | null }[] }[] }} SyncState
  *   a device's `bridge`: the bridge's own node (#573), reached for the bridge's functions, replicating nothing;
  *   `addrs`: this node's own addresses (a `/p2p-circuit` one is its place at a relay);
+ *   `relays`: the relays it asks for a place at (the lookup's and the fallback, or the bridge's);
  *   a device's `links`: each connection to it, by remote address, direct or relayed, with the last round trip in ms
  *   `gossiping`: a `/meshsub/` stream is open to it each way, so replication can actually move (#393);
  *   `hangUps`: how often a device was hung up for staying mute while connected
