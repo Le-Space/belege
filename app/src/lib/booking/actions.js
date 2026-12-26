@@ -15,7 +15,8 @@ import { matchesOfTx } from '../matching/view.js';
 import { getSetting, setSetting } from '../store/settings.js';
 import { cleanDatevSettings } from './settings.js';
 import { isAccountNumber } from './skr03.js';
-import { t } from '../i18n/index.js';
+import { intlLocale, t } from '../i18n/index.js';
+import { separators } from '../assets/quantity.js';
 
 /** @typedef {import('../matching/engine.js').MatchingStore} MatchingStore */
 
@@ -147,14 +148,16 @@ export async function acknowledgeImportChange(store, transactionId) {
  * A typed rate as a plain decimal: `60.123,40`, `60,123.40` and `0,0042` all
  * read as they are meant, whatever the app's language – a rate is often copied
  * from somewhere else. With both marks the last one is the decimal; a mark used
- * twice groups thousands. One mark before exactly three digits (`58.123`,
- * `1,500`) could be either, a factor of 1000 apart, so it is refused rather
- * than guessed.
+ * twice groups thousands. One mark before exactly three digits is read by the
+ * locale: its decimal mark is a decimal (`1,313` in German, `1.313` in English
+ * = 1.313); its thousands mark (`58.123` in German, `58,123` in English) could
+ * be either, a factor of 1000 apart, so it is refused rather than guessed.
  *
  * @param {unknown} text
+ * @param {string} [locale] the UI's, whose decimal mark decides `1,313`
  * @returns {string} e.g. `60123.4`
  */
-export function parseRateInput(text) {
+export function parseRateInput(text, locale = intlLocale()) {
 	const s = String(text ?? '').replace(/[\s\u00a0\u202f]/g, '');
 	const bad = () => new Error(t('messages.booking.rateFormat'));
 	if (!/^\d[\d.,]*$/.test(s) || /[.,]$/.test(s)) throw bad();
@@ -178,7 +181,7 @@ export function parseRateInput(text) {
 	} else {
 		int = s.slice(0, last);
 		frac = s.slice(last + 1);
-		if (/^[1-9]\d{0,2}$/.test(int) && frac.length === 3) {
+		if (/^[1-9]\d{0,2}$/.test(int) && frac.length === 3 && mark !== separators(locale).decimal) {
 			throw new Error(t('messages.booking.rateAmbiguous', { value: s }));
 		}
 	}
@@ -198,11 +201,18 @@ export function parseRateInput(text) {
  * @param {string} transactionId
  * @param {string} rate EUR per whole unit, as typed (parseRateInput)
  * @param {() => Date} [now]
+ * @param {string} [locale] the UI's, as parseRateInput reads it
  */
-export async function setManualRate(store, transactionId, rate, now = () => new Date()) {
+export async function setManualRate(
+	store,
+	transactionId,
+	rate,
+	now = () => new Date(),
+	locale = intlLocale()
+) {
 	const tx = await store.transactions.get(transactionId);
 	if (!tx) throw new Error(`No transaction ${transactionId}`);
-	const clean = parseRateInput(rate);
+	const clean = parseRateInput(rate, locale);
 	if (!/^-?\d+$/.test(String(tx.quantity ?? '')) || !Number.isInteger(tx.decimals)) {
 		throw new Error(t('messages.booking.rateNoQuantity'));
 	}

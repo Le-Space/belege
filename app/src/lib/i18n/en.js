@@ -391,7 +391,7 @@ export default {
 			privateShareSame: 'The private share needs another account than the business part.',
 			rateFormat: 'The rate is a number from 0, e.g. 0.0042 – or 0 for a worthless token.',
 			rateAmbiguous:
-				'“{value}” can be read both ways: with a thousands separator or with three decimals – a factor of 1000 apart. Write the rate without a thousands separator (58123) or with one more decimal (2.3450).',
+				'“{value}” can be read both ways: a thousands comma or a decimal comma from a German source – a factor of 1000 apart. Write the rate without a thousands separator (58123) or with a decimal point (58.123).',
 			rateNoQuantity: 'This booking has no quantity that a rate belongs to.'
 		},
 		camt: {
