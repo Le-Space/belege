@@ -1,6 +1,6 @@
 {
 	"name": "@le-space/holdings",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Holdings at a balance-sheet date from the bookings: quantity per account and asset up to a cut-off instant in the books' time zone, acquisition cost by FIFO and by the moving average (own transfers move cost, swaps and fees as booked), the lower of cost and market, and the write-down or write-up against the earlier date. Integers only. Browser and Node; rates handed in.",
 	"license": "AGPL-3.0-or-later",
 	"type": "module",
