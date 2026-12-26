@@ -35,6 +35,7 @@ import { isMailText } from './plan.js';
 import { t } from '../i18n/index.js';
 import { REPORT_ADDRESS } from './report.js';
 import { mergeYearEndLines } from '../holdings/datev-lines.js';
+import { exportRecord } from './record.js';
 
 /** @typedef {Record<string, any>} Rec */
 
@@ -230,6 +231,9 @@ export async function buildMonthZip({
 /**
  * Build the ZIP, then keep the new receipt numbers on their receipts and
  * write the event to the Verlauf ("DATEV-Export 2026-09: 5 Buchungen, 3 Belege").
+ * The event carries what the export contained (#1238, record.js): its lines,
+ * the settings that shaped them and the file's digest – sealed like every
+ * record. An export whose record cannot be written is not handed out.
  *
  * @param {object} params
  * @param {{ receipts: import('../store/repository.js').Collection, events?: import('../store/repository.js').Collection }} params.store
@@ -240,6 +244,8 @@ export async function buildMonthZip({
  * @param {Record<string, any>} params.classifications
  * @param {ExportNotice} [params.notice]
  * @param {import('../holdings/datev-lines.js').YearEndLine[]} [params.yearEndLines]
+ * @param {Partial<import('./record.js').ExportShape>} [params.shape] the settings that shaped the
+ *   lines, for the record; the scope and the test bookings are the plan's
  * @param {() => Date} [params.now]
  */
 export async function runMonthExport({
@@ -251,15 +257,17 @@ export async function runMonthExport({
 	classifications,
 	notice,
 	yearEndLines = [],
+	shape = {},
 	now = () => new Date()
 }) {
+	const created = now();
 	const built = await buildMonthZip({
 		plan,
 		settings,
 		accounts,
 		classifications,
 		blobs,
-		created: now(),
+		created,
 		notice,
 		yearEndLines
 	});
@@ -267,15 +275,29 @@ export async function runMonthExport({
 		const r = await store.receipts.get(receiptId);
 		if (r && !r.exportNumber) await store.receipts.put({ ...r, exportNumber: number });
 	}
-	await recordEvent(store.events, 'export', {
-		month: plan.month,
-		bookings: plan.lines.length,
-		receipts: plan.receipts.length,
-		statements: plan.statements.length,
-		skipped: plan.transferSides.length,
-		...(plan.scope && plan.scope !== 'all' ? { scope: plan.scope } : {}),
-		...(plan.checks.suspense.length ? { suspense: plan.checks.suspense.length } : {}),
-		...(yearEndLines.length ? { yearEnd: yearEndLines.length } : {})
+	const record = await exportRecord({
+		csv: built.csv,
+		planned: plan.lines,
+		yearEnd: yearEndLines,
+		shape: { ...shape, scope: plan.scope, tests: plan.testsIncluded ? 'on' : '' }
 	});
-	return built;
+	const event = await recordEvent(
+		store.events,
+		'export',
+		{
+			month: plan.month,
+			bookings: plan.lines.length,
+			receipts: plan.receipts.length,
+			statements: plan.statements.length,
+			skipped: plan.transferSides.length,
+			...(plan.scope && plan.scope !== 'all' ? { scope: plan.scope } : {}),
+			...(plan.checks.suspense.length ? { suspense: plan.checks.suspense.length } : {}),
+			...(yearEndLines.length ? { yearEnd: yearEndLines.length } : {}),
+			record
+		},
+		{ now: () => created }
+	);
+	// Books with a Verlauf keep what went out: no file without its record.
+	if (store.events && !event) throw new Error(t('messages.export.notRecorded'));
+	return { ...built, record };
 }

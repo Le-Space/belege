@@ -591,7 +591,8 @@ export default {
 			ledgerAccount: 'Not an account number for {asset}: {value} (4 to 8 digits)'
 		},
 		export: {
-			notReady: 'This month is not ready for export yet.'
+			notReady: 'This month is not ready for export yet.',
+			notRecorded: 'The export could not be recorded – nothing was downloaded. Try again.'
 		},
 		classify: {
 			ownAccount: 'own account',
@@ -4205,6 +4206,70 @@ export default {
 			more: '… and {count} more'
 		},
 		open: 'open',
+		record: {
+			same: 'Last exported on {date}: {lines} lines. The month is unchanged since – a new export holds the same lines.',
+			changedTitle: 'This month has changed since the export of {date}',
+			changedIntro:
+				'A new export would hold something else than the one of {date}: {added} new, {changed} changed, {removed} gone. Belege locks nothing – you decide whether to export again or leave it. Every export stays on record.',
+			again:
+				'A new export is always the whole batch. Before importing again, delete the old batch in DATEV – possible only while it is not locked (festgeschrieben); otherwise every line is there twice. If it is locked, settle the correction with your tax adviser.',
+			what: { added: 'New', removed: 'Gone', changed: 'Changed' },
+			field: {
+				date: 'Date',
+				amountCents: 'Amount',
+				account: 'Account',
+				contra: 'Contra account',
+				taxKey: 'BU key',
+				receipt: 'Belegfeld 1',
+				rest: 'Posting text or other fields'
+			},
+			empty: 'empty',
+			kind: {
+				booking: 'Booking',
+				result: 'Realised gain/loss',
+				yearEnd: 'Booking at the balance-sheet date'
+			},
+			reason: {
+				method: 'The cost method was changed.',
+				earlier: 'A booking with an earlier date came into the books after the export.',
+				rate: 'The booking’s rate was changed.',
+				valuation: 'Rates or holdings before it have changed.',
+				settings: 'A setting of the export was changed.',
+				accounts: 'The accounts were changed.',
+				bookingAdded: 'The booking came into the books after the export.',
+				bookingDeleted: 'The booking was deleted.'
+			},
+			settings: 'Settings changed since the export: {list}.',
+			setting: {
+				method: 'cost method',
+				holdingsScope: 'valuation per asset or per wallet',
+				realised: 'accounts for realised gain and loss',
+				valuation: 'accounts for write-down and write-up',
+				fx: 'accounts for exchange differences',
+				transit: 'Geldtransit',
+				suspense: 'suspense account',
+				invoiceBookings: 'invoice and payment as two bookings',
+				statements: 'account statements',
+				collectFees: 'network fees as one booking',
+				accountLength: 'account length',
+				fiscalYearStart: 'start of the fiscal year'
+			},
+			yearEndLater:
+				'The bookings at the balance-sheet date are compared at the download: they need the closing rates.',
+			yearEndStop:
+				'Nothing downloaded: the bookings at the balance-sheet date differ from the last export. Look at the differences – another click exports all the same.',
+			noRecord:
+				'This month was exported on {date} already. What that export held was not kept at the time; comparing starts with the next export.',
+			otherPackage:
+				'This month was exported already, but with another choice of bookings. Only like is compared with like.',
+			history: 'Exports of this month ({count})',
+			historyLine: '{date} · {scope} · {lines} lines · SHA-256 {digest}',
+			historyOld: '{date} · {lines} lines · no record',
+			historyTests: 'with test bookings',
+			historyHint:
+				'SHA-256 is the checksum of the file EXTF_Buchungsstapel in the ZIP: it tells which file belongs to which export. The records are kept sealed in the books and are never replaced.',
+			exportAgain: 'Export again'
+		},
 		download: 'Download DATEV export',
 		building: 'Creating ZIP …',
 		done: 'Downloaded: {file} – {bookings} bookings, {receipts} receipts, {statements} bank statements.',
