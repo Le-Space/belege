@@ -340,7 +340,7 @@ Jemand – meist eine Gesellschafterin oder ein Gesellschafter – leiht der Fir
 
 Geprüft am DATEV-Kontenrahmen, gültig für 2026 (SKR 03 Art.-Nr. 11174, SKR 04 Art.-Nr. 11175). Die Kontenrahmen kennen daneben Unterkonten nach Restlaufzeit (0731 / 0740 / 0750, 3511 / 3514 / 3517; 1666 und 3641 _Restlaufzeit bis 1 Jahr_) und ein zweites Zinskonto, 2117 / 7317 _Zinsen an Gesellschafter mit einer Beteiligung von mehr als 25 % bzw. diesen nahe stehende Personen_. Welches gilt, entscheidet die Steuerberatung.
 
-Sobald das Darlehenskonto gespeichert ist, wird eine Buchung, die ein Darlehen ist – erkannt an ihrem Verwendungszweck –, gegen dieses Konto **vorgeschlagen**, die Auszahlung wie die Rückzahlung, ohne BU-Schlüssel; wie jeder Vorschlag wird sie erst exportiert, wenn du ihn übernommen hast. Das Darlehenskonto kann allein gespeichert werden: Ein Darlehen ohne Zinsen braucht nicht mehr. Die Zinskonten sind für die Zinszeilen des Jahres, die noch nicht gebaut sind (#1258); heute wird auf sie nichts gebucht.
+Sobald das Darlehenskonto gespeichert ist, wird eine Buchung, die ein Darlehen ist – erkannt an ihrem Verwendungszweck oder von Hand markiert ([matching.de.md](matching.de.md)) –, gegen dieses Konto **vorgeschlagen**, die Auszahlung wie die Rückzahlung, ohne BU-Schlüssel; wie jeder Vorschlag wird sie erst exportiert, wenn du ihn übernommen hast. Das Darlehenskonto kann allein gespeichert werden: Ein Darlehen ohne Zinsen braucht nicht mehr. Die Zinskonten sind für die Zinszeilen des Jahres, die noch nicht gebaut sind (#1258); heute wird auf sie nichts gebucht.
 
 ## Ein Monat wird erneut exportiert: Was exportiert wurde, bleibt festgehalten (#1238)
 

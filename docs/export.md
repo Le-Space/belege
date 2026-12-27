@@ -214,7 +214,7 @@ Somebody – a shareholder, mostly – lends the company money. _Einstellungen �
 
 Checked against DATEV's Kontenrahmen valid for 2026 (SKR 03 Art.-Nr. 11174, SKR 04 Art.-Nr. 11175). The charts also have sub-accounts by remaining term (0731 / 0740 / 0750, 3511 / 3514 / 3517; 1666 and 3641 _Restlaufzeit bis 1 Jahr_) and a second interest account, 2117 / 7317 _Zinsen an Gesellschafter mit einer Beteiligung von mehr als 25 % bzw. diesen nahe stehende Personen_. Which applies is the tax adviser's call.
 
-Once the loan account is saved, a booking that is a loan – recognised by its purpose – is **proposed** against it, the payout and the repayment alike, without a tax key; as every proposal it is exported only after you took it over. The loan account alone can be saved: a loan without interest needs no more. The interest accounts are for the year's interest lines, which are not built yet (#1258); nothing is booked to them today.
+Once the loan account is saved, a booking that is a loan – recognised by its purpose or marked by hand ([matching.md](matching.md)) – is **proposed** against it, the payout and the repayment alike, without a tax key; as every proposal it is exported only after you took it over. The loan account alone can be saved: a loan without interest needs no more. The interest accounts are for the year's interest lines, which are not built yet (#1258); nothing is booked to them today.
 
 ## A month exported again: what was exported is kept (#1238)
 

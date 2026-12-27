@@ -9,7 +9,10 @@
 //   3. own transfers: the counterparty IBAN is one of our own accounts (or ends
 //      like one and that account shows the counter-booking), or the
 //      counterparty is our own company – neutral account 1360, no receipt
-//   4. loans: "Darlehen" in the purpose – the contract is the receipt
+//   4. loans: a person's mark (loans/mark.js) first of all; else "Darlehen",
+//      "Kredit" or "Tilgung" in the purpose, or a lender the person set up on
+//      the other side and a word of repayment (#232, #1258) – the contract is
+//      the receipt
 // An exchange's own bookings (exchanges/kraken-sync.js) come with a
 // `movement`: its fees are fees, its staking and earn rewards need no receipt
 // (the statement is the receipt), and the two legs of one trade or transfer
@@ -32,6 +35,7 @@ import { counterpartyKey } from './partners.js';
 import { compactIban, normalizeRef } from './normalize.js';
 import { cosmosChainOf, normalizeAddress, walletChain } from '../wallets/chains.js';
 import { isDust, isSpoofedToken } from './dust.js';
+import { loanMark } from '../loans/lenders.js';
 import { t } from '../i18n/index.js';
 
 /** Legal forms dropped before two company names are compared. */
@@ -318,6 +322,8 @@ export function feeKey(tx) {
  * @property {Map<string, Map<string, string>>} [ownAddresses] `<chain>:<address>` (normalised) of our own wallets → their accounts by asset ('' = the first)
  * @property {(tx: Record<string, any>) => string | null} [lookalikeOf] a known address the booking's other side looks like, but is not
  * @property {(tx: Record<string, any>) => { kind: string, name: string, alias: string } | null} [addressKindOf] what a person said the booking's address is (partners.js)
+ * @property {(id: string) => string | null} [lenderName] a lender's name by id
+ * @property {(tx: Record<string, any>) => import('../loans/lenders.js').Lender | null} [lenderOf] the lender on the booking's other side (loans/lenders.js)
  */
 
 /**
@@ -337,7 +343,9 @@ export function feeKey(tx) {
  * @property {string} [ruleContains] the rule's text
  * @property {'swap' | 'transfer' | 'receipt' | 'own'} [storage] a wallet's network fee that is a NEAR storage
  *   deposit: what it was for (the explanation says so)
- * @property {'iban' | 'mirrored' | 'company' | 'one-sided' | 'counter-booking' | 'reference' | 'own-address' | 'address' | 'custodian' | 'payment-contract' | 'aleph-purchase' | 'bridge' | 'cross-chain' | 'manual' | 'card' | 'card-settlement' | 'booking-type' | 'bank-code' | 'fee-words' | 'learned' | 'exchange-fee' | 'network-fee' | 'employee' | 'wage-words' | 'tax-office' | 'tax-number' | 'municipality' | 'insurer'} [via] how an own transfer or a bank fee was recognised
+ * @property {'iban' | 'mirrored' | 'company' | 'one-sided' | 'counter-booking' | 'reference' | 'own-address' | 'address' | 'custodian' | 'payment-contract' | 'aleph-purchase' | 'bridge' | 'cross-chain' | 'manual' | 'card' | 'card-settlement' | 'booking-type' | 'bank-code' | 'fee-words' | 'learned' | 'exchange-fee' | 'network-fee' | 'employee' | 'wage-words' | 'tax-office' | 'tax-number' | 'municipality' | 'insurer' | 'lender'} [via] how an own transfer, a bank fee or a loan was recognised
+ * @property {string} [lender] for a loan: the lender's name
+ * @property {string} [lenderId] for a loan: the lender, where a person marked it or the other side is one (loans/lenders.js)
  * @property {string} [address] our own wallet's address, for via 'own-address'
  * @property {string} [vendor] the prepaid vendor, for kind 'prepaid-topup'
  * @property {number} [credits] the Aleph credits bought, for a 'prepaid-topup' via 'aleph-purchase'
@@ -381,7 +389,16 @@ const INVOICE_WORDS =
 
 const BANK_NAME =
 	/\bbank\b|gemeinschaftsbank|revolut|sparkasse|volksbank|raiffeisen|\bgls\b|\bn26\b|qonto|commerzbank|postbank/i;
-const LOAN = /darlehen/i;
+/**
+ * A purpose that names a loan (#232): "Darlehen", "Gesellschafterdarlehen",
+ * "Kredit von …", "Tilgung". Not "Kreditkarte" or "Kreditor".
+ */
+const LOAN = /darlehen|\bkredit\b|\btilgung\b|\bloan\b/i;
+/**
+ * Words that mean a loan only with a lender on the other side: a
+ * "Rückzahlung" to anybody else is a refund.
+ */
+const LENDER_WORDS = /r(?:ü|ue)ckzahlung|r(?:ü|ue)ckf(?:ü|ue)hrung|\brepayment\b/i;
 /** A purpose or name that says money moves between one's own accounts. */
 const TRANSFER_WORDS =
 	/umbuchung|übertrag|uebertrag|\btransfer\b|top.?up|aufladung|einzahlung|eigenes konto|own account/i;
@@ -537,6 +554,17 @@ const isBurnTarget = (a) =>
 export function classifyTransaction(tx, ctx) {
 	const counterparty = String(tx.counterparty ?? '');
 	const purpose = String(tx.purpose ?? '');
+	// A person said this booking belongs to a lender's loan (#1258): that holds.
+	const marked = loanMark(tx);
+	if (marked) {
+		const name = ctx.lenderName?.(marked.lenderId);
+		return {
+			kind: 'loan',
+			via: 'manual',
+			lenderId: marked.lenderId,
+			...(name ? { lender: name } : {})
+		};
+	}
 	for (const rule of ctx.rules) {
 		const needle = rule.contains.toLowerCase();
 		const inName = counterparty.toLowerCase().includes(needle);
@@ -862,7 +890,15 @@ export function classifyTransaction(tx, ctx) {
 		const account = payrollAccount(payroll, String(tx.bookedOn ?? ''));
 		return { ...payroll, ...(account ? { account } : {}) };
 	}
-	if (LOAN.test(purpose)) return { kind: 'loan' };
+	// A loan by its purpose; with a lender the person set up on the other side
+	// (#1258), also by a word of repayment, and the lender is named.
+	const lender = ctx.lenderOf?.(tx);
+	if (LOAN.test(purpose) || (lender && LENDER_WORDS.test(purpose))) {
+		return {
+			kind: 'loan',
+			...(lender ? { via: 'lender', lenderId: lender.id, lender: lender.name } : {})
+		};
+	}
 	// An address a person said is their own private one, or own money at an
 	// exchange or custodian that is not in the books (partners.js ADDRESS_KINDS):
 	// every transfer with it needs no receipt. Last, so that whatever the books

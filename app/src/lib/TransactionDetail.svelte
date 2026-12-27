@@ -26,6 +26,7 @@
 	import OutlayRepayment from './outlays/OutlayRepayment.svelte';
 	import TravelPayout from './travel/TravelPayout.svelte';
 	import TravelAdvance from './travel/TravelAdvance.svelte';
+	import LoanMark from './loans/LoanMark.svelte';
 	import { createPortalClient } from './portals/client.js';
 	import {
 		fetchPortal,
@@ -3380,6 +3381,7 @@
 				<OutlayRepayment {tx} {onopen} />
 				<TravelPayout {tx} />
 				<TravelAdvance {tx} />
+				<LoanMark {tx} />
 				{#if tx.privateRepaymentOf?.length}
 					<div class="mt-1 text-sm" data-testid="tx-private-repayment">
 						<p class="font-medium text-heading">

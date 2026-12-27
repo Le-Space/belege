@@ -2669,7 +2669,10 @@ export default {
 				'Bank charge: “{word}” in the payment reference, and no counterparty other than the bank – the bank statement is the receipt',
 			bankFeeLearned:
 				'Bank charge: you have classified a booking with this payment reference this way before – the bank statement is the receipt',
-			loan: 'Loan: “Darlehen” (loan) in the payment reference – the contract is the receipt',
+			loan: 'Loan: the payment reference names a loan (“Darlehen”, “Kredit”, “Tilgung”) – the contract is the receipt',
+			loanLender:
+				'Loan: {name} is set up as a lender, and the payment reference names a loan or a repayment – the contract is the receipt',
+			loanMarked: 'Loan from {name}: marked by you – the contract is the receipt',
 			wageEmployee:
 				'Wage to {employee} (on your employees list){period}: the receipt is the payslip from the payroll, not this payment.',
 			wageWords:
@@ -5610,6 +5613,24 @@ export default {
 				openOf: 'open {amount}',
 				sum: 'Chosen {picked} · payout {payout}',
 				link: 'Link'
+			},
+			loan: {
+				offer: 'Loan …',
+				offerTitle:
+					'This booking belongs to a loan to the company: the lender pays the loan out, or the company pays it back. The loan agreement is the receipt.',
+				lender: 'Lender',
+				newLender: 'New lender …',
+				name: 'Name',
+				save: {
+					payout: 'Mark as the loan paid out',
+					repayment: 'Mark as a repayment of the loan'
+				},
+				hint: 'Money coming in is the loan paid out to the company, money going out a repayment. The booking needs no receipt of its own; the written loan agreement belongs to the records.',
+				payout: 'Loan from {name}: paid out to the company',
+				repayment: 'Loan from {name}: repayment',
+				unknownLender: 'a deleted lender',
+				markedHint: 'Marked as a loan by you. The loan agreement is the receipt.',
+				unmark: 'Not a loan'
 			},
 			outlayRepay: {
 				offer: 'Pays outlays back …',

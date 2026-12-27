@@ -15,6 +15,7 @@ import { addressKindOf, learnedVendors } from './partners.js';
 import { cosmosChainOf, normalizeAddress, walletChain } from '../wallets/chains.js';
 import { sameKey } from '../wallets/cross-swap.js';
 import { mutualTwin } from './twins.js';
+import { cleanLoanSettings, lenderOf } from '../loans/lenders.js';
 import { LOOKALIKE_CHARS, addressBody, isDust, looksAlike } from './dust.js';
 
 /** A transfer between our accounts lands within this many days on the other side. */
@@ -96,6 +97,7 @@ function timeOf(t) {
  * @param {Record<string, any>[]} params.transactions
  * @param {any} params.settings the stored `matching` value, or null
  * @param {Record<string, any>[]} [params.partners] what people's links taught (partners.js)
+ * @param {unknown} [params.loans] the stored `loans` value: the lenders (loans/lenders.js)
  * @param {{ address: string, txHash: string, credits: number }[]} [params.alephPurchases] the credit purchases Aleph lists for the own accounts (aleph/aleph.js)
  * @returns {Promise<import('./classify.js').ClassifyContext & { learnedVendors: Map<string, string[]> }>}
  */
@@ -104,8 +106,10 @@ export async function buildMatchingContext({
 	transactions,
 	settings,
 	partners = [],
-	alephPurchases = []
+	alephPurchases = [],
+	loans = null
 }) {
+	const { lenders } = cleanLoanSettings(loans);
 	const boughtByRef = new Map(alephPurchases.map((p) => [normalizeTxRef(p.txHash), p]));
 	const clean = cleanMatchingSettings(settings);
 	// Our credit cards (#382): their bank debits are own transfers.
@@ -446,6 +450,8 @@ export async function buildMatchingContext({
 		companyNames: clean.companyNames,
 		paymentAccountLedger: clean.paymentAccountLedger,
 		employees: clean.employees,
+		lenderOf: (tx) => lenderOf(tx, lenders),
+		lenderName: (id) => lenders.find((l) => l.id === id)?.name ?? null,
 		sameReference(tx) {
 			if (tx.movement === 'fee' || !tx.amountCents) return [];
 			/** @type {Map<string, Record<string, any>>} */

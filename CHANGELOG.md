@@ -8,8 +8,14 @@ All notable changes to Le Space Belege. The format follows
 
 ### Added
 
-- **Statements name the contra account of every booking** (#1256), monthly and yearly: a narrow column _Gegenkto._ with the ledger account the booking was booked against – a proposal that is not confirmed yet with a star –, and under an own transfer a small line with the other own account (_Umbuchung an Konto B (1341)_). The page explains itself: a line also says why it stands as it does.
 - **Ledger accounts for loans to the company, proposed and booked only once saved** (#1258, second part). _Einstellungen → Buchhaltung (DATEV)_ has a group _Darlehen an die Firma_: the loan (liability), the interest expense, and where accrued interest stands. Each field shows a proposal – the account of that name in your chart, else from DATEV's Kontenrahmen valid for 2026: SKR 03 **0730 / 2114 / 1665**, SKR 04 **3510 / 7316 / 3640** (_Verbindlichkeiten gegenüber Gesellschaftern_, _Zinsen für Gesellschafterdarlehen_, _Verbindlichkeiten gegenüber GmbH-Gesellschaftern_) – and nothing is booked before _Konten übernehmen_. Once the loan account is saved, a loan booking is proposed against it, payout and repayment alike. The loan account alone can be saved; the interest accounts are for the year's interest lines, which are still to come. Which accounts apply (also: by remaining term, or 2117 / 7317 for a shareholder above 25 %) is the tax adviser's call; this is not tax advice.
+
+## [0.79.0] – 2026-12-27
+
+### Added
+
+- **Statements name the contra account of every booking** (#1256), monthly and yearly: a narrow column _Gegenkto._ with the ledger account the booking was booked against – a proposal that is not confirmed yet with a star –, and under an own transfer a small line with the other own account (_Umbuchung an Konto B (1341)_). The page explains itself: a line also says why it stands as it does.
+- **A booking can be marked as a loan to the company, with its lender** (#1258, first part; recognition from #232). _Darlehen …_ in a payment's detail marks it as a loan of a lender – picked from the list or set up there by name – on a bank, an exchange or a wallet account alike: money in is the loan paid out to the company, money out a repayment, and the loan agreement is the receipt. Loans are also recognised by more words in the purpose (_Kredit_ as a word, _Tilgung_, besides _Darlehen_), and by a lender on the other side together with a word of repayment; the explanation names the lender. The lenders are kept sealed like every setting. Still to come: the ledger accounts, the loan account per lender with interest, its PDF and the year-end DATEV lines. Ask the tax adviser about arm's-length terms and the written agreement, loans in crypto, and what the lender has to declare; this is not tax advice.
 
 ### Fixed
 

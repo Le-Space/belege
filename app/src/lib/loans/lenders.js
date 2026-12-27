@@ -1,0 +1,157 @@
+// The people who lend the company money (#1258): a shareholder, mostly. One
+// sealed setting, `loans`: the lenders a person set up – a name, and where
+// their money comes from and goes back to (their own IBANs, their own wallet
+// addresses) – and, on a booking, the person's word that it belongs to a
+// lender's loan (`tx.loan`, mark.js).
+//
+// A lender's accounts recognise nothing by themselves: the same person is
+// paid a wage and gets outlays back. A booking with a known lender is a loan
+// movement only when its purpose says so (classify.js), or when a person
+// marks it. Pure.
+
+import { compactIban } from '../matching/normalize.js';
+
+/**
+ * @typedef {object} Lender
+ * @property {string} id
+ * @property {number} number counted from 1, never reused: part of the loan account's document number
+ * @property {string} name
+ * @property {string[]} ibans the lender's own accounts, compact
+ * @property {string[]} addresses the lender's own wallet addresses, as written
+ */
+
+/** @typedef {{ lenders: Lender[] }} LoanSettings */
+
+/** @param {unknown} v */
+const text = (v) => String(v ?? '').trim();
+
+/** @param {unknown} v @param {(s: string) => string} each */
+function list(v, each) {
+	/** @type {string[]} */
+	const out = [];
+	for (const item of Array.isArray(v) ? v : []) {
+		const s = each(text(item));
+		if (s && !out.includes(s)) out.push(s);
+	}
+	return out;
+}
+
+/**
+ * The stored `loans` value, cleaned: lenders without a name or an id are
+ * dropped, numbers are unique.
+ *
+ * @param {unknown} value
+ * @returns {LoanSettings}
+ */
+export function cleanLoanSettings(value) {
+	const raw = /** @type {any} */ (value)?.lenders;
+	/** @type {Lender[]} */
+	const lenders = [];
+	const ids = new Set();
+	const numbers = new Set();
+	for (const l of Array.isArray(raw) ? raw : []) {
+		const id = text(l?.id);
+		const name = text(l?.name).slice(0, 120);
+		const number = Number(l?.number);
+		if (!id || !name || ids.has(id)) continue;
+		if (!Number.isInteger(number) || number < 1 || numbers.has(number)) continue;
+		ids.add(id);
+		numbers.add(number);
+		lenders.push({
+			id,
+			number,
+			name,
+			ibans: list(l?.ibans, (s) => compactIban(s)),
+			addresses: list(l?.addresses, (s) => s.slice(0, 200))
+		});
+	}
+	return { lenders };
+}
+
+/**
+ * The settings with one more lender; the same settings when the name is
+ * empty. A lender of that name (case and spaces aside) is not added twice.
+ *
+ * @param {unknown} value the stored `loans` value
+ * @param {string} name
+ * @param {() => string} [newId]
+ * @returns {{ settings: LoanSettings, lender: Lender | null }}
+ */
+export function addLender(value, name, newId = () => crypto.randomUUID()) {
+	const settings = cleanLoanSettings(value);
+	const clean = text(name).replace(/\s+/g, ' ').slice(0, 120);
+	if (!clean) return { settings, lender: null };
+	const same = settings.lenders.find((l) => words(l.name).join(' ') === words(clean).join(' '));
+	if (same) return { settings, lender: same };
+	const lender = {
+		id: newId(),
+		number: settings.lenders.reduce((n, l) => Math.max(n, l.number), 0) + 1,
+		name: clean,
+		ibans: [],
+		addresses: []
+	};
+	return { settings: { lenders: [...settings.lenders, lender] }, lender };
+}
+
+/** @param {unknown} s */
+function words(s) {
+	return String(s ?? '')
+		.toLowerCase()
+		.normalize('NFKD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.split(/[^a-z0-9]+/)
+		.filter(Boolean);
+}
+
+/**
+ * The lender on a booking's other side: by their IBAN, by their wallet
+ * address, else by their name – every word of it in the counterparty, so
+ * "Mustermann, Erika" is "Erika Mustermann". Null when none or several fit.
+ *
+ * @param {Record<string, any>} tx
+ * @param {Lender[]} lenders
+ * @returns {Lender | null}
+ */
+export function lenderOf(tx, lenders) {
+	if (!lenders.length) return null;
+	const iban = compactIban(tx.counterpartyIban);
+	const address = text(tx.counterpartyAddress).toLowerCase();
+	const exact = lenders.filter(
+		(l) =>
+			(iban && l.ibans.includes(iban)) ||
+			(address && l.addresses.some((a) => a.toLowerCase() === address))
+	);
+	if (exact.length) return exact.length === 1 ? exact[0] : null;
+	const hay = new Set(words(tx.counterparty));
+	if (!hay.size) return null;
+	const named = lenders.filter((l) => {
+		const w = words(l.name);
+		return w.length > 0 && w.every((x) => hay.has(x));
+	});
+	return named.length === 1 ? named[0] : null;
+}
+
+/**
+ * The person's word on a booking: it belongs to this lender's loan. Money in
+ * is a payout of the loan to the company, money out a repayment.
+ *
+ * @param {Record<string, any> | null | undefined} tx
+ * @returns {{ lenderId: string } | null}
+ */
+export function loanMark(tx) {
+	const id = text(tx?.loan?.lenderId);
+	return id ? { lenderId: id } : null;
+}
+
+/**
+ * Which way a loan movement goes, from the company's side.
+ *
+ * @param {Record<string, any>} tx
+ * @returns {'payout' | 'repayment'}
+ */
+export function loanDirection(tx) {
+	const amount = Number(tx.amountCents ?? 0);
+	if (amount !== 0) return amount > 0 ? 'payout' : 'repayment';
+	// Not valued yet (no rate): the units say which way.
+	return String(tx.quantity ?? '').startsWith('-') ? 'repayment' : 'payout';
+}
