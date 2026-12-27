@@ -4221,6 +4221,12 @@ export default {
 				'{count} crypto disposals without a known acquisition cost (something came in without a rate, or more went out than was booked): their exchange gain or loss is not booked. Belege does not guess a cost – add the missing rate or check the bookings.',
 			transferUnknown:
 				'{count} own crypto transfers without a known acquisition cost (something came in without a rate, or more went out than was booked): they are not in the booking batch. An own transfer is booked at the acquisition cost of the units it moves, not at the day’s value, and Belege does not guess a cost – add the missing rate or check the bookings, then export the month again.',
+			transferElsewhere:
+				'{count} own transfers with one side confirmed on another account than Geldtransit ({account}): a crypto transfer stands there at the acquisition cost of the units it moves, not at the day’s value, and the other side stays open on Geldtransit. If it is a transfer, set the account to Geldtransit; if it is none, undo the link between the two bookings.',
+			tradeOpen:
+				'{count} disposals from a trade whose other side is not in the books: they went out at acquisition cost like a transfer, and no exchange gain or loss is known. Add the exchange’s other account (euros or the other asset) to the books, and Belege works out the result.',
+			transitAtValue:
+				'{count} crypto bookings are on Geldtransit ({account}) but were not recognised as an own transfer: they keep their day’s value, a disposal with an exchange gain or loss, a receipt as an acquisition. If it is a transfer between two own accounts, link the two bookings – then it stands at acquisition cost.',
 			openTransit:
 				'{count} own transfers whose other side is not in the books – Geldtransit ({account}) stays open by their amount until the other account is booked. Import that account’s statement, or book its side in the bookkeeping.',
 			missingReceipt:
@@ -4448,6 +4454,13 @@ export default {
 			transferSide: 'not in the booking batch: included in the counter-booking of {date} ({bank})',
 			atCost: 'own transfer at acquisition cost by {method}, not at the day’s value ({value})',
 			transferUnknown: 'not in the booking batch: the transfer’s acquisition cost is not known',
+			transferElsewhere:
+				'recognised as an own transfer, confirmed on account {account} instead of Geldtransit: at acquisition cost against that account',
+			partnerElsewhere:
+				'the counter-booking is confirmed on another account than Geldtransit: Geldtransit stays open',
+			tradeOpen:
+				'trade, other side not in the books: sent out at acquisition cost, no result known',
+			transitAtValue: 'on Geldtransit, but not recognised as an own transfer: at the day’s value',
 			suspense: 'on the suspense account, to be re-booked',
 			vatPair: 'fee {fee} and VAT {tax} of {date} as one booking',
 			share: {

@@ -6,6 +6,15 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Statements name the contra account of every booking** (#1256), monthly and yearly: a narrow column _Gegenkto._ with the ledger account the booking was booked against – a proposal that is not confirmed yet with a star –, and under an own transfer a small line with the other own account (_Umbuchung an Konto B (1341)_). The page explains itself: a line also says why it stands as it does.
+
+### Fixed
+
+- **The holdings and the statements follow one rule for own crypto transfers** (#1256). The Bestandsliste moved a transfer's acquisition cost by what was recognised as an own transfer; the export and the statements only when the booking was also confirmed on Geldtransit. Confirmed on another account – or on the chart's Geldtransit account (SKR 04: 1460) on a yearly statement or the statement from Zahlungen, which did not know the chart's accounts – a transfer stood at each side's day's value without _AK_, while FIFO had moved its cost. Now the recognition holds everywhere: such a transfer is booked at cost, on Geldtransit or directly on the other account's ledger account as one line between the two, on any other account against that account – then its other side stays on Geldtransit, and the check list, the overview and the statement say so. A month exported before shows these lines as changed in the comparison; books whose own transfers were all confirmed on Geldtransit export byte for byte as before. **Check a transfer confirmed on an expense or private account with your tax adviser**: if it is no transfer, undo the link, and it becomes a disposal at its day's value.
+- **Nothing on a crypto statement stays at its day's value silently, and a trade is called a trade** (#1256). A trade's leg was listed as _Umbuchung_; it now says _Handel_, with the other account and that it is a disposal at its value. A leg whose other side is not in the books (the exchange's euro account is not set up) leaves at cost without a result: the statement and a new item in the check list say so, and the year's statement keeps its _Realisiertes Ergebnis_ line with what is missing. A crypto booking on Geldtransit that was never linked to its other side keeps its day's value – the line and the check list say why, and how to make it a transfer.
+
 ## [0.78.2] – 2026-12-27
 
 ### Added
