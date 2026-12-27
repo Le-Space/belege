@@ -202,6 +202,20 @@ The realised gain and loss (#1224), the write-down and write-up at the balance-s
 
 Code: `app/src/lib/holdings/year-end-accounts.js`. **Confirm the accounts with your tax adviser** – the proposals decide nothing.
 
+### The accounts of a loan to the company (#1258)
+
+Somebody – a shareholder, mostly – lends the company money. _Einstellungen → Buchhaltung (DATEV)_ has a group _Darlehen an die Firma_ with three accounts, under the rule of the year-end accounts above: each field shows a proposal (the account of that name in your imported chart, else SKR 03 or SKR 04), and nothing is booked to an account before _Konten übernehmen_ saved it.
+
+|                                   | SKR 03 | SKR 04 | Name in DATEV's chart                              |
+| --------------------------------- | ------ | ------ | -------------------------------------------------- |
+| The loan (liability)              | 0730   | 3510   | _Verbindlichkeiten gegenüber Gesellschaftern_      |
+| Interest expense                  | 2114   | 7316   | _Zinsen für Gesellschafterdarlehen_                |
+| Accrued interest (owed, not paid) | 1665   | 3640   | _Verbindlichkeiten gegenüber GmbH-Gesellschaftern_ |
+
+Checked against DATEV's Kontenrahmen valid for 2026 (SKR 03 Art.-Nr. 11174, SKR 04 Art.-Nr. 11175). The charts also have sub-accounts by remaining term (0731 / 0740 / 0750, 3511 / 3514 / 3517; 1666 and 3641 _Restlaufzeit bis 1 Jahr_) and a second interest account, 2117 / 7317 _Zinsen an Gesellschafter mit einer Beteiligung von mehr als 25 % bzw. diesen nahe stehende Personen_. Which applies is the tax adviser's call.
+
+Once the loan account is saved, a booking that is a loan – recognised by its purpose or marked by hand ([matching.md](matching.md)) – is **proposed** against it, the payout and the repayment alike, without a tax key; as every proposal it is exported only after you took it over. The loan account alone can be saved: a loan without interest needs no more. The interest accounts are for the year's interest lines, which are not built yet (#1258); nothing is booked to them today.
+
 ## A month exported again: what was exported is kept (#1238)
 
 Realised results, closing rates and the carried write-down are derived from the books at every export. A booking found later with an earlier date (a wallet added, an older period synced), a rate valued again, a closing rate from another source or another cost method can therefore change what a new export of a month holds. Belege **records what every export contained and says what differs** – it locks nothing.
@@ -334,6 +348,7 @@ Below the DATEV export, _Kryptobewegungen_ downloads every booking of your walle
 - **A fee and its VAT as two bank lines** (#927): one gross booking with the input VAT key, or the fee as expense and the tax on the input VAT account.
 - **An own crypto transfer confirmed on another account than Geldtransit** (#1256): Belege books it at the acquisition cost of its units against the confirmed account, because the recognition as an own transfer holds. Whether such a booking is a transfer at all – or a payment or withdrawal to be booked at its day's value with a realised result – and whether a trade's leg whose other side is not in the books may leave without a result until that account is added.
 - **Crypto disposals** (#1224): FIFO or the moving average, kept from year to year, and the accounts for the realised gain and loss (proposed: SKR 03 2725 / 2325, SKR 04 4905 / 6905; the write-down: 4880 / 6270 or, for a usual amount, 4886 / 6910).
+- **Loans to the company** (#1258): the accounts (proposed: SKR 03 0730 / 2114 / 1665, SKR 04 3510 / 7316 / 3640; by remaining term or 2117 / 7317 instead?), arm's-length terms and the written loan agreement (also § 181 BGB when the lender signs for the company), how a loan paid out or repaid in crypto is treated, and what the lender has to declare.
 
 ## Your own chart of accounts
 

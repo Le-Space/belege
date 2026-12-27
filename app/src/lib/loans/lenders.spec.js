@@ -1,0 +1,84 @@
+// The lenders of the company's loans and the mark on a booking (#1258).
+import { describe, expect, it } from 'vitest';
+import { addLender, cleanLoanSettings, lenderOf, loanDirection, loanMark } from './lenders.js';
+
+const erika = {
+	id: 'L1',
+	number: 1,
+	name: 'Erika Mustermann',
+	ibans: ['DE00000000000000000001'],
+	addresses: ['4AdUndXHHZexampleAddress']
+};
+const max = { id: 'L2', number: 2, name: 'Max Mustermann', ibans: [], addresses: [] };
+
+describe('cleanLoanSettings', () => {
+	it('keeps lenders with an id, a name and a number of their own', () => {
+		expect(cleanLoanSettings(null)).toEqual({ lenders: [] });
+		const { lenders } = cleanLoanSettings({
+			lenders: [
+				{ ...erika, ibans: ['de00 0000 0000 0000 0000 01', 'DE00000000000000000001'] },
+				{ id: 'L1', number: 3, name: 'Twice' },
+				{ id: 'L3', number: 1, name: 'Number taken' },
+				{ id: 'L4', number: 4, name: ' ' },
+				max
+			]
+		});
+		expect(lenders).toEqual([erika, max]);
+	});
+});
+
+describe('addLender', () => {
+	it('numbers from 1 and never reuses a number', () => {
+		const first = addLender(null, ' Erika  Mustermann ', () => 'A');
+		expect(first.lender).toEqual({
+			id: 'A',
+			number: 1,
+			name: 'Erika Mustermann',
+			ibans: [],
+			addresses: []
+		});
+		const gap = addLender({ lenders: [{ ...max, number: 7 }] }, 'Erika Mustermann', () => 'B');
+		expect(gap.lender?.number).toBe(8);
+	});
+
+	it('does not add the same name twice, or an empty one', () => {
+		const again = addLender({ lenders: [erika] }, 'erika mustermann', () => 'X');
+		expect(again.lender).toEqual(erika);
+		expect(again.settings.lenders).toHaveLength(1);
+		expect(addLender(null, '  ').lender).toBeNull();
+	});
+});
+
+describe('lenderOf', () => {
+	const lenders = [erika, max];
+	it('by IBAN, by wallet address, by every word of the name', () => {
+		expect(lenderOf({ counterpartyIban: 'DE00 0000 0000 0000 0000 01' }, lenders)).toBe(erika);
+		expect(lenderOf({ counterpartyAddress: '4adundxhhzexampleaddress' }, lenders)).toBe(erika);
+		expect(lenderOf({ counterparty: 'MUSTERMANN, ERIKA' }, lenders)).toBe(erika);
+		expect(lenderOf({ counterparty: 'Max Mustermann' }, lenders)).toBe(max);
+	});
+
+	it('none when nothing fits or two fit', () => {
+		expect(lenderOf({ counterparty: 'Mustermann' }, lenders)).toBeNull();
+		expect(lenderOf({ counterparty: 'Erika und Max Mustermann' }, lenders)).toBeNull();
+		expect(lenderOf({ counterparty: 'Wolkenfabrik Hosting GmbH' }, lenders)).toBeNull();
+		expect(lenderOf({ counterparty: 'Erika Mustermann' }, [])).toBeNull();
+	});
+});
+
+describe('the mark on a booking', () => {
+	it('names the lender; money in is a payout, money out a repayment', () => {
+		expect(loanMark({ loan: { lenderId: 'L1', at: '2026-03-10T00:00:00Z' } })).toEqual({
+			lenderId: 'L1'
+		});
+		expect(loanMark({ loan: null })).toBeNull();
+		expect(loanMark({})).toBeNull();
+		expect(loanDirection({ amountCents: 150000 })).toBe('payout');
+		expect(loanDirection({ amountCents: -100000 })).toBe('repayment');
+	});
+
+	it('a crypto booking without a rate goes by its units', () => {
+		expect(loanDirection({ amountCents: 0, quantity: '2000000000000' })).toBe('payout');
+		expect(loanDirection({ amountCents: 0, quantity: '-1000000000000' })).toBe('repayment');
+	});
+});

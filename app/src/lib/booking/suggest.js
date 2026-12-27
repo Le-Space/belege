@@ -44,7 +44,7 @@ import { isStatementReceipt } from '../travel/payout.js';
 import { cleanPrivateShare, suggestedShare } from './private-share.js';
 
 /** @typedef {Record<string, any>} Rec */
-/** @typedef {'confirmed' | 'transfer' | 'swap' | 'fee' | 'reward' | 'cloud-credits' | 'payroll' | 'learned' | 'private' | 'travel' | null} SuggestionSource */
+/** @typedef {'confirmed' | 'transfer' | 'swap' | 'fee' | 'reward' | 'cloud-credits' | 'payroll' | 'learned' | 'private' | 'travel' | 'loan' | null} SuggestionSource */
 /** @typedef {'reward' | 'cloud-credits'} AccountRule a rule whose account the settings keep */
 
 /**
@@ -116,6 +116,8 @@ export function learnedPartner(partners, receipt, tx) {
  *   a traveller's clearing account, for an advance (#381) and a statement's payout (travel/accounts.js clearingAccountOf)
  * @param {{ reward?: string, cloudCredits?: string }} [context.ruleAccounts]
  *   the settings' accounts for rewards and Aleph credits (settings.js); SKR 03 2700 and 4960 without
+ * @param {string | null} [context.loanAccount]
+ *   the saved account of a loan to the company (#1258, loans/accounts.js); none until saved
  * @returns {Suggestion}
  */
 function suggestCore(
@@ -128,7 +130,8 @@ function suggestCore(
 		privateAccounts = { payment: null, repayment: null },
 		travelSet = null,
 		travelClearing = null,
-		ruleAccounts = {}
+		ruleAccounts = {},
+		loanAccount = null
 	}
 ) {
 	if (isBookingConfirmed(tx)) {
@@ -185,6 +188,17 @@ function suggestCore(
 			account: classification.account,
 			taxKey: '',
 			source: 'payroll',
+			taxVia: 'none',
+			vendor: null
+		};
+	}
+	// A loan to the company (#1258): its payout and its repayment against the
+	// loan account, once the settings saved one – a proposal, as every other.
+	if (classification?.kind === 'loan' && isAccountNumber(loanAccount)) {
+		return {
+			account: String(loanAccount),
+			taxKey: '',
+			source: 'loan',
 			taxVia: 'none',
 			vendor: null
 		};

@@ -205,6 +205,7 @@ describe('catalogue and settings', () => {
 			cryptoGainAccount: '',
 			cryptoLossAccount: '',
 			yearEndAccounts: null,
+			loanAccounts: null,
 			consultantNumber: '12345',
 			clientNumber: '7',
 			fiscalYearStartMonth: 7,

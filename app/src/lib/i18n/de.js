@@ -2717,7 +2717,10 @@ export default {
 				'Bankentgelt: „{word}“ im Verwendungszweck, und außer der Bank keine Gegenpartei – der Kontoauszug ist der Beleg',
 			bankFeeLearned:
 				'Bankentgelt: So hast du eine Buchung mit diesem Verwendungszweck schon einmal eingeordnet – der Kontoauszug ist der Beleg',
-			loan: 'Darlehen: „Darlehen“ im Verwendungszweck – der Vertrag ist der Beleg',
+			loan: 'Darlehen: der Verwendungszweck nennt ein Darlehen („Darlehen“, „Kredit“, „Tilgung“) – der Vertrag ist der Beleg',
+			loanLender:
+				'Darlehen: {name} ist als Darlehensgeber eingerichtet, und der Verwendungszweck nennt ein Darlehen oder eine Rückzahlung – der Vertrag ist der Beleg',
+			loanMarked: 'Darlehen von {name}: von dir markiert – der Vertrag ist der Beleg',
 			wageEmployee:
 				'Lohn an {employee} (auf deiner Mitarbeiterliste){period}: Der Beleg ist die Lohnabrechnung aus der Lohnbuchhaltung, nicht diese Zahlung.',
 			wageWords:
@@ -3382,6 +3385,18 @@ export default {
 				methodChanged:
 					'Die Methode soll von Jahr zu Jahr gleich bleiben (Stetigkeit). Ein Wechsel ist Sache der Steuerberatung – mitten im Jahr nur, wenn sie es so festlegt. Er ändert die Bestandsliste, den Jahresauszug und den Export, auch bereits exportierter Monate, wenn du sie noch einmal exportierst.',
 				hint: 'Gilt für die Bestandsliste, den Jahresauszug und den Export. Verkauf, Tausch, Zahlung oder Gebühr in Krypto gehen zum Wert ihres Tages vom Konto ab; der Export bucht die Differenz zu den Anschaffungskosten als Kursgewinn oder -verlust, eine eigene Zeile je Abgang, auf die Konten unter „Jahresabschluss“. Die Methode mit der Steuerberatung abstimmen.'
+			},
+			loanAccounts: {
+				title: 'Darlehen an die Firma',
+				intro:
+					'Die Konten für Darlehen, die jemand der Firma gibt – meist eine Gesellschafterin oder ein Gesellschafter. Auszahlungen und Rückzahlungen eines Darlehens werden gegen das Darlehenskonto vorgeschlagen; die Zinsen des Jahres brauchen zusätzlich das Aufwandskonto und das Konto, auf dem aufgelaufene Zinsen stehen. Jedes Feld ist mit einem Vorschlag vorbelegt – dem Konto gleichen Namens aus deinem Kontenplan, sonst SKR 03 oder SKR 04. Gebucht wird erst, wenn die Konten einmal gespeichert sind. Die Konten mit der Steuerberatung abstimmen – die Vorschläge sind keine Festlegung.',
+				loan: 'Darlehen (Verbindlichkeit)',
+				interest: 'Zinsaufwand',
+				accrued: 'Aufgelaufene Zinsen',
+				savedLoanOnly: 'Darlehenskonto gespeichert, Zinskonten fehlen',
+				note: 'Für ein Darlehen ohne Zinsen genügt das Darlehenskonto. {chart} kennt daneben {other} „Zinsen an Gesellschafter mit einer Beteiligung von mehr als 25 % bzw. diesen nahe stehende Personen“ und Unterkonten nach Restlaufzeit – welches Konto gilt, entscheidet die Steuerberatung.',
+				invalid:
+					'Das Darlehenskonto braucht eine Kontonummer mit 4 bis 8 Ziffern; die beiden anderen Felder eine solche Nummer oder nichts.'
 			},
 			yearEnd: {
 				title: 'Jahresabschluss: Krypto und Fremdwährung',
@@ -4123,6 +4138,7 @@ export default {
 			'Auf welches Konto diese Zahlung gebucht wird (Gegenkonto, SKR 03) und mit welchem BU-Schlüssel. Die App schlägt vor, du übernimmst – exportiert wird nur, was du übernommen hast.',
 		suggestion: 'Vorschlag',
 		source: {
+			loan: 'Darlehen, Darlehenskonto aus den Einstellungen – mit der Steuerberatung klären',
 			payroll: 'nach der Art der Zahlung (Lohn, Lohnsteuer, Abgaben, Steuer)',
 			transfer: 'Umbuchung',
 			swap: 'Tausch, über Geldtransit',
@@ -5673,6 +5689,24 @@ export default {
 				openOf: 'offen {amount}',
 				sum: 'Gewählt {picked} · Auszahlung {payout}',
 				link: 'Zuordnen'
+			},
+			loan: {
+				offer: 'Darlehen …',
+				offerTitle:
+					'Diese Buchung gehört zu einem Darlehen an die Firma: eine Auszahlung des Darlehensgebers oder eine Rückzahlung an ihn. Der Darlehensvertrag ist der Beleg.',
+				lender: 'Darlehensgeber',
+				newLender: 'Neuer Darlehensgeber …',
+				name: 'Name',
+				save: {
+					payout: 'Als Auszahlung des Darlehens markieren',
+					repayment: 'Als Rückzahlung des Darlehens markieren'
+				},
+				hint: 'Geld, das hereinkommt, ist eine Auszahlung des Darlehens an die Firma, Geld, das hinausgeht, eine Rückzahlung. Die Buchung braucht keinen eigenen Beleg; der schriftliche Darlehensvertrag gehört zu den Unterlagen.',
+				payout: 'Darlehen von {name}: Auszahlung an die Firma',
+				repayment: 'Darlehen von {name}: Rückzahlung',
+				unknownLender: 'einem gelöschten Darlehensgeber',
+				markedHint: 'Von dir als Darlehen markiert. Der Darlehensvertrag ist der Beleg.',
+				unmark: 'Kein Darlehen'
 			},
 			outlayRepay: {
 				offer: 'Erstattet Auslagen …',

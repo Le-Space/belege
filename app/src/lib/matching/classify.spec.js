@@ -321,6 +321,46 @@ describe('classifyTransaction', () => {
 		expect(classifyTransaction(t, ctx())).toEqual({ kind: 'loan' });
 	});
 
+	it('a loan by other words: "Kredit von …", "Tilgung" – not a credit card (#232)', () => {
+		const loan = (/** @type {string} */ purpose) =>
+			classifyTransaction(tx({ amountCents: 150000, purpose }), ctx());
+		expect(loan('Kredit von Erika Mustermann an Beispiel UG')).toEqual({ kind: 'loan' });
+		expect(loan('Tilgung Rate 3')).toEqual({ kind: 'loan' });
+		expect(loan('Kreditkartenabrechnung 03/2026')).toBeNull();
+		expect(loan('Rückzahlung')).toBeNull();
+	});
+
+	it('a lender set up by the person: a word of repayment is enough, and the lender is named (#1258)', () => {
+		const lender = { id: 'L1', number: 1, name: 'Erika Mustermann', ibans: [], addresses: [] };
+		const known = ctx({ lenderOf: () => lender });
+		const back = tx({
+			amountCents: -100000,
+			counterparty: 'Mustermann, Erika',
+			purpose: 'Rückzahlung'
+		});
+		expect(classifyTransaction(back, known)).toEqual({
+			kind: 'loan',
+			via: 'lender',
+			lenderId: 'L1',
+			lender: 'Erika Mustermann'
+		});
+		// The same person paid for something else: nothing says loan.
+		expect(classifyTransaction({ ...back, purpose: 'Auslagen März' }, known)).toBeNull();
+	});
+
+	it('a booking a person marked as a loan is one, before every rule (#1258)', () => {
+		const rules = cleanMatchingSettings({
+			rules: [{ id: 'r1', contains: 'wallet', action: 'private', reason: 'privat', field: 'any' }]
+		}).rules;
+		const t = tx({ amountCents: 60000, purpose: 'wallet', loan: { lenderId: 'L1' } });
+		expect(classifyTransaction(t, ctx({ rules, lenderName: () => 'Erika Mustermann' }))).toEqual({
+			kind: 'loan',
+			via: 'manual',
+			lenderId: 'L1',
+			lender: 'Erika Mustermann'
+		});
+	});
+
 	it('the person’s own rules come first: ignore with a reason, or private', () => {
 		const rules = cleanMatchingSettings({
 			rules: [
