@@ -4302,6 +4302,12 @@ export default {
 				'{count} Krypto-Abgänge ohne bekannte Anschaffungskosten (ein Eingang ohne Kurs, oder mehr abgegangen als gebucht war): für sie fehlt die Buchung des Kursgewinns oder -verlusts. Belege rät keine Kosten – trag den fehlenden Kurs nach oder prüfe die Buchungen.',
 			transferUnknown:
 				'{count} eigene Krypto-Umbuchungen ohne bekannte Anschaffungskosten (ein Eingang ohne Kurs, oder mehr abgegangen als gebucht war): sie stehen nicht im Buchungsstapel. Eine Umbuchung wird zu den Anschaffungskosten der bewegten Einheiten gebucht, nicht zum Tageswert, und Belege rät keine Kosten – trag den fehlenden Kurs nach oder prüfe die Buchungen, dann exportiere den Monat erneut.',
+			transferElsewhere:
+				'{count} eigene Umbuchungen, bei denen eine Seite auf ein anderes Konto als Geldtransit ({account}) bestätigt ist: Eine Krypto-Umbuchung steht dort zu den Anschaffungskosten der bewegten Einheiten, nicht zum Tageswert, und die andere Seite bleibt auf Geldtransit offen. Ist es eine Umbuchung, stell das Konto auf Geldtransit; ist es keine, heb die Verbindung der beiden Buchungen auf.',
+			tradeOpen:
+				'{count} Abgänge aus einem Handel, dessen Gegenseite nicht in den Büchern ist: Sie sind wie eine Umbuchung zu Anschaffungskosten ausgebucht, ein Kursgewinn oder -verlust ist nicht ermittelt. Nimm das andere Konto der Börse (Euro oder den anderen Wert) in die Bücher, dann rechnet Belege das Ergebnis.',
+			transitAtValue:
+				'{count} Krypto-Buchungen stehen auf Geldtransit ({account}), sind aber nicht als eigene Umbuchung erkannt: Sie bleiben beim Tageswert, ein Abgang mit Kursgewinn oder -verlust, ein Zugang als Anschaffung. Ist es eine Umbuchung zwischen zwei eigenen Konten, verbinde die beiden Buchungen – dann steht sie zu Anschaffungskosten.',
 			openTransit:
 				'{count} eigene Umbuchungen, deren Gegenseite nicht in den Büchern ist – Geldtransit ({account}) bleibt um ihren Betrag offen, bis das andere Konto gebucht ist. Importiere dessen Kontoauszug oder buche seine Seite in der Buchhaltung.',
 			missingReceipt:
@@ -4529,6 +4535,13 @@ export default {
 			transferSide: 'nicht im Buchungsstapel: enthalten in der Gegenbuchung vom {date} ({bank})',
 			atCost: 'eigene Umbuchung zu Anschaffungskosten nach {method}, nicht zum Tageswert ({value})',
 			transferUnknown: 'nicht im Buchungsstapel: Anschaffungskosten der Umbuchung nicht bekannt',
+			transferElsewhere:
+				'als eigene Umbuchung erkannt, auf Konto {account} statt Geldtransit bestätigt: zu Anschaffungskosten gegen dieses Konto',
+			partnerElsewhere:
+				'Gegenbuchung ist auf ein anderes Konto als Geldtransit bestätigt: Geldtransit bleibt offen',
+			tradeOpen:
+				'Handel, Gegenseite nicht in den Büchern: zu Anschaffungskosten ausgebucht, kein Ergebnis ermittelt',
+			transitAtValue: 'auf Geldtransit, aber nicht als eigene Umbuchung erkannt: zum Tageswert',
 			suspense: 'auf Sammelkonto, umbuchen',
 			vatPair: 'Gebühr {fee} und USt {tax} vom {date} als eine Buchung',
 			share: {

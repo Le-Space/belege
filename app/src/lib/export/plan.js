@@ -33,6 +33,16 @@
 //     account keeps the cost the Bestandsliste lists. A transfer whose cost is
 //     not known is held back and listed, never booked at a guess. A trade's
 //     leg against euros or another asset stays at its value
+//   - what an own crypto transfer that moves cost is, is one rule for the
+//     holdings, this plan and the statements (#1256, holdings/books.js
+//     `ownTransferRule`): what was recognised as one, whatever account it was
+//     confirmed on. Confirmed on Geldtransit, or directly on the other own
+//     account's ledger account, it is paired as above. Confirmed on another
+//     account, it keeps that account as its contra account and is booked there
+//     at cost; its other side then stays on Geldtransit, and the check list
+//     names both (`transferElsewhere`). Every booking's contra account, the
+//     other own account of a transfer and the reason a line stays at its
+//     day's value go to the statements (`lineInfo`)
 //   - receipt numbers YYYY-MM-NNN in booking order, kept on the receipt
 //     (`exportNumber`) once exported, so a second export gives the same ones
 //   - every account with a booking in the month gets a statement in the ZIP
@@ -84,8 +94,10 @@ import { needsConfirmation } from '../receipts/import.js';
 import { findDuplicates } from '../receipts/duplicates.js';
 import { payrollText } from '../matching/payroll.js';
 import { receiptDate, receiptVendor } from '../receipts/view.js';
-import { TRANSFER_ACCOUNT } from '../booking/skr03.js';
-import { notInEuros, quantityText } from '../assets/valuation.js';
+import { TRANSFER_ACCOUNT, isAccountNumber } from '../booking/skr03.js';
+import { hasQuantity, notInEuros, quantityText } from '../assets/valuation.js';
+import { accountLabel } from '../bank/format.js';
+import { ownTransferRule } from '../holdings/books.js';
 import { DOCUMENT_LOCALE } from '../i18n/index.js';
 import { monthStatements } from './statement.js';
 import { inBooksDays } from '../holdings/books-day.js';
@@ -159,6 +171,34 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  */
 
 /**
+ * Why a line stands as it does (#1256):
+ * `trade-leg` – recognised as an own transfer, but its other side is euros or another asset: the
+ *   leg of a trade, a disposal or an acquisition at its day's value;
+ * `trade-open` – an exchange trade's outgoing leg whose other side is not in the books: sent out
+ *   at cost like a transfer, so no result is known;
+ * `no-other-side` – an own transfer whose other side is not in the books;
+ * `elsewhere` – an own crypto transfer confirmed on another account than Geldtransit: at cost,
+ *   against that account;
+ * `transit-unrecognised` – a crypto booking confirmed on Geldtransit that was not recognised as
+ *   an own transfer: at its day's value, a disposal or an acquisition for the holdings.
+ *
+ * @typedef {'trade-leg' | 'trade-open' | 'no-other-side' | 'elsewhere' | 'transit-unrecognised'} LineReason
+ */
+
+/**
+ * What a statement says about a booking beside its amount (#1256).
+ *
+ * @typedef {object} LineInfo
+ * @property {{ account: string, proposed: boolean } | null} contra the ledger account it was
+ *   booked against: the confirmed one, or – `proposed` – the one its classification proposes;
+ *   null when there is neither
+ * @property {{ account: string, percent: number }} [share] a private share of it (#935)
+ * @property {{ accountId: string, label: string, ledger: string }} [other] an own transfer's
+ *   (or a trade leg's) other own account
+ * @property {LineReason[]} [why]
+ */
+
+/**
  * @typedef {object} MonthPlan
  * @property {string} month
  * @property {Rec[]} bookings the month's bookings, by date
@@ -168,11 +208,13 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  *   side of a transfer line, with the amount it is booked at there
  * @property {Map<string, TransferAmount>} transferAmounts the month's own crypto transfers that are
  *   booked at cost (#1234), by booking id; empty without `transfers`
+ * @property {Map<string, LineInfo>} lineInfo every booking of the month: its contra account, an own
+ *   transfer's other account, why it stands as it does (#1256) – what the statements show
  * @property {Map<string, string>} numbers receipt id → its number
  * @property {{ receiptId: string, number: string }[]} newNumbers numbers given in this export
  * @property {Rec[]} receipts the receipts that go into the ZIP (with a file, released)
  * @property {import('./statement.js').Statement[]} statements one per account with a booking in the month
- * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], notInEuros: Rec[], suspense: Rec[], openTransit: Rec[], realisedUnknown: Rec[], realisedHeld: Rec[], transferUnknown: Rec[] }} checks
+ * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], notInEuros: Rec[], suspense: Rec[], openTransit: Rec[], realisedUnknown: Rec[], realisedHeld: Rec[], transferUnknown: Rec[], transferElsewhere: Rec[], tradeOpen: Rec[], transitAtValue: Rec[] }} checks
  *   unpriced: crypto bookings whose rate is missing – no euro amount to export (#162);
  *   notInEuros: bank bookings kept in another currency without a euro value (#1239): a line needs
  *   euros, so nothing is exported until a new sync has valued them;
@@ -182,7 +224,14 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  *   suspense: bookings that go onto the suspense account (#323) – no blocker, to be re-booked;
  *   openTransit: own transfers whose other side is not in the books – Geldtransit stays open by their amount;
  *   transferUnknown: own crypto transfers whose acquisition cost is not known (#1234) – held back, not
- *   in the stack, no blocker
+ *   in the stack, no blocker;
+ *   transferElsewhere: own transfers with a side confirmed on another account than Geldtransit
+ *   (#1256) – a crypto side is booked at cost against that account, the other side stays open on
+ *   Geldtransit;
+ *   tradeOpen: outgoing exchange trade legs whose other side is not in the books (#1256) – sent
+ *   out at cost, no result known;
+ *   transitAtValue: crypto bookings confirmed on Geldtransit that were not recognised as an own
+ *   transfer (#1256) – at their day's value, a disposal or an acquisition for the holdings
  * @property {{ invoiceEarlier: Rec[], invoicePending: Rec[] }} invoiceChecks with two bookings per
  *   invoice (#934): payments of the month whose invoice line lies in an earlier month's stack, and
  *   later payments of this month's invoices without a confirmed account (their invoice line is not
@@ -212,19 +261,32 @@ const byDate = (a, b) =>
 const DEFAULT_TRANSIT = new Set([TRANSFER_ACCOUNT]);
 
 /**
- * Whether a booking is an own transfer: confirmed on Geldtransit (1360, or
- * the chart's Geldtransit account), or – not yet confirmed – classified as
- * one. A person who confirmed another account (say 1800, a private
- * withdrawal) decided otherwise.
+ * Whether a booking is an own transfer for the stack's lines – one that pairs
+ * with its other side, or goes against Geldtransit: confirmed on Geldtransit
+ * (1360, or the chart's Geldtransit account), or – not yet confirmed –
+ * classified as one. A crypto booking recognised as one and confirmed directly
+ * on the other own account's ledger account (1340 against 1341) is one as
+ * well: that is the transfer, booked without Geldtransit (#1256).
+ *
+ * A person who confirmed another account decided where the booking goes: it
+ * keeps that account. What it is booked at is another question – an own
+ * crypto transfer stays at cost there (holdings/books.js `ownTransferRule`).
  *
  * @param {Rec} tx
  * @param {Record<string, Classification>} classifications
  * @param {Set<string>} [transit]
+ * @param {Rec[] | null} [accounts] the books' accounts, to know the other account's ledger account
  */
-function isTransfer(tx, classifications, transit = DEFAULT_TRANSIT) {
-	return isBookingConfirmed(tx)
-		? transit.has(String(tx.booking.account))
-		: classifications[tx.id]?.kind === 'own-transfer';
+function isTransfer(tx, classifications, transit = DEFAULT_TRANSIT, accounts = null) {
+	const c = /** @type {Rec | undefined} */ (classifications[tx.id]);
+	if (!isBookingConfirmed(tx)) return c?.kind === 'own-transfer';
+	const account = String(tx.booking.account);
+	if (transit.has(account)) return true;
+	// Crypto only: a bank booking confirmed on another account stays what the person made it.
+	if (c?.kind !== 'own-transfer' || !hasQuantity(tx) || !accounts || !c.counterAccountId)
+		return false;
+	const other = accounts.find((a) => a.id === c.counterAccountId && !a.deleted);
+	return Boolean(other) && ledgerOf(other) === account;
 }
 
 /**
@@ -236,10 +298,17 @@ function isTransfer(tx, classifications, transit = DEFAULT_TRANSIT) {
  * @param {Rec[]} transactions all of them, every month
  * @param {Record<string, Classification>} classifications
  * @param {Set<string>} [transit] the Geldtransit accounts (chart.js `transitAccounts`)
+ * @param {Rec[] | null} [accounts] the books' accounts (`isTransfer`)
  * @returns {Rec | null}
  */
-export function transferCounterpart(tx, transactions, classifications, transit = DEFAULT_TRANSIT) {
-	if (!isTransfer(tx, classifications, transit)) return null;
+export function transferCounterpart(
+	tx,
+	transactions,
+	classifications,
+	transit = DEFAULT_TRANSIT,
+	accounts = null
+) {
+	if (!isTransfer(tx, classifications, transit, accounts)) return null;
 	const named = classifications[tx.id]?.counterBookingId;
 	if (named) {
 		const found = transactions.find((o) => o.id === named && !o.deleted);
@@ -257,7 +326,7 @@ export function transferCounterpart(tx, transactions, classifications, transit =
 			(o.currency ?? 'EUR') === (tx.currency ?? 'EUR') &&
 			d !== null &&
 			Math.abs(d - day) <= MIRROR_DAYS &&
-			isTransfer(o, classifications, transit)
+			isTransfer(o, classifications, transit, accounts)
 		);
 	});
 	return candidates.length === 1 ? candidates[0] : null;
@@ -271,7 +340,7 @@ export function transferCounterpart(tx, transactions, classifications, transit =
  * asset – a trade's leg against euros or another asset, a bank. Where its
  * cost, or its other side's, is not known: `unknown`, never a guess.
  *
- * @param {Rec} tx a booking the export treats as an own transfer
+ * @param {Rec} tx a booking the holdings count as an own transfer
  * @param {Rec | null} found its other side in the books (`transferCounterpart`)
  * @param {Map<string, import('../holdings/transfers.js').TransferCost> | null | undefined} transfers
  * @returns {TransferAmount | null}
@@ -619,6 +688,8 @@ export function planMonth({
 	const isFake = (/** @type {Rec} */ t) => classifications[t.id]?.kind === 'token-spam';
 	const fakeTokens = ofMonth.filter(isFake).length;
 	const accountOf = (/** @type {Rec} */ tx) => accounts.find((a) => a.id === tx.accountId) ?? null;
+	/** An own transfer for the lines: on Geldtransit, or on the other account's ledger (#1256). */
+	const transferOf = (/** @type {Rec} */ tx) => isTransfer(tx, classifications, transit, accounts);
 	// Only the bookings of the scope (#294), before anything is built from them.
 	const scoped = (/** @type {Rec} */ t) => scope === 'all' || inScope(scope, accountOf(t));
 	const bookings = ofMonth
@@ -647,7 +718,7 @@ export function planMonth({
 			: null;
 	/** @param {Rec} tx @param {Rec | null | undefined} r */
 	const invoiceFirst = (tx, r) =>
-		Boolean(ib) && Boolean(r) && isInvoiceFirst(r, tx) && !isTransfer(tx, classifications, transit);
+		Boolean(ib) && Boolean(r) && isInvoiceFirst(r, tx) && !transferOf(tx);
 	/** This month's invoices paid in a later month: their invoice line goes into this stack. */
 	/** @type {{ tx: Rec, receipt: Rec, match: Rec }[]} */
 	const laterPaid = [];
@@ -688,14 +759,14 @@ export function planMonth({
 	const counterpartOf = (/** @type {Rec} */ tx) => {
 		const id = String(tx.id);
 		if (!counterparts.has(id))
-			counterparts.set(id, transferCounterpart(tx, live, classifications, transit));
+			counterparts.set(id, transferCounterpart(tx, live, classifications, transit, accounts));
 		return /** @type {Rec | null} */ (counterparts.get(id));
 	};
+	// Whatever the holdings count as an own transfer is booked at cost – also one confirmed on
+	// another account than Geldtransit (#1256): `transfers` holds exactly those bookings.
 	/** @param {Rec} tx @param {Rec | null} found */
 	const atCostOf = (tx, found) =>
-		transfers?.has(String(tx.id)) && isTransfer(tx, classifications, transit)
-			? transferAmount(tx, found, transfers)
-			: null;
+		transfers?.has(String(tx.id)) ? transferAmount(tx, found, transfers) : null;
 	/** @type {Map<string, TransferAmount>} */
 	const transferAmounts = new Map();
 	for (const tx of ofMonth) {
@@ -708,6 +779,68 @@ export function planMonth({
 		const a = transferAmounts.get(String(tx.id)) ?? atCostOf(tx, found);
 		return a && 'cents' in a ? a.cents : Number(tx.amountCents ?? 0);
 	};
+	// What the statements say beside the amount (#1256): the contra account, an own transfer's
+	// other account, and why a line stands as it does. From the books alone, not from the
+	// export's options, so the statement of the ZIP and the one of Zahlungen are the same.
+	const rule = ownTransferRule({ transactions: live, accounts, classifications });
+	/** @param {unknown} id */
+	const otherAccount = (id) => {
+		const a = id ? accounts.find((x) => x.id === id && !x.deleted) : null;
+		return a
+			? { accountId: String(a.id), label: accountLabel(a), ledger: String(ledgerOf(a) ?? '') }
+			: null;
+	};
+	/** @param {Rec} tx @returns {LineInfo} */
+	const infoOf = (tx) => {
+		const c = /** @type {Rec | null} */ (classifications[tx.id] ?? null);
+		const confirmed = isBookingConfirmed(tx);
+		const account = confirmed ? String(tx.booking.account) : '';
+		const proposal = !confirmed && isAccountNumber(c?.account) ? String(c?.account) : '';
+		const share = confirmed ? cleanPrivateShare(tx.booking?.privateShare) : null;
+		const r = rule(tx);
+		// At cost only where the cost is known to this plan (`transfers`): no claim without it.
+		const moves = Boolean(r?.cost) && Boolean(transfers?.has(String(tx.id)));
+		const transfer = transferOf(tx);
+		const found = transfer ? counterpartOf(tx) : null;
+		const otherTx = found ?? r?.other ?? null;
+		const other = otherAccount(
+			otherTx?.accountId ?? (c?.kind === 'own-transfer' ? c.counterAccountId : null)
+		);
+		const cryptoBooking = hasQuantity(tx) && isCryptoAccount(accountOf(tx));
+		/** @type {LineReason[]} */
+		const why = [];
+		if (moves) {
+			if (!otherTx)
+				why.push(
+					tx.movement === 'trade' && Number(tx.amountCents ?? 0) < 0
+						? 'trade-open'
+						: 'no-other-side'
+				);
+			// On the account its classification proposes (a payment contract's): as proposed, no hint.
+			if (confirmed && !transfer && account !== String(c?.account ?? '')) why.push('elsewhere');
+		} else if (r && !r.cost) why.push('trade-leg');
+		else if (r) {
+			// Recognised as a transfer, its cost not known to this plan: nothing is claimed.
+		} else if (cryptoBooking && confirmed && transit.has(account) && c?.kind !== 'crypto-swap')
+			why.push('transit-unrecognised');
+		else if (!cryptoBooking && transfer && !found && c?.kind !== 'crypto-swap')
+			why.push('no-other-side');
+		return {
+			contra: confirmed
+				? { account, proposed: false }
+				: proposal
+					? { account: proposal, proposed: true }
+					: null,
+			...(share ? { share: { account: share.account, percent: share.percent } } : {}),
+			...(other && other.accountId !== String(tx.accountId) ? { other } : {}),
+			...(why.length ? { why } : {})
+		};
+	};
+	/** @type {Map<string, LineInfo>} */
+	const lineInfo = new Map();
+	for (const tx of ofMonth) if (!isFake(tx)) lineInfo.set(String(tx.id), infoOf(tx));
+	const reasonOf = (/** @type {Rec} */ tx, /** @type {LineReason} */ reason) =>
+		Boolean(lineInfo.get(String(tx.id))?.why?.includes(reason));
 	const statements = withStatements
 		? monthStatements({
 				month,
@@ -715,7 +848,8 @@ export function planMonth({
 				transactions: live.filter((t) => !isFake(t)),
 				classifications,
 				receiptNumbers,
-				transferAmounts
+				transferAmounts,
+				lineInfo
 			})
 		: [];
 	const statementOf = new Map(statements.map((s) => [s.account.id, s.number]));
@@ -730,6 +864,8 @@ export function planMonth({
 	const invoiceEarlier = [];
 	/** @type {Rec[]} own crypto transfers whose cost is not known: held back (#1234) */
 	const transferUnknown = [];
+	/** @type {Rec[]} own transfers with a side confirmed on another account than Geldtransit (#1256) */
+	const transferElsewhere = [];
 	for (const tx of bookings) {
 		const confirmed = isBookingConfirmed(tx);
 		if (!confirmed && !suspense) continue;
@@ -746,13 +882,13 @@ export function planMonth({
 			continue;
 		}
 		const amountCents = amountOf(tx, found);
-		if (
-			!found &&
-			isTransfer(tx, classifications, transit) &&
-			classifications[tx.id]?.kind !== 'crypto-swap'
-		) {
+		if (!found && transferOf(tx) && classifications[tx.id]?.kind !== 'crypto-swap') {
 			openTransit.push(tx);
 		}
+		// Its other side was confirmed on another account than Geldtransit (#1256): that side has
+		// its own line there, so the two are no pair – this one stays on Geldtransit, and is listed.
+		const partnerElsewhere = found !== null && isBookingConfirmed(found) && !transferOf(found);
+		if (reasonOf(tx, 'elsewhere') || (partnerElsewhere && confirmed)) transferElsewhere.push(tx);
 		// The other side in another month (#29): each side in its own month
 		// against Geldtransit, never once on the other side's day.
 		const crossMonth = Boolean(found) && String(found?.bookedOn ?? '').slice(0, 7) !== month;
@@ -761,7 +897,10 @@ export function planMonth({
 		// valued: both are booked at the cost that moved (#1234). Sides of
 		// different amounts – fewer units arrived than were sent – go each
 		// against 1360.
-		const other = found && !crossMonth && amountOf(found, tx) === -amountCents ? found : null;
+		const other =
+			found && !partnerElsewhere && !crossMonth && amountOf(found, tx) === -amountCents
+				? found
+				: null;
 		const otherLedger = other ? ledgerOf(accountOf(other)) : null;
 		// The other side outside the scope (#294) is not exported: this side goes
 		// in against Geldtransit, which the other side evens out where it is booked.
@@ -991,7 +1130,10 @@ export function planMonth({
 		openTransit,
 		realisedUnknown,
 		realisedHeld,
-		transferUnknown
+		transferUnknown,
+		transferElsewhere,
+		tradeOpen: bookings.filter((t) => reasonOf(t, 'trade-open')),
+		transitAtValue: bookings.filter((t) => reasonOf(t, 'transit-unrecognised'))
 	};
 	const zipReceipts = [...new Map(ordered.map((r) => [r.id, r])).values()].filter(
 		(r) => (r.fileCid || isMailText(r)) && !needsConfirmation(r)
@@ -1002,6 +1144,7 @@ export function planMonth({
 		lines,
 		transferSides,
 		transferAmounts,
+		lineInfo,
 		numbers,
 		newNumbers: fresh,
 		receipts: zipReceipts,

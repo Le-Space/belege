@@ -11,6 +11,11 @@
 // balance at the balance-sheet date's closing rate (year-valuation.js), the
 // Bestandsliste's, or says it is not valued.
 //
+// A narrow column names the ledger account each booking was booked against
+// (#1256), a proposal with a star; a small grey line under a booking names an
+// own transfer's other account and why the line stands as it does
+// (statement.js `hint`), as the collective fee lines have one.
+//
 // The totals line of an account with a quantity (#1255) is the period's
 // change – what came in less what went out –, not a balance: it says so, and
 // a year's note that opening + change = closing. A crypto account's year
@@ -152,11 +157,19 @@ export async function statementPdf(statement, { created }) {
 		statement.account.decimals ?? statement.lines.find((l) => l.decimals !== null)?.decimals ?? 0
 	);
 
+	// The contra account of each booking (#1256), where the statement knows it: a narrow column
+	// taken from the text's width, so the page stays A4.
+	const withContra = statement.lines.some((l) => l.contra !== undefined);
+	const CONTRA = 44;
+	/** @type {{ key: string, title: string, width: number, align: 'left' | 'right', pad?: number }} */
+	const contraColumn = { key: 'contra', title: 'Gegenkto.', width: CONTRA, align: 'left' };
+	const textWidth = (crypto ? 164 : 324) - (withContra ? CONTRA : 0);
 	/** @type {{ key: string, title: string, width: number, align: 'left' | 'right', pad?: number }[]} */
 	const columns = crypto
 		? [
 				{ key: 'date', title: 'Datum', width: 50, align: 'left' },
-				{ key: 'text', title: 'Buchung', width: 164, align: 'left' },
+				{ key: 'text', title: 'Buchung', width: textWidth, align: 'left' },
+				...(withContra ? [contraColumn] : []),
 				{ key: 'quantity', title: `Menge ${asset}`, width: 88, align: 'right' },
 				{ key: 'rate', title: 'Kurs EUR', width: 76, align: 'right' },
 				{ key: 'amount', title: 'Betrag EUR', width: 66, align: 'right' },
@@ -164,10 +177,14 @@ export async function statementPdf(statement, { created }) {
 			]
 		: [
 				{ key: 'date', title: 'Datum', width: 50, align: 'left' },
-				{ key: 'text', title: 'Buchung', width: 324, align: 'left' },
+				{ key: 'text', title: 'Buchung', width: textWidth, align: 'left' },
+				...(withContra ? [contraColumn] : []),
 				{ key: 'amount', title: 'Betrag EUR', width: 70, align: 'right' },
 				{ key: 'receipt', title: 'Beleg', width: 67, align: 'left', pad: 10 }
 			];
+	/** `1360`, a proposal `1360*`. @param {import('./statement.js').StatementLine} l */
+	const contraText = (l) => (l.contra ? `${l.contra.account}${l.contra.proposed ? '*' : ''}` : '');
+	const proposals = statement.lines.some((l) => l.contra?.proposed);
 
 	/** @type {import('pdf-lib').PDFPage} */
 	let page = pdf.addPage(A4);
@@ -220,12 +237,42 @@ export async function statementPdf(statement, { created }) {
 	function row(values, font = regular) {
 		newPageIfNeeded();
 		let x = MARGIN;
+		// A row that is only its text – "Bestand unbekannt: …" – has the whole width for it.
+		const alone = Object.keys(values).every((k) => k === 'text' || !values[k]);
 		for (const c of columns) {
+			// A row without a contra account – a balance, a total – has that column's width for its text.
+			const more =
+				c.key !== 'text'
+					? 0
+					: alone
+						? A4[0] - 2 * MARGIN - columns[0].width - c.width
+						: withContra && !values.contra
+							? CONTRA
+							: 0;
 			if (values[c.key])
-				cell(values[c.key], x + (c.pad ?? 0), c.width - (c.pad ?? 0), c.align, font);
+				cell(values[c.key], x + (c.pad ?? 0), c.width + more - (c.pad ?? 0), c.align, font);
 			x += c.width;
 		}
 		y -= ROW;
+	}
+
+	/**
+	 * A small grey line under the row just drawn, from the text column to the right margin, cut
+	 * where it would run over.
+	 *
+	 * @param {string} text
+	 */
+	function under(text) {
+		const x = MARGIN + columns[0].width;
+		const width = A4[0] - MARGIN - x;
+		let s = pdfText(text);
+		if (regular.width(s, 6) > width) {
+			while (s && regular.width(`${s}…`, 6) > width) s = s.slice(0, -1);
+			s = `${s.trimEnd()}…`;
+		}
+		y += 2;
+		regular.draw(page, s, { x, y, size: 6, color: GREY });
+		y -= ROW - 2;
 	}
 
 	/** @param {string | null} units */
@@ -308,10 +355,12 @@ export async function statementPdf(statement, { created }) {
 		const [name, sum] = l.collective
 			? [l.text.slice(0, l.text.lastIndexOf(' · ')), l.text.slice(l.text.lastIndexOf(' · ') + 3)]
 			: [l.text, ''];
-		if (l.collective) newPageIfNeeded(2);
+		if (l.collective || l.hint) newPageIfNeeded(2);
 		row({
 			date: formatDate(l.date, DOCUMENT_LOCALE),
 			text: name,
+			// A collective line keeps the width for its text: its contra account stands in the line below.
+			contra: l.collective ? '' : contraText(l),
 			quantity:
 				l.quantity === null
 					? ''
@@ -324,11 +373,15 @@ export async function statementPdf(statement, { created }) {
 			y += 2;
 			regular.draw(
 				page,
-				pdfText(`${sum} · Sammelposten ${l.collective.label} · jede Gebühr im Anhang`),
+				pdfText(
+					`${sum} · Sammelposten ${l.collective.label} · jede Gebühr im Anhang${contraText(l) ? ` · Gegenkonto ${contraText(l)}` : ''}`
+				),
 				{ x: MARGIN + columns[0].width, y, size: 6, color: GREY }
 			);
 			y -= ROW - 2;
 		}
+		// The other own account of a transfer, and why the line stands as it does (#1256).
+		if (l.hint) under(l.hint);
 	}
 	if (!statement.lines.length)
 		row({ text: year ? 'Keine Buchungen in diesem Jahr.' : 'Keine Buchungen in diesem Monat.' });
@@ -452,9 +505,12 @@ export async function statementPdf(statement, { created }) {
 	);
 	// The realised results of the year's disposals (#1224), as the export books them.
 	const realised = euroSum ? statement.realised : undefined;
+	// Trade legs sent out at cost because their other side is not in the books (#1256): units
+	// were given away and no result is known – the line stands all the same, and says so.
+	const tradeOpen = statement.lines.filter((l) => l.why?.includes('trade-open')).length;
 	const costBy = (/** @type {'fifo' | 'average'} */ m) =>
 		m === 'fifo' ? 'FIFO' : 'gleitendem Durchschnitt';
-	if (realised && realised.count) {
+	if (realised && (realised.count || tradeOpen)) {
 		row(
 			{
 				text: `Realisiertes Ergebnis aus Abgängen (${realised.method === 'fifo' ? 'FIFO' : 'gl. Durchschnitt'})`,
@@ -489,6 +545,9 @@ export async function statementPdf(statement, { created }) {
 				: 'Betrag EUR der Veränderung: Summe der Euro-Beträge der Buchungen zu ihren Tageskursen (kein Stichtagswert).',
 			realised && realised.count
 				? `Realisiertes Ergebnis: ${realised.count} ${realised.count === 1 ? 'Abgang' : 'Abgänge'} des Jahres (Verkauf, Tausch, Zahlung, Gebühr), Wert der Buchung abzüglich Anschaffungskosten nach ${costBy(realised.method)}: Kursgewinne ${euros(realised.gains)} EUR, Kursverluste ${euros(realised.losses)} EUR${realised.unknown ? `; bei ${realised.unknown} nicht bekannt (Anschaffungskosten fehlen), nicht enthalten` : ''}. Als eigene Buchung im DATEV-Export. Methode und Konten mit der Steuerberatung abzustimmen.`
+				: '',
+			realised && tradeOpen
+				? `${realised.count ? 'Nicht enthalten' : 'Realisiertes Ergebnis: keines ermittelt'}: ${tradeOpen} ${tradeOpen === 1 ? 'Abgang aus einem Handel, dessen' : 'Abgänge aus Handeln, deren'} Gegenseite nicht in den Büchern ist – als Umbuchung zu Anschaffungskosten ausgebucht, kein Ergebnis. Das andere Konto der Börse in die Bücher nehmen, dann rechnet Belege das Ergebnis.`
 				: '',
 			empty && fromNothing && statement.totals.netCents !== 0
 				? realised && realised.count
@@ -607,6 +666,15 @@ export async function statementPdf(statement, { created }) {
 		paragraph(note, { size: 7, color: GREY });
 	}
 
+	// What the star in the contra column means (#1256).
+	if (proposals) {
+		y -= 4;
+		paragraph(
+			'* Vorschlag: Das Gegenkonto ist noch nicht übernommen; die Buchung steht so nicht im DATEV-Export.',
+			{ size: 7, color: GREY }
+		);
+	}
+
 	// How the rates are shown, and their sources (#1220).
 	if (crypto && sources.length) {
 		y -= 4;
@@ -658,6 +726,7 @@ export async function statementPdf(statement, { created }) {
 			row({
 				date: formatDate(l.date, DOCUMENT_LOCALE),
 				text: time ? `${time} UTC` : '',
+				contra: contraText(l),
 				quantity:
 					l.quantity === null
 						? ''
