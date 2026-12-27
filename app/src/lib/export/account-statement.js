@@ -25,6 +25,8 @@ import { planMonth } from './plan.js';
  * @param {string} [p.timeZone] the books' time zone (plan.js `planMonth`)
  * @param {Map<string, import('../holdings/transfers.js').TransferCost> | null} [p.transfers] the cost
  *   every own crypto transfer moves (#1234): such a transfer stands at it, as in the export
+ * @param {string[]} [p.transitAccounts] the chart's Geldtransit accounts (booking/chart.js
+ *   `transitAccounts`), as the export page hands them to the plan (#1256); 1360 without
  * @returns {import('./statement.js').Statement | null}
  */
 export function accountStatement({ month, accountId, ...books }) {

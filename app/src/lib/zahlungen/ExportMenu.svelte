@@ -18,6 +18,7 @@
 	import { booksZone } from '#lib/holdings/books-day.js';
 	import { transferCosts } from '#lib/holdings/transfers.js';
 	import { costMethodOf, holdingsSettings } from '#lib/holdings/settings.js';
+	import { transitAccounts } from '#lib/booking/chart.js';
 
 	/** @type {{ accountId?: string }} */
 	let { accountId = '' } = $props();
@@ -58,6 +59,8 @@
 		matches: app.matches,
 		classifications: app.classifications,
 		timeZone: booksZone(app.holdingsSettings),
+		// Geldtransit as the chart names it (SKR 04: 1460), as on the export page (#1256).
+		transitAccounts: transitAccounts(app.chart),
 		// An own crypto transfer stands at cost, as the export books it (#1234).
 		transfers: transferCosts(
 			{

@@ -44,6 +44,29 @@ function cell(v) {
 const signed = (cents) => `${cents < 0 ? '-' : ''}${amount(cents)}`;
 
 /**
+ * Why a line stands as it does (#1256, plan.js `lineInfo`), in the words of the
+ * check list: an own transfer confirmed on another account than Geldtransit,
+ * or whose other side was; a trade leg sent out at cost; a crypto booking on
+ * Geldtransit that is no recognised transfer.
+ *
+ * @param {import('./plan.js').PlannedLine} l
+ * @param {import('./plan.js').MonthPlan} plan
+ * @returns {string[]}
+ */
+function reasonNotes(l, plan) {
+	const why = plan.lineInfo?.get(String(l.tx.id))?.why ?? [];
+	const elsewhere = why.includes('elsewhere');
+	return [
+		elsewhere ? t('export.overview.transferElsewhere', { account: l.line.contra }) : '',
+		!elsewhere && plan.checks.transferElsewhere?.includes(l.tx)
+			? t('export.overview.partnerElsewhere')
+			: '',
+		why.includes('trade-open') ? t('export.overview.tradeOpen') : '',
+		why.includes('transit-unrecognised') ? t('export.overview.transitAtValue') : ''
+	].filter(Boolean);
+}
+
+/**
  * How a booking's receipt came to it, in the app's words.
  *
  * @param {Rec | null} match
@@ -123,6 +146,10 @@ export function overviewCsv(plan, { accounts, classifications }) {
 						value: signed(Number(l.tx.amountCents ?? 0))
 					})
 				: '',
+			// Why the line stands as it does (#1256), as the statement says it.
+			...(l.share?.part === 'private' || l.realised || l.invoice === 'invoice'
+				? []
+				: reasonNotes(l, plan)),
 			l.transferWith
 				? l.scopedTransit
 					? // Its other side is not in this package (#294): booked there against Geldtransit.
