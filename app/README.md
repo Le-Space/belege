@@ -158,7 +158,8 @@ Several files are ported from [Le-Space/simple-todo](https://github.com/Le-Space
   Abschluss, Entgelt, Mehrwertsteuerbelastung – the statement is the receipt), own transfers
   (counterparty IBAN typed in as ours, or a CAMT account's IBAN by its hash, or a Hibiscus
   account's last four digits together with the counter-booking on that account, or our company
-  name → 1360), loans ("Darlehen").
+  name → 1360), loans (a person's mark on the booking first of all; else "Darlehen", "Kredit" or
+  "Tilgung" in the purpose, or a lender set up by the person and a word of repayment).
 - **Records**: `matches` (`transactionId`, `receiptId`, `score`, `reasons`, `state`
   `auto`/`confirmed`/`rejected`) and `questions` (`kind` `unsure-match`/`missing-receipt`/
   `unknown-sender`, `receiptId`, `transactionId`, `candidates`, `state` `open`/`answered`,

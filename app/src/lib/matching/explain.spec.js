@@ -97,8 +97,14 @@ describe('classificationLine', () => {
 			'Bankentgelt: Buchungsart „Abschluss“ – der Kontoauszug ist der Beleg'
 		);
 		expect(classificationLine({ kind: 'loan' })).toBe(
-			'Darlehen: „Darlehen“ im Verwendungszweck – der Vertrag ist der Beleg'
+			'Darlehen: der Verwendungszweck nennt ein Darlehen („Darlehen“, „Kredit“, „Tilgung“) – der Vertrag ist der Beleg'
 		);
+		expect(classificationLine({ kind: 'loan', via: 'manual', lender: 'Erika Mustermann' })).toBe(
+			'Darlehen von Erika Mustermann: von dir markiert – der Vertrag ist der Beleg'
+		);
+		expect(
+			classificationLine({ kind: 'loan', via: 'lender', lender: 'Erika Mustermann' })
+		).toContain('Erika Mustermann ist als Darlehensgeber eingerichtet');
 		expect(
 			classificationLine({
 				kind: 'rule-ignore',

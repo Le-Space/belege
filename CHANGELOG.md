@@ -11,6 +11,7 @@ All notable changes to Le Space Belege. The format follows
 ### Added
 
 - **Statements name the contra account of every booking** (#1256), monthly and yearly: a narrow column _Gegenkto._ with the ledger account the booking was booked against – a proposal that is not confirmed yet with a star –, and under an own transfer a small line with the other own account (_Umbuchung an Konto B (1341)_). The page explains itself: a line also says why it stands as it does.
+- **A booking can be marked as a loan to the company, with its lender** (#1258, first part; recognition from #232). _Darlehen …_ in a payment's detail marks it as a loan of a lender – picked from the list or set up there by name – on a bank, an exchange or a wallet account alike: money in is the loan paid out to the company, money out a repayment, and the loan agreement is the receipt. Loans are also recognised by more words in the purpose (_Kredit_ as a word, _Tilgung_, besides _Darlehen_), and by a lender on the other side together with a word of repayment; the explanation names the lender. The lenders are kept sealed like every setting. Still to come: the ledger accounts, the loan account per lender with interest, its PDF and the year-end DATEV lines. Ask the tax adviser about arm's-length terms and the written agreement, loans in crypto, and what the lender has to declare; this is not tax advice.
 
 ### Fixed
 

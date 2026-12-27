@@ -1,0 +1,83 @@
+// A person's word on a booking: it belongs to a lender's loan (#1258) – on a
+// bank, an exchange or a wallet account alike. Kept on the booking itself
+// (`loan: { lenderId, at }`), which an import leaves alone; the lenders are
+// the sealed setting `loans` (lenders.js). A marked booking is a loan
+// movement whatever its purpose says (matching/classify.js), needs no receipt
+// – the loan agreement is the receipt – and stands in the lender's loan
+// account.
+
+import { recordEvent } from '../activity/events.js';
+import { privateKind } from '../matching/private-kind.js';
+import { getSetting, setSetting } from '../store/settings.js';
+import { addLender, cleanLoanSettings, loanMark } from './lenders.js';
+
+/** @typedef {Record<string, any>} Rec */
+
+/**
+ * Whether a booking may be marked as a loan movement: not a fee, not a
+ * private payment or a payout of outlays, and not worth nothing.
+ *
+ * @param {Rec} tx
+ */
+export function mayMarkLoan(tx) {
+	return (
+		!tx.deleted &&
+		tx.movement !== 'fee' &&
+		!privateKind(tx) &&
+		(Number(tx.amountCents ?? 0) !== 0 || Boolean(tx.quantity))
+	);
+}
+
+/** @param {any} store @param {string} action @param {Record<string, any>} fields */
+const decided = (store, action, fields) =>
+	recordEvent(store.events, 'decision', { action, ...fields });
+
+/**
+ * "Darlehen von …": this booking belongs to the lender's loan. A "Kein Beleg
+ * nötig" goes: the loan says why none is needed.
+ *
+ * @param {any} store transactions, settings, events
+ * @param {string} transactionId
+ * @param {string} lenderId
+ */
+export async function markLoan(store, transactionId, lenderId) {
+	const tx = await store.transactions.get(transactionId);
+	if (!tx || !mayMarkLoan(tx)) throw new Error('No booking a loan can be marked on');
+	const { lenders } = cleanLoanSettings(await getSetting(store.settings, 'loans'));
+	if (!lenders.some((l) => l.id === lenderId)) throw new Error('No such lender');
+	await store.transactions.put({
+		...tx,
+		noReceipt: null,
+		loan: { lenderId, at: new Date().toISOString() }
+	});
+	await decided(store, 'loan-mark', { transactionId });
+}
+
+/**
+ * The same, for a lender not set up yet: created by name, then marked.
+ *
+ * @param {any} store
+ * @param {string} transactionId
+ * @param {string} name
+ * @returns {Promise<string>} the lender's id
+ */
+export async function markLoanOfNewLender(store, transactionId, name) {
+	const { settings, lender } = addLender(await getSetting(store.settings, 'loans'), name);
+	if (!lender) throw new Error('A lender needs a name');
+	await setSetting(store.settings, 'loans', settings);
+	await markLoan(store, transactionId, lender.id);
+	return lender.id;
+}
+
+/**
+ * "Kein Darlehen": the booking is what it was before.
+ *
+ * @param {any} store
+ * @param {string} transactionId
+ */
+export async function unmarkLoan(store, transactionId) {
+	const tx = await store.transactions.get(transactionId);
+	if (!tx || !loanMark(tx)) return;
+	await store.transactions.put({ ...tx, loan: null });
+	await decided(store, 'loan-unmark', { transactionId });
+}
