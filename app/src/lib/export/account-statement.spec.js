@@ -89,4 +89,30 @@ describe('one account, one month, as a file', () => {
 		expect(real.fakeTokens).toBe(0);
 		expect(real.checks.unpriced.map((b) => b.id)).toEqual(['9']);
 	});
+
+	it('a bank booking kept in another currency without a euro value blocks the export (#1239)', () => {
+		// What a Hibiscus account in dollars brought before it was valued: −12,34 USD as "amountCents".
+		const dollars = { ...tx('8', 'c', '2026-09-12', -1234), source: 'hibiscus', currency: 'USD' };
+		const plan = planMonth({
+			month: '2026-09',
+			...books,
+			transactions: [...books.transactions, dollars]
+		});
+		expect(plan.checks.notInEuros.map((b) => b.id)).toEqual(['8']);
+		expect(plan.blocked).toBe(true);
+		// Valued (euros, the dollars as the quantity), it is a booking like any other.
+		const valued = {
+			...dollars,
+			amountCents: -1111,
+			currency: 'EUR',
+			asset: 'USD',
+			quantity: '-1234'
+		};
+		const after = planMonth({
+			month: '2026-09',
+			...books,
+			transactions: [...books.transactions, valued]
+		});
+		expect(after.checks.notInEuros).toEqual([]);
+	});
 });

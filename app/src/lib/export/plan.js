@@ -85,7 +85,7 @@ import { findDuplicates } from '../receipts/duplicates.js';
 import { payrollText } from '../matching/payroll.js';
 import { receiptDate, receiptVendor } from '../receipts/view.js';
 import { TRANSFER_ACCOUNT } from '../booking/skr03.js';
-import { quantityText } from '../assets/valuation.js';
+import { notInEuros, quantityText } from '../assets/valuation.js';
 import { DOCUMENT_LOCALE } from '../i18n/index.js';
 import { monthStatements } from './statement.js';
 import { inBooksDays } from '../holdings/books-day.js';
@@ -172,8 +172,10 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  * @property {{ receiptId: string, number: string }[]} newNumbers numbers given in this export
  * @property {Rec[]} receipts the receipts that go into the ZIP (with a file, released)
  * @property {import('./statement.js').Statement[]} statements one per account with a booking in the month
- * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], suspense: Rec[], openTransit: Rec[], realisedUnknown: Rec[], realisedHeld: Rec[], transferUnknown: Rec[] }} checks
+ * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], notInEuros: Rec[], suspense: Rec[], openTransit: Rec[], realisedUnknown: Rec[], realisedHeld: Rec[], transferUnknown: Rec[] }} checks
  *   unpriced: crypto bookings whose rate is missing – no euro amount to export (#162);
+ *   notInEuros: bank bookings kept in another currency without a euro value (#1239): a line needs
+ *   euros, so nothing is exported until a new sync has valued them;
  *   unlinkedReceipts: the month's receipts linked to no payment – not in this ZIP;
  *   copies: the month's receipts that copy one already linked (receipts/duplicates.js) – not counted
  *   as unlinked, to be sorted out as duplicates;
@@ -441,8 +443,7 @@ export function joinVatPairs(lines) {
 		if (
 			fee.line.account !== tax.line.account ||
 			fee.line.contra !== tax.line.contra ||
-			fee.line.taxKey !== tax.line.taxKey ||
-			fee.line.currency !== tax.line.currency
+			fee.line.taxKey !== tax.line.taxKey
 		) {
 			continue;
 		}
@@ -541,7 +542,6 @@ export function realisedLines(lines, realised) {
 				realised: r,
 				line: {
 					amountCents: r.result,
-					currency: 'EUR',
 					account,
 					contra: gain ? realised.gain : realised.loss,
 					taxKey: '',
@@ -795,7 +795,6 @@ export function planMonth({
 			...(atCost ? { atCost: atCost.cost } : {}),
 			line: {
 				amountCents,
-				currency: String(tx.currency ?? 'EUR'),
 				account: ledger,
 				contra: transferLine
 					? /** @type {string} */ (otherLedger)
@@ -912,7 +911,6 @@ export function planMonth({
 						transferWith: null,
 						line: {
 							amountCents: Number(tx.amountCents ?? 0),
-							currency: 'EUR',
 							account: /** @type {string} */ (ledgerOf(bank)),
 							contra: String(tx.booking.account),
 							taxKey: String(tx.booking.taxKey ?? ''),
@@ -976,6 +974,7 @@ export function planMonth({
 		noBankAccount: bookings.filter((t) => !accountOf(t)),
 		missingReceipt: bookings.filter((t) => !isTxCovered(/** @type {any} */ (t), classifications)),
 		unpriced: bookings.filter((t) => Boolean(t.rateMissing)),
+		notInEuros: bookings.filter((t) => notInEuros(t)),
 		unlinkedReceipts: monthReceipts.filter(
 			(r) =>
 				!activeLinked.has(r.id) &&
@@ -1020,6 +1019,7 @@ export function planMonth({
 			(checks.unassigned.length > 0 && !suspense) ||
 			checks.noLedger.length > 0 ||
 			checks.noBankAccount.length > 0 ||
-			checks.unpriced.length > 0
+			checks.unpriced.length > 0 ||
+			checks.notInEuros.length > 0
 	};
 }

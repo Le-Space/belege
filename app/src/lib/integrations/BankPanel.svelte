@@ -114,7 +114,9 @@
 				client: bridgeClient(),
 				store,
 				accounts: bridgeAccounts.filter((a) => selected.has(a.id)),
-				from: syncFrom || undefined
+				from: syncFrom || undefined,
+				// An account in another currency is valued at the day's rate, which the bridge has.
+				getRate: (asset, date) => bridgeClient().rate(asset, date)
 			});
 			// Accounts left out this time are remembered as such.
 			for (const record of app.accounts.filter((a) => a.source === 'hibiscus')) {

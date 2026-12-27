@@ -302,8 +302,8 @@ export function headerLine({ settings, month, created, label }) {
 
 /**
  * @typedef {object} BookingLine
- * @property {number} amountCents signed, from the bank account's view
- * @property {string} [currency]
+ * @property {number} amountCents signed, from the bank account's view, in euros: a movement of an
+ *   account in another currency is valued in euros before it is a line (#1239)
  * @property {string} account Konto: the bank's ledger account
  * @property {string} contra Gegenkonto: the booking's account
  * @property {string} taxKey BU-Schlüssel, '' for none
@@ -350,7 +350,9 @@ export function bookingLine(b) {
 	const fields = [
 		amount(b.amountCents), // Umsatz
 		b.amountCents >= 0 ? '"S"' : '"H"', // Soll/Haben, of "Konto"
-		b.currency && b.currency !== 'EUR' ? text(b.currency, 3) : '', // WKZ Umsatz (header: EUR)
+		// WKZ Umsatz: empty, the header's currency (EUR). A code here would need Kurs,
+		// Basis-Umsatz and WKZ Basis-Umsatz as well (#1239); every line is in euros.
+		'',
 		'', // Kurs
 		'', // Basis-Umsatz
 		'', // WKZ Basis-Umsatz

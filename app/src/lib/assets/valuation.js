@@ -367,3 +367,20 @@ export function valuationText(tx, { short = false } = {}) {
 		when: when ? `, ${when}` : ''
 	});
 }
+
+/**
+ * A stored bank movement kept in another currency without a euro value: what
+ * a Hibiscus account in that currency brought before #1239. Its amount is not
+ * euros, so it is counted nowhere as such and does not go into an export.
+ *
+ * @param {Record<string, any>} tx
+ */
+export function notInEuros(tx) {
+	return (
+		!tx.deleted &&
+		typeof tx.currency === 'string' &&
+		tx.currency !== '' &&
+		tx.currency !== 'EUR' &&
+		typeof tx.quantity !== 'string'
+	);
+}
