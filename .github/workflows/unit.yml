@@ -74,6 +74,12 @@ jobs:
       # (Le-Space/eigenbeleg-agent#29): format, hosts, no secret, no real data.
       - name: Skills
         run: pnpm run test:skills
+      # The guide on building a release oneself (docs/verify.md) builds it the
+      # way deploy.yml does: the same commands, the same settings. A change to
+      # the guide runs this job, a change to deploy.yml runs bridge.yml – so
+      # the test runs in both.
+      - name: The guide builds a release as the deploy does
+        run: node --test scripts/verify-guide.test.mjs
       # A production build, as deploy.yml makes it: no test hooks. Once here,
       # not in every E2E shard (those build the app with VITE_E2E themselves).
       - name: Build
