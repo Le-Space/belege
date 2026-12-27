@@ -64,6 +64,7 @@
 	import { keepView, startView } from '#lib/zahlungen/view.js';
 	import { incomingToCheck } from '#lib/receipts/invoice-afterwards.js';
 	import { booksZone } from '#lib/holdings/books-day.js';
+	import { transitAccounts } from '#lib/booking/chart.js';
 
 	/** @typedef {{ id: string, bookedOn: string, counterparty?: string, purpose?: string, amountCents?: number, currency?: string, accountId?: string, source?: string, receiptId?: string | null, noReceipt?: any, booking?: any, importChange?: any }} Tx */
 
@@ -103,6 +104,8 @@
 				matches: app.matches,
 				classifications: app.classifications,
 				timeZone: booksZone(app.holdingsSettings),
+				// Geldtransit as the chart names it (SKR 04: 1460), as on the export page (#1256).
+				transitAccounts: transitAccounts(app.chart),
 				// An own crypto transfer stands at cost, as the export books it (#1234).
 				transfers: transferCosts(
 					{

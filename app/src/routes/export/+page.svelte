@@ -1146,6 +1146,51 @@
 					}))
 				)}
 			{/if}
+			{#if plan.checks.transferElsewhere.length}
+				<!-- An own transfer with a side confirmed on another account than Geldtransit (#1256). -->
+				{@render item(
+					'transfer-elsewhere',
+					'warning',
+					t('export.check.transferElsewhere', {
+						count: plan.checks.transferElsewhere.length,
+						account: transitAccounts(app.chart)[0]
+					}),
+					plan.checks.transferElsewhere.map((tx) => ({
+						id: tx.id,
+						text: txText(tx),
+						href: txLink(tx.id)
+					}))
+				)}
+			{/if}
+			{#if plan.checks.tradeOpen.length}
+				<!-- A trade's outgoing leg whose other side is not in the books (#1256): no result. -->
+				{@render item(
+					'trade-open',
+					'warning',
+					t('export.check.tradeOpen', { count: plan.checks.tradeOpen.length }),
+					plan.checks.tradeOpen.map((tx) => ({
+						id: tx.id,
+						text: txText(tx),
+						href: txLink(tx.id)
+					}))
+				)}
+			{/if}
+			{#if plan.checks.transitAtValue.length}
+				<!-- On Geldtransit, but not recognised as an own transfer (#1256): at the day's value. -->
+				{@render item(
+					'transit-at-value',
+					'warning',
+					t('export.check.transitAtValue', {
+						count: plan.checks.transitAtValue.length,
+						account: transitAccounts(app.chart)[0]
+					}),
+					plan.checks.transitAtValue.map((tx) => ({
+						id: tx.id,
+						text: txText(tx),
+						href: txLink(tx.id)
+					}))
+				)}
+			{/if}
 			{#if plan.checks.openTransit.length}
 				<!-- An own transfer whose other side is not in the books (#29): Geldtransit stays open. -->
 				{@render item(

@@ -22,6 +22,15 @@
 // transfer whose cost is not known keeps its day's value and is marked: it is
 // not in the Buchungsstapel.
 //
+// Every line names the ledger account it was booked against – the confirmed
+// one, or the proposal, marked as such – and an own transfer the other own
+// account (#1256). A line says why it stands as it does (`hint`): a transfer
+// whose other side is not in the books, one confirmed on another account than
+// Geldtransit, a trade's leg (a disposal at its value, "Handel" in the Beleg
+// column, not "Umbuchung"), a booking on Geldtransit that was not recognised
+// as a transfer and so keeps its day's value. What these are is the export
+// plan's to say (plan.js `lineInfo`), by the rule the holdings follow.
+//
 // The same statement for a whole year (#1193): every booking of the year,
 // the balance at its start and its end – also for an account without a
 // booking in it, where the statement confirms the balance. The month's
@@ -81,6 +90,13 @@ const STANDS_IN = /** @type {Record<string, string>} */ ({
  * @property {boolean} [costUnknown] an own crypto transfer whose cost is not known: `amountCents`
  *   is its day's value, and it is not in the Buchungsstapel
  * @property {FeeGroup} [collective] on a collective line only: what it sums
+ * @property {{ account: string, proposed: boolean } | null} [contra] the ledger account it was
+ *   booked against (#1256): confirmed, or – `proposed` – what its classification proposes; null
+ *   when there is neither. Absent when the statement was built without the plan's `lineInfo`
+ * @property {{ accountId: string, label: string, ledger: string }} [other] an own transfer's (or a
+ *   trade leg's) other own account
+ * @property {import('./plan.js').LineReason[]} [why] why it stands as it does (plan.js)
+ * @property {string} [hint] the small line under it: the other account, and the reasons in words
  */
 
 /**
@@ -236,6 +252,48 @@ export function statementNumber(key, account, index, prefix = 'KA') {
 	return `${prefix}-${key}-${/^\d{1,9}$/.test(String(ledger ?? '')) ? ledger : index + 1}`;
 }
 
+/**
+ * The small line under a booking (#1256): an own transfer's other account,
+ * and why the line stands as it does. '' when there is nothing to say.
+ *
+ * @param {object} p
+ * @param {boolean} p.out the booking went out
+ * @param {import('./plan.js').LineInfo | null} p.info
+ * @param {boolean} p.costUnknown
+ */
+export function lineHint({ out, info, costUnknown }) {
+	const why = new Set(info?.why ?? []);
+	const o = info?.other;
+	const where = o ? `${o.label}${o.ledger ? ` (${o.ledger})` : ''}` : '';
+	/** @type {string[]} */
+	const parts = [];
+	if (why.has('trade-leg'))
+		parts.push(
+			`Handel${where ? ` gegen ${where}` : ''}: ${out ? 'Abgang zum Tageswert, Ergebnis als eigene Buchung' : 'Zugang zum Tageswert'}`
+		);
+	else if (why.has('trade-open'))
+		parts.push(
+			'Handel, Gegenseite nicht in den Büchern: kein Ergebnis ermittelt, zu Anschaffungskosten ausgebucht'
+		);
+	else if (where) parts.push(`Umbuchung ${out ? 'an' : 'von'} ${where}`);
+	if (why.has('no-other-side'))
+		parts.push(
+			where ? 'Gegenbuchung nicht in den Büchern' : 'Umbuchung, Gegenseite nicht in den Büchern'
+		);
+	if (why.has('elsewhere'))
+		parts.push(
+			`auf Konto ${info?.contra?.account ?? ''} statt Geldtransit bestätigt: zu Anschaffungskosten gegen dieses Konto gebucht`
+		);
+	if (why.has('transit-unrecognised'))
+		parts.push(
+			`auf Geldtransit bestätigt, aber nicht als eigene Umbuchung erkannt: ${out ? 'Abgang zum Tageswert mit Ergebnis' : 'Zugang zum Tageswert'}`
+		);
+	if (costUnknown)
+		parts.push('Anschaffungskosten nicht bekannt: zum Tageswert gezeigt, nicht im DATEV-Export');
+	if (info?.share) parts.push(`${info.share.percent} % privat auf Konto ${info.share.account}`);
+	return parts.join(' · ');
+}
+
 /** @param {Rec} tx */
 function lineText(tx) {
 	const parts = [String(tx.counterparty ?? '').trim(), displayPurpose(tx.purpose)].filter(Boolean);
@@ -254,6 +312,8 @@ function lineText(tx) {
  * @param {boolean} [params.collectFees] network fees as one collective line, from two (#1044); on by default
  * @param {Map<string, import('./plan.js').TransferAmount> | null} [params.transferAmounts] what the
  *   export books each own crypto transfer at (#1234, plan.js); without, every booking at its value
+ * @param {Map<string, import('./plan.js').LineInfo> | null} [params.lineInfo] each booking's contra
+ *   account, an own transfer's other account, why a line stands as it does (#1256, plan.js)
  * @returns {Statement}
  */
 export function buildStatement({
@@ -265,7 +325,8 @@ export function buildStatement({
 	classifications,
 	receiptNumbers,
 	collectFees = true,
-	transferAmounts = null
+	transferAmounts = null,
+	lineInfo = null
 }) {
 	const period = given ?? monthPeriod(String(month));
 	const number = statementNumber(period.key, account, index, period.kind === 'year' ? 'KJ' : 'KA');
@@ -279,10 +340,19 @@ export function buildStatement({
 	/** @type {StatementLine[]} */
 	const lines = inMonth.map((tx) => {
 		const cover = coverageBadge(/** @type {any} */ (tx), classifications);
-		const receipt = receiptNumbers.get(tx.id) ?? (cover ? STANDS_IN[cover] : null) ?? '—';
+		const info = lineInfo?.get(String(tx.id)) ?? null;
+		// A trade's leg is recognised like an own transfer, and is none (#1247, #1256).
+		const trade = info?.why?.some((w) => w === 'trade-leg' || w === 'trade-open');
+		const standIn = cover === 'own-transfer' && trade ? 'Handel' : cover ? STANDS_IN[cover] : null;
+		const receipt = receiptNumbers.get(tx.id) ?? standIn ?? '—';
 		const crypto = hasQuantity(tx);
 		const dayCents = Number(tx.amountCents ?? 0);
 		const booked = transferAmounts?.get(String(tx.id)) ?? null;
+		const hint = lineHint({
+			out: crypto ? String(tx.quantity).startsWith('-') : dayCents < 0,
+			info,
+			costUnknown: Boolean(booked && 'unknown' in booked)
+		});
 		return {
 			tx,
 			date: String(tx.bookedOn),
@@ -295,7 +365,11 @@ export function buildStatement({
 			asset: crypto ? String(tx.asset) : null,
 			valuation: crypto ? (tx.valuation ?? null) : null,
 			receipt,
-			group: ''
+			group: '',
+			...(info ? { contra: info.contra } : {}),
+			...(info?.other ? { other: info.other } : {}),
+			...(info?.why ? { why: info.why } : {}),
+			...(hint ? { hint } : {})
 		};
 	});
 	const { shown, feeGroups } = collectFeeLines(lines, collectFees);
@@ -365,6 +439,15 @@ function collectFeeLines(lines, collect) {
 			valuation: null,
 			receipt: receipts.join(', '),
 			group: label,
+			// The account all its fees were booked against; none where they differ.
+			...(members.every((m) => m.contra !== undefined)
+				? {
+						contra:
+							new Set(members.map((m) => JSON.stringify(m.contra))).size === 1
+								? members[0].contra
+								: null
+					}
+				: {}),
 			collective: group
 		});
 	}
@@ -646,6 +729,8 @@ function derived(account, own, period) {
  * @param {boolean} [params.collectFees] network fees as one collective line (#1044); on by default
  * @param {Map<string, import('./plan.js').TransferAmount> | null} [params.transferAmounts] own
  *   crypto transfers at cost (#1234)
+ * @param {Map<string, import('./plan.js').LineInfo> | null} [params.lineInfo] contra accounts and
+ *   reasons (#1256)
  * @returns {Statement[]}
  */
 export function monthStatements({
@@ -655,7 +740,8 @@ export function monthStatements({
 	classifications,
 	receiptNumbers,
 	collectFees = true,
-	transferAmounts = null
+	transferAmounts = null,
+	lineInfo = null
 }) {
 	const used = new Set(
 		transactions
@@ -678,7 +764,8 @@ export function monthStatements({
 			classifications,
 			receiptNumbers,
 			collectFees,
-			transferAmounts
+			transferAmounts,
+			lineInfo
 		})
 	);
 }
@@ -700,6 +787,8 @@ export function monthStatements({
  * @param {boolean} [params.collectFees]
  * @param {Map<string, import('./plan.js').TransferAmount> | null} [params.transferAmounts] own
  *   crypto transfers at cost (#1234), of every month of the year
+ * @param {Map<string, import('./plan.js').LineInfo> | null} [params.lineInfo] contra accounts and
+ *   reasons (#1256), of every month of the year
  * @returns {Statement[]}
  */
 export function yearStatements({
@@ -710,7 +799,8 @@ export function yearStatements({
 	classifications,
 	receiptNumbers,
 	collectFees = true,
-	transferAmounts = null
+	transferAmounts = null,
+	lineInfo = null
 }) {
 	const period = yearPeriod(year, startMonth);
 	const live = transactions.filter((tx) => !tx.deleted);
@@ -730,7 +820,8 @@ export function yearStatements({
 			classifications,
 			receiptNumbers,
 			collectFees,
-			transferAmounts
+			transferAmounts,
+			lineInfo
 		})
 	);
 }
