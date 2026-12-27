@@ -83,7 +83,9 @@ Eine Gesellschafterin leiht der Firma Geld und bekommt es zurück, per Überweis
 
 Ein in Krypto ausgezahltes Darlehen geht zum Tageswert in die Bestände ein, wie jeder Zugang; eine Rückzahlung in Krypto ist ein Abgang.
 
-Noch nicht gebaut (#1258): die Sachkonten für Darlehen und Zinsen, das Darlehenskonto je Darlehensgeber mit laufendem Saldo, die Zinsrechnung, ihr PDF und die DATEV-Zeilen zum Jahresabschluss. Mit der Steuerberatung zu klären: Fremdüblichkeit und der schriftliche Vertrag (auch § 181 BGB, wenn der Darlehensgeber für die Firma unterschreibt), wie ein Darlehen in Krypto behandelt wird, und was der Darlehensgeber erklären muss. Das ist keine Steuerberatung.
+**Die Darlehensseite** (_Zahlungen → Darlehen_) zeigt je Darlehensgeber das Darlehenskonto für das oben in der App gewählte Geschäftsjahr: jede Auszahlung und Rückzahlung nach Datum mit dem laufenden Saldo, den Stand vor dem Jahr und an seinem Ende, gleich über welches Konto das Geld lief. Das Darlehen wird in Euro geführt: Eine Bewegung in Krypto zählt mit ihrem gebuchten Euro-Wert des Tages; eine Buchung ohne Kurs steht in der Liste, fehlt im Saldo, und das Konto sagt es. Dort werden Name, eigene IBANs und Wallet-Adressen des Darlehensgebers geändert und weitere Darlehensgeber angelegt; Darlehensbuchungen ohne Darlehensgeber stehen gesondert, zum Markieren. Jede Zeile führt zu ihrer Buchung. Die Tage sind die der Bücher (Zeitzone der Bücher, wie im Export).
+
+Noch nicht gebaut (#1258): der Zinssatz je Darlehensgeber und die Zinszeilen, das Darlehenskonto als PDF und die DATEV-Zeilen zum Jahresabschluss. Mit der Steuerberatung zu klären: Fremdüblichkeit und der schriftliche Vertrag (auch § 181 BGB, wenn der Darlehensgeber für die Firma unterschreibt), wie ein Darlehen in Krypto behandelt wird – hier als Euro-Darlehen in Sachform –, die Konten, und was der Darlehensgeber erklären muss. Das ist keine Steuerberatung.
 
 ## Lieferantenkonten
 

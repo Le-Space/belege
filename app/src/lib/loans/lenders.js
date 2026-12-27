@@ -93,6 +93,30 @@ export function addLender(value, name, newId = () => crypto.randomUUID()) {
 	return { settings: { lenders: [...settings.lenders, lender] }, lender };
 }
 
+/**
+ * The settings with one lender changed: the name, the own IBANs and wallet
+ * addresses. The id and the number stay. Null when there is no such lender,
+ * the name is empty, or another lender has that name.
+ *
+ * @param {unknown} value the stored `loans` value
+ * @param {string} id
+ * @param {{ name: string, ibans: string[], addresses: string[] }} fields
+ * @returns {LoanSettings | null}
+ */
+export function updateLender(value, id, fields) {
+	const settings = cleanLoanSettings(value);
+	const lender = settings.lenders.find((l) => l.id === id);
+	const name = text(fields.name).replace(/\s+/g, ' ');
+	if (!lender || !name) return null;
+	const key = words(name).join(' ');
+	if (settings.lenders.some((l) => l.id !== id && words(l.name).join(' ') === key)) return null;
+	return cleanLoanSettings({
+		lenders: settings.lenders.map((l) =>
+			l.id === id ? { ...l, name, ibans: fields.ibans, addresses: fields.addresses } : l
+		)
+	});
+}
+
 /** @param {unknown} s */
 function words(s) {
 	return String(s ?? '')
