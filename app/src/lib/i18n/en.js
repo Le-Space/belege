@@ -817,6 +817,14 @@ export default {
 				text: 'Bank transactions and receipts from mail, upload or portals found for each other – one DATEV package a month for your bookkeeping.'
 			}
 		},
+		// How anybody checks that the domain serves the published app (docs/verify.md).
+		verify: {
+			title: 'Is this the real app? Check it.',
+			text: 'Every version of Belege has a fingerprint, the CID, and it is public on GitHub. You can check for yourself whether belege.le-space.de points at exactly this version – in one minute, with nothing to install. Whoever wants more downloads the app and computes the fingerprint.',
+			link: 'How to check',
+			forged:
+				'Best open the guide on GitHub yourself (Le-Space/belege): a forged app could link to the wrong place here, too.'
+		},
 		earlyHeading: 'Still early.',
 		earlyBody:
 			'Le Space Belege is in development. Keep storing your bank statements and receipts somewhere else as well.',

@@ -22,6 +22,13 @@ test('the consent screen opens on a first visit, and not after "Verstanden"', as
 	await expect(highlights.nth(1)).toContainText('Krypto inklusive');
 	await expect(highlights.nth(1)).toContainText('Bitcoin, Ethereum');
 	await expect(highlights.nth(2)).toContainText('Bank und Belege, abgeglichen');
+	// How anybody checks that this is the published app: in view, not folded (docs/verify.de.md).
+	const verify = dialog.getByTestId('consent-verify');
+	await expect(verify).toContainText('Ist das die echte App? Prüf es nach.');
+	const guide = verify.getByTestId('consent-verify-link');
+	await expect(guide).toBeVisible();
+	await expect(guide).toHaveAttribute('href', /\/Le-Space\/belege\/.*\/docs\/verify\.de\.md$/);
+	await expect(guide).toHaveAttribute('target', '_blank');
 	// Who offers Belege and on what terms; the imprint and privacy policy of Le Space UG linked.
 	const terms = dialog.getByTestId('consent-terms');
 	// What a lost passkey means, in a new tab: the keys page in the reader's language.

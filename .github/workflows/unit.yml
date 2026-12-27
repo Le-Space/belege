@@ -96,7 +96,7 @@ jobs:
           node --test scripts/check-chunk-count.test.mjs
           node scripts/check-chunk-count.mjs app/build
       # The same commit gives the same files, in another folder too – so anybody
-      # can build a release and get the CID the domain names (docs/deploy.md).
+      # can build a release and get the CID the domain names (docs/verify.md).
       - name: A second build gives the same files
         env:
           AGAIN: ${{ runner.temp }}/a-second-build

@@ -8,7 +8,7 @@
 // or with what an address serves, and names the files that differ. With two
 // directories a file only one of them has is a difference too; a site cannot be
 // asked for its list, so there only the files of the build are compared (the
-// CID covers the rest, docs/deploy.md).
+// CID covers the rest, docs/verify.md).
 //
 // Runs in unit.yml, on the build and a second one from another folder.
 import { createHash } from 'node:crypto';

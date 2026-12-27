@@ -49,7 +49,7 @@ const built = lastAppCommit();
  * The build's name for SvelteKit: `_app/version.json` and the service worker's
  * cache. The commit checked out, not SvelteKit's default, the build clock: so
  * anybody can build a release again and get the same files, and with them the
- * same CID (docs/deploy.md). Not `built.commit`: a change to `packages/` alone
+ * same CID (docs/verify.md). Not `built.commit`: a change to `packages/` alone
  * makes other files too, and they need another cache. With uncommitted changes,
  * or without git, the clock: no commit names those files.
  */

@@ -57,33 +57,7 @@ dig +short TXT _dnslink.belege.le-space.de   # "dnslink=/ipfs/<cid>"
 
 The two are the same CID for the release that is live. A CID is the hash of the published files, so the same CID is the same site, wherever it is fetched from.
 
-## Check a release yourself
-
-The build is reproducible: the same commit gives the same files, on another computer and in another folder too, and so the same CID. Nobody has to believe that a release was built from the code in this repository. With git, Node 22, pnpm and [Kubo](https://docs.ipfs.tech/install/command-line/) (`ipfs`), for the tag of the release:
-
-```bash
-git clone --branch vX.Y.Z https://github.com/Le-Space/belege.git && cd belege
-pnpm install --frozen-lockfile
-pnpm run build
-ipfs add -r -Q --only-hash --hidden --cid-version=1 --chunker=size-262144 app/build
-```
-
-The last line prints the CID on the release page and in the DNSLink record, or the site was not built from this tag. `--only-hash` uploads nothing.
-
-What the domain really hands out can be downloaded as one archive (about 14 MB; the gateway can take a minute or two) and must give the same CID:
-
-```bash
-curl -o site.tar "https://belege.le-space.de/?format=tar"
-mkdir site && tar -xf site.tar -C site
-ipfs add -r -Q --only-hash --hidden --cid-version=1 --chunker=size-262144 site/*
-```
-
-Right after a release the gateway can still hand out the one before. `node scripts/check-reproducible-build.mjs app/build https://belege.le-space.de` compares file by file instead, asks for each file as a browser does, and names what differs.
-
-- Build a clean clone: with uncommitted changes, or from an archive without git, the build is named after the clock (`buildName()` in `app/vite.config.js`) and differs. So does every release whose `app/vite.config.js` has no `buildName()` yet.
-- `unit.yml` builds every change twice, in two folders, and fails when a file differs (`scripts/check-reproducible-build.mjs`).
-
-What this shows, and what it does not: the published files are this code and nothing else – not that the code is free of mistakes. And it holds for what the domain and its gateway gave to whoever checked, at that moment. A browser does not compare a site with a CID, so a gateway that gives one person other files is not found by somebody else's check.
+The build is reproducible: the same commit gives the same files, on another computer and in another folder too, and so the same CID. [verify.md](verify.md) says for everyone how to check what the domain serves, and for developers how to build a release again. `unit.yml` builds every change twice, in two folders, and fails when a file differs (`scripts/check-reproducible-build.mjs`).
 
 ## Related origins
 

@@ -54,6 +54,10 @@ The long answer is the [threat model](docs/threat-model.md) ([Deutsch](docs/thre
 - **Banks, mail providers and exchanges are what they are.** Enable Banking is a service in between; Hibiscus is the way without one.
 - **Status.** The hosted bridge in a confidential VM is new and still changing. A security audit is planned in the open ([#209](https://github.com/Le-Space/belege/issues/209)); what was hardened is in the changelog. Weaknesses go to [SECURITY.md](SECURITY.md), not into an issue.
 
+## Is this really the published app?
+
+You need not believe us: every version has a fingerprint, the CID, computed from its files. GitHub writes it onto the [release](https://github.com/Le-Space/belege/releases/latest), and the domain [says which one it serves](https://dns.google/query?name=_dnslink.belege.le-space.de&type=TXT). Compare the two in a minute, compute the CID from the download yourself, or build the release from the code: **[how to check, and what it shows](docs/verify.md)** ([Deutsch](docs/verify.de.md)).
+
 ## What it does
 
 - **Payments:** Hibiscus, Enable Banking, CAMT.053 statements; Kraken; own wallets on Nym (Nyx), Akash, Ethereum, Base, Arbitrum One, OP Mainnet, Polygon, Bitcoin, Filecoin, NEAR and Monero, in euros at the day's rate with its source.
@@ -161,6 +165,7 @@ The app is in [`app/`](app/README.md), the bridge in [`bridge/`](bridge/README.m
 - [Keys and recovery: what a lost passkey means](docs/keys.md) ([Deutsch](docs/keys.de.md))
 - [Device proof: only own devices get the books](docs/device-proof.md) ([Deutsch](docs/device-proof.de.md))
 - [Backup on Aleph Cloud, and what leaves the device](docs/backup.md) ([Deutsch](docs/backup.de.md))
+- [Is this really the published app? How anybody checks it](docs/verify.md) ([Deutsch](docs/verify.de.md))
 - [What Belege protects against, and what not](docs/threat-model.md) ([Deutsch](docs/threat-model.de.md))
 - [The security audit: what was checked, and the result](docs/security-audit.md) ([Deutsch](docs/security-audit.de.md))
 - [Performance](docs/performance.md) ([Deutsch](docs/performance.de.md))
