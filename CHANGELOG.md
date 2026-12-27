@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.78.2] – 2026-12-27
+
 ### Added
 
 - **Anybody can check that belege.le-space.de serves the published app.** [`docs/verify.md`](docs/verify.md) says how, for everyone: compare the CID on the GitHub release with the one the domain names, in a minute and with nothing to install; compute it from a download; or build the release from the code. It also says what that does not show. The README and the first screen of the app point there.
