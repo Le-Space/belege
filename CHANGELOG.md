@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`@le-space/interest`: simple interest on a running balance, line by line** (#1258, the calculation). A package of its own in `packages/`, for the loan account that is still to come: from an account's movements and the rates agreed (each with the day from which it holds), the interest of every span between two changes of the balance or the rate – from, to, days, balance, rate, interest – so each line can be checked by hand. The day count (act/act, act/365, 30/360) and whether the day of a movement bears interest are handed in, not decided; without a rate nothing is computed and the result says so; interest is never added to the balance. Integers only, the same in a browser and in Node. Not used by the app yet, not published yet.
+
 ## [0.78.2] – 2026-12-27
 
 ### Added

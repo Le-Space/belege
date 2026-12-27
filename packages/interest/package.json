@@ -1,0 +1,35 @@
+{
+	"name": "@le-space/interest",
+	"version": "0.1.0",
+	"description": "Simple interest on a running balance, line by line: from the movements of an account and the rates agreed (each with the day from which it holds), the interest of every span between two changes of the balance or the rate – from, to, days, balance, rate, interest – so each line can be checked by hand. Day count act/act, act/365 or 30/360; the day of a change bears interest or not. Integers only. Browser and Node.",
+	"license": "AGPL-3.0-or-later",
+	"type": "module",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Le-Space/belege.git",
+		"directory": "packages/interest"
+	},
+	"homepage": "https://github.com/Le-Space/belege/tree/main/packages/interest#readme",
+	"sideEffects": false,
+	"exports": {
+		".": "./src/index.js"
+	},
+	"files": [
+		"src"
+	],
+	"engines": {
+		"node": ">=22"
+	},
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	},
+	"scripts": {
+		"test": "node --test --test-reporter=spec \"test/*.test.js\"",
+		"lint": "prettier --check src test"
+	},
+	"devDependencies": {
+		"@le-space/browser-test": "workspace:*",
+		"prettier": "3.6.2"
+	}
+}
