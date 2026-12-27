@@ -101,6 +101,13 @@ test('the loan account of a lender: movements, running balance, the lender edite
 	await expect(account.getByTestId('loan-interest-sum')).toHaveText('29,06 EUR');
 	await expect(account.getByTestId('loan-rate')).toContainText('3,5 % seit 01.07.2026');
 
+	// The account as PDF, numbered by fiscal year and lender.
+	await expect(account.getByTestId('loan-pdf-number')).toContainText('DK-2026-1');
+	const download = page.waitForEvent('download');
+	await account.getByTestId('loan-pdf').click();
+	expect((await download).suggestedFilename()).toBe('Darlehenskonto_DK-2026-1.pdf');
+	await expect(page.getByTestId('loans-error')).toHaveCount(0);
+
 	// A second lender has an account of their own, empty.
 	await page.getByTestId('loan-lender-new').fill('Max Mustermann');
 	await page.getByTestId('loan-lender-add').click();

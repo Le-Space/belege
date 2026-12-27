@@ -2382,6 +2382,10 @@ export default {
 				interest: 'Zinsen'
 			}
 		},
+		pdf: {
+			button: 'Darlehenskonto als PDF',
+			number: 'Nr. {number} · PDF/A, der Beleg für die Zinsen des Geschäftsjahrs'
+		},
 		unassigned: {
 			title: 'Darlehen ohne Darlehensgeber',
 			how: 'Diese Buchungen nennen ein Darlehen, gehören aber noch zu keinem Darlehenskonto. Öffne die Buchung und wähle „Darlehen …“.'
