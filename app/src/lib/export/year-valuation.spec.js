@@ -316,8 +316,10 @@ describe('on the PDF (#1220)', () => {
 			'Anzusetzender Wert und Abschreibung: Bestandsliste BL-2026-12-31, Zeile 2.',
 			'Anschaffungskosten der Bestandsliste: gleitender Durchschnitt.',
 			// The euro sum is no value at the date, and says so.
-			'Saldo der Euro-Beträge 4,5 18,00',
-			'Saldo der Euro-Beträge der Buchungen zu ihren Tageskursen (kein Stichtagswert).',
+			// The totals line is the year's change, no balance (#1255) …
+			'Veränderung im Jahr 4,5 18,00',
+			// … and its euro sum is no value at the date, and says so.
+			'Betrag EUR der Veränderung: Summe der Euro-Beträge der Buchungen zu ihren Tageskursen (kein Stichtagswert).',
 			'Keine Bewertung des Bestands: den Wert zum Stichtag nennt die Zeile „Wert zum Stichtag“ oben'
 		])
 			expect(fil).toContain(part);
@@ -325,7 +327,8 @@ describe('on the PDF (#1220)', () => {
 		expect(fil).not.toContain('Niederstwert');
 		expect(fil).not.toContain('Summe des Jahres');
 		// The totals are below it, unchanged; the value is no part of them.
-		expect(fil.indexOf('Wert zum Stichtag')).toBeLessThan(fil.indexOf('Saldo der Euro-Beträge'));
+		expect(fil).not.toContain('Saldo');
+		expect(fil.indexOf('Wert zum Stichtag')).toBeLessThan(fil.indexOf('Veränderung im Jahr'));
 
 		const eth = await text(byId(valued, 'eth'));
 		expect(eth).toContain('von Hand');
@@ -353,13 +356,21 @@ describe('on the PDF (#1220)', () => {
 		const s = byId(yearOf(), 'fil');
 		const sold = {
 			...s,
-			balances: { ...s.balances, closing: { ...s.balances.closing, units: '0' } },
+			// From nothing to nothing: only then is the rest of the euro amounts the realised result (#1255).
+			balances: {
+				...s.balances,
+				opening: { ...s.balances.opening, units: '0' },
+				closing: { ...s.balances.closing, units: '0' }
+			},
 			totals: { ...s.totals, netCents: -150 }
 		};
 		expect(await text(sold)).toContain(
-			'Restsaldo bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Bestandsliste.'
+			'Rest der Euro-Beträge bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Bestandsliste.'
 		);
 		const even = { ...sold, totals: { ...sold.totals, netCents: 0 } };
-		expect(await text(even)).not.toContain('Restsaldo');
+		expect(await text(even)).not.toContain('Rest der Euro-Beträge');
+		// With a holding at the start the euro amounts also hold what it cost: no such claim.
+		const held = { ...sold, balances: { ...sold.balances, opening: s.balances.opening } };
+		expect(await text(held)).not.toContain('Rest der Euro-Beträge');
 	});
 });
