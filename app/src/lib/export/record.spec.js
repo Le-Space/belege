@@ -2,6 +2,7 @@
 // books: one exchange account in FIL, made-up amounts and rates; no real data.
 
 import { beforeEach, describe, expect, it } from 'vitest';
+import { unzipSync } from 'fflate';
 
 import { memoryCollection } from '../bank/test-support.js';
 import { defaultDatevSettings } from '../booking/settings.js';
@@ -377,6 +378,54 @@ describe('the plan against the last export', () => {
 				yearEnd: true
 			}).same
 		).toBe(true);
+	});
+
+	it('the year’s interest on a loan (#1258): its document in the ZIP, its own reason when it changes', async () => {
+		/** @param {number} cents */
+		const interest = (cents) => [
+			{
+				key: 'loan:L1:2025-26',
+				line: {
+					amountCents: cents,
+					account: '2114',
+					contra: '1665',
+					taxKey: '',
+					date: '2026-03-31',
+					receiptNumber: 'DK-2025-26-1',
+					text: 'Zinsen Darlehen Erika Mustermann 2025-26'
+				}
+			}
+		];
+		const m = march([BUY, SALE]);
+		const path = 'Darlehen/Darlehenskonto_DK-2025-26-1.pdf';
+		const { zip } = await exportIt(m, EXPORTED, {
+			yearEndLines: interest(3200),
+			documents: [{ path, bytes: new Uint8Array([37, 80, 68, 70]) }]
+		});
+		const files = unzipSync(zip);
+		expect([...files[path]]).toEqual([37, 80, 68, 70]);
+		const csv = new TextDecoder('windows-1252').decode(
+			files['DATEV/EXTF_Buchungsstapel_2026-03.csv']
+		);
+		expect(csv).toContain('"DK-2025-26-1"');
+		const last = lastExport(await store.events.list(), '2026-03');
+		// Another payout came into the books: the interest is another one now.
+		const now = compareWithRecord({
+			record: /** @type {any} */ (last?.record),
+			at: String(last?.at),
+			shape: m.shape,
+			transactions: [BUY, SALE],
+			lines: recordLines(m.plan.lines, interest(4100)),
+			yearEnd: true
+		});
+		expect(now.differences).toMatchObject([
+			{
+				what: 'changed',
+				fields: ['amountCents'],
+				reason: 'loan',
+				old: { id: 'ye:loan:L1:2025-26', kind: 'yearEnd', amountCents: 3200 }
+			}
+		]);
 	});
 });
 

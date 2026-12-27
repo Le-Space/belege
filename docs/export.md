@@ -216,6 +216,19 @@ Checked against DATEV's Kontenrahmen valid for 2026 (SKR 03 Art.-Nr. 11174, SKR 
 
 Once the loan account is saved, a booking that is a loan – recognised by its purpose or marked by hand ([matching.md](matching.md)) – is **proposed** against it, the payout and the repayment alike, without a tax key; as every proposal it is exported only after you took it over. The loan account alone can be saved: a loan without interest needs no more. The interest accounts are for the year's interest lines, which are not built yet (#1258); nothing is booked to them today.
 
+### The year's interest on a loan in the closing export (#1258)
+
+The export of the **fiscal year's last month** carries the year's interest on every loan to the company, beside the other lines of the balance-sheet date:
+
+- **One line per lender**, dated at the balance-sheet date: the interest expense account in debit against the account of accrued interest. The interest stays a liability of its own; it is not added to the loan.
+- **Belegfeld 1** carries the number of the lender's loan account, `DK-<fiscal year>-<lender's number>` (e.g. `DK-2026-1`), and the ZIP holds that account as PDF/A under **`Darlehen/Darlehenskonto_DK-2026-1.pdf`** – movements, running balance and the interest line by line ([matching.md](matching.md)). It is the receipt of the line.
+- The amount is the sum the loan page shows: one computation, not a second one.
+- **Held back, with the reason on the export page**, rather than booked half: no interest rate set for the loan (a rate is never assumed), a booking of the loan without a euro value, or the two interest accounts not saved. A link leads to where it is fixed. An interest-free loan (0 %) and a lender without a balance in the year have no line.
+- Like the exchange difference, the lines are in the package of all accounts and of the bank accounts, not in the crypto-only package, so they are not booked twice.
+- The lines are **recorded and compared like any export** (#1238/#1245): exported again after a payout, a repayment, a rate or the day count changed, the page shows the difference with the reason "the loan's movements, rate or day count changed". The interest accounts and the default rate are among the settings the record keeps.
+
+Not booked by Belege: the payment of the interest and what follows from it for the lender (withholding tax where it applies). Not tax advice – whether the interest is deductible as booked, the accounts and the lender's side are for the tax adviser.
+
 ## A month exported again: what was exported is kept (#1238)
 
 Realised results, closing rates and the carried write-down are derived from the books at every export. A booking found later with an earlier date (a wallet added, an older period synced), a rate valued again, a closing rate from another source or another cost method can therefore change what a new export of a month holds. Belege **records what every export contained and says what differs** – it locks nothing.
