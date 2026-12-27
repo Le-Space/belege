@@ -10,6 +10,8 @@
 #   - the deploy tool comes from its own lockfile (deploy/);
 #   - the one job that holds the key runs in the environment `production`,
 #     where a required reviewer is set: one approval per release.
+#   - what a release published is signed for its run (the job `sign`), so the
+#     CID on the release page is more than a text (docs/verify.md).
 #
 # Needs the repository secret ALEPH_PRIVATE_KEY: the key of the account whose
 # address is in the TXT record _control.belege.le-space.de (the same account
@@ -60,6 +62,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
+      commit: ${{ steps.checkout.outputs.commit }}
     steps:
       - name: Which tag
         id: tag
@@ -91,6 +94,7 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
         with:
           ref: refs/tags/${{ steps.tag.outputs.tag }}
           fetch-depth: 0
@@ -119,8 +123,10 @@ jobs:
     environment: production
     outputs:
       cid: ${{ steps.publish.outputs.ipfs_cid }}
+      commit: ${{ steps.checkout.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
         with:
           ref: refs/tags/${{ needs.tag.outputs.tag }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -261,3 +267,73 @@ jobs:
       # the release whatever this finds.
       - name: Related origins served by the domain
         run: node scripts/check-related-origins.mjs served "https://${SITE_DOMAIN}" 20
+
+  # A signed statement that this workflow published this CID from this tag.
+  # GitHub signs it for the run (an artifact attestation, Sigstore) and keeps
+  # it; anybody can ask for it with the CID (docs/verify.md). The CID on the
+  # release page is a text that people with write access can change – this is
+  # not.
+  #
+  # A job of its own, like the one above: it builds nothing, checks nothing out
+  # and holds no key, so nothing a build installs ever gets to sign. Only in a
+  # run on main, which is a release (release.yml): the signature then names
+  # this file as it stands on main, and that is the one signer the guide
+  # accepts. A run by hand from a tag signs nothing.
+  sign:
+    needs: [tag, publish]
+    if: github.ref == 'refs/heads/main' && inputs.link_domain
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write # the run's identity, which the signature names
+      attestations: write # the statement is kept with the repository
+    env:
+      SIGNER: https://github.com/Le-Space/belege/.github/workflows/deploy.yml@refs/heads/main
+      STATEMENT: https://le-space.de/attestation/published-site/v1
+    steps:
+      - name: What is signed
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+          CHECKED: ${{ needs.tag.outputs.commit }}
+          BUILT: ${{ needs.publish.outputs.commit }}
+          CID: ${{ needs.publish.outputs.cid }}
+        run: |
+          set -eo pipefail
+          # The commit the first job found on main is the commit that was built:
+          # a tag moved between the two jobs is not signed.
+          if ! [[ "$CHECKED" =~ ^[0-9a-f]{40}$ ]] || [ "$CHECKED" != "$BUILT" ]; then
+            echo "::error::Checked '$CHECKED', built '$BUILT': not signing."
+            exit 1
+          fi
+          if ! [[ "$CID" =~ ^bafy[a-z2-7]{55}$ ]]; then
+            echo "::error::Not a CID: '$CID'."
+            exit 1
+          fi
+          # The subject is a file with the CID as its one line, as `echo` writes
+          # it: whoever has the CID can make that file, and ask with it.
+          echo "$CID" > "belege-$TAG.cid"
+          jq -n \
+            --arg site "$SITE_DOMAIN" \
+            --arg version "$TAG" \
+            --arg commit "$BUILT" \
+            --arg cid "$CID" \
+            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{site: $site, version: $version, commit: $commit, cid: $cid, run: $run}' > statement.json
+          cat statement.json
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: attest
+        with:
+          subject-path: belege-${{ needs.tag.outputs.tag }}.cid
+          predicate-type: ${{ env.STATEMENT }}
+          predicate-path: statement.json
+      # The command of docs/verify.md, on what was just signed: a release whose
+      # signature the guide would not accept ends red here.
+      - name: The guide's check accepts it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CID: ${{ needs.publish.outputs.cid }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -eo pipefail
+          echo "$CID" > cid.txt
+          gh attestation verify cid.txt --repo "$GITHUB_REPOSITORY" --cert-identity "$SIGNER" --predicate-type "$STATEMENT" --bundle "$BUNDLE" --format json --jq '.[].verificationResult.statement.predicate'

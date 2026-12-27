@@ -56,7 +56,7 @@ The long answer is the [threat model](docs/threat-model.md) ([Deutsch](docs/thre
 
 ## Is this really the published app?
 
-You need not believe us: every version has a fingerprint, the CID, computed from its files. GitHub writes it onto the [release](https://github.com/Le-Space/belege/releases/latest), and the domain [says which one it serves](https://dns.google/query?name=_dnslink.belege.le-space.de&type=TXT). Compare the two in a minute, compute the CID from the download yourself, or build the release from the code: **[how to check, and what it shows](docs/verify.md)** ([Deutsch](docs/verify.de.md)).
+You need not believe us: every version has a fingerprint, the CID, computed from its files. GitHub writes it onto the [release](https://github.com/Le-Space/belege/releases/latest), and the domain [says which one it serves](https://dns.google/query?name=_dnslink.belege.le-space.de&type=TXT). Compare the two in a minute, compute the CID from the download yourself, check that it is signed, or build the release from the code: **[how to check, and what it shows](docs/verify.md)** ([Deutsch](docs/verify.de.md)).
 
 ## What it does
 
