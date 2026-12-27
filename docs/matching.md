@@ -73,6 +73,18 @@ The account suggested (SKR 03, to be checked with the tax adviser): 1740 wages, 
 
 **In the export,** such a payment's Buchungstext says what it is and for when: `Lohn 12/2025 Max Beispiel`, `LSt 12/2025 Finanzamt …`, `USt 2024 Finanzkasse …`, `SV-Beiträge 2025 Q4 AOK …`.
 
+## Loans to the company (issues #232, #1258)
+
+A shareholder lends the company money and is paid back, by bank transfer or from a private wallet. Such a booking needs no receipt of its own: the written loan agreement is the receipt.
+
+- **By its purpose**: _Darlehen_, _Gesellschafterdarlehen_, _Kredit_ (as a word: "Kredit von Erika Mustermann", not _Kreditkarte_) or _Tilgung_.
+- **By the lender**: a lender the person set up (the sealed setting `loans`: a name, optionally their own IBANs and wallet addresses) on the other side, and a word of a loan or of a repayment (_Rückzahlung_). The lender alone says nothing: the same person is paid a wage and gets outlays back.
+- **By hand**: _Darlehen …_ in a payment's detail marks the booking as a loan of a lender, picked from the list or set up there by name – on a bank, an exchange or a wallet account alike. Money in is the loan paid out to the company, money out a repayment. The mark comes before every other rule and is taken back with _Kein Darlehen_.
+
+A loan paid out in crypto comes into the holdings at the day's value, as any acquisition; a repayment in crypto is a disposal.
+
+Not yet built (#1258): the ledger accounts for loans and interest, the loan account per lender with its running balance, the interest calculation, its PDF and the year-end DATEV lines. To check with the tax adviser: arm's-length terms and the written agreement (also § 181 BGB when the lender signs for the company), how a loan in crypto is treated, and what the lender has to declare. This is not tax advice.
+
 ## Vendor accounts
 
 Some vendors never pair one payment with one receipt: a prepaid tariff books top-ups, and its monthly "invoices" are statements of what the credit was used for. _Lieferantenkonto ansehen_ (in a payment or a receipt) puts the vendor's payments and receipts on one timeline with a running balance: opening balance + top-ups − consumption. It names what does not add up:

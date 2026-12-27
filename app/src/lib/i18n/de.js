@@ -2717,7 +2717,10 @@ export default {
 				'Bankentgelt: „{word}“ im Verwendungszweck, und außer der Bank keine Gegenpartei – der Kontoauszug ist der Beleg',
 			bankFeeLearned:
 				'Bankentgelt: So hast du eine Buchung mit diesem Verwendungszweck schon einmal eingeordnet – der Kontoauszug ist der Beleg',
-			loan: 'Darlehen: „Darlehen“ im Verwendungszweck – der Vertrag ist der Beleg',
+			loan: 'Darlehen: der Verwendungszweck nennt ein Darlehen („Darlehen“, „Kredit“, „Tilgung“) – der Vertrag ist der Beleg',
+			loanLender:
+				'Darlehen: {name} ist als Darlehensgeber eingerichtet, und der Verwendungszweck nennt ein Darlehen oder eine Rückzahlung – der Vertrag ist der Beleg',
+			loanMarked: 'Darlehen von {name}: von Ihnen markiert – der Vertrag ist der Beleg',
 			wageEmployee:
 				'Lohn an {employee} (auf deiner Mitarbeiterliste){period}: Der Beleg ist die Lohnabrechnung aus der Lohnbuchhaltung, nicht diese Zahlung.',
 			wageWords:
@@ -5660,6 +5663,24 @@ export default {
 				openOf: 'offen {amount}',
 				sum: 'Gewählt {picked} · Auszahlung {payout}',
 				link: 'Zuordnen'
+			},
+			loan: {
+				offer: 'Darlehen …',
+				offerTitle:
+					'Diese Buchung gehört zu einem Darlehen an die Firma: eine Auszahlung des Darlehensgebers oder eine Rückzahlung an ihn. Der Darlehensvertrag ist der Beleg.',
+				lender: 'Darlehensgeber',
+				newLender: 'Neuer Darlehensgeber …',
+				name: 'Name',
+				save: {
+					payout: 'Als Auszahlung des Darlehens markieren',
+					repayment: 'Als Rückzahlung des Darlehens markieren'
+				},
+				hint: 'Geld, das hereinkommt, ist eine Auszahlung des Darlehens an die Firma, Geld, das hinausgeht, eine Rückzahlung. Die Buchung braucht keinen eigenen Beleg; der schriftliche Darlehensvertrag gehört zu den Unterlagen.',
+				payout: 'Darlehen von {name}: Auszahlung an die Firma',
+				repayment: 'Darlehen von {name}: Rückzahlung',
+				unknownLender: 'einem gelöschten Darlehensgeber',
+				markedHint: 'Von Ihnen als Darlehen markiert. Der Darlehensvertrag ist der Beleg.',
+				unmark: 'Kein Darlehen'
 			},
 			outlayRepay: {
 				offer: 'Erstattet Auslagen …',

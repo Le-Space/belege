@@ -73,6 +73,18 @@ Vorgeschlagenes Konto (SKR 03, mit dem Steuerberater zu prüfen): 1740 Löhne, 1
 
 **Im Export** sagt der Buchungstext einer solchen Zahlung, was sie ist und wofür: `Lohn 12/2025 Max Beispiel`, `LSt 12/2025 Finanzamt …`, `USt 2024 Finanzkasse …`, `SV-Beiträge 2025 Q4 AOK …`.
 
+## Darlehen an die Firma (Issues #232, #1258)
+
+Eine Gesellschafterin leiht der Firma Geld und bekommt es zurück, per Überweisung oder aus einer privaten Wallet. So eine Buchung braucht keinen eigenen Beleg: Der schriftliche Darlehensvertrag ist der Beleg.
+
+- **Am Verwendungszweck**: _Darlehen_, _Gesellschafterdarlehen_, _Kredit_ (als Wort: „Kredit von Erika Mustermann“, nicht _Kreditkarte_) oder _Tilgung_.
+- **Am Darlehensgeber**: Auf der anderen Seite steht ein Darlehensgeber, den die Person eingerichtet hat (die versiegelte Einstellung `loans`: ein Name, wahlweise eigene IBANs und Wallet-Adressen), und der Zweck nennt ein Darlehen oder eine _Rückzahlung_. Der Darlehensgeber allein sagt nichts: Dieselbe Person bekommt Lohn und Auslagen erstattet.
+- **Von Hand**: _Darlehen …_ im Detail einer Zahlung markiert die Buchung als Darlehen eines Darlehensgebers, aus der Liste gewählt oder dort mit Namen angelegt – auf einem Bank-, Börsen- oder Wallet-Konto gleich. Geld, das hereinkommt, ist die Auszahlung des Darlehens an die Firma, Geld, das hinausgeht, eine Rückzahlung. Die Markierung gilt vor jeder anderen Regel; _Kein Darlehen_ nimmt sie zurück.
+
+Ein in Krypto ausgezahltes Darlehen geht zum Tageswert in die Bestände ein, wie jeder Zugang; eine Rückzahlung in Krypto ist ein Abgang.
+
+Noch nicht gebaut (#1258): die Sachkonten für Darlehen und Zinsen, das Darlehenskonto je Darlehensgeber mit laufendem Saldo, die Zinsrechnung, ihr PDF und die DATEV-Zeilen zum Jahresabschluss. Mit der Steuerberatung zu klären: Fremdüblichkeit und der schriftliche Vertrag (auch § 181 BGB, wenn der Darlehensgeber für die Firma unterschreibt), wie ein Darlehen in Krypto behandelt wird, und was der Darlehensgeber erklären muss. Das ist keine Steuerberatung.
+
 ## Lieferantenkonten
 
 Manche Anbieter passen nie eine Zahlung zu einem Beleg: Ein Prepaid-Tarif bucht Aufladungen, und seine monatlichen „Rechnungen“ sind Nachweise, wofür das Guthaben verbraucht wurde. _Lieferantenkonto ansehen_ (in einer Zahlung oder einem Beleg) legt Zahlungen und Belege des Anbieters auf eine Zeitleiste mit laufendem Saldo: Anfangsbestand + Aufladungen − Verbrauch. Es nennt, was nicht aufgeht:

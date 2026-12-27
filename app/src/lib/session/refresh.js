@@ -5,6 +5,7 @@ import { getSetting } from '#lib/store/settings.js';
 import { classifyTransaction } from '#lib/matching/classify.js';
 import { buildMatchingContext } from '#lib/matching/context.js';
 import { cleanChart } from '#lib/booking/chart.js';
+import { cleanLoanSettings } from '#lib/loans/lenders.js';
 
 /**
  * @typedef {object} SessionContext what this module reads from the session, anew at each use
@@ -66,7 +67,8 @@ async function readAll() {
 		datevSettings,
 		chart,
 		alephSettings,
-		holdingsSettings
+		holdingsSettings,
+		loanSettings
 	] = await Promise.all([
 		host.session.store.transactions.list(),
 		host.session.store.receipts.list(),
@@ -80,14 +82,16 @@ async function readAll() {
 		getSetting(host.session.store.settings, 'datev'),
 		getSetting(host.session.store.settings, 'chart'),
 		getSetting(host.session.store.settings, 'aleph'),
-		getSetting(host.session.store.settings, 'holdings')
+		getSetting(host.session.store.settings, 'holdings'),
+		getSetting(host.session.store.settings, 'loans')
 	]);
 	const ctx = await buildMatchingContext({
 		accounts,
 		transactions,
 		settings: matchingSettings,
 		partners,
-		alephPurchases: Array.isArray(alephSettings?.purchases) ? alephSettings.purchases : []
+		alephPurchases: Array.isArray(alephSettings?.purchases) ? alephSettings.purchases : [],
+		loans: loanSettings
 	});
 	/** @type {Record<string, import('../matching/classify.js').Classification>} */
 	const classifications = {};
@@ -108,6 +112,7 @@ async function readAll() {
 	host.app.datevSettings = datevSettings;
 	host.app.chart = cleanChart(chart);
 	host.app.holdingsSettings = holdingsSettings;
+	host.app.loanSettings = cleanLoanSettings(loanSettings);
 	host.afterRead?.();
 }
 

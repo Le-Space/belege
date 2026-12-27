@@ -157,7 +157,7 @@ export async function runMatching({
 	onProgress({ step: 'read' });
 	// What links to self-made receipts taught by mistake goes first (partners.js).
 	if (store.partners) await forgetSelfReceiptPartners(store.partners);
-	const [allTxs, allReceipts, matches, questions, accounts, settings, partners, aleph] =
+	const [allTxs, allReceipts, matches, questions, accounts, settings, partners, aleph, loans] =
 		await Promise.all([
 			store.transactions.list({ includeDeleted: true }),
 			store.receipts.list({ includeDeleted: true }),
@@ -166,7 +166,8 @@ export async function runMatching({
 			store.accounts.list(),
 			getSetting(store.settings, 'matching'),
 			store.partners ? store.partners.list() : [],
-			getSetting(store.settings, 'aleph')
+			getSetting(store.settings, 'aleph'),
+			getSetting(store.settings, 'loans')
 		]);
 	const txs = allTxs.filter((t) => !t.deleted);
 	let writes = 0;
@@ -191,7 +192,8 @@ export async function runMatching({
 		transactions: txs,
 		settings,
 		partners,
-		alephPurchases: Array.isArray(aleph?.purchases) ? aleph.purchases : []
+		alephPurchases: Array.isArray(aleph?.purchases) ? aleph.purchases : [],
+		loans
 	});
 	const today = localDay(now);
 	const graceDays = ctx.graceDays ?? DEFAULT_GRACE_DAYS;
