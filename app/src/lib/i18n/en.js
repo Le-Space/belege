@@ -4380,6 +4380,7 @@ export default {
 				earlier: 'A booking with an earlier date came into the books after the export.',
 				rate: 'The booking’s rate was changed.',
 				valuation: 'Rates or holdings before it have changed.',
+				loan: 'The loan’s movements, rate or day count changed.',
 				settings: 'A setting of the export was changed.',
 				accounts: 'The accounts were changed.',
 				bookingAdded: 'The booking came into the books after the export.',
@@ -4395,6 +4396,7 @@ export default {
 				realised: 'accounts for realised gain and loss',
 				valuation: 'accounts for write-down and write-up',
 				fx: 'accounts for exchange differences',
+				loans: 'Interest accounts and default rate of the loans',
 				transit: 'Geldtransit',
 				suspense: 'suspense account',
 				invoiceBookings: 'invoice and payment as two bookings',
@@ -4422,6 +4424,18 @@ export default {
 		download: 'Download DATEV export',
 		building: 'Creating ZIP …',
 		done: 'Downloaded: {file} – {bookings} bookings, {receipts} receipts, {statements} bank statements.',
+		loanLines:
+			'With {count} interest booking(s) for loans to the company, the loan account as PDF under “Darlehen/”.',
+		loanHeld: {
+			intro: 'Interest on loans to the company is held back:',
+			'no-rate': '{name}: no interest rate set',
+			unpriced: '{name}: a booking without a rate of exchange',
+			accounts: '{name}: interest expense and accrued interest are not saved as accounts',
+			toLoans: 'To the loan page',
+			toAccounts: 'To the loan accounts'
+		},
+		loanHint:
+			'With this month the fiscal year’s interest on loans to the company goes into the export: {count} booking(s), {amount}.',
 		fxLines:
 			'Plus {count} booking(s) of the exchange difference of foreign-currency accounts at the balance-sheet date.',
 		fxSkipped: '{count} exchange difference(s) without a booking – reasons on the “Holdings” page.',

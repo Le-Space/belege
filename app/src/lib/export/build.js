@@ -7,6 +7,7 @@
 //   DATEV/EXTF_Buchungsstapel_<YYYY-MM>.csv
 //   Belege/<receipt number>_<vendor>.pdf            a mail without an attachment: a PDF of its text
 //   Kontoauszuege/<statement number>_<account>.pdf   one per account (statement.js)
+//   Darlehen/Darlehenskonto_<number>.pdf             the loan account behind a year's interest line (#1258)
 //   Aktennotizen/<date>_<counterparty>_<id>.txt       a private payment's note (#172)
 //   Uebersicht_<YYYY-MM>.csv
 
@@ -150,6 +151,9 @@ export function statementPath(statement) {
  * @param {ExportNotice} [params.notice] the confirmation before the download
  * @param {import('../holdings/datev-lines.js').YearEndLine[]} [params.yearEndLines] lines of the
  *   balance-sheet date (#1221: the crypto write-down and write-up), after the month's; each key once
+ * @param {{ path: string, bytes: Uint8Array }[]} [params.documents] documents behind year-end lines,
+ *   drawn by the caller: the loan accounts of the year's interest (#1258). A path already taken is
+ *   never overwritten
  * @returns {Promise<{ zip: Uint8Array, fileName: string, paths: string[], csv: string }>}
  */
 export async function buildMonthZip({
@@ -160,7 +164,8 @@ export async function buildMonthZip({
 	blobs,
 	created,
 	notice,
-	yearEndLines = []
+	yearEndLines = [],
+	documents = []
 }) {
 	if (plan.blocked) throw new Error(t('messages.export.notReady'));
 	const csv = buchungsstapel({
@@ -178,6 +183,7 @@ export async function buildMonthZip({
 		[readMe.name]: strToU8(readMe.text),
 		[`DATEV/EXTF_Buchungsstapel_${plan.month}.csv`]: encodeWindows1252(csv)
 	};
+	for (const d of documents) if (!(d.path in files)) files[d.path] = d.bytes;
 	for (const r of plan.receipts) {
 		const number = plan.numbers.get(r.id);
 		if (!number) continue;
@@ -244,6 +250,7 @@ export async function buildMonthZip({
  * @param {Record<string, any>} params.classifications
  * @param {ExportNotice} [params.notice]
  * @param {import('../holdings/datev-lines.js').YearEndLine[]} [params.yearEndLines]
+ * @param {{ path: string, bytes: Uint8Array }[]} [params.documents] as buildMonthZip
  * @param {Partial<import('./record.js').ExportShape>} [params.shape] the settings that shaped the
  *   lines, for the record; the scope and the test bookings are the plan's
  * @param {() => Date} [params.now]
@@ -257,6 +264,7 @@ export async function runMonthExport({
 	classifications,
 	notice,
 	yearEndLines = [],
+	documents = [],
 	shape = {},
 	now = () => new Date()
 }) {
@@ -269,7 +277,8 @@ export async function runMonthExport({
 		blobs,
 		created,
 		notice,
-		yearEndLines
+		yearEndLines,
+		documents
 	});
 	for (const { receiptId, number } of plan.newNumbers) {
 		const r = await store.receipts.get(receiptId);

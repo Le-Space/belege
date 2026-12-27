@@ -47,6 +47,10 @@
 	import { booksZone, inBooksDays } from '#lib/holdings/books-day.js';
 	import { transferCosts } from '#lib/holdings/transfers.js';
 	import { yearEndAccounts } from '#lib/holdings/year-end-accounts.js';
+	import { loanAccounts } from '#lib/loans/accounts.js';
+	import { loanYearEndLines, loanDocumentPath } from '#lib/loans/datev.js';
+	import { fiscalYearOf } from '#lib/year/year.js';
+	import { yearPeriod } from '#lib/export/statement.js';
 	import { acknowledge } from '#lib/acknowledgments.svelte.js';
 	import { ACK_TEXTS } from '#lib/acknowledgments.js';
 	import { REPORT_ADDRESS, reportMailto } from '#lib/export/report.js';
@@ -268,6 +272,68 @@
 			: null
 	);
 	/**
+	 * The year's interest on loans to the company (#1258), for the fiscal
+	 * year's last month: a line per lender, held back with the reason while a
+	 * rate or the interest accounts are missing. Bank and wallet loans alike,
+	 * so – as the exchange difference – not in the crypto-only package.
+	 */
+	let loanSaved = $derived(loanAccounts(app.datevSettings, app.chart).saved);
+	let loanYearEnd = $derived.by(() => {
+		const none = { lines: [], held: [], documents: [], period: null };
+		if (!month || scope === 'crypto' || !app.loanSettings.lenders.length) return none;
+		const date = yearEndDateOf(month, settings.fiscalYearStartMonth);
+		if (!date) return none;
+		const period = yearPeriod(
+			Number(fiscalYearOf(date, settings.fiscalYearStartMonth)),
+			settings.fiscalYearStartMonth
+		);
+		return {
+			...loanYearEndLines({
+				settings: $state.snapshot(app.loanSettings),
+				transactions: inBooksDays(app.transactions, app.accounts, booksZone(app.holdingsSettings)),
+				classifications: app.classifications,
+				accounts: loanSaved,
+				period
+			}),
+			period
+		};
+	});
+	let loanShape = $derived(
+		app.loanSettings.lenders.length
+			? `${loanSaved?.interest ?? ''}/${loanSaved?.accrued ?? ''}/${app.loanSettings.defaultPercent ?? ''}`
+			: ''
+	);
+
+	/** The loan accounts behind the interest lines, drawn as PDF/A for the ZIP. @param {Date} created */
+	async function loanDocuments(created) {
+		const { documents, period } = loanYearEnd;
+		if (!documents.length || !period) return [];
+		const { loanAccountPdf } = await import('#lib/loans/account-pdf.js');
+		const company = cleanMatchingSettings(app.matchingSettings).companyNames[0] ?? '';
+		/** @param {string} id */
+		const accountName = (id) => {
+			const a = app.accounts.find((x) => x.id === id);
+			return a ? accountLabel(/** @type {any} */ (a)) : '';
+		};
+		const out = [];
+		for (const d of documents) {
+			const { bytes } = await loanAccountPdf(
+				{
+					lender: d.lender,
+					period,
+					timeline: d.timeline,
+					interest: d.interest,
+					defaultPercent: app.loanSettings.defaultPercent,
+					accountName
+				},
+				{ created, company }
+			);
+			out.push({ path: loanDocumentPath(d.number), bytes });
+		}
+		return out;
+	}
+
+	/**
 	 * The settings that shape the lines (#1238): kept with every export, and
 	 * compared with the last one's.
 	 * @type {import('#lib/export/record.js').ExportShape}
@@ -284,6 +350,7 @@
 			? `${yearEndSaved.valuation.writeDown}/${yearEndSaved.valuation.writeUp}`
 			: '',
 		fx: yearEndSaved.fx ? `${yearEndSaved.fx.gain}/${yearEndSaved.fx.loss}` : '',
+		loans: loanShape,
 		transit: transitAccounts(app.chart).join(','),
 		suspense: suspenseAccount,
 		invoiceBookings: invoiceBookings ? `${invoiceBookings.creditor}/${invoiceBookings.debtor}` : '',
@@ -555,13 +622,14 @@
 			const release = releaseName();
 			const yearEnd = yearEndDate ? await yearEndFor(plan.month) : { lines: [], note: '' };
 			const fx = await fxYearEnd(store, plan);
+			const loans = $state.snapshot(loanYearEnd);
 			// The lines of the balance-sheet date against the last export's (#1238): they are
 			// known only now. A difference is shown once; the next click exports all the same.
 			if (last?.record) {
 				const found = compareWithRecord({
 					record: last.record,
 					at: last.at,
-					lines: recordLines(plan.lines, [...yearEnd.lines, ...fx.lines]),
+					lines: recordLines(plan.lines, [...yearEnd.lines, ...fx.lines, ...loans.lines]),
 					shape,
 					transactions: $state.snapshot(app.transactions),
 					yearEnd: true
@@ -577,6 +645,7 @@
 			}
 			const confirmed = await acknowledge('export', { month: plan.month, app: release });
 			const { runMonthExport } = await import('#lib/export/build.js');
+			const created = new Date();
 			const counts = {
 				bookings: plan.lines.length,
 				receipts: plan.receipts.length,
@@ -590,7 +659,9 @@
 				accounts: app.accounts,
 				classifications: app.classifications,
 				notice: { acknowledgedAt: confirmed.at, version: ACK_TEXTS.export, app: release },
-				yearEndLines: [...yearEnd.lines, ...fx.lines],
+				yearEndLines: [...yearEnd.lines, ...fx.lines, ...loans.lines],
+				documents: await loanDocuments(created),
+				now: () => created,
 				shape: $state.snapshot(shape)
 			});
 			// Asked again for the next one.
@@ -601,6 +672,7 @@
 			done =
 				t('export.done', { file: fileName, ...counts }) +
 				yearEnd.note +
+				(loans.lines.length ? ` ${t('export.loanLines', { count: loans.lines.length })}` : '') +
 				(fx.lines.length ? ` ${t('export.fxLines', { count: fx.lines.length })}` : '') +
 				(fx.held ? ` ${t('export.fxHeld')}` : '') +
 				(fx.skipped.length ? ` ${t('export.fxSkipped', { count: fx.skipped.length })}` : '');
@@ -612,6 +684,7 @@
 		}
 	}
 
+	const loanSettingsLink = `${resolve('/einstellungen/[id]', { id: 'buchhaltung' })}#darlehen`;
 	/** Where the accounts of the annual accounts' lines are saved (#1230). */
 	const yearEndSettings = `${resolve('/einstellungen/[id]', { id: 'buchhaltung' })}#jahresabschluss`;
 	/**
@@ -1412,6 +1485,33 @@
 				<a class="underline" href={yearEndSettings} data-testid="export-year-end-held-link"
 					>{t('export.yearEndAccounts.link')}</a
 				>
+			</p>
+		{/if}
+		{#if loanYearEnd.lines.length && !done}
+			<!-- The fiscal year's interest on loans to the company (#1258). -->
+			<p class="mt-2 text-xs text-faint" data-testid="export-loan-interest">
+				{t('export.loanHint', {
+					count: loanYearEnd.lines.length,
+					amount: formatMoney(loanYearEnd.lines.reduce((n, l) => n + l.line.amountCents, 0))
+				})}
+			</p>
+		{/if}
+		{#if loanYearEnd.held.length && !done}
+			<p class="mt-2 text-xs text-warning" data-testid="export-loan-held">
+				{t('export.loanHeld.intro')}
+				{loanYearEnd.held
+					.map((h) => t(`export.loanHeld.${h.reason}`, { name: h.lender.name }))
+					.join('; ')}.
+				{#if loanYearEnd.held.some((h) => h.reason === 'accounts')}
+					<a class="underline" href={loanSettingsLink} data-testid="export-loan-held-accounts"
+						>{t('export.loanHeld.toAccounts')}</a
+					>
+				{/if}
+				{#if loanYearEnd.held.some((h) => h.reason !== 'accounts')}
+					<a class="underline" href={resolve('/darlehen')} data-testid="export-loan-held-loans"
+						>{t('export.loanHeld.toLoans')}</a
+					>
+				{/if}
 			</p>
 		{/if}
 		{#if done}

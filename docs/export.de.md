@@ -342,6 +342,19 @@ Geprüft am DATEV-Kontenrahmen, gültig für 2026 (SKR 03 Art.-Nr. 11174, SKR 04
 
 Sobald das Darlehenskonto gespeichert ist, wird eine Buchung, die ein Darlehen ist – erkannt an ihrem Verwendungszweck oder von Hand markiert ([matching.de.md](matching.de.md)) –, gegen dieses Konto **vorgeschlagen**, die Auszahlung wie die Rückzahlung, ohne BU-Schlüssel; wie jeder Vorschlag wird sie erst exportiert, wenn du ihn übernommen hast. Das Darlehenskonto kann allein gespeichert werden: Ein Darlehen ohne Zinsen braucht nicht mehr. Die Zinskonten sind für die Zinszeilen des Jahres, die noch nicht gebaut sind (#1258); heute wird auf sie nichts gebucht.
 
+### Die Zinsen des Jahres auf ein Darlehen im Abschluss-Export (#1258)
+
+Der Export des **letzten Monats des Geschäftsjahrs** enthält die Jahreszinsen jedes Darlehens an die Firma, neben den anderen Buchungen zum Bilanzstichtag:
+
+- **Eine Zeile je Darlehensgeber**, datiert auf den Bilanzstichtag: das Konto für Zinsaufwand im Soll gegen das Konto der aufgelaufenen Zinsen. Die Zinsen bleiben eine eigene Verbindlichkeit; sie erhöhen das Darlehen nicht.
+- **Belegfeld 1** trägt die Nummer des Darlehenskontos, `DK-<Geschäftsjahr>-<Nummer des Darlehensgebers>` (z. B. `DK-2026-1`), und im ZIP liegt dieses Konto als PDF/A unter **`Darlehen/Darlehenskonto_DK-2026-1.pdf`** – Bewegungen, laufender Saldo und die Zinsen Zeile für Zeile ([matching.de.md](matching.de.md)). Es ist der Beleg der Zeile.
+- Der Betrag ist die Summe, die die Darlehensseite zeigt: eine Rechnung, keine zweite.
+- **Zurückgehalten, mit dem Grund auf der Export-Seite**, statt halb gebucht: kein Zinssatz für das Darlehen festgelegt (ein Satz wird nie angenommen), eine Buchung des Darlehens ohne Euro-Wert, oder die beiden Zinskonten sind nicht gespeichert. Ein Link führt dorthin, wo es behoben wird. Ein zinsloses Darlehen (0 %) und ein Darlehensgeber ohne Saldo im Jahr haben keine Zeile.
+- Wie die Kursdifferenz stehen die Zeilen im Paket aller Konten und in dem der Bankkonten, nicht im reinen Krypto-Paket – so werden sie nicht doppelt gebucht.
+- Die Zeilen werden **wie jeder Export festgehalten und verglichen** (#1238/#1245): Wird nach einer Auszahlung, einer Rückzahlung, einem geänderten Zinssatz oder geänderten Zinstagen erneut exportiert, zeigt die Seite die Abweichung mit dem Grund „Bewegungen, Zinssatz oder Zinstage des Darlehens haben sich geändert“. Die Zinskonten und der Standardzinssatz gehören zu den Einstellungen, die das Protokoll festhält.
+
+Nicht von Belege gebucht: die Auszahlung der Zinsen und was daraus für den Darlehensgeber folgt (Kapitalertragsteuer, wo sie anfällt). Keine Steuerberatung – ob die Zinsen so abziehbar sind, die Konten und die Seite des Darlehensgebers klärt die Steuerberatung.
+
 ## Ein Monat wird erneut exportiert: Was exportiert wurde, bleibt festgehalten (#1238)
 
 Realisierte Ergebnisse, Stichtagskurse und der Vortrag der Abschreibung werden bei jedem Export neu aus den Büchern abgeleitet. Eine später gefundene Buchung mit früherem Datum (eine nachgetragene Wallet, ein älterer Zeitraum), ein neu bewerteter Kurs, ein Stichtagskurs aus einer anderen Quelle oder eine andere Bewertungsmethode können deshalb ändern, was ein neuer Export eines Monats enthält. Belege **hält fest, was jeder Export enthielt, und sagt, was abweicht** – gesperrt wird nichts.
