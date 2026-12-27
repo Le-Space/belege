@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Anybody can build a release again and get the same CID.** The same commit now gives the same files, on another computer and in another folder too. Two things stood in the way: SvelteKit named the build after the clock (`_app/version.json`, the service worker's cache), and Svelte derived the style class of a component of a package from the folder it lies in. The build is now named after the commit, and a component's class comes from its styles. `docs/deploy.md` says how to check a release with git, Node, pnpm and `ipfs`, and what that shows and does not. CI builds every change twice, in two folders, and fails when a file differs (`scripts/check-reproducible-build.mjs`, which also compares a build with what an address serves).
+
 ## [0.78.1] – 2026-12-27
 
 ### Fixed

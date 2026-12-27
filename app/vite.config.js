@@ -45,6 +45,29 @@ function lastAppCommit() {
 
 const built = lastAppCommit();
 
+/**
+ * The build's name for SvelteKit: `_app/version.json` and the service worker's
+ * cache. The commit checked out, not SvelteKit's default, the build clock: so
+ * anybody can build a release again and get the same files, and with them the
+ * same CID (docs/deploy.md). Not `built.commit`: a change to `packages/` alone
+ * makes other files too, and they need another cache. With uncommitted changes,
+ * or without git, the clock: no commit names those files.
+ */
+function buildName() {
+	try {
+		const git = (/** @type {string[]} */ ...args) =>
+			execFileSync('git', args, {
+				cwd: fileURLToPath(new URL('.', import.meta.url)),
+				encoding: 'utf8',
+				stdio: ['ignore', 'pipe', 'ignore']
+			}).trim();
+		if (!git('status', '--porcelain')) return git('rev-parse', 'HEAD');
+	} catch {
+		// no git here: the clock
+	}
+	return Date.now().toString();
+}
+
 const generated = fileURLToPath(
 	new URL('./.svelte-kit/generated/build/client-optimized/', import.meta.url)
 );
@@ -177,12 +200,16 @@ export default defineConfig({
 		tailwindcss(),
 		sveltekit({
 			adapter: adapter({ fallback: '200.html' }),
+			// A component's class from its styles. Svelte's default takes the file's
+			// path, which for a component of a package is this computer's own folder:
+			// the same commit built elsewhere gave other files.
+			compilerOptions: { cssHash: ({ css, hash }) => `svelte-${hash(css)}` },
 			// Registered by lib/pwa/pwa.svelte.js, so a new version waits for "Neu laden" (issue #141).
 			serviceWorker: { register: false },
 			// SvelteKit 3 asks the server for a new version every hour by default.
 			// The network is off until the person switches it on; the service
 			// worker tells of a new version instead.
-			version: { pollInterval: 0 },
+			version: { name: buildName(), pollInterval: 0 },
 			// The Content-Security-Policy of every page, as a meta tag with the hash
 			// of SvelteKit's start script (csp.js, #535).
 			csp: {
