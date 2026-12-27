@@ -10,6 +10,12 @@
 // the totals. A year's statement of a crypto account values its closing
 // balance at the balance-sheet date's closing rate (year-valuation.js), the
 // Bestandsliste's, or says it is not valued.
+//
+// The totals line of an account with a quantity (#1255) is the period's
+// change – what came in less what went out –, not a balance: it says so, and
+// a year's note that opening + change = closing. A crypto account's year
+// carries the book value on its opening and closing balance and a euro
+// reconciliation between them (year-carrying.js), or says why not.
 
 /* eslint-disable belege/no-german -- a PDF for German bookkeeping stays German (#192) */
 
@@ -278,13 +284,21 @@ export async function statementPdf(statement, { created }) {
 	y -= ROW;
 	tableHeader();
 
+	// A crypto account's year (#1255): the book value on the opening and the closing balance.
+	const carrying = year ? statement.carrying : undefined;
+	/** The amount and what it is, for a balance of `units`. @param {number | null} cents @param {string | null} units */
+	const bookValue = (cents, units) => ({
+		rate: cents !== null && units !== null && BigInt(units) !== 0n ? 'Buchwert' : '',
+		amount: cents === null ? 'nicht bekannt' : euros(cents)
+	});
 	if (statement.balances) {
 		row(
 			{
 				text: `Anfangsbestand${balanceNote(statement.balances.opening)}`,
 				quantity: qty(statement.balances.opening.units),
 				amount:
-					statement.balances.opening.units === null ? euros(statement.balances.opening.cents) : ''
+					statement.balances.opening.units === null ? euros(statement.balances.opening.cents) : '',
+				...(carrying ? bookValue(carrying.opening.cents, statement.balances.opening.units) : {})
 			},
 			bold
 		);
@@ -329,7 +343,11 @@ export async function statementPdf(statement, { created }) {
 				text: `Endbestand${balanceNote(statement.balances.closing, statement.balances.check)}`,
 				quantity: qty(statement.balances.closing.units),
 				amount:
-					statement.balances.closing.units === null ? euros(statement.balances.closing.cents) : ''
+					statement.balances.closing.units === null ? euros(statement.balances.closing.cents) : '',
+				// Without a closing rate the valuation line below says "nicht bewertet".
+				...(carrying && (carrying.closing.cents !== null || carrying.reason !== 'no-rate')
+					? bookValue(carrying.closing.cents, statement.balances.closing.units)
+					: {})
 			},
 			bold
 		);
@@ -422,9 +440,11 @@ export async function statementPdf(statement, { created }) {
 	// A crypto account's year (#1220): the euro sum is the bookings' amounts at their day's rates,
 	// no value at the balance-sheet date – it says so, and what a remainder means.
 	const euroSum = year && crypto;
+	// With a quantity the line is the period's change, additions less disposals (#1255): under
+	// the closing balance a "Saldo" or "Summe" of −5,99 read like a holding below nothing.
 	row(
 		{
-			text: euroSum ? 'Saldo der Euro-Beträge' : `Summe ${span}`,
+			text: crypto ? `Veränderung im ${year ? 'Jahr' : 'Monat'}` : `Summe ${span}`,
 			quantity: statement.totals.quantity === null ? '' : qty(statement.totals.quantity),
 			amount: euros(statement.totals.netCents)
 		},
@@ -445,18 +465,35 @@ export async function statementPdf(statement, { created }) {
 	}
 	if (euroSum) {
 		const closingUnits = statement.balances?.closing.units ?? null;
+		const openingUnits = statement.balances?.opening.units ?? null;
 		const empty = closingUnits !== null && BigInt(closingUnits) === 0n;
+		// From nothing to nothing, the euro amounts leave the realised result; with a holding at
+		// the start they also hold what it cost.
+		const fromNothing = openingUnits === null || BigInt(openingUnits) === 0n;
+		const units = (/** @type {string} */ u) =>
+			formatQuantity(u, decimals, asset, { locale: DOCUMENT_LOCALE });
+		const change = statement.totals.quantity ?? '0';
+		const led =
+			openingUnits !== null && closingUnits !== null
+				? (BigInt(openingUnits) + BigInt(change)).toString()
+				: null;
 		const note = [
+			'Veränderung im Jahr: Zugänge abzüglich Abgänge, kein Bestand – ein Minus heißt, dass mehr ab- als zuging.',
+			led === null
+				? ''
+				: led === closingUnits
+					? `Anfangsbestand ${units(/** @type {string} */ (openingUnits))} + Veränderung ${units(change)} = Endbestand ${units(led)}.`
+					: `Anfangsbestand ${units(/** @type {string} */ (openingUnits))} + Veränderung ${units(change)} = ${units(led)}; der Endbestand der Quelle ist ${units(/** @type {string} */ (closingUnits))}, siehe „Nicht abgestimmt“.`,
 			atCost.length
-				? 'Saldo der Euro-Beträge der Buchungen zu ihren Tageskursen, eigene Umbuchungen zu Anschaffungskosten (kein Stichtagswert).'
-				: 'Saldo der Euro-Beträge der Buchungen zu ihren Tageskursen (kein Stichtagswert).',
+				? 'Betrag EUR der Veränderung: Summe der Euro-Beträge der Buchungen zu ihren Tageskursen, eigene Umbuchungen zu Anschaffungskosten (kein Stichtagswert).'
+				: 'Betrag EUR der Veränderung: Summe der Euro-Beträge der Buchungen zu ihren Tageskursen (kein Stichtagswert).',
 			realised && realised.count
 				? `Realisiertes Ergebnis: ${realised.count} ${realised.count === 1 ? 'Abgang' : 'Abgänge'} des Jahres (Verkauf, Tausch, Zahlung, Gebühr), Wert der Buchung abzüglich Anschaffungskosten nach ${costBy(realised.method)}: Kursgewinne ${euros(realised.gains)} EUR, Kursverluste ${euros(realised.losses)} EUR${realised.unknown ? `; bei ${realised.unknown} nicht bekannt (Anschaffungskosten fehlen), nicht enthalten` : ''}. Als eigene Buchung im DATEV-Export. Methode und Konten mit der Steuerberatung abzustimmen.`
 				: '',
-			empty && statement.totals.netCents !== 0
+			empty && fromNothing && statement.totals.netCents !== 0
 				? realised && realised.count
-					? 'Restsaldo bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Zeile „Realisiertes Ergebnis“.'
-					: 'Restsaldo bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Bestandsliste.'
+					? 'Rest der Euro-Beträge bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Zeile „Realisiertes Ergebnis“.'
+					: 'Rest der Euro-Beträge bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Bestandsliste.'
 				: '',
 			!empty && closingUnits !== null && statement.closingValuation?.fx
 				? 'Keine Bewertung des Bestands: den Wert zum Stichtag und die Kursdifferenz nennt die Zeile „Wert zum Stichtag“ oben.'
@@ -469,6 +506,85 @@ export async function statementPdf(statement, { created }) {
 			.join(' ');
 		y += 2;
 		paragraph(note, { size: 6.5, color: GREY, indent: columns[0].width });
+		y -= 2;
+	}
+
+	// The book value (#1255): what the opening balance stands at, and how the year leads to the
+	// closing one – the Bestandsliste's figure – or why that is not said.
+	if (carrying) {
+		const c = carrying;
+		const by = costBy(c.method);
+		const day = (/** @type {string} */ iso) => formatDate(iso, DOCUMENT_LOCALE);
+		const units = (/** @type {string} */ u) =>
+			formatQuantity(u, decimals, asset, { locale: DOCUMENT_LOCALE });
+		const p = c.parts;
+		if (!c.reason) {
+			newPageIfNeeded(10);
+			y -= 4;
+			row(
+				{ text: `Überleitung Buchwert (${c.method === 'fifo' ? 'FIFO' : 'gl. Durchschnitt'})` },
+				bold
+			);
+			/** @type {[string, number][]} */
+			const steps = [
+				['Anfangsbestand zum Buchwert', c.opening.cents ?? 0],
+				['+ Zugänge zu Anschaffungskosten', p.additions],
+				...(p.transfersIn
+					? /** @type {[string, number][]} */ ([
+							['+ Eigene Umbuchungen, Eingang (AK)', p.transfersIn]
+						])
+					: []),
+				...(p.transfersOut
+					? /** @type {[string, number][]} */ ([
+							['− Eigene Umbuchungen, Ausgang (AK)', p.transfersOut]
+						])
+					: []),
+				['− Abgänge zu Anschaffungskosten', p.disposals],
+				...(p.released > 0
+					? /** @type {[string, number][]} */ ([
+							['+ Aufgelöste Abschreibung des Vorjahres', p.released]
+						])
+					: p.released < 0
+						? /** @type {[string, number][]} */ ([
+								['− Übernommene Abschreibung (Umbuchung)', -p.released]
+							])
+						: []),
+				...((p.change ?? 0) < 0
+					? /** @type {[string, number][]} */ ([['− Abschreibung zum Stichtag', -(p.change ?? 0)]])
+					: (p.change ?? 0) > 0
+						? /** @type {[string, number][]} */ ([['+ Zuschreibung zum Stichtag', p.change ?? 0]])
+						: [])
+			];
+			for (const [text, cents] of steps) row({ text, amount: euros(cents) });
+			row({ text: '= Endbestand zum Buchwert', amount: euros(c.closing.cents ?? 0) }, bold);
+		}
+		const openingText =
+			c.opening.cents === null
+				? `Anfangsbestand: Anschaffungskosten nicht bekannt. Die Quelle meldet ${units(String(statement.balances?.opening.units ?? '0'))}, die Buchungen ergeben zum ${day(c.previousDate)} ${units(c.opening.booked)} – der Bestand ist älter als die Buchungen, oder eine Bewegung fehlt. Für die Einheiten ohne Buchung ist kein Wert angesetzt, weder 0 noch ein Tageskurs. Realisierte Ergebnisse rechnen allein mit den gebuchten Zugängen in ihrer Reihenfolge; was darüber hinaus abging, zählt als „nicht bekannt“.${c.opening.cost ? ` Anschaffungskosten der gebuchten Einheiten nach ${by}: ${euros(c.opening.cost)} EUR.` : ''}`
+				: BigInt(c.opening.booked) === 0n
+					? `Anfangsbestand: zum ${day(c.previousDate)} nichts gehalten, Buchwert 0,00 EUR.`
+					: `Anfangsbestand zum Buchwert: Anschaffungskosten der am ${day(c.previousDate)} gehaltenen Einheiten nach ${by}${c.opening.writeDown ? ` (${euros(c.opening.cost)} EUR) abzüglich der bis dahin gebuchten Abschreibung (${euros(c.opening.writeDown)} EUR)` : ''}, wie die Bestandsliste ${c.previousList ?? ''} sie führt${c.opening.unvalued ? ' – dort ohne Schlusskurs nicht bewertet, daher die Anschaffungskosten' : ''}. Kein Marktkurs: ein Anfangsbestand wird nicht neu bewertet.`;
+		/** @type {Record<string, string>} */
+		const WHY = {
+			'opening-units': 'die Anschaffungskosten des Anfangsbestands sind nicht bekannt',
+			'closing-units': `der Endbestand der Quelle ist nicht der, zu dem die Buchungen führen (${units(c.closing.booked)}); die Bestandsliste führt den der Buchungen`,
+			negative: 'laut Buchungen ging mehr ab, als zuging – eine Buchung fehlt oder ist falsch',
+			'cost-missing':
+				'ein Zugang hat keinen Euro-Wert (Kurs fehlt) und steht mit 0,00 EUR in den Anschaffungskosten; seine Abgänge zählen als „nicht bekannt“',
+			'no-rate': `ohne Schlusskurs zum Stichtag steht der Buchwert des Endbestands nicht fest; Anschaffungskosten ${euros(c.closing.cost)} EUR`,
+			'shared-pool':
+				'die Anschaffungskosten werden je Asset über alle Konten geführt, der Anteil dieses Kontos richtet sich nach seiner Menge und verschiebt sich mit den anderen Konten',
+			difference: 'die Teile ergeben den Buchwert der Bestandsliste nicht'
+		};
+		const where = `Bestandsliste ${c.list}${c.row === null ? '' : `, Zeile ${c.row}`}`;
+		const closingText = c.reason
+			? `Keine Überleitung in Euro: ${WHY[c.reason]}. Buchwert und Abschreibung: ${where}.`
+			: `Endbestand zum Buchwert = anzusetzender Wert der ${where}. Abgänge stehen hier zu ihren Anschaffungskosten; der Unterschied zum Wert ihrer Buchung ist das realisierte Ergebnis.`;
+		y += 2;
+		paragraph(
+			`${openingText} ${closingText} Aus den Buchungen vorbereitet; Verfahren und Ansatz mit der Steuerberatung abzustimmen.`,
+			{ size: 6.5, color: GREY, indent: columns[0].width }
+		);
 		y -= 2;
 	}
 
