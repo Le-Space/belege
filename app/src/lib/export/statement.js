@@ -291,6 +291,10 @@ export function lineHint({ out, info, costUnknown }) {
 	if (costUnknown)
 		parts.push('Anschaffungskosten nicht bekannt: zum Tageswert gezeigt, nicht im DATEV-Export');
 	if (info?.share) parts.push(`${info.share.percent} % privat auf Konto ${info.share.account}`);
+	if (info?.loan)
+		parts.push(
+			`davon Tilgung ${euroText(Math.abs(info.loan.principalCents))}${info.contra ? ` auf Konto ${info.contra.account}` : ''}, Zinsen ${euroText(Math.abs(info.loan.interestCents))} auf Konto ${info.loan.account}`
+		);
 	return parts.join(' · ');
 }
 

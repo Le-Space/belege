@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { planMonth } from '../export/plan.js';
 import { recordLines } from '../export/record.js';
+import { lineHint } from '../export/statement.js';
 
 const accounts = [
 	{
@@ -69,5 +70,32 @@ describe('a loan payment with an interest part in the export', () => {
 			expect(p.lines[0].loanPart).toBeUndefined();
 			expect(p.checks.loanSplitHeld).toEqual([]);
 		}
+	});
+
+	it('the statement names both parts and their accounts under the booking', () => {
+		const p = planMonth({
+			month: '2026-12',
+			transactions: [paid],
+			accounts,
+			receipts: [],
+			matches: [],
+			classifications: { p: { kind: 'loan', via: 'manual', lenderId: 'L1', interestCents: 2406 } },
+			loanInterestAccount: '1665'
+		});
+		expect(p.lineInfo.get('p')?.loan).toEqual({
+			principalCents: -100000,
+			interestCents: -2406,
+			account: '1665'
+		});
+		const [line] = p.statements[0].lines.filter((l) => l.hint);
+		expect(line.hint).toBe('davon Tilgung 1000,00 € auf Konto 0730, Zinsen 24,06 € auf Konto 1665');
+		expect(lineHint({ out: true, info: p.lineInfo.get('p') ?? null, costUnknown: false })).toBe(
+			line.hint
+		);
+	});
+
+	it('the statement says nothing where the export writes one line', () => {
+		expect(plan(paid, '').lineInfo.get('p')?.loan).toBeUndefined();
+		expect(plan({ ...paid, loan: { lenderId: 'L1' } }).lineInfo.get('p')?.loan).toBeUndefined();
 	});
 });
