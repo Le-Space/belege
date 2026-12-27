@@ -10,9 +10,12 @@
 // lender belongs to nobody's account yet: listed apart, to be marked.
 //
 // A booking without a rate has no euro value: it stands in the list, is not
-// in the balance, and the account says that it is incomplete. Pure.
+// in the balance, and the account says that it is incomplete.
+//
+// Money out that pays interest (lenders.js isInterestPayment) pays off no
+// loan: it is listed apart and is not in the balance. Pure.
 
-import { loanDirection } from './lenders.js';
+import { isInterestPayment, loanDirection } from './lenders.js';
 
 /** @typedef {Record<string, any>} Rec */
 /** @typedef {Record<string, import('../matching/classify.js').Classification>} Classifications */
@@ -39,6 +42,20 @@ import { loanDirection } from './lenders.js';
  * @property {number} paidOutCents what came in the period
  * @property {number} repaidCents what went back in the period, without sign
  * @property {number} unpriced bookings without a euro value, in the period or before
+ * @property {InterestPayment[]} interestPayments money out that paid interest in the period: not in
+ *   the rows and not in the balance – it pays off no loan
+ * @property {number} interestPaidCents their sum, without sign
+ */
+
+/**
+ * @typedef {object} InterestPayment
+ * @property {string} id the booking
+ * @property {string} date
+ * @property {number} cents without sign; 0 without a euro value
+ * @property {string} accountId
+ * @property {string} text
+ * @property {boolean} unpriced
+ * @property {Rec} tx
  */
 
 /** @param {Rec} tx */
@@ -108,11 +125,28 @@ export function loanTimeline({ transactions, classifications, lenderId, from = '
 	let paidOutCents = 0;
 	let repaidCents = 0;
 	let unpriced = 0;
+	/** @type {InterestPayment[]} */
+	const interestPayments = [];
+	let interestPaidCents = 0;
 	for (const tx of loanBookings(transactions, classifications, lenderId)) {
 		const date = String(tx.bookedOn ?? '');
 		if (to && date > to) break;
 		const missing = isUnpriced(tx);
 		const cents = missing ? 0 : Number(tx.amountCents);
+		if (isInterestPayment(classifications[tx.id])) {
+			if (from && date < from) continue;
+			interestPaidCents += -cents;
+			interestPayments.push({
+				id: String(tx.id),
+				date,
+				cents: -cents,
+				accountId: String(tx.accountId ?? ''),
+				text: String(tx.purpose ?? '').trim() || String(tx.counterparty ?? '').trim(),
+				unpriced: missing,
+				tx
+			});
+			continue;
+		}
 		if (missing) unpriced++;
 		balance += cents;
 		if (from && date < from) {
@@ -134,12 +168,22 @@ export function loanTimeline({ transactions, classifications, lenderId, from = '
 			tx
 		});
 	}
-	return { rows, openingCents, closingCents: balance, paidOutCents, repaidCents, unpriced };
+	return {
+		rows,
+		openingCents,
+		closingCents: balance,
+		paidOutCents,
+		repaidCents,
+		unpriced,
+		interestPayments,
+		interestPaidCents
+	};
 }
 
 /**
  * The movements as the interest calculation takes them (@le-space/interest):
- * a day and signed cents, the bookings without a euro value left out.
+ * a day and signed cents, the bookings without a euro value left out – and
+ * the payments of interest, which do not change the balance.
  *
  * @param {Rec[]} transactions
  * @param {Classifications} classifications
@@ -148,6 +192,6 @@ export function loanTimeline({ transactions, classifications, lenderId, from = '
  */
 export function loanMovements(transactions, classifications, lenderId) {
 	return loanBookings(transactions, classifications, lenderId)
-		.filter((tx) => !isUnpriced(tx))
+		.filter((tx) => !isUnpriced(tx) && !isInterestPayment(classifications[tx.id]))
 		.map((tx) => ({ date: String(tx.bookedOn ?? ''), cents: Number(tx.amountCents) }));
 }

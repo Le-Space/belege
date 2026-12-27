@@ -59,7 +59,8 @@
 				reward: cleanDatevSettings(app.datevSettings).rewardAccount,
 				cloudCredits: cleanDatevSettings(app.datevSettings).cloudCreditsAccount
 			},
-			loanAccount: cleanDatevSettings(app.datevSettings).loanAccounts?.loan ?? null
+			loanAccount: cleanDatevSettings(app.datevSettings).loanAccounts?.loan ?? null,
+			loanInterestAccount: cleanDatevSettings(app.datevSettings).loanAccounts?.accrued ?? null
 		})
 	);
 	let income = $derived((tx.amountCents ?? 0) > 0);

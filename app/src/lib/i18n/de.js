@@ -2324,7 +2324,7 @@ export default {
 			'Es wurde {amount} mehr zurückgezahlt als ausgezahlt. Prüfe, ob eine Auszahlung fehlt oder eine Rückzahlung etwas anderes ist (zum Beispiel Zinsen).',
 		noRate: 'ohne Kurs',
 		noRows: 'Keine Bewegung in diesem Geschäftsjahr.',
-		direction: { payout: 'Auszahlung', repayment: 'Rückzahlung' },
+		direction: { payout: 'Auszahlung', repayment: 'Rückzahlung', interest: 'Zinszahlung' },
 		col: {
 			date: 'Datum',
 			account: 'Konto',
@@ -2385,6 +2385,11 @@ export default {
 		pdf: {
 			button: 'Darlehenskonto als PDF',
 			number: 'Nr. {number} · PDF/A, der Beleg für die Zinsen des Geschäftsjahrs'
+		},
+		paid: {
+			title: 'Gezahlte Zinsen im Geschäftsjahr',
+			sum: 'Summe',
+			how: 'Zinszahlungen tilgen das Darlehen nicht und stehen nicht im Saldo. Sie werden gegen die aufgelaufenen Zinsen gebucht; ob dabei Kapitalertragsteuer einzubehalten ist, klärt die Steuerberatung.'
 		},
 		unassigned: {
 			title: 'Darlehen ohne Darlehensgeber',
@@ -2806,6 +2811,9 @@ export default {
 			bankFeeLearned:
 				'Bankentgelt: So hast du eine Buchung mit diesem Verwendungszweck schon einmal eingeordnet – der Kontoauszug ist der Beleg',
 			loan: 'Darlehen: der Verwendungszweck nennt ein Darlehen („Darlehen“, „Kredit“, „Tilgung“) – der Vertrag ist der Beleg',
+			loanInterest:
+				'Zinszahlung an {name}: der Verwendungszweck nennt Zinsen – sie tilgt das Darlehen nicht',
+			loanInterestMarked: 'Zinszahlung an {name}: von dir markiert – sie tilgt das Darlehen nicht',
 			loanLender:
 				'Darlehen: {name} ist als Darlehensgeber eingerichtet, und der Verwendungszweck nennt ein Darlehen oder eine Rückzahlung – der Vertrag ist der Beleg',
 			loanMarked: 'Darlehen von {name}: von dir markiert – der Vertrag ist der Beleg',
@@ -4236,6 +4244,8 @@ export default {
 		suggestion: 'Vorschlag',
 		source: {
 			loan: 'Darlehen, Darlehenskonto aus den Einstellungen – mit der Steuerberatung klären',
+			'loan-interest':
+				'Zinszahlung auf ein Darlehen, gegen die aufgelaufenen Zinsen aus den Einstellungen – mit der Steuerberatung klären',
 			payroll: 'nach der Art der Zahlung (Lohn, Lohnsteuer, Abgaben, Steuer)',
 			transfer: 'Umbuchung',
 			swap: 'Tausch, über Geldtransit',
@@ -5811,11 +5821,18 @@ export default {
 				name: 'Name',
 				save: {
 					payout: 'Als Auszahlung des Darlehens markieren',
-					repayment: 'Als Rückzahlung des Darlehens markieren'
+					repayment: 'Als Rückzahlung des Darlehens markieren',
+					interest: 'Als Zinszahlung markieren'
 				},
 				hint: 'Geld, das hereinkommt, ist eine Auszahlung des Darlehens an die Firma, Geld, das hinausgeht, eine Rückzahlung. Die Buchung braucht keinen eigenen Beleg; der schriftliche Darlehensvertrag gehört zu den Unterlagen.',
 				payout: 'Darlehen von {name}: Auszahlung an die Firma',
 				repayment: 'Darlehen von {name}: Rückzahlung',
+				interest: 'Darlehen von {name}: Zinszahlung',
+				interestHint:
+					'Von dir als Zinszahlung markiert: Sie tilgt das Darlehen nicht und steht nicht im Saldo. Kein eigener Beleg nötig – das Darlehenskonto des Jahres belegt die Zinsen.',
+				what: 'Diese Zahlung ist',
+				whatRepayment: 'eine Rückzahlung des Darlehens',
+				whatInterest: 'eine Zinszahlung',
 				unknownLender: 'einem gelöschten Darlehensgeber',
 				markedHint: 'Von dir als Darlehen markiert. Der Darlehensvertrag ist der Beleg.',
 				unmark: 'Kein Darlehen'

@@ -227,7 +227,7 @@ The export of the **fiscal year's last month** carries the year's interest on ev
 - Like the exchange difference, the lines are in the package of all accounts and of the bank accounts, not in the crypto-only package, so they are not booked twice.
 - The lines are **recorded and compared like any export** (#1238/#1245): exported again after a payout, a repayment, a rate or the day count changed, the page shows the difference with the reason "the loan's movements, rate or day count changed". The interest accounts and the default rate are among the settings the record keeps.
 
-Not booked by Belege: the payment of the interest and what follows from it for the lender (withholding tax where it applies). Not tax advice – whether the interest is deductible as booked, the accounts and the lender's side are for the tax adviser.
+When the interest is paid out, the payment is told apart from a repayment ([matching.md](matching.md)) and proposed against the account of accrued interest, so that account is paid off and the loan is not. Not booked by Belege: tax to be withheld on the interest, where it applies. Not tax advice – whether the interest is deductible as booked, the accounts and the lender's side are for the tax adviser.
 
 ## A month exported again: what was exported is kept (#1238)
 

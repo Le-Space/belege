@@ -473,6 +473,37 @@
 			{/if}
 		</div>
 
+		{#if timeline.interestPayments.length}
+			<div class="mt-4 border-t border-border pt-3" data-testid="loan-interest-paid">
+				<h3 class="text-sm font-semibold text-heading">{t('loans.paid.title')}</h3>
+				<ul class="mt-2 divide-y divide-border text-sm">
+					{#each timeline.interestPayments as p (p.id)}
+						<li class="flex flex-wrap items-baseline justify-between gap-3 py-1.5">
+							<span class="text-text">
+								{formatDate(p.date)} ·
+								<a class="underline" href={resolve(`/zahlungen?tx=${encodeURIComponent(p.id)}`)}
+									>{p.text || t('loans.direction.interest')}</a
+								>
+								{#if p.unpriced}
+									<span class="ml-1 text-xs text-warning">{t('loans.noRate')}</span>
+								{/if}
+							</span>
+							<span class="font-mono tabular-nums" data-testid="loan-interest-paid-amount"
+								>{money(p.cents)}</span
+							>
+						</li>
+					{/each}
+					<li class="flex items-baseline justify-between gap-3 py-1.5 font-medium text-heading">
+						<span>{t('loans.paid.sum')}</span>
+						<span class="font-mono tabular-nums" data-testid="loan-interest-paid-sum"
+							>{money(timeline.interestPaidCents)}</span
+						>
+					</li>
+				</ul>
+				<p class="mt-1 text-xs text-faint">{t('loans.paid.how')}</p>
+			</div>
+		{/if}
+
 		<div class="mt-4 flex flex-wrap items-center gap-3 border-t border-border pt-3">
 			<button
 				type="button"

@@ -64,7 +64,8 @@ export function suggestFor(tx, app) {
 		travelSet: travelSetOf(datev, app.travel),
 		travelClearing: clearingAccountOf(datev, app.travel),
 		ruleAccounts: { reward: datev.rewardAccount, cloudCredits: datev.cloudCreditsAccount },
-		loanAccount: datev.loanAccounts?.loan ?? null
+		loanAccount: datev.loanAccounts?.loan ?? null,
+		loanInterestAccount: datev.loanAccounts?.accrued ?? null
 	});
 }
 

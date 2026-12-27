@@ -12,6 +12,7 @@ import { getSetting, setSetting } from '../store/settings.js';
 import {
 	addLender,
 	cleanLoanSettings,
+	loanDirection,
 	loanMark,
 	updateLender,
 	withDefaultRate
@@ -45,8 +46,9 @@ const decided = (store, action, fields) =>
  * @param {any} store transactions, settings, events
  * @param {string} transactionId
  * @param {string} lenderId
+ * @param {{ interest?: boolean }} [o] money out that pays interest, not the loan back
  */
-export async function markLoan(store, transactionId, lenderId) {
+export async function markLoan(store, transactionId, lenderId, { interest = false } = {}) {
 	const tx = await store.transactions.get(transactionId);
 	if (!tx || !mayMarkLoan(tx)) throw new Error('No booking a loan can be marked on');
 	const { lenders } = cleanLoanSettings(await getSetting(store.settings, 'loans'));
@@ -54,9 +56,13 @@ export async function markLoan(store, transactionId, lenderId) {
 	await store.transactions.put({
 		...tx,
 		noReceipt: null,
-		loan: { lenderId, at: new Date().toISOString() }
+		loan: {
+			lenderId,
+			at: new Date().toISOString(),
+			...(interest && loanDirection(tx) === 'repayment' ? { part: 'interest' } : {})
+		}
 	});
-	await decided(store, 'loan-mark', { transactionId });
+	await decided(store, 'loan-mark', { transactionId, ...(interest ? { part: 'interest' } : {}) });
 }
 
 /**
@@ -65,13 +71,14 @@ export async function markLoan(store, transactionId, lenderId) {
  * @param {any} store
  * @param {string} transactionId
  * @param {string} name
+ * @param {{ interest?: boolean }} [o]
  * @returns {Promise<string>} the lender's id
  */
-export async function markLoanOfNewLender(store, transactionId, name) {
+export async function markLoanOfNewLender(store, transactionId, name, o = {}) {
 	const { settings, lender } = addLender(await getSetting(store.settings, 'loans'), name);
 	if (!lender) throw new Error('A lender needs a name');
 	await setSetting(store.settings, 'loans', settings);
-	await markLoan(store, transactionId, lender.id);
+	await markLoan(store, transactionId, lender.id, o);
 	return lender.id;
 }
 

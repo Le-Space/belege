@@ -1,6 +1,7 @@
 <script>
 	// A booking of a lender's loan (#1258, mark.js), in a payment's detail:
-	// - on a marked one: whose loan it is and which way it goes, to be let go;
+	// - on a marked one: whose loan it is and which way it goes – a payout, a
+	//   repayment, or money out that pays interest – to be let go;
 	// - on any other that may be one: "Darlehen …", the lenders to pick from –
 	//   the one recognised on the other side picked – or a new one by name.
 	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
@@ -20,11 +21,15 @@
 	let mark = $derived(loanMark(tx));
 	let marked = $derived(mark ? (lenders.find((l) => l.id === mark.lenderId) ?? null) : null);
 	let direction = $derived(loanDirection(tx));
+	/** What a marked booking is: money out can pay interest instead of the loan back. */
+	let markedAs = $derived(mark?.interest ? 'interest' : direction);
 	let offered = $derived(!mark && mayMarkLoan(tx));
 
 	let choosing = $state(false);
 	let who = $state(NEW);
 	let name = $state('');
+	/** Money out: the loan paid back, or interest paid. @type {'repayment' | 'interest'} */
+	let what = $state('repayment');
 	let busy = $state(false);
 	/** @type {string | null} */
 	let error = $state(null);
@@ -47,6 +52,7 @@
 			lenders.find((l) => l.id === app.classifications[tx.id]?.lenderId) ?? lenderOf(tx, lenders);
 		who = known?.id ?? lenders[0]?.id ?? NEW;
 		name = lenders.length ? '' : String(tx.counterparty ?? '').trim();
+		what = app.classifications[tx.id]?.part === 'interest' ? 'interest' : 'repayment';
 	}
 
 	/** @param {() => Promise<unknown>} fn */
@@ -66,21 +72,24 @@
 
 	const save = () =>
 		act(async () => {
-			if (who === NEW) await markLoanOfNewLender(currentStore(), String(tx.id), name);
-			else await markLoan(currentStore(), String(tx.id), who);
+			const o = { interest: direction === 'repayment' && what === 'interest' };
+			if (who === NEW) await markLoanOfNewLender(currentStore(), String(tx.id), name, o);
+			else await markLoan(currentStore(), String(tx.id), who, o);
 			choosing = false;
 		});
 	const drop = () => act(() => unmarkLoan(currentStore(), String(tx.id)));
 </script>
 
 {#if mark}
-	<div class="mt-2 text-sm" data-testid="loan-marked">
+	<div class="mt-2 text-sm" data-testid="loan-marked" data-part={markedAs}>
 		<p class="font-medium text-heading">
-			{t(`zahlungen.detail.loan.${direction}`, {
+			{t(`zahlungen.detail.loan.${markedAs}`, {
 				name: marked?.name ?? t('zahlungen.detail.loan.unknownLender')
 			})}
 		</p>
-		<p class="mt-1 text-xs text-text">{t('zahlungen.detail.loan.markedHint')}</p>
+		<p class="mt-1 text-xs text-text">
+			{t(mark.interest ? 'zahlungen.detail.loan.interestHint' : 'zahlungen.detail.loan.markedHint')}
+		</p>
 		<button
 			type="button"
 			class="mt-1 text-xs text-faint underline"
@@ -124,12 +133,24 @@
 						/>
 					</label>
 				{/if}
+				{#if direction === 'repayment'}
+					<label class="flex flex-col gap-1 text-xs text-text">
+						{t('zahlungen.detail.loan.what')}
+						<select class={field} bind:value={what} data-testid="loan-mark-what">
+							<option value="repayment">{t('zahlungen.detail.loan.whatRepayment')}</option>
+							<option value="interest">{t('zahlungen.detail.loan.whatInterest')}</option>
+						</select>
+					</label>
+				{/if}
 				<button
 					type="button"
 					class={btn.primary}
 					onclick={save}
 					disabled={busy || (who === NEW && !name.trim())}
-					data-testid="loan-mark-save">{t(`zahlungen.detail.loan.save.${direction}`)}</button
+					data-testid="loan-mark-save"
+					>{t(
+						`zahlungen.detail.loan.save.${direction === 'repayment' && what === 'interest' ? 'interest' : direction}`
+					)}</button
 				>
 			</div>
 			<p class="mt-1 text-xs text-faint">{t('zahlungen.detail.loan.hint')}</p>

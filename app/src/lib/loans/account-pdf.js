@@ -3,8 +3,8 @@
 // the fiscal year, the rate and how the days are counted; then every payout
 // and repayment with the running balance between the balance before the year
 // and at its end; then the interest line by line – from, to, days, balance,
-// rate, interest – and its sum. Where the interest is held back, the reason
-// stands instead of a figure. Every page ends with a note to check it with
+// rate, interest – and its sum, and the interest paid in the year. Where the
+// interest is held back, the reason stands instead of a figure. Every page ends with a note to check it with
 // the tax adviser. Loaded only when the account is downloaded.
 
 /* eslint-disable belege/no-german -- a document for German books stays German (#192) */
@@ -274,6 +274,28 @@ export async function loanAccountPdf(
 				? 'Zinslos: 0 % ist ausdrücklich festgelegt.'
 				: 'Je Zeile: Saldo × Zinssatz × Tage ÷ Tage des Jahres, auf den Cent gerundet. Einfache Zinsen, kein Zinseszins: Die Zinsen erhöhen den Saldo nicht. Der Tag der Auszahlung trägt noch keine Zinsen, der Tag der Rückzahlung noch welche.'
 		);
+	}
+
+	// The interest paid: not a repayment, so apart from the movements.
+	if (timeline.interestPayments.length) {
+		y -= ROW;
+		room(3);
+		line('Gezahlte Zinsen im Geschäftsjahr', bold, 10);
+		columns = MOVEMENTS;
+		for (const p of timeline.interestPayments) {
+			row({
+				date: date(p.date),
+				account: accountName(p.accountId),
+				text: `${p.text || 'Zinszahlung'}${p.unpriced ? ' (ohne Kurs)' : ''}`,
+				balance: p.unpriced ? '' : euro(p.cents)
+			});
+		}
+		room(1);
+		rule();
+		cells({ text: 'Summe', balance: euro(timeline.interestPaidCents) }, bold);
+		columns = null;
+		y -= 3;
+		paragraph('Zinszahlungen tilgen das Darlehen nicht und stehen nicht im Saldo.');
 	}
 
 	// Every page: number, page, and the note.

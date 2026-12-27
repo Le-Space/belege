@@ -130,6 +130,35 @@ describe('loanTimeline', () => {
 		expect(loansWithoutLender(txs, classifications, { from: '2026-07-01' })).toEqual([]);
 	});
 
+	it('interest paid pays off no loan: listed apart, not in the balance or the movements', () => {
+		const paid = [
+			...txs,
+			{
+				id: 'i',
+				accountId: 'bank',
+				bookedOn: '2026-12-20',
+				amountCents: -2400,
+				purpose: 'Zinsen 2026'
+			}
+		];
+		const c = {
+			...classifications,
+			i: { kind: 'loan', via: 'lender', lenderId: 'L1', part: 'interest' }
+		};
+		const t = loanTimeline({ transactions: paid, classifications: c, lenderId: 'L1' });
+		expect(t.rows.map((r) => r.id)).toEqual(['a', 'b', 'c', 'd']);
+		expect(t).toMatchObject({ closingCents: 80000, repaidCents: 130000, interestPaidCents: 2400 });
+		expect(t.interestPayments).toMatchObject([
+			{ id: 'i', date: '2026-12-20', cents: 2400, text: 'Zinsen 2026', unpriced: false }
+		]);
+		expect(loanMovements(paid, c, 'L1')).toHaveLength(4);
+		// Another year: not this year's.
+		expect(
+			loanTimeline({ transactions: paid, classifications: c, lenderId: 'L1', to: '2026-11-30' })
+				.interestPayments
+		).toEqual([]);
+	});
+
 	it('of two bookings on one day the payout comes first', () => {
 		const sameDay = [
 			{ id: 'r', bookedOn: '2026-03-10', amountCents: -50000 },

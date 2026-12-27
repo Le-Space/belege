@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	addLender,
 	cleanLoanSettings,
+	isInterestPayment,
 	lenderOf,
 	loanDirection,
 	loanMark,
@@ -154,12 +155,22 @@ describe('lenderOf', () => {
 describe('the mark on a booking', () => {
 	it('names the lender; money in is a payout, money out a repayment', () => {
 		expect(loanMark({ loan: { lenderId: 'L1', at: '2026-03-10T00:00:00Z' } })).toEqual({
-			lenderId: 'L1'
+			lenderId: 'L1',
+			interest: false
 		});
 		expect(loanMark({ loan: null })).toBeNull();
 		expect(loanMark({})).toBeNull();
 		expect(loanDirection({ amountCents: 150000 })).toBe('payout');
 		expect(loanDirection({ amountCents: -100000 })).toBe('repayment');
+	});
+
+	it('money out can be marked as a payment of interest; money in never is one', () => {
+		const loan = { lenderId: 'L1', part: 'interest' };
+		expect(loanMark({ amountCents: -2400, loan })?.interest).toBe(true);
+		expect(loanMark({ amountCents: 150000, loan })?.interest).toBe(false);
+		expect(isInterestPayment({ kind: 'loan', part: 'interest' })).toBe(true);
+		expect(isInterestPayment({ kind: 'loan' })).toBe(false);
+		expect(isInterestPayment(null)).toBe(false);
 	});
 
 	it('a crypto booking without a rate goes by its units', () => {

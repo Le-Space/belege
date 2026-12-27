@@ -91,6 +91,32 @@ describe('loanInterest', () => {
 		expect(r).toMatchObject({ held: 'unpriced', interestCents: 0 });
 	});
 
+	it('interest paid changes neither the balance nor the interest', () => {
+		const paid = [...transactions, { id: 'i', bookedOn: '2026-08-01', amountCents: -1000 }];
+		const c = { ...classifications, i: { kind: 'loan', lenderId: 'L1', part: 'interest' } };
+		const r = loanInterest({
+			transactions: paid,
+			classifications: c,
+			lender: erika,
+			defaultPercent: '2',
+			...year
+		});
+		expect(r.interestCents).toBe(436 + 679 + 302 + 1783);
+		// Paid in crypto without a rate: the balance is still known.
+		const unpriced = paid.map((tx) =>
+			tx.id === 'i' ? { ...tx, amountCents: 0, rateMissing: true } : tx
+		);
+		expect(
+			loanInterest({
+				transactions: unpriced,
+				classifications: c,
+				lender: erika,
+				defaultPercent: '2',
+				...year
+			}).held
+		).toBeNull();
+	});
+
 	it('the lender’s day count: 30/360', () => {
 		const r = loanInterest({
 			transactions: [transactions[0]],

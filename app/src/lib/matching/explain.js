@@ -349,6 +349,13 @@ export function classificationLine(c, { accounts = [], noReceipt = null } = {}) 
 			if (c.via === 'learned') return t('explain.rule.bankFeeLearned');
 			return t('explain.rule.bankFee', { type: c.bookingType ?? '' });
 		case 'loan':
+			if (c.part === 'interest')
+				return t(
+					c.via === 'manual' ? 'explain.rule.loanInterestMarked' : 'explain.rule.loanInterest',
+					{
+						name: c.lender ?? ''
+					}
+				);
 			if (c.via === 'manual') return t('explain.rule.loanMarked', { name: c.lender ?? '' });
 			if (c.via === 'lender') return t('explain.rule.loanLender', { name: c.lender ?? '' });
 			return t('explain.rule.loan');

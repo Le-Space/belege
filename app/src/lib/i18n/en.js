@@ -2279,7 +2279,7 @@ export default {
 			'{amount} more was repaid than paid out. Check whether a payout is missing or a repayment is something else (interest, for example).',
 		noRate: 'no rate',
 		noRows: 'No movement in this fiscal year.',
-		direction: { payout: 'Payout', repayment: 'Repayment' },
+		direction: { payout: 'Payout', repayment: 'Repayment', interest: 'Payment of interest' },
 		col: {
 			date: 'Date',
 			account: 'Account',
@@ -2339,6 +2339,11 @@ export default {
 		pdf: {
 			button: 'Loan account as PDF',
 			number: 'No. {number} · PDF/A, the receipt for the fiscal year’s interest'
+		},
+		paid: {
+			title: 'Interest paid in the fiscal year',
+			sum: 'Sum',
+			how: 'Payments of interest pay off no loan and are not in the balance. They are booked against the accrued interest; whether tax is to be withheld is for the tax adviser.'
 		},
 		unassigned: {
 			title: 'Loans without a lender',
@@ -2757,6 +2762,9 @@ export default {
 			bankFeeLearned:
 				'Bank charge: you have classified a booking with this payment reference this way before – the bank statement is the receipt',
 			loan: 'Loan: the payment reference names a loan (“Darlehen”, “Kredit”, “Tilgung”) – the contract is the receipt',
+			loanInterest:
+				'Interest paid to {name}: the payment reference names interest – it pays off no loan',
+			loanInterestMarked: 'Interest paid to {name}: marked by you – it pays off no loan',
 			loanLender:
 				'Loan: {name} is set up as a lender, and the payment reference names a loan or a repayment – the contract is the receipt',
 			loanMarked: 'Loan from {name}: marked by you – the contract is the receipt',
@@ -4168,6 +4176,8 @@ export default {
 		suggestion: 'Suggestion',
 		source: {
 			loan: 'loan, the loan account from the settings – clarify with your tax adviser',
+			'loan-interest':
+				'interest paid on a loan, against the accrued interest from the settings – clarify with your tax adviser',
 			payroll: 'by the kind of payment (wage, wage tax, contributions, tax)',
 			transfer: 'Own transfer',
 			swap: 'Swap, through cash in transit',
@@ -5733,11 +5743,18 @@ export default {
 				name: 'Name',
 				save: {
 					payout: 'Mark as the loan paid out',
-					repayment: 'Mark as a repayment of the loan'
+					repayment: 'Mark as a repayment of the loan',
+					interest: 'Mark as a payment of interest'
 				},
 				hint: 'Money coming in is the loan paid out to the company, money going out a repayment. The booking needs no receipt of its own; the written loan agreement belongs to the records.',
 				payout: 'Loan from {name}: paid out to the company',
 				repayment: 'Loan from {name}: repayment',
+				interest: 'Loan from {name}: payment of interest',
+				interestHint:
+					'Marked by you as a payment of interest: it pays off no loan and is not in the balance. No receipt of its own needed – the year’s loan account is the receipt for the interest.',
+				what: 'This payment is',
+				whatRepayment: 'a repayment of the loan',
+				whatInterest: 'a payment of interest',
 				unknownLender: 'a deleted lender',
 				markedHint: 'Marked as a loan by you. The loan agreement is the receipt.',
 				unmark: 'Not a loan'

@@ -8,6 +8,7 @@
 // value (the balance is not known). Pure.
 
 import { interestLines } from '@le-space/interest';
+import { isInterestPayment } from './lenders.js';
 import { loanBookings, loanMovements } from './timeline.js';
 import { LOAN_DAY_OF_CHANGE, cleanDayCount, ratesFor } from './rates.js';
 
@@ -36,7 +37,9 @@ export function loanInterest({ transactions, classifications, lender, defaultPer
 	const dayCount = cleanDayCount(lender.dayCount);
 	const unpriced = loanBookings(transactions, classifications, lender.id).some(
 		(tx) =>
-			String(tx.bookedOn ?? '') <= to && (tx.rateMissing || !Number.isSafeInteger(tx.amountCents))
+			String(tx.bookedOn ?? '') <= to &&
+			!isInterestPayment(classifications[tx.id]) &&
+			(tx.rateMissing || !Number.isSafeInteger(tx.amountCents))
 	);
 	const result = interestLines({
 		movements: loanMovements(transactions, classifications, lender.id),
