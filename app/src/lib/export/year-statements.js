@@ -8,7 +8,11 @@
 // stand-ins taken over, so a line here points to the same receipt as in the
 // month's ZIP. Bookings of a fake token stay out, as there. An own crypto
 // transfer stands at cost, as each month's plan books it (#1234), when the
-// books come with `transfers` (holdings/transfers.js).
+// books come with `transfers` (holdings/transfers.js). Each line names its
+// contra account and says why it stands as it does, as the month's statement
+// does (#1256, plan.js `lineInfo`); the books come with the chart's
+// Geldtransit accounts (`transitAccounts`), so a transfer confirmed on 1460
+// is one here as in the export.
 
 import { zipSync } from 'fflate';
 import { planMonth } from './plan.js';
@@ -28,6 +32,8 @@ import { inBooksDays } from '../holdings/books-day.js';
  * @property {string} [timeZone] the books' time zone (plan.js `planMonth`, #1236)
  * @property {Map<string, import('../holdings/transfers.js').TransferCost> | null} [transfers]
  *   the cost every own crypto transfer moves (#1234)
+ * @property {string[]} [transitAccounts] the chart's Geldtransit accounts (booking/chart.js
+ *   `transitAccounts`), as the export page hands them to the plan (#1256); 1360 without
  */
 
 /** @param {string | number} year */
@@ -47,9 +53,12 @@ export function statementsOfYear({ year, startMonth = 1, ...books }) {
 	const receiptNumbers = new Map();
 	/** @type {Map<string, import('./plan.js').TransferAmount>} */
 	const transferAmounts = new Map();
+	/** @type {Map<string, import('./plan.js').LineInfo>} */
+	const lineInfo = new Map();
 	for (const month of periodMonths(yearPeriod(year, startMonth))) {
 		const plan = planMonth({ month, ...books });
 		for (const [id, a] of plan.transferAmounts) transferAmounts.set(id, a);
+		for (const [id, i] of plan.lineInfo) lineInfo.set(id, i);
 		for (const statement of plan.statements)
 			for (const line of statement.lines)
 				if (line.receipt && line.receipt !== '—')
@@ -66,7 +75,8 @@ export function statementsOfYear({ year, startMonth = 1, ...books }) {
 		),
 		classifications,
 		receiptNumbers,
-		transferAmounts
+		transferAmounts,
+		lineInfo
 	});
 }
 
