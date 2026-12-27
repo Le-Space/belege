@@ -2298,6 +2298,44 @@ export default {
 			cancel: 'Cancel',
 			invalid: 'The name is missing, or another lender already has it.'
 		},
+		rate: {
+			own: 'This lender’s own interest rates',
+			from: 'Valid from',
+			percent: 'Rate % per year',
+			add: 'Add a rate',
+			remove: 'Remove',
+			hint: 'From that day on the rate holds for the whole balance, before it the default rate from the settings. 0 means interest-free. Without a rate of their own the default holds.',
+			invalid: 'Every rate needs a date and a rate between 0 and 100 with at most four decimals.',
+			dayCount: 'Interest days',
+			dayCounts: {
+				'act/act': 'actual days (act/act)',
+				'act/365': 'actual days over 365 (act/365)',
+				'30/360': 'commercial (30/360)'
+			},
+			isDefault: 'Rate {rate} (default)',
+			isOwn: 'Rate {rate} since {date}',
+			none: 'No interest rate set'
+		},
+		interest: {
+			title: 'Interest of the fiscal year',
+			noRate:
+				'No interest rate is set for this loan – not interest-free either. Nothing is computed. Set a default rate, or enter a rate of their own for the lender.',
+			toSettings: 'To the default rate',
+			unpriced:
+				'A booking of this loan has no rate of exchange: the balance is not known, the interest is not computed.',
+			none: 'No balance in this fiscal year, no interest.',
+			free: 'Interest-free: 0 % is set explicitly.',
+			how: 'Per line: balance × rate × days ÷ days of the year, rounded to the cent. Simple interest, no compounding: interest does not raise the balance. The day of the payout bears no interest yet, the day of the repayment still does.',
+			sum: 'Interest {from} – {to}',
+			col: {
+				from: 'From',
+				to: 'To',
+				days: 'Days',
+				balance: 'Balance',
+				rate: 'Rate',
+				interest: 'Interest'
+			}
+		},
 		unassigned: {
 			title: 'Loans without a lender',
 			how: 'These bookings name a loan but belong to no loan account yet. Open the booking and choose “Loan …”.'
@@ -3385,6 +3423,14 @@ export default {
 				interest: 'Interest expense',
 				accrued: 'Accrued interest',
 				savedLoanOnly: 'loan account saved, interest accounts missing',
+				rate: 'Default interest rate % per year',
+				rateSave: 'Save the rate',
+				rateSaved: 'Saved.',
+				rateNone: 'no default rate – without a rate no interest is computed',
+				rateIs: 'default: {rate}',
+				rateInvalid: 'A rate between 0 and 100 with at most four decimals, or empty for none.',
+				rateNote:
+					'Holds for every loan as long as the lender has no rate of their own “valid from” a day (Payments → Loans). 0 means interest-free; empty means nothing is set and nothing is computed. Whether the rate is at arm’s length is for the tax adviser.',
 				note: 'A loan without interest needs the loan account only. {chart} also has {other} “Zinsen an Gesellschafter mit einer Beteiligung von mehr als 25 % bzw. diesen nahe stehende Personen” and sub-accounts by remaining term – which account applies is the tax adviser’s call.',
 				invalid:
 					'The loan account needs an account number of 4 to 8 digits; the other two fields such a number or nothing.'

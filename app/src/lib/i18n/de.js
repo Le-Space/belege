@@ -2343,6 +2343,45 @@ export default {
 			cancel: 'Abbrechen',
 			invalid: 'Der Name fehlt, oder ein anderer Darlehensgeber heißt schon so.'
 		},
+		rate: {
+			own: 'Eigene Zinssätze dieses Darlehensgebers',
+			from: 'Gültig ab',
+			percent: 'Zinssatz % pro Jahr',
+			add: 'Zinssatz hinzufügen',
+			remove: 'Entfernen',
+			hint: 'Ab dem Tag gilt der Satz für den ganzen Saldo, davor der Standardsatz aus den Einstellungen. 0 heißt zinslos. Ohne eigenen Satz gilt der Standardsatz.',
+			invalid:
+				'Jeder Zinssatz braucht ein Datum und einen Satz zwischen 0 und 100 mit höchstens vier Nachkommastellen.',
+			dayCount: 'Zinstage',
+			dayCounts: {
+				'act/act': 'taggenau (act/act)',
+				'act/365': 'taggenau über 365 (act/365)',
+				'30/360': 'kaufmännisch (30/360)'
+			},
+			isDefault: 'Zinssatz {rate} (Standard)',
+			isOwn: 'Zinssatz {rate} seit {date}',
+			none: 'Kein Zinssatz festgelegt'
+		},
+		interest: {
+			title: 'Zinsen des Geschäftsjahrs',
+			noRate:
+				'Für dieses Darlehen ist kein Zinssatz festgelegt – auch kein zinsloses. Es wird nichts berechnet. Lege einen Standardsatz fest oder trage beim Darlehensgeber einen eigenen Satz ein.',
+			toSettings: 'Zum Standardzinssatz',
+			unpriced:
+				'Eine Buchung dieses Darlehens hat keinen Kurs: Der Saldo steht nicht fest, die Zinsen werden nicht berechnet.',
+			none: 'Kein Saldo in diesem Geschäftsjahr, keine Zinsen.',
+			free: 'Zinslos: 0 % ist ausdrücklich festgelegt.',
+			how: 'Je Zeile: Saldo × Zinssatz × Tage ÷ Tage des Jahres, auf den Cent gerundet. Einfache Zinsen, kein Zinseszins: Die Zinsen erhöhen den Saldo nicht. Der Tag der Auszahlung trägt noch keine Zinsen, der Tag der Rückzahlung noch welche.',
+			sum: 'Zinsen {from} – {to}',
+			col: {
+				from: 'Von',
+				to: 'Bis',
+				days: 'Tage',
+				balance: 'Saldo',
+				rate: 'Zinssatz',
+				interest: 'Zinsen'
+			}
+		},
 		unassigned: {
 			title: 'Darlehen ohne Darlehensgeber',
 			how: 'Diese Buchungen nennen ein Darlehen, gehören aber noch zu keinem Darlehenskonto. Öffne die Buchung und wähle „Darlehen …“.'
@@ -3439,6 +3478,15 @@ export default {
 				interest: 'Zinsaufwand',
 				accrued: 'Aufgelaufene Zinsen',
 				savedLoanOnly: 'Darlehenskonto gespeichert, Zinskonten fehlen',
+				rate: 'Standardzinssatz % pro Jahr',
+				rateSave: 'Zinssatz speichern',
+				rateSaved: 'Gespeichert.',
+				rateNone: 'kein Standardzinssatz – ohne Satz werden keine Zinsen berechnet',
+				rateIs: 'Standard: {rate}',
+				rateInvalid:
+					'Ein Zinssatz zwischen 0 und 100 mit höchstens vier Nachkommastellen, oder leer für keinen.',
+				rateNote:
+					'Gilt für jedes Darlehen, solange beim Darlehensgeber kein eigener Satz „gültig ab“ eingetragen ist (Zahlungen → Darlehen). 0 heißt zinslos; leer heißt: nichts festgelegt, nichts wird berechnet. Ob der Satz fremdüblich ist, klärt die Steuerberatung.',
 				note: 'Für ein Darlehen ohne Zinsen genügt das Darlehenskonto. {chart} kennt daneben {other} „Zinsen an Gesellschafter mit einer Beteiligung von mehr als 25 % bzw. diesen nahe stehende Personen“ und Unterkonten nach Restlaufzeit – welches Konto gilt, entscheidet die Steuerberatung.',
 				invalid:
 					'Das Darlehenskonto braucht eine Kontonummer mit 4 bis 8 Ziffern; die beiden anderen Felder eine solche Nummer oder nichts.'

@@ -73,6 +73,34 @@ test('the loan account of a lender: movements, running balance, the lender edite
 	await expect(account.getByTestId('loan-closing')).toHaveText('800,00 EUR');
 	await expect(page.getByTestId('loans-unassigned')).toHaveCount(0);
 
+	// No rate anywhere: nothing is computed, and the page says so.
+	await expect(account.getByTestId('loan-interest-held')).toContainText('kein Zinssatz');
+	await expect(account.getByTestId('loan-rate')).toHaveText('Kein Zinssatz festgelegt');
+
+	// The default rate, in the settings: 2 % for the whole year.
+	await account.getByRole('link', { name: 'Zum Standardzinssatz' }).click();
+	await page.getByTestId('loan-default-rate').fill('2');
+	await page.getByTestId('loan-default-rate-save').click();
+	await expect(page.getByTestId('loan-default-rate-state')).toContainText('Standard: 2');
+	await tab(page, 'Zahlungen').click();
+	await page.getByTestId('payments-loans').click();
+	const amounts = account.getByTestId('loan-interest-line-amount');
+	// 1.500,00 × 2 % × 53/365, 2.100,00 × 2 % × 74/365, 1.100,00 × 2 % × 67/365, 800,00 × 2 % × 102/365
+	await expect(amounts).toHaveText(['4,36 EUR', '8,52 EUR', '4,04 EUR', '4,47 EUR']);
+	await expect(account.getByTestId('loan-interest-sum')).toHaveText('21,39 EUR');
+	await expect(account.getByTestId('loan-rate')).toContainText('2 % (Standard)');
+
+	// Her own rate from 01.07.: from then on 3,5 % on the whole balance.
+	await account.getByTestId('loan-lender-edit').click();
+	await account.getByTestId('loan-lender-rate-add').click();
+	await account.getByTestId('loan-lender-rate-from').fill('2026-07-01');
+	await account.getByTestId('loan-lender-rate-percent').fill('3,5');
+	await account.getByTestId('loan-lender-save').click();
+	// … × 2 % × 59/365 until 30.06., then 3,5 %: 15, 67 and 102 days.
+	await expect(amounts).toHaveText(['4,36 EUR', '6,79 EUR', '3,02 EUR', '7,07 EUR', '7,82 EUR']);
+	await expect(account.getByTestId('loan-interest-sum')).toHaveText('29,06 EUR');
+	await expect(account.getByTestId('loan-rate')).toContainText('3,5 % seit 01.07.2026');
+
 	// A second lender has an account of their own, empty.
 	await page.getByTestId('loan-lender-new').fill('Max Mustermann');
 	await page.getByTestId('loan-lender-add').click();

@@ -9,7 +9,13 @@
 import { recordEvent } from '../activity/events.js';
 import { privateKind } from '../matching/private-kind.js';
 import { getSetting, setSetting } from '../store/settings.js';
-import { addLender, cleanLoanSettings, loanMark, updateLender } from './lenders.js';
+import {
+	addLender,
+	cleanLoanSettings,
+	loanMark,
+	updateLender,
+	withDefaultRate
+} from './lenders.js';
 
 /** @typedef {Record<string, any>} Rec */
 
@@ -97,15 +103,29 @@ export async function createLender(store, name) {
 }
 
 /**
- * A lender's name, own IBANs and wallet addresses, changed.
+ * A lender's name, own IBANs and wallet addresses, own rates and day count, changed.
  *
  * @param {any} store settings
  * @param {string} id
- * @param {{ name: string, ibans: string[], addresses: string[] }} fields
+ * @param {{ name: string, ibans: string[], addresses: string[], rates?: unknown, dayCount?: unknown }} fields
  * @returns {Promise<boolean>} false when the name is empty or another lender's
  */
 export async function saveLender(store, id, fields) {
 	const next = updateLender(await getSetting(store.settings, 'loans'), id, fields);
+	if (!next) return false;
+	await setSetting(store.settings, 'loans', next);
+	return true;
+}
+
+/**
+ * The default interest rate of loans to the company; `''` takes it away.
+ *
+ * @param {any} store settings
+ * @param {unknown} percent as typed
+ * @returns {Promise<boolean>} false when what was typed is no rate
+ */
+export async function saveDefaultRate(store, percent) {
+	const next = withDefaultRate(await getSetting(store.settings, 'loans'), percent);
 	if (!next) return false;
 	await setSetting(store.settings, 'loans', next);
 	return true;

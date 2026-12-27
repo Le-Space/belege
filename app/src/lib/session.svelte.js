@@ -219,7 +219,7 @@ export const app = $state({
 	/** @type {any} the stored holdings settings (settings key `holdings`, holdings/settings.js) */
 	holdingsSettings: null,
 	/** @type {import('./loans/lenders.js').LoanSettings} the lenders (settings key `loans`, loans/lenders.js) */
-	loanSettings: { lenders: [] },
+	loanSettings: { lenders: [], defaultPercent: null },
 	/** @type {import('./booking/chart.js').StoredChart | null} the person's chart of accounts (settings key `chart`) */
 	chart: null,
 	/** whether an "Abgleich" is running */
