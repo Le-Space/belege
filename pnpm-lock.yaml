@@ -68,6 +68,9 @@ importers:
       '@le-space/holdings':
         specifier: workspace:^
         version: link:../packages/holdings
+      '@le-space/interest':
+        specifier: workspace:^
+        version: link:../packages/interest
       '@le-space/ledger':
         specifier: workspace:^
         version: link:../packages/ledger

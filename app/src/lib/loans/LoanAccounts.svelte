@@ -1,7 +1,9 @@
 <script>
 	// The ledger accounts of a loan to the company (#1258, accounts.js), in
 	// Einstellungen → Buchhaltung: prefilled with a proposal, booked only once
-	// saved. Saves its own group of the DATEV settings and nothing else.
+	// saved. Saves its own group of the DATEV settings and nothing else. Below
+	// them the default interest rate (rates.js), kept with the lenders in the
+	// sealed `loans` setting: none until one is typed, never assumed.
 	import { app, currentStore, refreshNow } from '#lib/session.svelte.js';
 	import { cleanDatevSettings } from '#lib/booking/settings.js';
 	import { chartSystem } from '#lib/holdings/year-end-accounts.js';
@@ -16,6 +18,8 @@
 		loanAccounts,
 		loanAccountsValid
 	} from './accounts.js';
+	import { saveDefaultRate } from './mark.js';
+	import { formatPercent } from './format.js';
 
 	/** @type {{ chartList?: string }} the id of the page's datalist of chart accounts, if any */
 	let { chartList = undefined } = $props();
@@ -83,6 +87,37 @@
 			busy = false;
 		}
 	}
+
+	let rate = $state('');
+	let rateReadFor = '\u0000';
+	$effect(() => {
+		const stored = app.loanSettings.defaultPercent ?? '';
+		if (stored === rateReadFor) return;
+		rateReadFor = stored;
+		rate = stored === '' ? '' : formatPercent(stored, false);
+	});
+	/** @type {string | null} */
+	let rateDone = $state(null);
+	/** @type {string | null} */
+	let rateInvalid = $state(null);
+
+	async function saveRate() {
+		const store = currentStore();
+		if (!store) return;
+		rateDone = null;
+		rateInvalid = null;
+		busy = true;
+		try {
+			if (!(await saveDefaultRate(store, rate))) {
+				rateInvalid = t('anweisungen.books.loanAccounts.rateInvalid');
+				return;
+			}
+			await refreshNow();
+			rateDone = t('anweisungen.books.loanAccounts.rateSaved');
+		} finally {
+			busy = false;
+		}
+	}
 </script>
 
 <div
@@ -145,4 +180,46 @@
 	{#if invalid}
 		<p class="mt-1 text-xs text-warning" data-testid="loan-accounts-invalid">{invalid}</p>
 	{/if}
+
+	<form
+		class="mt-3 flex flex-wrap items-end gap-3 border-t border-border pt-3"
+		onsubmit={(e) => {
+			e.preventDefault();
+			saveRate();
+		}}
+	>
+		<label class="flex flex-col">
+			<span class="text-faint">{t('anweisungen.books.loanAccounts.rate')}</span>
+			<input
+				class="{input} w-28 font-mono"
+				inputmode="decimal"
+				bind:value={rate}
+				data-testid="loan-default-rate"
+			/>
+		</label>
+		<button
+			type="submit"
+			class="rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-surface-2 hover:text-heading disabled:opacity-50"
+			disabled={busy}
+			data-testid="loan-default-rate-save">{t('anweisungen.books.loanAccounts.rateSave')}</button
+		>
+		<span
+			class="text-xs {app.loanSettings.defaultPercent === null ? 'text-warning' : 'text-success'}"
+			data-testid="loan-default-rate-state"
+			>{app.loanSettings.defaultPercent === null
+				? t('anweisungen.books.loanAccounts.rateNone')
+				: t('anweisungen.books.loanAccounts.rateIs', {
+						rate: formatPercent(app.loanSettings.defaultPercent)
+					})}</span
+		>
+		{#if rateDone}
+			<span class="text-xs text-success" role="status" data-testid="loan-default-rate-done"
+				>{rateDone}</span
+			>
+		{/if}
+	</form>
+	{#if rateInvalid}
+		<p class="mt-1 text-xs text-warning" data-testid="loan-default-rate-invalid">{rateInvalid}</p>
+	{/if}
+	<p class="mt-1 text-xs text-faint">{t('anweisungen.books.loanAccounts.rateNote')}</p>
 </div>

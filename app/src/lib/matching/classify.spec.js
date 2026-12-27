@@ -331,7 +331,16 @@ describe('classifyTransaction', () => {
 	});
 
 	it('a lender set up by the person: a word of repayment is enough, and the lender is named (#1258)', () => {
-		const lender = { id: 'L1', number: 1, name: 'Erika Mustermann', ibans: [], addresses: [] };
+		/** @type {import('../loans/lenders.js').Lender} */
+		const lender = {
+			id: 'L1',
+			number: 1,
+			name: 'Erika Mustermann',
+			ibans: [],
+			addresses: [],
+			rates: [],
+			dayCount: 'act/act'
+		};
 		const known = ctx({ lenderOf: () => lender });
 		const back = tx({
 			amountCents: -100000,

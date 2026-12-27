@@ -1,8 +1,10 @@
 <script>
 	// Darlehen (#1258): per lender the loan account – every payout and repayment
 	// in date order with the running balance, across bank, exchange and wallet
-	// accounts – for the fiscal year chosen at the top of the app; the lender's name, own IBANs and wallet
-	// addresses to change; loan bookings nobody's account has yet. Reached from
+	// accounts – for the fiscal year chosen at the top of the app, and the
+	// year's interest line by line (loans/interest.js): from, to, days,
+	// balance, rate, interest, and their sum; the lender's name, own IBANs,
+	// wallet addresses, own rates ("valid from") and day count to change; loan bookings nobody's account has yet. Reached from
 	// the payments page.
 	import { resolve } from '$app/paths';
 	import { app, currentStore, readOnly, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
@@ -14,6 +16,9 @@
 	import { shownYear, startMonth } from '#lib/year/year.svelte.js';
 	import { loanTimeline, loansWithoutLender } from '#lib/loans/timeline.js';
 	import { createLender, saveLender } from '#lib/loans/mark.js';
+	import { loanInterest } from '#lib/loans/interest.js';
+	import { LOAN_DAY_COUNTS, cleanPercent, rateOn } from '#lib/loans/rates.js';
+	import { formatPercent } from '#lib/loans/format.js';
 
 	let year = $derived(shownYear());
 	let period = $derived(yearPeriod(year, startMonth()));
@@ -34,9 +39,19 @@
 				lenderId: lender.id,
 				from: period.from,
 				to: period.to
-			})
+			}),
+			interest: loanInterest({
+				transactions,
+				classifications: app.classifications,
+				lender,
+				defaultPercent: app.loanSettings.defaultPercent,
+				from: period.from,
+				to: period.to
+			}),
+			rate: rateOn(lender, app.loanSettings.defaultPercent, period.to)
 		}))
 	);
+	const rateSettings = `${resolve('/einstellungen/[id]', { id: 'buchhaltung' })}#darlehen`;
 	let unassigned = $derived(
 		loansWithoutLender(transactions, app.classifications, { from: period.from, to: period.to })
 	);
@@ -47,6 +62,9 @@
 	let name = $state('');
 	let ibans = $state('');
 	let addresses = $state('');
+	/** @type {{ from: string, percent: string }[]} the lender's own rates, as typed */
+	let rates = $state([]);
+	let dayCount = $state('act/act');
 	let newName = $state('');
 	let busy = $state(false);
 	/** @type {string | null} */
@@ -81,6 +99,8 @@
 		name = lender.name;
 		ibans = lender.ibans.join('\n');
 		addresses = lender.addresses.join('\n');
+		rates = lender.rates.map((r) => ({ from: r.from, percent: formatPercent(r.percent, false) }));
+		dayCount = lender.dayCount;
 		error = null;
 	}
 
@@ -102,10 +122,15 @@
 
 	const save = () =>
 		act(async () => {
+			const typed = $state.snapshot(rates).filter((r) => r.from || r.percent.trim());
+			if (typed.some((r) => !r.from || cleanPercent(r.percent) === null))
+				throw new Error(t('loans.rate.invalid'));
 			const ok = await saveLender(currentStore(), String(editing), {
 				name,
 				ibans: lines(ibans),
-				addresses: lines(addresses)
+				addresses: lines(addresses),
+				rates: typed,
+				dayCount
 			});
 			if (!ok) throw new Error(t('loans.edit.invalid'));
 			editing = null;
@@ -137,7 +162,7 @@
 	</section>
 {/if}
 
-{#each accounts as { lender, timeline } (lender.id)}
+{#each accounts as { lender, timeline, interest, rate } (lender.id)}
 	<section class="mt-4 {card}" data-testid="loan-account" data-lender={lender.number}>
 		<div class="flex flex-wrap items-baseline justify-between gap-3">
 			<h2 class="text-lg font-semibold break-words text-heading" data-testid="loan-account-name">
@@ -185,6 +210,52 @@
 					></textarea>
 				</label>
 				<p class="text-xs text-faint sm:col-span-3">{t('loans.edit.hint')}</p>
+				<fieldset class="sm:col-span-3" data-testid="loan-lender-rates">
+					<legend class="text-xs text-text">{t('loans.rate.own')}</legend>
+					{#each rates as r, i (i)}
+						<div class="mt-1 flex flex-wrap items-end gap-3" data-testid="loan-lender-rate">
+							<label class="text-xs text-faint">
+								{t('loans.rate.from')}
+								<input
+									type="date"
+									class="{field} w-40"
+									bind:value={r.from}
+									data-testid="loan-lender-rate-from"
+								/>
+							</label>
+							<label class="text-xs text-faint">
+								{t('loans.rate.percent')}
+								<input
+									class="{field} w-28 font-mono"
+									inputmode="decimal"
+									bind:value={r.percent}
+									data-testid="loan-lender-rate-percent"
+								/>
+							</label>
+							<button
+								type="button"
+								class="pb-1.5 text-sm text-faint underline"
+								onclick={() => (rates = rates.filter((_, j) => j !== i))}
+								data-testid="loan-lender-rate-remove">{t('loans.rate.remove')}</button
+							>
+						</div>
+					{/each}
+					<button
+						type="button"
+						class="mt-2 text-sm text-text underline"
+						onclick={() => (rates = [...rates, { from: '', percent: '' }])}
+						data-testid="loan-lender-rate-add">{t('loans.rate.add')}</button
+					>
+					<p class="mt-1 text-xs text-faint">{t('loans.rate.hint')}</p>
+				</fieldset>
+				<label class="text-xs text-text">
+					{t('loans.rate.dayCount')}
+					<select class={field} bind:value={dayCount} data-testid="loan-lender-day-count">
+						{#each LOAN_DAY_COUNTS as d (d)}
+							<option value={d}>{t(`loans.rate.dayCounts.${d}`)}</option>
+						{/each}
+					</select>
+				</label>
 				<div class="flex flex-wrap items-center gap-3 sm:col-span-3">
 					<button type="submit" class={button} disabled={busy} data-testid="loan-lender-save"
 						>{t('loans.edit.save')}</button
@@ -282,6 +353,92 @@
 		{:else}
 			<p class="mt-3 text-sm text-faint" data-testid="loan-no-rows">{t('loans.noRows')}</p>
 		{/if}
+
+		<div class="mt-4 border-t border-border pt-3" data-testid="loan-interest">
+			<div class="flex flex-wrap items-baseline justify-between gap-3">
+				<h3 class="text-sm font-semibold text-heading">{t('loans.interest.title')}</h3>
+				<p class="text-xs text-faint" data-testid="loan-rate">
+					{#if rate}
+						{rate.own && rate.from
+							? t('loans.rate.isOwn', {
+									rate: formatPercent(rate.percent),
+									date: formatDate(rate.from)
+								})
+							: t('loans.rate.isDefault', { rate: formatPercent(rate.percent) })}
+						· {t(`loans.rate.dayCounts.${interest.dayCount}`)}
+					{:else}
+						{t('loans.rate.none')}
+					{/if}
+				</p>
+			</div>
+			{#if interest.held === 'no-rate'}
+				<p class="mt-2 text-sm text-warning" role="note" data-testid="loan-interest-held">
+					{t('loans.interest.noRate')}
+					<a class="underline" href={rateSettings}>{t('loans.interest.toSettings')}</a>
+				</p>
+			{:else if interest.held === 'unpriced'}
+				<p class="mt-2 text-sm text-warning" role="note" data-testid="loan-interest-held">
+					{t('loans.interest.unpriced')}
+				</p>
+			{:else if !interest.lines.length}
+				<p class="mt-2 text-sm text-faint" data-testid="loan-interest-none">
+					{t('loans.interest.none')}
+				</p>
+			{:else}
+				<div class="mt-2 overflow-x-auto">
+					<table class="w-full text-sm" data-testid="loan-interest-lines">
+						<thead>
+							<tr class="text-left text-xs text-faint">
+								<th class="py-1 pr-3 font-medium">{t('loans.interest.col.from')}</th>
+								<th class="py-1 pr-3 font-medium">{t('loans.interest.col.to')}</th>
+								<th class="py-1 pr-3 text-right font-medium">{t('loans.interest.col.days')}</th>
+								<th class="py-1 pr-3 text-right font-medium">{t('loans.interest.col.balance')}</th>
+								<th class="py-1 pr-3 text-right font-medium">{t('loans.interest.col.rate')}</th>
+								<th class="py-1 text-right font-medium">{t('loans.interest.col.interest')}</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-border">
+							{#each interest.lines as line (line.from)}
+								<tr data-testid="loan-interest-line">
+									<td class="py-1.5 pr-3 whitespace-nowrap text-text">{formatDate(line.from)}</td>
+									<td class="py-1.5 pr-3 whitespace-nowrap text-text">{formatDate(line.to)}</td>
+									<td class="py-1.5 pr-3 text-right font-mono tabular-nums"
+										>{line.days}<span class="text-faint">/{line.basis}</span></td
+									>
+									<td class="py-1.5 pr-3 text-right font-mono tabular-nums"
+										>{money(line.balanceCents)}</td
+									>
+									<td class="py-1.5 pr-3 text-right font-mono tabular-nums"
+										>{formatPercent(line.percent ?? '0')}</td
+									>
+									<td
+										class="py-1.5 text-right font-mono text-heading tabular-nums"
+										data-testid="loan-interest-line-amount">{money(line.interestCents ?? 0)}</td
+									>
+								</tr>
+							{/each}
+						</tbody>
+						<tfoot>
+							<tr class="border-t border-border font-medium">
+								<td class="py-1.5 pr-3 text-heading" colspan="5"
+									>{t('loans.interest.sum', {
+										from: formatDate(period.from),
+										to: formatDate(period.to)
+									})}</td
+								>
+								<td
+									class="py-1.5 text-right font-mono text-heading tabular-nums"
+									data-testid="loan-interest-sum">{money(interest.interestCents)}</td
+								>
+							</tr>
+						</tfoot>
+					</table>
+				</div>
+				<p class="mt-1 text-xs text-faint">
+					{interest.interestFree ? t('loans.interest.free') : t('loans.interest.how')}
+				</p>
+			{/if}
+		</div>
 	</section>
 {/each}
 

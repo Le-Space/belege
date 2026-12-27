@@ -50,7 +50,15 @@ describe('markLoan', () => {
 		const lenderId = await markLoanOfNewLender(store, tx.id, 'Erika Mustermann');
 		const { lenders } = cleanLoanSettings(await getSetting(store.settings, 'loans'));
 		expect(lenders).toEqual([
-			{ id: lenderId, number: 1, name: 'Erika Mustermann', ibans: [], addresses: [] }
+			{
+				id: lenderId,
+				number: 1,
+				name: 'Erika Mustermann',
+				ibans: [],
+				addresses: [],
+				rates: [],
+				dayCount: 'act/act'
+			}
 		]);
 		const marked = await store.transactions.get(tx.id);
 		expect(marked.loan.lenderId).toBe(lenderId);

@@ -10,6 +10,7 @@
 // marks it. Pure.
 
 import { compactIban } from '../matching/normalize.js';
+import { cleanDayCount, cleanPercent, cleanRates } from './rates.js';
 
 /**
  * @typedef {object} Lender
@@ -18,9 +19,15 @@ import { compactIban } from '../matching/normalize.js';
  * @property {string} name
  * @property {string[]} ibans the lender's own accounts, compact
  * @property {string[]} addresses the lender's own wallet addresses, as written
+ * @property {import('./rates.js').LoanRate[]} rates the lender's own rates, each valid from a day (rates.js)
+ * @property {import('./rates.js').DayCount} dayCount how the interest days are counted
  */
 
-/** @typedef {{ lenders: Lender[] }} LoanSettings */
+/**
+ * @typedef {object} LoanSettings
+ * @property {Lender[]} lenders
+ * @property {string | null} defaultPercent the default rate per year (`'2.5'`, `'0'` interest-free); null: none
+ */
 
 /** @param {unknown} v */
 const text = (v) => String(v ?? '').trim();
@@ -62,10 +69,12 @@ export function cleanLoanSettings(value) {
 			number,
 			name,
 			ibans: list(l?.ibans, (s) => compactIban(s)),
-			addresses: list(l?.addresses, (s) => s.slice(0, 200))
+			addresses: list(l?.addresses, (s) => s.slice(0, 200)),
+			rates: cleanRates(l?.rates),
+			dayCount: cleanDayCount(l?.dayCount)
 		});
 	}
-	return { lenders };
+	return { lenders, defaultPercent: cleanPercent(/** @type {any} */ (value)?.defaultPercent) };
 }
 
 /**
@@ -88,19 +97,22 @@ export function addLender(value, name, newId = () => crypto.randomUUID()) {
 		number: settings.lenders.reduce((n, l) => Math.max(n, l.number), 0) + 1,
 		name: clean,
 		ibans: [],
-		addresses: []
+		addresses: [],
+		rates: [],
+		dayCount: cleanDayCount(null)
 	};
-	return { settings: { lenders: [...settings.lenders, lender] }, lender };
+	return { settings: { ...settings, lenders: [...settings.lenders, lender] }, lender };
 }
 
 /**
  * The settings with one lender changed: the name, the own IBANs and wallet
- * addresses. The id and the number stay. Null when there is no such lender,
+ * addresses, and – when handed in – the own rates and the day count. The id
+ * and the number stay. Null when there is no such lender,
  * the name is empty, or another lender has that name.
  *
  * @param {unknown} value the stored `loans` value
  * @param {string} id
- * @param {{ name: string, ibans: string[], addresses: string[] }} fields
+ * @param {{ name: string, ibans: string[], addresses: string[], rates?: unknown, dayCount?: unknown }} fields
  * @returns {LoanSettings | null}
  */
 export function updateLender(value, id, fields) {
@@ -111,10 +123,35 @@ export function updateLender(value, id, fields) {
 	const key = words(name).join(' ');
 	if (settings.lenders.some((l) => l.id !== id && words(l.name).join(' ') === key)) return null;
 	return cleanLoanSettings({
+		...settings,
 		lenders: settings.lenders.map((l) =>
-			l.id === id ? { ...l, name, ibans: fields.ibans, addresses: fields.addresses } : l
+			l.id === id
+				? {
+						...l,
+						name,
+						ibans: fields.ibans,
+						addresses: fields.addresses,
+						rates: fields.rates ?? l.rates,
+						dayCount: fields.dayCount ?? l.dayCount
+					}
+				: l
 		)
 	});
+}
+
+/**
+ * The settings with another default rate; `''` takes it away. Null when what
+ * was typed is no rate.
+ *
+ * @param {unknown} value the stored `loans` value
+ * @param {unknown} percent
+ * @returns {LoanSettings | null}
+ */
+export function withDefaultRate(value, percent) {
+	const settings = cleanLoanSettings(value);
+	if (String(percent ?? '').trim() === '') return { ...settings, defaultPercent: null };
+	const clean = cleanPercent(percent);
+	return clean === null ? null : { ...settings, defaultPercent: clean };
 }
 
 /** @param {unknown} s */
