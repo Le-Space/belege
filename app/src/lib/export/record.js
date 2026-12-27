@@ -181,6 +181,7 @@ export function recordLines(planned, yearEnd = []) {
 			l.realised ? 'result' : '',
 			l.invoice ?? '',
 			l.share?.part ?? '',
+			l.loanPart === 'interest' ? 'loan-interest' : '',
 			l.collected ? 'collected' : ''
 		]
 			.filter(Boolean)

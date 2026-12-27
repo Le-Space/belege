@@ -7,6 +7,8 @@ import {
 	lenderOf,
 	loanDirection,
 	loanMark,
+	loanParts,
+	splitInterestCents,
 	updateLender,
 	withDefaultRate
 } from './lenders.js';
@@ -156,7 +158,8 @@ describe('the mark on a booking', () => {
 	it('names the lender; money in is a payout, money out a repayment', () => {
 		expect(loanMark({ loan: { lenderId: 'L1', at: '2026-03-10T00:00:00Z' } })).toEqual({
 			lenderId: 'L1',
-			interest: false
+			interest: false,
+			interestCents: 0
 		});
 		expect(loanMark({ loan: null })).toBeNull();
 		expect(loanMark({})).toBeNull();
@@ -171,6 +174,35 @@ describe('the mark on a booking', () => {
 		expect(isInterestPayment({ kind: 'loan', part: 'interest' })).toBe(true);
 		expect(isInterestPayment({ kind: 'loan' })).toBe(false);
 		expect(isInterestPayment(null)).toBe(false);
+	});
+
+	it('a payment that pays both: its interest part, more than nothing and less than the payment', () => {
+		const loan = (/** @type {unknown} */ interestCents) => ({ lenderId: 'L1', interestCents });
+		expect(loanMark({ amountCents: -102406, loan: loan(2406) })?.interestCents).toBe(2406);
+		for (const part of [0, -5, 102406, 200000, 12.5, 'x'])
+			expect(loanMark({ amountCents: -102406, loan: loan(part) })?.interestCents).toBe(0);
+		// Money in has no interest part; a whole payment of interest has no split.
+		expect(loanMark({ amountCents: 102406, loan: loan(2406) })?.interestCents).toBe(0);
+		expect(
+			loanMark({
+				amountCents: -2406,
+				loan: { lenderId: 'L1', part: 'interest', interestCents: 100 }
+			})
+		).toEqual({ lenderId: 'L1', interest: true, interestCents: 0 });
+		expect(splitInterestCents(-102406, 2406)).toBe(2406);
+		// The two parts add up to the payment.
+		expect(loanParts({ amountCents: -102406 }, { kind: 'loan', interestCents: 2406 })).toEqual({
+			principal: -100000,
+			interest: -2406
+		});
+		expect(loanParts({ amountCents: -2406 }, { kind: 'loan', part: 'interest' })).toEqual({
+			principal: 0,
+			interest: -2406
+		});
+		expect(loanParts({ amountCents: 150000 }, { kind: 'loan' })).toEqual({
+			principal: 150000,
+			interest: -0
+		});
 	});
 
 	it('a crypto booking without a rate goes by its units', () => {

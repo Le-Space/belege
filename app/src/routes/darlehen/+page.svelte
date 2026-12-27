@@ -364,6 +364,11 @@
 									{#if units(row.tx)}
 										<span class="ml-1 text-xs text-faint">{units(row.tx)}</span>
 									{/if}
+									{#if row.interestCents}
+										<span class="ml-1 text-xs text-faint"
+											>{t('loans.withInterest', { amount: money(row.interestCents) })}</span
+										>
+									{/if}
 									{#if row.unpriced}
 										<span class="ml-1 text-xs text-warning">{t('loans.noRate')}</span>
 									{/if}
@@ -484,6 +489,9 @@
 								<a class="underline" href={resolve(`/zahlungen?tx=${encodeURIComponent(p.id)}`)}
 									>{p.text || t('loans.direction.interest')}</a
 								>
+								{#if p.part}
+									<span class="ml-1 text-xs text-faint">{t('loans.paid.part')}</span>
+								{/if}
 								{#if p.unpriced}
 									<span class="ml-1 text-xs text-warning">{t('loans.noRate')}</span>
 								{/if}
