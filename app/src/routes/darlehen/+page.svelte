@@ -19,6 +19,9 @@
 	import { loanInterest } from '#lib/loans/interest.js';
 	import { LOAN_DAY_COUNTS, cleanPercent, rateOn } from '#lib/loans/rates.js';
 	import { formatPercent } from '#lib/loans/format.js';
+	import { loanAccountNumber } from '#lib/loans/document.js';
+	import { cleanMatchingSettings } from '#lib/matching/classify.js';
+	import { saveFile } from '#lib/ui/save-file.js';
 
 	let year = $derived(shownYear());
 	let period = $derived(yearPeriod(year, startMonth()));
@@ -141,6 +144,35 @@
 			newName = '';
 		});
 
+	/** @type {string | null} the lender whose PDF is being drawn */
+	let downloading = $state(null);
+
+	/** The loan account as PDF/A: the receipt of the year's interest. @param {(typeof accounts)[number]} account */
+	async function downloadPdf(account) {
+		downloading = account.lender.id;
+		error = null;
+		try {
+			const { loanAccountPdf } = await import('#lib/loans/account-pdf.js');
+			const company = cleanMatchingSettings(app.matchingSettings).companyNames[0] ?? '';
+			const { bytes, fileName } = await loanAccountPdf(
+				{
+					lender: $state.snapshot(account.lender),
+					period,
+					timeline: account.timeline,
+					interest: account.interest,
+					defaultPercent: app.loanSettings.defaultPercent,
+					accountName
+				},
+				{ company }
+			);
+			saveFile(new Blob([/** @type {BlobPart} */ (bytes)], { type: 'application/pdf' }), fileName);
+		} catch (e) {
+			error = e instanceof Error ? e.message : String(e);
+		} finally {
+			downloading = null;
+		}
+	}
+
 	const card = 'rounded-lg border border-border bg-surface px-5 py-4 shadow-sm';
 	const button =
 		'rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-surface-2 hover:text-heading disabled:opacity-50';
@@ -162,7 +194,8 @@
 	</section>
 {/if}
 
-{#each accounts as { lender, timeline, interest, rate } (lender.id)}
+{#each accounts as account (account.lender.id)}
+	{@const { lender, timeline, interest, rate } = account}
 	<section class="mt-4 {card}" data-testid="loan-account" data-lender={lender.number}>
 		<div class="flex flex-wrap items-baseline justify-between gap-3">
 			<h2 class="text-lg font-semibold break-words text-heading" data-testid="loan-account-name">
@@ -438,6 +471,19 @@
 					{interest.interestFree ? t('loans.interest.free') : t('loans.interest.how')}
 				</p>
 			{/if}
+		</div>
+
+		<div class="mt-4 flex flex-wrap items-center gap-3 border-t border-border pt-3">
+			<button
+				type="button"
+				class={button}
+				disabled={downloading !== null}
+				onclick={() => downloadPdf(account)}
+				data-testid="loan-pdf">{t('loans.pdf.button')}</button
+			>
+			<span class="text-xs text-faint" data-testid="loan-pdf-number"
+				>{t('loans.pdf.number', { number: loanAccountNumber(period, lender) })}</span
+			>
 		</div>
 	</section>
 {/each}
