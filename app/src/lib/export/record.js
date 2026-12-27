@@ -74,6 +74,7 @@ export const RECORD_VERSION = 1;
  * @property {string} realised gain/loss, as saved (#1230)
  * @property {string} valuation write-down/write-up, as saved
  * @property {string} fx gain/loss of the exchange difference, as saved
+ * @property {string} loans the interest accounts of loans to the company and the default rate (#1258)
  * @property {string} accountLength
  * @property {string} fiscalYearStart the month the fiscal year starts in
  */
@@ -85,6 +86,7 @@ export const SHAPE_FIELDS = /** @type {const} */ ([
 	'realised',
 	'valuation',
 	'fx',
+	'loans',
 	'transit',
 	'suspense',
 	'invoiceBookings',
@@ -311,10 +313,11 @@ export const COMPARED = /** @type {const} */ ([
 ]);
 
 /**
- * @typedef {'method' | 'earlier' | 'rate' | 'valuation' | 'settings' | 'accounts' | 'bookingAdded' | 'bookingDeleted' | 'transferCost' | 'transferSide'} Reason
+ * @typedef {'method' | 'earlier' | 'rate' | 'valuation' | 'loan' | 'settings' | 'accounts' | 'bookingAdded' | 'bookingDeleted' | 'transferCost' | 'transferSide'} Reason
  *   method: the cost method changed; earlier: a booking with an earlier date came into the books
  *   after the export; rate: the booking's rate changed; valuation: rates or holdings behind a
- *   result or a year-end line changed; settings: an export setting changed; accounts: only the
+ *   result or a year-end line changed; loan: a loan's movements, rate or day count changed, so the
+ *   year's interest did (#1258); settings: an export setting changed; accounts: only the
  *   accounts differ; bookingAdded: the booking came after the export; bookingDeleted: it is gone;
  *   transferCost: an own crypto transfer exported at its day's value is now booked at the
  *   acquisition cost of its units (#1234) – also the reason its other side's line is gone, where
@@ -403,6 +406,8 @@ export function compareWithRecord({
 			fields.length > 0 && fields.every((f) => f === 'account' || f === 'contra' || f === 'taxKey');
 		if (l.kind !== 'booking') {
 			if (onlyAccounts) return 'accounts';
+			// The year's interest on a loan (#1258) has nothing to do with rates of exchange.
+			if (l.id.startsWith('ye:loan:')) return 'loan';
 			if (methodChanged) return 'method';
 			if (earliestLate !== null && earliestLate <= l.date) return 'earlier';
 			return 'valuation';

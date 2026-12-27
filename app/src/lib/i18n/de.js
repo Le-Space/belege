@@ -4450,6 +4450,7 @@ export default {
 				earlier: 'Eine Buchung mit früherem Datum kam nach dem Export in die Bücher.',
 				rate: 'Der Kurs der Buchung wurde geändert.',
 				valuation: 'Kurse oder Bestände davor haben sich geändert.',
+				loan: 'Bewegungen, Zinssatz oder Zinstage des Darlehens haben sich geändert.',
 				settings: 'Eine Einstellung des Exports wurde geändert.',
 				accounts: 'Die Konten wurden geändert.',
 				bookingAdded: 'Die Buchung kam nach dem Export in die Bücher.',
@@ -4465,6 +4466,7 @@ export default {
 				realised: 'Konten für Kursgewinn und -verlust',
 				valuation: 'Konten für Ab- und Zuschreibung',
 				fx: 'Konten für Kursdifferenzen',
+				loans: 'Zinskonten und Standardzinssatz der Darlehen',
 				transit: 'Geldtransit',
 				suspense: 'Sammelkonto',
 				invoiceBookings: 'Rechnung und Zahlung als zwei Buchungen',
@@ -4492,6 +4494,18 @@ export default {
 		download: 'DATEV-Export herunterladen',
 		building: 'Erstelle ZIP …',
 		done: 'Heruntergeladen: {file} – {bookings} Buchungen, {receipts} Belege, {statements} Kontoauszüge.',
+		loanLines:
+			'Dazu {count} Zinsbuchung(en) für Darlehen an die Firma, mit dem Darlehenskonto als PDF unter „Darlehen/“.',
+		loanHeld: {
+			intro: 'Zinsen auf Darlehen an die Firma werden zurückgehalten:',
+			'no-rate': '{name}: kein Zinssatz festgelegt',
+			unpriced: '{name}: eine Buchung ohne Kurs',
+			accounts: '{name}: Zinsaufwand und aufgelaufene Zinsen sind nicht als Konten gespeichert',
+			toLoans: 'Zur Darlehensseite',
+			toAccounts: 'Zu den Darlehenskonten'
+		},
+		loanHint:
+			'Mit diesem Monat gehen die Zinsen des Geschäftsjahrs auf Darlehen an die Firma in den Export: {count} Buchung(en), {amount}.',
 		fxLines: 'Dazu {count} Buchung(en) der Kursdifferenz von Fremdwährungskonten zum Stichtag.',
 		fxSkipped: '{count} Kursdifferenz(en) ohne Buchung – Gründe auf der Seite „Bestände“.',
 		fxHeld:
