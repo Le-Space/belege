@@ -28,6 +28,12 @@
 // wrap contract, once a payment, is the NEAR of the swap that follows. The
 // bridge names such ids (`superseded`), and the booking an earlier sync made
 // of one is taken out (`retireSuperseded`): it would count twice otherwise.
+//
+// A sync takes a while, and the person may rename the wallet or give it a
+// ledger account meanwhile. So a sync writes its own fields only, onto the
+// wallet and the accounts as they are stored at that moment, never the ones
+// it was started with; and what reads and then writes them takes turns
+// (`inTurn`).
 
 import { NothingReadError } from './wallet-error.js';
 import { recordEvent } from '../activity/events.js';
@@ -715,6 +721,24 @@ export async function loadWallets(settings) {
 	return Array.isArray(value) ? value.filter((w) => walletChain(w?.chain) && w?.address) : [];
 }
 
+/** @type {Promise<unknown>} */
+let turns = Promise.resolve();
+
+/**
+ * One change of the wallets or their asset accounts at a time: the list is
+ * one setting, so two that read it and then write it would undo each other.
+ * Not to be nested: a turn that waits for another one never ends.
+ *
+ * @template T
+ * @param {() => Promise<T>} change reads what is stored, then writes
+ * @returns {Promise<T>}
+ */
+function inTurn(change) {
+	const turn = turns.catch(() => {}).then(change);
+	turns = turn;
+	return turn;
+}
+
 /**
  * Add a wallet to the list; the same chain and address twice is one.
  *
@@ -737,9 +761,6 @@ export async function addWallet(settings, input, now = new Date()) {
 	const ledgerAccounts = Object.fromEntries(
 		Object.entries(meta.ledgerAccounts).filter(([, number]) => number)
 	);
-	const wallets = await loadWallets(settings);
-	const known = wallets.find((w) => w.chain === chain.id && w.address === address);
-	if (known) return known;
 	/** @type {Wallet} */
 	const wallet = {
 		id: `${chain.id}:${address}`,
@@ -751,8 +772,13 @@ export async function addWallet(settings, input, now = new Date()) {
 		...(Object.keys(ledgerAccounts).length ? { ledgerAccounts } : {}),
 		...(meta.costCentre ? { costCentre: meta.costCentre } : {})
 	};
-	await setSetting(settings, 'wallets', [...wallets, wallet]);
-	return wallet;
+	return inTurn(async () => {
+		const wallets = await loadWallets(settings);
+		const known = wallets.find((w) => w.chain === chain.id && w.address === address);
+		if (known) return known;
+		await setSetting(settings, 'wallets', [...wallets, wallet]);
+		return wallet;
+	});
 }
 
 /**
@@ -762,12 +788,14 @@ export async function addWallet(settings, input, now = new Date()) {
  * @param {string} id
  */
 export async function removeWallet(settings, id) {
-	const wallets = await loadWallets(settings);
-	await setSetting(
-		settings,
-		'wallets',
-		wallets.filter((w) => w.id !== id)
-	);
+	await inTurn(async () => {
+		const wallets = await loadWallets(settings);
+		await setSetting(
+			settings,
+			'wallets',
+			wallets.filter((w) => w.id !== id)
+		);
+	});
 }
 
 /**
@@ -782,31 +810,33 @@ export async function removeWallet(settings, id) {
  */
 export async function updateWalletMeta(store, id, input) {
 	const meta = cleanWalletMeta(input);
-	const wallets = await loadWallets(store.settings);
-	const found = wallets.find((w) => w.id === id);
-	const chain = found ? walletChain(found.chain) : null;
-	if (!found || !chain) throw new Error(`Unbekannte Wallet: ${id}`);
-	const accounts = await store.accounts.list({
-		where: (a) => a.source === chain.id && a.walletAddress === found.address
-	});
-	/** @type {Wallet} */
-	const wallet = { ...found };
-	for (const key of /** @type {const} */ (['name', 'costCentre'])) {
-		if (meta[key]) wallet[key] = meta[key];
-		else delete wallet[key];
-	}
-	setLedgers(wallet, { ...walletLedgers(found, accounts, chain), ...meta.ledgerAccounts });
-	await saveWallet(store.settings, wallet);
-	for (const account of accounts) {
-		const asset = String(account.asset ?? '');
-		const named = Object.hasOwn(meta.ledgerAccounts, asset);
-		await store.accounts.put({
-			...account,
-			...walletAccountFields(chain, account, wallet),
-			...(named ? { ledgerAccount: meta.ledgerAccounts[asset] || null } : {})
+	return inTurn(async () => {
+		const wallets = await loadWallets(store.settings);
+		const found = wallets.find((w) => w.id === id);
+		const chain = found ? walletChain(found.chain) : null;
+		if (!found || !chain) throw new Error(`Unbekannte Wallet: ${id}`);
+		const accounts = await store.accounts.list({
+			where: (a) => a.source === chain.id && a.walletAddress === found.address
 		});
-	}
-	return wallet;
+		/** @type {Wallet} */
+		const wallet = { ...found };
+		for (const key of /** @type {const} */ (['name', 'costCentre'])) {
+			if (meta[key]) wallet[key] = meta[key];
+			else delete wallet[key];
+		}
+		setLedgers(wallet, { ...walletLedgers(found, accounts, chain), ...meta.ledgerAccounts });
+		await saveWallet(store.settings, wallet);
+		for (const account of accounts) {
+			const asset = String(account.asset ?? '');
+			const named = Object.hasOwn(meta.ledgerAccounts, asset);
+			await store.accounts.put({
+				id: account.id,
+				...walletAccountFields(chain, account, wallet),
+				...(named ? { ledgerAccount: meta.ledgerAccounts[asset] || null } : {})
+			});
+		}
+		return wallet;
+	});
 }
 
 /**
@@ -827,32 +857,42 @@ function setLedgers(wallet, ledgers) {
 
 /**
  * A ledger account set on one asset account by hand (Einstellungen →
- * Buchhaltung): the wallet keeps it for that asset, so that its record and
- * the other devices know it. The account itself is written by the caller.
+ * Buchhaltung): written to the account – the number only, the rest of it as
+ * stored – and kept by the wallet for that asset, so that its record and the
+ * other devices know it.
  *
  * @param {{ settings: import('../store/repository.js').Collection, accounts: import('../store/repository.js').Collection }} store
- * @param {Record<string, any>} account the wallet's asset account, as it is now in the books
- * @returns {Promise<Wallet | null>} the wallet, or null for an account that is no own wallet's
+ * @param {Record<string, any>} account the wallet's asset account, with the number it gets
+ * @returns {Promise<Wallet | null>} the wallet, or null for an account that is no own wallet's (any more)
  */
 export async function noteAssetLedger(store, account) {
 	const chain = account.kind === 'wallet' ? walletChain(account.source) : null;
 	const asset = String(account.asset ?? '');
-	if (!chain || !account.walletAddress || !asset) return null;
-	const wallets = await loadWallets(store.settings);
-	const found = wallets.find((w) => w.chain === chain.id && w.address === account.walletAddress);
-	if (!found) return null;
-	const accounts = await store.accounts.list({
-		where: (a) => a.source === chain.id && a.walletAddress === found.address
-	});
 	const number = isAccountNumber(account.ledgerAccount) ? String(account.ledgerAccount) : '';
-	/** @type {Wallet} */
-	const wallet = { ...found };
-	setLedgers(wallet, { ...walletLedgers(found, accounts, chain), [asset]: number });
-	await saveWallet(store.settings, wallet);
-	return wallet;
+	return inTurn(async () => {
+		await store.accounts.put({ id: account.id, ledgerAccount: number || null });
+		if (!chain || !account.walletAddress || !asset) return null;
+		const wallets = await loadWallets(store.settings);
+		const found = wallets.find((w) => w.chain === chain.id && w.address === account.walletAddress);
+		if (!found) return null;
+		const accounts = await store.accounts.list({
+			where: (a) => a.source === chain.id && a.walletAddress === found.address
+		});
+		/** @type {Wallet} */
+		const wallet = { ...found };
+		setLedgers(wallet, { ...walletLedgers(found, accounts, chain), [asset]: number });
+		await saveWallet(store.settings, wallet);
+		return wallet;
+	});
 }
 
-/** @param {import('../store/repository.js').Collection} settings @param {Wallet} wallet */
+/**
+ * Put a wallet in the place of its stored record. Only within a turn, and
+ * only made from the record read in that turn: it replaces the whole record.
+ *
+ * @param {import('../store/repository.js').Collection} settings
+ * @param {Wallet} wallet
+ */
 async function saveWallet(settings, wallet) {
 	const wallets = await loadWallets(settings);
 	await setSetting(
@@ -1014,7 +1054,8 @@ export async function retireSuperseded({ store, chain, wallet, ids }) {
  * (`syncWallet`) or the wallet's own export (Monero, monero-import.js). Every
  * entry valued at the price of its moment (its block's time; the day's rate
  * where no source has one near it), one account per asset, the known ones
- * skipped.
+ * skipped. `wallet` says whose history it is; its name, ledger accounts and
+ * cost centre are taken as stored when they are written (`inTurn`).
  *
  * @param {object} params
  * @param {{ rate: (asset: string, date: string, options?: any) => Promise<any> }} params.client the bridge, for the rates
@@ -1067,32 +1108,27 @@ export async function bookWalletHistory({ client, store, wallet, result, now = n
 	const fullHistory = !(result.history?.pruned && result.history?.completedBy !== 'indexer');
 	const thisMonth = today.slice(0, 7);
 
-	// Which ledger account each asset account gets that has none.
-	const ledgerPlan = assetLedgerPlan({
-		wallet,
-		chain,
-		assets: [...wanted.keys()],
-		accounts: await store.accounts.list({
-			where: (/** @type {Record<string, any>} */ a) =>
-				a.source === chain.id && String(a.sourceAccountId ?? '').startsWith(`${wallet.address}:`)
-		})
-	});
+	// The wallet as stored now; the one given where it is not on the list (any more).
+	const storedWallet = async () =>
+		(await loadWallets(store.settings)).find((w) => w.id === wallet.id) ?? wallet;
 
 	const totals = { new: 0, updated: 0, skipped: 0 };
 	/** @type {{ accountId: string, name: string, asset: string, counts: typeof totals }[]} */
 	const perAccount = [];
 	for (const [asset, info] of [...wanted.entries()].sort(([a], [b]) => (a < b ? -1 : 1))) {
 		const key = `${wallet.address}:${asset}`;
-		const record = await upsertAccount(store.accounts, {
-			source: chain.id,
-			sourceAccountId: key,
-			ibanLast4: '',
-			name: walletAccountLabel(chain, asset, wallet),
-			currency: 'EUR',
-			kind: 'wallet',
-			asset,
-			decimals: info.decimals
-		});
+		const record = await inTurn(async () =>
+			upsertAccount(store.accounts, {
+				source: chain.id,
+				sourceAccountId: key,
+				ibanLast4: '',
+				name: walletAccountLabel(chain, asset, await storedWallet()),
+				currency: 'EUR',
+				kind: 'wallet',
+				asset,
+				decimals: info.decimals
+			})
+		);
 		const stored = await store.transactions.list({
 			includeDeleted: true,
 			where: (/** @type {Record<string, any>} */ r) =>
@@ -1104,47 +1140,61 @@ export async function bookWalletHistory({ client, store, wallet, result, now = n
 			account: { id: record.id, source: chain.id, fingerprintAccount: `${chain.id}:${key}` },
 			incoming: reconcileSourceIds(/** @type {any[]} */ (stored), byAsset.get(asset) ?? [])
 		});
-		await store.accounts.put({
-			...record,
-			...walletAccountFields(
+		const kept = await inTurn(async () => {
+			const current = await storedWallet();
+			// The ledger account it gets, if it has none by now.
+			const ledgerPlan = assetLedgerPlan({
+				wallet: current,
 				chain,
-				{ ...record, asset },
-				wallet,
-				isAccountNumber(record.ledgerAccount) ? null : (ledgerPlan.get(asset) ?? null)
-			),
-			importEnabled: true,
-			walletAddress: wallet.address,
-			addressUrl: safeExplorerUrl(result.addressUrl) ?? '',
-			lastSyncedOn: today,
-			balance: info.balance,
-			balanceOn: info.balance === null ? null : today,
-			fullHistory,
-			// The month's opening and closing as the source has them (#287, step
-			// 3; month-balances.js): the explorer's running balance first, else
-			// the source's own history where it adds up to today's balance.
-			// Worked out again on every sync; none where neither is known.
-			monthBalances:
-				explorerMonthBalances(result.balanceHistory, asset, thisMonth) ??
-				(fullHistory
-					? historyMonthBalances(result.entries, asset, info.decimals, info.balance, thisMonth)
-					: null),
-			...(info.contract ? { tokenContract: info.contract } : {})
+				assets: [...wanted.keys()],
+				accounts: await store.accounts.list({
+					where: (/** @type {Record<string, any>} */ a) =>
+						a.source === chain.id &&
+						String(a.sourceAccountId ?? '').startsWith(`${wallet.address}:`)
+				})
+			});
+			return store.accounts.put({
+				id: record.id,
+				...walletAccountFields(chain, { asset }, current, ledgerPlan.get(asset) ?? null),
+				importEnabled: true,
+				walletAddress: wallet.address,
+				addressUrl: safeExplorerUrl(result.addressUrl) ?? '',
+				lastSyncedOn: today,
+				balance: info.balance,
+				balanceOn: info.balance === null ? null : today,
+				fullHistory,
+				// The month's opening and closing as the source has them (#287, step
+				// 3; month-balances.js): the explorer's running balance first, else
+				// the source's own history where it adds up to today's balance.
+				// Worked out again on every sync; none where neither is known.
+				monthBalances:
+					explorerMonthBalances(result.balanceHistory, asset, thisMonth) ??
+					(fullHistory
+						? historyMonthBalances(result.entries, asset, info.decimals, info.balance, thisMonth)
+						: null),
+				...(info.contract ? { tokenContract: info.contract } : {})
+			});
 		});
 		totals.new += counts.new;
 		totals.updated += counts.updated;
 		totals.skipped += counts.skipped;
-		perAccount.push({ accountId: record.id, name: record.name, asset, counts });
+		perAccount.push({ accountId: record.id, name: kept.name, asset, counts });
 	}
 
 	// After the import, so that what replaces them is in the books first.
 	const superseded = await retireSuperseded({ store, chain, wallet, ids: result.superseded });
 
-	await saveWallet(store.settings, {
-		...wallet,
-		addressUrl: safeExplorerUrl(result.addressUrl) ?? '',
-		// The chain's tip at this sync: a booking's confirmations (#1037).
-		...(Number.isInteger(result.tipHeight) ? { tipHeight: result.tipHeight } : {}),
-		lastSyncedAt: now.toISOString()
+	// The sync's own fields, onto the wallet as stored now; one taken off the list stays off.
+	await inTurn(async () => {
+		const stored = (await loadWallets(store.settings)).find((w) => w.id === wallet.id);
+		if (!stored) return;
+		await saveWallet(store.settings, {
+			...stored,
+			addressUrl: safeExplorerUrl(result.addressUrl) ?? '',
+			// The chain's tip at this sync: a booking's confirmations (#1037).
+			...(Number.isInteger(result.tipHeight) ? { tipHeight: result.tipHeight } : {}),
+			lastSyncedAt: now.toISOString()
+		});
 	});
 	await recordEvent(store.events, 'bank-sync', {
 		source: chain.id,

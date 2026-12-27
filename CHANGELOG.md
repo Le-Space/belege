@@ -11,6 +11,10 @@ All notable changes to Le Space Belege. The format follows
 - **Anybody can check that belege.le-space.de serves the published app.** [`docs/verify.md`](docs/verify.md) says how, for everyone: compare the CID on the GitHub release with the one the domain names, in a minute and with nothing to install; compute it from a download; or build the release from the code. It also says what that does not show. The README and the first screen of the app point there.
 - **The same commit gives the same files, and so the same CID**, on another computer and in another folder too. Two things stood in the way: SvelteKit named the build after the clock (`_app/version.json`, the service worker's cache), and Svelte derived the style class of a component of a package from the folder it lies in. The build is now named after the commit, and a component's class comes from its styles. CI builds every change twice, in two folders, and fails when a file differs (`scripts/check-reproducible-build.mjs`, which also compares a build with what an address serves).
 
+### Fixed
+
+- **What you change on a wallet while it is synced is kept.** A sync wrote the wallet back as it was when the sync began. A name, a ledger account or a cost centre saved shortly before or during the sync was gone after it, on the wallet and on its accounts, and the export said _Sachkonto fehlt_. The same happened to a wallet account's number changed in _Einstellungen → Buchhaltung (DATEV)_ during a sync; saved there after a sync, from a page opened before it, the number also brought back the account's older balance. A sync now writes only what it read itself (balance, last sync, explorer link), onto the wallet and accounts as they are stored at that moment, and changes to the wallet list are made one after the other, so a wallet added or removed at the same time is not lost either. A number lost before does not come back by itself: set it again on the wallet.
+
 ## [0.78.1] – 2026-12-27
 
 ### Fixed
