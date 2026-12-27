@@ -2277,6 +2277,7 @@ export default {
 			'{count} booking(s) without a rate: they have no euro value and are missing from the balance. Add the rate on the booking.',
 		overpaid:
 			'{amount} more was repaid than paid out. Check whether a payout is missing or a repayment is something else (interest, for example).',
+		withInterest: 'without {amount} interest',
 		noRate: 'no rate',
 		noRows: 'No movement in this fiscal year.',
 		direction: { payout: 'Payout', repayment: 'Repayment', interest: 'Payment of interest' },
@@ -2341,6 +2342,7 @@ export default {
 			number: 'No. {number} · PDF/A, the receipt for the fiscal year’s interest'
 		},
 		paid: {
+			part: 'interest part',
 			title: 'Interest paid in the fiscal year',
 			sum: 'Sum',
 			how: 'Payments of interest pay off no loan and are not in the balance. They are booked against the accrued interest; whether tax is to be withheld is for the tax adviser.'
@@ -4346,6 +4348,8 @@ export default {
 				'{count} own transfers with one side confirmed on another account than Geldtransit ({account}): a crypto transfer stands there at the acquisition cost of the units it moves, not at the day’s value, and the other side stays open on Geldtransit. If it is a transfer, set the account to Geldtransit; if it is none, undo the link between the two bookings.',
 			tradeOpen:
 				'{count} disposals from a trade whose other side is not in the books: they went out at acquisition cost like a transfer, and no exchange gain or loss is known. Add the exchange’s other account (euros or the other asset) to the books, and Belege works out the result.',
+			loanSplitHeld:
+				'{count} loan payment(s) with an interest part, but the account of accrued interest is not saved: the whole payment goes to the loan account. Save the account under Settings → Bookkeeping → Loans to the company.',
 			transitAtValue:
 				'{count} crypto bookings are on Geldtransit ({account}) but were not recognised as an own transfer: they keep their day’s value, a disposal with an exchange gain or loss, a receipt as an acquisition. If it is a transfer between two own accounts, link the two bookings – then it stands at acquisition cost.',
 			openTransit:
@@ -4598,6 +4602,7 @@ export default {
 			transitAtValue: 'on Geldtransit, but not recognised as an own transfer: at the day’s value',
 			suspense: 'on the suspense account, to be re-booked',
 			vatPair: 'fee {fee} and VAT {tax} of {date} as one booking',
+			loanPart: { principal: 'loan paid back', interest: 'interest part' },
 			share: {
 				business: 'business share, {percent} % of the payment',
 				private: 'private share, {percent} % of the payment, no input tax'
@@ -5744,7 +5749,8 @@ export default {
 				save: {
 					payout: 'Mark as the loan paid out',
 					repayment: 'Mark as a repayment of the loan',
-					interest: 'Mark as a payment of interest'
+					interest: 'Mark as a payment of interest',
+					both: 'Mark as a repayment with an interest part'
 				},
 				hint: 'Money coming in is the loan paid out to the company, money going out a repayment. The booking needs no receipt of its own; the written loan agreement belongs to the records.',
 				payout: 'Loan from {name}: paid out to the company',
@@ -5755,6 +5761,11 @@ export default {
 				what: 'This payment is',
 				whatRepayment: 'a repayment of the loan',
 				whatInterest: 'a payment of interest',
+				whatBoth: 'a repayment and interest in one',
+				part: 'of which interest (EUR)',
+				partInvalid: 'The interest part must be more than nothing and less than the payment.',
+				parts:
+					'of which loan paid back {principal}, interest {interest} – two bookings in the export',
 				unknownLender: 'a deleted lender',
 				markedHint: 'Marked as a loan by you. The loan agreement is the receipt.',
 				unmark: 'Not a loan'

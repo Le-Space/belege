@@ -139,6 +139,7 @@ export function overviewCsv(plan, { accounts, classifications }) {
 					})
 				: '',
 			l.share ? t(`export.overview.share.${l.share.part}`, { percent: l.share.percent }) : '',
+			l.loanPart ? t(`export.overview.loanPart.${l.loanPart}`) : '',
 			// An own crypto transfer (#1234): its amount is the cost that moved, the day's value beside it.
 			l.atCost
 				? t('export.overview.atCost', {

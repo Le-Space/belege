@@ -14,6 +14,7 @@ import {
 	cleanLoanSettings,
 	loanDirection,
 	loanMark,
+	splitInterestCents,
 	updateLender,
 	withDefaultRate
 } from './lenders.js';
@@ -46,23 +47,37 @@ const decided = (store, action, fields) =>
  * @param {any} store transactions, settings, events
  * @param {string} transactionId
  * @param {string} lenderId
- * @param {{ interest?: boolean }} [o] money out that pays interest, not the loan back
+ * @param {{ interest?: boolean, interestCents?: number }} [o] money out that pays interest, not
+ *   the loan back; or the part of it that is interest, in cents, while the rest pays the loan back
  */
-export async function markLoan(store, transactionId, lenderId, { interest = false } = {}) {
+export async function markLoan(
+	store,
+	transactionId,
+	lenderId,
+	{ interest = false, interestCents = 0 } = {}
+) {
 	const tx = await store.transactions.get(transactionId);
 	if (!tx || !mayMarkLoan(tx)) throw new Error('No booking a loan can be marked on');
 	const { lenders } = cleanLoanSettings(await getSetting(store.settings, 'loans'));
 	if (!lenders.some((l) => l.id === lenderId)) throw new Error('No such lender');
+	const split = interest ? 0 : splitInterestCents(tx.amountCents, interestCents);
+	if (!interest && interestCents && !split)
+		throw new Error('The interest part must be more than nothing and less than the payment');
 	await store.transactions.put({
 		...tx,
 		noReceipt: null,
 		loan: {
 			lenderId,
 			at: new Date().toISOString(),
-			...(interest && loanDirection(tx) === 'repayment' ? { part: 'interest' } : {})
+			...(interest && loanDirection(tx) === 'repayment' ? { part: 'interest' } : {}),
+			...(split ? { interestCents: split } : {})
 		}
 	});
-	await decided(store, 'loan-mark', { transactionId, ...(interest ? { part: 'interest' } : {}) });
+	await decided(store, 'loan-mark', {
+		transactionId,
+		...(interest ? { part: 'interest' } : {}),
+		...(split ? { part: 'split' } : {})
+	});
 }
 
 /**
@@ -71,7 +86,7 @@ export async function markLoan(store, transactionId, lenderId, { interest = fals
  * @param {any} store
  * @param {string} transactionId
  * @param {string} name
- * @param {{ interest?: boolean }} [o]
+ * @param {{ interest?: boolean, interestCents?: number }} [o]
  * @returns {Promise<string>} the lender's id
  */
 export async function markLoanOfNewLender(store, transactionId, name, o = {}) {
