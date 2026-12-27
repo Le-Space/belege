@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.79.0] – 2026-12-27
+
 ### Added
 
 - **Statements name the contra account of every booking** (#1256), monthly and yearly: a narrow column _Gegenkto._ with the ledger account the booking was booked against – a proposal that is not confirmed yet with a star –, and under an own transfer a small line with the other own account (_Umbuchung an Konto B (1341)_). The page explains itself: a line also says why it stands as it does.
