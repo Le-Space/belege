@@ -1,4 +1,5 @@
 <script>
+	import { loanAccounts } from '#lib/loans/accounts.js';
 	import { quantityText } from '#lib/assets/valuation.js';
 	import { onMount } from 'svelte';
 	import FirstSyncHint from '#lib/sync/FirstSyncHint.svelte';
@@ -106,6 +107,8 @@
 				timeZone: booksZone(app.holdingsSettings),
 				// Geldtransit as the chart names it (SKR 04: 1460), as on the export page (#1256).
 				transitAccounts: transitAccounts(app.chart),
+				// The interest part of a split loan payment, as the export books it (#1258).
+				loanInterestAccount: loanAccounts(app.datevSettings, app.chart).saved?.accrued ?? '',
 				// An own crypto transfer stands at cost, as the export books it (#1234).
 				transfers: transferCosts(
 					{

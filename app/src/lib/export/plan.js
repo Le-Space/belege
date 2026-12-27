@@ -196,6 +196,9 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  *   booked against: the confirmed one, or – `proposed` – the one its classification proposes;
  *   null when there is neither
  * @property {{ account: string, percent: number }} [share] a private share of it (#935)
+ * @property {{ principalCents: number, interestCents: number, account: string }} [loan] a loan payment
+ *   that pays both the loan back and interest (#1258): its two parts in signed cents, and the
+ *   account the interest part goes against – as the export's two lines
  * @property {{ accountId: string, label: string, ledger: string }} [other] an own transfer's
  *   (or a trade leg's) other own account
  * @property {LineReason[]} [why]
@@ -806,6 +809,11 @@ export function planMonth({
 		const proposal = !confirmed && isAccountNumber(c?.account) ? String(c?.account) : '';
 		const share = confirmed ? cleanPrivateShare(tx.booking?.privateShare) : null;
 		const r = rule(tx);
+		// Split as the export splits it (below): only with the account of accrued interest.
+		const loanInterest =
+			confirmed && !share && !transferOf(tx) && /^\d{4,8}$/.test(loanInterestAccount)
+				? (loanMark(tx)?.interestCents ?? 0)
+				: 0;
 		// At cost only where the cost is known to this plan (`transfers`): no claim without it.
 		const moves = Boolean(r?.cost) && Boolean(transfers?.has(String(tx.id)));
 		const transfer = transferOf(tx);
@@ -840,6 +848,16 @@ export function planMonth({
 					? { account: proposal, proposed: true }
 					: null,
 			...(share ? { share: { account: share.account, percent: share.percent } } : {}),
+			// A loan payment that pays both (#1258): its two parts, as the export's two lines.
+			...(loanInterest
+				? {
+						loan: {
+							principalCents: Number(tx.amountCents ?? 0) + loanInterest,
+							interestCents: -loanInterest,
+							account: loanInterestAccount
+						}
+					}
+				: {}),
 			...(other && other.accountId !== String(tx.accountId) ? { other } : {}),
 			...(why.length ? { why } : {})
 		};
