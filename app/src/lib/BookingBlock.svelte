@@ -58,7 +58,8 @@
 			ruleAccounts: {
 				reward: cleanDatevSettings(app.datevSettings).rewardAccount,
 				cloudCredits: cleanDatevSettings(app.datevSettings).cloudCreditsAccount
-			}
+			},
+			loanAccount: cleanDatevSettings(app.datevSettings).loanAccounts?.loan ?? null
 		})
 	);
 	let income = $derived((tx.amountCents ?? 0) > 0);

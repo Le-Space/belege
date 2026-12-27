@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Ledger accounts for loans to the company, proposed and booked only once saved** (#1258, second part). _Einstellungen → Buchhaltung (DATEV)_ has a group _Darlehen an die Firma_: the loan (liability), the interest expense, and where accrued interest stands. Each field shows a proposal – the account of that name in your chart, else from DATEV's Kontenrahmen valid for 2026: SKR 03 **0730 / 2114 / 1665**, SKR 04 **3510 / 7316 / 3640** (_Verbindlichkeiten gegenüber Gesellschaftern_, _Zinsen für Gesellschafterdarlehen_, _Verbindlichkeiten gegenüber GmbH-Gesellschaftern_) – and nothing is booked before _Konten übernehmen_. Once the loan account is saved, a loan booking is proposed against it, payout and repayment alike. The loan account alone can be saved; the interest accounts are for the year's interest lines, which are still to come. Which accounts apply (also: by remaining term, or 2117 / 7317 for a shareholder above 25 %) is the tax adviser's call; this is not tax advice.
+
 ## [0.78.2] – 2026-12-27
 
 ### Added
