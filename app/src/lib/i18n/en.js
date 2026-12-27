@@ -2260,6 +2260,51 @@ export default {
 		removed:
 			'This device was removed on another device; sync is switched off here. Switch it back on in the “Privacy & technology” notice – then the more recent switch-on applies.'
 	},
+	loans: {
+		title: 'Loans',
+		back: 'Back to the payments',
+		intro:
+			'Per lender the loan account: every payout to the company and every repayment by date, with the running balance – whether through a bank account, an exchange or a wallet. The loan is kept in euros: a movement in crypto counts with its euro value of the day.',
+		empty: {
+			title: 'No lender set up yet.',
+			how: 'Under Payments, open the booking the money came or went back with and choose “Loan …”: there you set the lender up by name. Or set them up below and mark the bookings afterwards.'
+		},
+		opening: 'Balance before {date}',
+		closing: 'Balance on {date}',
+		paidOut: 'Paid out to the company',
+		repaid: 'Repaid',
+		unpriced:
+			'{count} booking(s) without a rate: they have no euro value and are missing from the balance. Add the rate on the booking.',
+		overpaid:
+			'{amount} more was repaid than paid out. Check whether a payout is missing or a repayment is something else (interest, for example).',
+		noRate: 'no rate',
+		noRows: 'No movement in this fiscal year.',
+		direction: { payout: 'Payout', repayment: 'Repayment' },
+		col: {
+			date: 'Date',
+			account: 'Account',
+			text: 'Booking',
+			payout: 'Payout',
+			repayment: 'Repayment',
+			balance: 'Balance'
+		},
+		edit: {
+			open: 'Edit lender',
+			name: 'Name',
+			ibans: 'Own IBANs (one per line)',
+			addresses: 'Own wallet addresses (one per line)',
+			hint: 'By these Belege recognises the lender on the other side of a booking. It becomes a loan only when the payment reference names a loan or a repayment – or you mark the booking.',
+			save: 'Save',
+			cancel: 'Cancel',
+			invalid: 'The name is missing, or another lender already has it.'
+		},
+		unassigned: {
+			title: 'Loans without a lender',
+			how: 'These bookings name a loan but belong to no loan account yet. Open the booking and choose “Loan …”.'
+		},
+		add: { label: 'Another lender', button: 'Set up' },
+		note: 'Not tax advice. The written loan agreement is the receipt; clarify arm’s-length terms, loans in crypto and the accounts with your tax adviser.'
+	},
 	vendorAccount: {
 		open: 'View vendor account',
 		title: 'Vendor account: {name}',
@@ -5093,6 +5138,7 @@ export default {
 		},
 		export: {
 			button: 'Export',
+			loans: 'Loans',
 			title: 'Holdings list at the balance-sheet date and the accounts’ yearly statements',
 			holdings: 'Holdings list at the balance-sheet date (all wallets)',
 			daily: 'Daily balances (all wallets)',

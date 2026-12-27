@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A loan account per lender, with the running balance** (#1258, third part). _Zahlungen → Darlehen_ opens a page of its own: per lender every payout to the company and every repayment in date order, the balance after each, the balance before the fiscal year and at its end – whether the money went through a bank account, an exchange or a wallet. The loan is kept in euros: a movement in crypto counts with its euro value of the day, and one without a rate is named and left out of the balance. A lender's name, own IBANs and wallet addresses are changed there (an IBAN or address recognises the lender on a booking's other side), more lenders are set up there, and loan bookings without a lender are listed to be marked. Still to come: the rate and the interest lines, the PDF and the year-end DATEV lines. Whether a loan in crypto is a euro loan paid in kind is for the tax adviser to confirm; this is not tax advice.
+
 ## [0.79.0] – 2026-12-27
 
 ### Added

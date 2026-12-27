@@ -424,6 +424,14 @@
 				data-testid="add-test-transaction">{t('zahlungen.addTest')}</button
 			>
 		{/if}
+		{#if app.transactions.length || app.loanSettings.lenders.length}
+			<!-- The loan accounts (#1258): per lender, with the running balance. -->
+			<a
+				class="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm text-heading hover:bg-surface"
+				href={resolve('/darlehen')}
+				data-testid="payments-loans">{t('zahlungen.export.loans')}</a
+			>
+		{/if}
 		{#if app.accounts.some((a) => !a.deleted)}
 			<ExportMenu {accountId} />
 		{/if}

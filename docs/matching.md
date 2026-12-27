@@ -83,7 +83,9 @@ A shareholder lends the company money and is paid back, by bank transfer or from
 
 A loan paid out in crypto comes into the holdings at the day's value, as any acquisition; a repayment in crypto is a disposal.
 
-Not yet built (#1258): the ledger accounts for loans and interest, the loan account per lender with its running balance, the interest calculation, its PDF and the year-end DATEV lines. To check with the tax adviser: arm's-length terms and the written agreement (also § 181 BGB when the lender signs for the company), how a loan in crypto is treated, and what the lender has to declare. This is not tax advice.
+**The loan page** (_Zahlungen → Darlehen_) shows per lender the loan account for the fiscal year chosen at the top of the app: every payout and repayment in date order with the running balance, the balance before the year and at its end, whichever account the money went through. The loan is kept in euros: a movement in crypto counts with its euro value of the day, as booked; a booking without a rate stands in the list, is missing from the balance, and the account says so. The lender's name, own IBANs and wallet addresses are changed there, more lenders are set up there, and loan bookings that name no lender are listed apart, to be marked. Each row leads to its booking. Days are the books' days (the books' time zone, as in the export).
+
+Not yet built (#1258): the rate per lender and the interest lines, the loan account as PDF and the year-end DATEV lines. To check with the tax adviser: arm's-length terms and the written agreement (also § 181 BGB when the lender signs for the company), how a loan in crypto is treated – here as a euro loan paid in kind –, the accounts, and what the lender has to declare. This is not tax advice.
 
 ## Vendor accounts
 

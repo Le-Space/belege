@@ -1,6 +1,13 @@
 // The lenders of the company's loans and the mark on a booking (#1258).
 import { describe, expect, it } from 'vitest';
-import { addLender, cleanLoanSettings, lenderOf, loanDirection, loanMark } from './lenders.js';
+import {
+	addLender,
+	cleanLoanSettings,
+	lenderOf,
+	loanDirection,
+	loanMark,
+	updateLender
+} from './lenders.js';
 
 const erika = {
 	id: 'L1',
@@ -46,6 +53,33 @@ describe('addLender', () => {
 		expect(again.lender).toEqual(erika);
 		expect(again.settings.lenders).toHaveLength(1);
 		expect(addLender(null, '  ').lender).toBeNull();
+	});
+});
+
+describe('updateLender', () => {
+	it('changes the name, IBANs and addresses; the id and the number stay', () => {
+		const next = updateLender({ lenders: [erika, max] }, 'L2', {
+			name: ' Max  Beispiel ',
+			ibans: ['de00 0000 0000 0000 0000 02', ''],
+			addresses: ['8exampleAddress', '8exampleAddress']
+		});
+		expect(next?.lenders[1]).toEqual({
+			id: 'L2',
+			number: 2,
+			name: 'Max Beispiel',
+			ibans: ['DE00000000000000000002'],
+			addresses: ['8exampleAddress']
+		});
+		expect(next?.lenders[0]).toEqual(erika);
+	});
+
+	it('refuses an empty name, another lender’s name and an unknown lender', () => {
+		const fields = { ibans: [], addresses: [] };
+		expect(updateLender({ lenders: [erika, max] }, 'L2', { ...fields, name: ' ' })).toBeNull();
+		expect(
+			updateLender({ lenders: [erika, max] }, 'L2', { ...fields, name: 'erika mustermann' })
+		).toBeNull();
+		expect(updateLender({ lenders: [erika] }, 'L9', { ...fields, name: 'Wer' })).toBeNull();
 	});
 });
 

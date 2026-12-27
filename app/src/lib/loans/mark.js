@@ -9,7 +9,7 @@
 import { recordEvent } from '../activity/events.js';
 import { privateKind } from '../matching/private-kind.js';
 import { getSetting, setSetting } from '../store/settings.js';
-import { addLender, cleanLoanSettings, loanMark } from './lenders.js';
+import { addLender, cleanLoanSettings, loanMark, updateLender } from './lenders.js';
 
 /** @typedef {Record<string, any>} Rec */
 
@@ -80,4 +80,33 @@ export async function unmarkLoan(store, transactionId) {
 	if (!tx || !loanMark(tx)) return;
 	await store.transactions.put({ ...tx, loan: null });
 	await decided(store, 'loan-unmark', { transactionId });
+}
+
+/**
+ * A lender set up without a booking, by name.
+ *
+ * @param {any} store settings
+ * @param {string} name
+ * @returns {Promise<string>} the lender's id
+ */
+export async function createLender(store, name) {
+	const { settings, lender } = addLender(await getSetting(store.settings, 'loans'), name);
+	if (!lender) throw new Error('A lender needs a name');
+	await setSetting(store.settings, 'loans', settings);
+	return lender.id;
+}
+
+/**
+ * A lender's name, own IBANs and wallet addresses, changed.
+ *
+ * @param {any} store settings
+ * @param {string} id
+ * @param {{ name: string, ibans: string[], addresses: string[] }} fields
+ * @returns {Promise<boolean>} false when the name is empty or another lender's
+ */
+export async function saveLender(store, id, fields) {
+	const next = updateLender(await getSetting(store.settings, 'loans'), id, fields);
+	if (!next) return false;
+	await setSetting(store.settings, 'loans', next);
+	return true;
 }

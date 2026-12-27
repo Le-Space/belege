@@ -2305,6 +2305,51 @@ export default {
 		removed:
 			'Dieses Gerät wurde auf einem anderen Gerät entfernt; die Synchronisation ist hier ausgeschaltet. Wieder einschalten im Hinweis „Datenschutz & Technik“ – dann gilt das neuere Einschalten.'
 	},
+	loans: {
+		title: 'Darlehen',
+		back: 'Zurück zu den Zahlungen',
+		intro:
+			'Je Darlehensgeber das Darlehenskonto: jede Auszahlung an die Firma und jede Rückzahlung nach Datum, mit dem laufenden Saldo – gleich, ob über ein Bankkonto, eine Börse oder eine Wallet. Das Darlehen wird in Euro geführt: Eine Bewegung in Krypto zählt mit ihrem Euro-Wert des Tages.',
+		empty: {
+			title: 'Noch kein Darlehensgeber eingerichtet.',
+			how: 'Öffne unter Zahlungen die Buchung, mit der das Geld kam oder zurückging, und wähle „Darlehen …“: Dort legst du den Darlehensgeber mit Namen an. Oder lege ihn unten an und markiere die Buchungen danach.'
+		},
+		opening: 'Stand vor dem {date}',
+		closing: 'Stand am {date}',
+		paidOut: 'Ausgezahlt an die Firma',
+		repaid: 'Zurückgezahlt',
+		unpriced:
+			'{count} Buchung(en) ohne Kurs: Sie haben keinen Euro-Wert und fehlen im Saldo. Trage den Kurs an der Buchung nach.',
+		overpaid:
+			'Es wurde {amount} mehr zurückgezahlt als ausgezahlt. Prüfe, ob eine Auszahlung fehlt oder eine Rückzahlung etwas anderes ist (zum Beispiel Zinsen).',
+		noRate: 'ohne Kurs',
+		noRows: 'Keine Bewegung in diesem Geschäftsjahr.',
+		direction: { payout: 'Auszahlung', repayment: 'Rückzahlung' },
+		col: {
+			date: 'Datum',
+			account: 'Konto',
+			text: 'Buchung',
+			payout: 'Auszahlung',
+			repayment: 'Rückzahlung',
+			balance: 'Saldo'
+		},
+		edit: {
+			open: 'Darlehensgeber bearbeiten',
+			name: 'Name',
+			ibans: 'Eigene IBANs (eine je Zeile)',
+			addresses: 'Eigene Wallet-Adressen (eine je Zeile)',
+			hint: 'Daran erkennt Belege den Darlehensgeber auf der anderen Seite einer Buchung. Ein Darlehen wird daraus erst, wenn der Verwendungszweck ein Darlehen oder eine Rückzahlung nennt – oder du die Buchung markierst.',
+			save: 'Speichern',
+			cancel: 'Abbrechen',
+			invalid: 'Der Name fehlt, oder ein anderer Darlehensgeber heißt schon so.'
+		},
+		unassigned: {
+			title: 'Darlehen ohne Darlehensgeber',
+			how: 'Diese Buchungen nennen ein Darlehen, gehören aber noch zu keinem Darlehenskonto. Öffne die Buchung und wähle „Darlehen …“.'
+		},
+		add: { label: 'Weiterer Darlehensgeber', button: 'Anlegen' },
+		note: 'Keine Steuerberatung. Der schriftliche Darlehensvertrag ist der Beleg; Fremdüblichkeit, Darlehen in Krypto und die Konten mit der Steuerberatung klären.'
+	},
 	vendorAccount: {
 		open: 'Lieferantenkonto ansehen',
 		title: 'Lieferantenkonto: {name}',
@@ -5170,6 +5215,7 @@ export default {
 		},
 		export: {
 			button: 'Export',
+			loans: 'Darlehen',
 			title: 'Bestandsliste zum Stichtag und Jahresauszüge der Konten',
 			holdings: 'Bestandsliste zum Stichtag (alle Wallets)',
 			daily: 'Tagessalden (alle Wallets)',
