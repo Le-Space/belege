@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.78.1] – 2026-12-27
+
 ### Fixed
 
 - **A bank account in another currency that comes through Hibiscus is valued in euros** (#1239). Its movements were kept in the currency as if it were euros: statements and sums counted them so, and the DATEV line carried a currency code without rate and base amount, which DATEV's format does not allow. They are now valued like a statement file's and Enable Banking's: the euros at the day's rate, the amount in the currency kept as the quantity, the account on the Bestände page at the balance-sheet date (§ 256a HGB). A rate source that is not reached leaves the movement with _Kurs fehlt_ and no euro amount, never at 1:1, and the next sync asks again. Movements kept the old way are fetched again from their first day at the next sync and valued; each shows the change like a booking the bank changed and waits for confirmation again, and a month exported before names the changed lines in the comparison on the export page. Until then such a booking blocks the export. A DATEV line no longer writes _WKZ Umsatz_ at all: every line is in euros.
