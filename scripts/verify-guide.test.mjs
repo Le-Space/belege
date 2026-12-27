@@ -165,3 +165,28 @@ test('what the guide leaves out, no file of the app names', () => {
 		);
 	}
 });
+
+// The signature on a release's CID (deploy.yml's job `sign`, docs/deploy.md).
+// The job checks what it signed with the guide's command, so a release whose
+// signature the guide would not accept ends red. That holds only while the
+// guide names the signer and the kind of statement the job signs with.
+test('the guide checks a signature with the signer and the statement deploy.yml signs with', () => {
+	const deploy = read('.github/workflows/deploy.yml');
+	const signer = /\n {6}SIGNER: (\S+)\n/.exec(deploy)?.[1];
+	const statement = /\n {6}STATEMENT: (\S+)\n/.exec(deploy)?.[1];
+	assert.ok(signer && statement, 'deploy.yml names who signs and what');
+	for (const guide of GUIDES) {
+		const text = read(guide);
+		const from = text.indexOf('gh attestation verify ');
+		assert.notEqual(from, -1, `${guide} has the command`);
+		// The command, its continued lines joined.
+		const command = text.slice(from, text.indexOf('\n```', from)).replace(/\s*\\\n\s*/g, ' ');
+		assert.equal(
+			command,
+			`gh attestation verify cid.txt --repo Le-Space/belege --cert-identity ${signer} --predicate-type ${statement} --format json --jq '.[].verificationResult.statement.predicate'`,
+			guide
+		);
+		// … on the file the job signs: the CID as `echo` writes it.
+		assert.match(text, /\necho "bafy…" > cid\.txt\n/, guide);
+	}
+});

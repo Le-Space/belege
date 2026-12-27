@@ -126,8 +126,12 @@ jobs:
 
   deploy:
     needs: tag
+    # A called workflow gets at most what this job has: all its jobs ask for
+    # is named here (scripts/workflow-pins.test.mjs).
     permissions:
       contents: write # deploy.yml notes the CID on the release
+      id-token: write # … and signs what it published (its job `sign`)
+      attestations: write
     uses: ./.github/workflows/deploy.yml
     with:
       link_domain: true

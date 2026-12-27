@@ -6,7 +6,9 @@
 //   - every action is named by a commit, with its version beside it – a tag
 //     can be moved to other code, a commit cannot;
 //   - nothing a workflow installs comes from outside a lockfile;
-//   - a deploy takes a release tag and nothing else.
+//   - a deploy takes a release tag and nothing else;
+//   - what a release published is signed by a job that builds nothing, checks
+//     nothing out and holds no key.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -184,4 +186,122 @@ test('a deploy takes a release tag and nothing else', () => {
 		assert.equal(run.status, 1, JSON.stringify(env));
 		assert.equal(run.output, '', JSON.stringify(env));
 	}
+});
+
+const release = String(workflows.find((w) => w.name === 'release.yml')?.text);
+
+test('one job signs what a release published: it builds nothing, checks nothing out and holds no key', () => {
+	const sign = jobBody('sign');
+	assert.match(sign, /(^|\n)    needs: \[tag, publish\]\n/);
+	// Only in a run on main, so the signature names this file as it stands on
+	// main – the one signer docs/verify.md accepts.
+	assert.match(sign, /\n    if: github\.ref == 'refs\/heads\/main' && inputs\.link_domain\n/);
+	assert.match(
+		sign,
+		/\n      SIGNER: https:\/\/github\.com\/Le-Space\/belege\/\.github\/workflows\/deploy\.yml@refs\/heads\/main\n/
+	);
+	// Nothing a build installs gets to sign: no checkout, no install, no key,
+	// no token that writes to the repository.
+	assert.deepEqual(
+		[...sign.matchAll(/\n      - uses: ([^@\s]+)@/g)].map((found) => found[1]),
+		['actions/attest']
+	);
+	assert.ok(!/\b(pnpm|npm|npx|node)\b/.test(sign.replace(/^\s*#.*$/gm, '')));
+	assert.ok(!sign.includes('secrets.'));
+	assert.ok(!/contents: write/.test(sign));
+	// No other job may sign – the one that builds least of all.
+	assert.equal(deploy.match(/\n      id-token: write/g)?.length, 1);
+	assert.equal(deploy.match(/\n      attestations: write/g)?.length, 1);
+	assert.match(sign, /\n      id-token: write/);
+	assert.match(sign, /\n      attestations: write/);
+	// What it signs: the commit the first job found on main, and the one that
+	// was built – each from the checkout itself, not from a step of the build.
+	assert.match(jobBody('tag'), /\n      commit: \$\{\{ steps\.checkout\.outputs\.commit \}\}\n/);
+	assert.match(
+		jobBody('publish'),
+		/\n      commit: \$\{\{ steps\.checkout\.outputs\.commit \}\}\n/
+	);
+	assert.equal(deploy.match(/\n        id: checkout\n/g)?.length, 2);
+	// … and it checks the signature with the command of the guide.
+	assert.match(
+		sign,
+		/gh attestation verify cid\.txt --repo "\$GITHUB_REPOSITORY" --cert-identity "\$SIGNER" --predicate-type "\$STATEMENT" --bundle "\$BUNDLE" /
+	);
+});
+
+/** The shell of the step that decides what is signed, run with the jobs' outputs. */
+function whatIsSigned(/** @type {Record<string, string>} */ env) {
+	const script = /- name: What is signed\n[\s\S]*?run: \|\n([\s\S]*?)\n      - uses:/.exec(
+		deploy
+	)?.[1];
+	assert.ok(script, 'the step is there');
+	const dir = mkdtempSync(join(tmpdir(), 'belege-deploy-sign-'));
+	const run = spawnSync('bash', ['-c', script.replace(/^ {10}/gm, '')], {
+		cwd: dir,
+		env: {
+			PATH: process.env.PATH ?? '',
+			SITE_DOMAIN: 'belege.le-space.de',
+			GITHUB_SERVER_URL: 'https://github.com',
+			GITHUB_REPOSITORY: 'Le-Space/belege',
+			GITHUB_RUN_ID: '1',
+			...env
+		},
+		encoding: 'utf8'
+	});
+	return { status: run.status, dir, files: readdirSync(dir).sort() };
+}
+
+test('a commit that was not the one found on main, or what is not a CID, is not signed', () => {
+	const commit = '0123456789abcdef0123456789abcdef01234567';
+	const cid = `bafybei${'a'.repeat(52)}`;
+	const good = { TAG: 'v1.2.3', CHECKED: commit, BUILT: commit, CID: cid };
+	const signed = whatIsSigned(good);
+	assert.equal(signed.status, 0);
+	assert.deepEqual(signed.files, ['belege-v1.2.3.cid', 'statement.json']);
+	// The subject is what `echo "<CID>" > cid.txt` writes: the guide's first line.
+	assert.equal(readFileSync(join(signed.dir, 'belege-v1.2.3.cid'), 'utf8'), `${cid}\n`);
+	assert.deepEqual(JSON.parse(readFileSync(join(signed.dir, 'statement.json'), 'utf8')), {
+		site: 'belege.le-space.de',
+		version: 'v1.2.3',
+		commit,
+		cid,
+		run: 'https://github.com/Le-Space/belege/actions/runs/1'
+	});
+	for (const env of [
+		// the tag moved between the two jobs
+		{ ...good, BUILT: 'fedcba9876543210fedcba9876543210fedcba98' },
+		// a job gave no commit
+		{ ...good, CHECKED: '', BUILT: '' },
+		{ ...good, CHECKED: 'main', BUILT: 'main' },
+		// nothing was published, or something that is not a CID
+		{ ...good, CID: '' },
+		{ ...good, CID: 'QmYwAPJzv5CZsnA625s3Xf2nemtYgPpHdWEz79ojWnPbdG' },
+		{ ...good, CID: `${cid}\nbafy` }
+	]) {
+		const run = whatIsSigned(env);
+		assert.equal(run.status, 1, JSON.stringify(env));
+		assert.deepEqual(run.files, [], JSON.stringify(env));
+	}
+});
+
+// A called workflow gets at most the permissions of the job that calls it. One
+// too few, and the release's run does not start at all – after the version was
+// tagged and released.
+test('release.yml hands deploy.yml every permission one of its jobs asks for', () => {
+	const calling = /\n  deploy:\n([\s\S]*?)\n    uses: \.\/\.github\/workflows\/deploy\.yml\n/.exec(
+		release
+	)?.[1];
+	assert.ok(calling, 'release.yml calls deploy.yml');
+	const granted = Object.fromEntries(
+		[...calling.matchAll(/\n      ([a-z-]+): (read|write)\b/g)].map((found) => [found[1], found[2]])
+	);
+	/** @type {string[]} */
+	const missing = [];
+	for (const block of deploy.matchAll(/\n    permissions:\n((?:      [^\n]*\n)+)/g)) {
+		for (const [, name, level] of block[1].matchAll(/      ([a-z-]+): (read|write)\b/g)) {
+			if (level === 'write' && granted[name] !== 'write') missing.push(`${name}: write`);
+		}
+	}
+	assert.deepEqual(missing, []);
+	assert.deepEqual(Object.keys(granted).sort(), ['attestations', 'contents', 'id-token']);
 });
