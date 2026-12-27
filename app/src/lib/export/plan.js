@@ -84,6 +84,7 @@
 //     booking without such a pair is untouched
 
 import { cleanPrivateShare, splitCents } from '../booking/private-share.js';
+import { loanMark } from '../loans/lenders.js';
 import { isBookingConfirmed } from '../booking/suggest.js';
 import { ledgerOf } from '../booking/settings.js';
 import { isActive } from '../matching/engine.js';
@@ -154,6 +155,8 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  * @property {boolean} [suspense] on the suspense account: no confirmed account (#323)
  * @property {{ part: 'business' | 'private', percent: number }} [share] one of the two lines of a payment that is partly
  *   private use (booking/private-share.js): together they are the payment
+ * @property {'principal' | 'interest'} [loanPart] one of the two lines of a loan payment that pays both
+ *   the loan back and interest (#1258): together they are the payment
  * @property {'invoice' | 'payment'} [invoice] one of the two bookings of an invoice paid after its date (#934):
  *   the invoice on its date, or the payment against the personal account
  * @property {Rec} [vatPairTax] a fee joined with its VAT line (#927): `tx` is the fee, this the VAT line
@@ -214,7 +217,9 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  * @property {{ receiptId: string, number: string }[]} newNumbers numbers given in this export
  * @property {Rec[]} receipts the receipts that go into the ZIP (with a file, released)
  * @property {import('./statement.js').Statement[]} statements one per account with a booking in the month
- * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], notInEuros: Rec[], suspense: Rec[], openTransit: Rec[], realisedUnknown: Rec[], realisedHeld: Rec[], transferUnknown: Rec[], transferElsewhere: Rec[], tradeOpen: Rec[], transitAtValue: Rec[] }} checks
+ * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], notInEuros: Rec[], suspense: Rec[], openTransit: Rec[], realisedUnknown: Rec[], realisedHeld: Rec[], transferUnknown: Rec[], transferElsewhere: Rec[], tradeOpen: Rec[], transitAtValue: Rec[], loanSplitHeld: Rec[] }} checks
+ *   loanSplitHeld: loan payments marked as paying both the loan back and interest (#1258) while no
+ *   account of accrued interest is saved – exported as one line on the loan account;
  *   unpriced: crypto bookings whose rate is missing – no euro amount to export (#162);
  *   notInEuros: bank bookings kept in another currency without a euro value (#1239): a line needs
  *   euros, so nothing is exported until a new sync has valued them;
@@ -649,6 +654,8 @@ export function realisedLines(lines, realised) {
  * @param {string} [params.timeZone] the books' time zone (holdings/settings.js); Europe/Berlin
  *   by default. A wallet's or an exchange's booking belongs to the day – and so the month and
  *   the year – its moment has there, as the Bestandsliste counts it (#1236, holdings/books-day.js)
+ * @param {string} [params.loanInterestAccount] the saved account of accrued interest on loans to the
+ *   company (loans/accounts.js): where the interest part of a loan payment goes (#1258)
  * @param {Map<string, import('../holdings/transfers.js').TransferCost> | null} [params.transfers] the
  *   cost every own crypto transfer moves (holdings/transfers.js `transferCosts`, over all the
  *   books): such a transfer is booked at it (#1234). Null (the default) knows no cost: every
@@ -671,7 +678,8 @@ export function planMonth({
 	scope = 'all',
 	realised = null,
 	timeZone,
-	transfers = null
+	transfers = null,
+	loanInterestAccount = ''
 }) {
 	const transactions = inBooksDays(stored, accounts, timeZone);
 	const suspense = /^\d{4,8}$/.test(suspenseAccount) ? suspenseAccount : '';
@@ -858,6 +866,8 @@ export function planMonth({
 	let lines = [];
 	/** @type {{ tx: Rec, other: Rec, amountCents: number }[]} */
 	const transferSides = [];
+	/** @type {Rec[]} loan payments marked with an interest part, but no account of accrued interest */
+	const loanSplitHeld = [];
 	/** @type {Rec[]} own transfers whose other side is not in the books: Geldtransit stays open */
 	const openTransit = [];
 	/** @type {Rec[]} payments whose invoice line is in an earlier month's stack (#934) */
@@ -1001,6 +1011,40 @@ export function planMonth({
 			);
 			continue;
 		}
+		// A loan payment that pays both the loan back and interest (#1258, loans/mark.js):
+		// two lines that add up to it – the loan on the confirmed account, the interest
+		// against the account of accrued interest. Without that account: one line, and
+		// the plan says so (`checks.loanSplitHeld`).
+		const loanInterest =
+			confirmed && !transferLine && !scopedTransit && !unclear && !share
+				? (loanMark(tx)?.interestCents ?? 0)
+				: 0;
+		if (loanInterest && loanInterest < -amountCents) {
+			if (!/^\d{4,8}$/.test(loanInterestAccount)) loanSplitHeld.push(tx);
+			else {
+				const tag = (/** @type {string} */ what) =>
+					`${planned.line.text.slice(0, 60 - what.length - 1)} ${what}`;
+				lines.push(
+					{
+						...planned,
+						loanPart: 'principal',
+						line: { ...planned.line, amountCents: amountCents + loanInterest, text: tag('Tilgung') }
+					},
+					{
+						...planned,
+						loanPart: 'interest',
+						line: {
+							...planned.line,
+							amountCents: -loanInterest,
+							contra: loanInterestAccount,
+							taxKey: '',
+							text: tag('Zinsen')
+						}
+					}
+				);
+				continue;
+			}
+		}
 		// A share so small that a part is nothing: one line, as without it.
 		if (!share || !parts || !parts.private || !parts.business) {
 			lines.push(planned);
@@ -1105,6 +1149,7 @@ export function planMonth({
 	const sample = samples === 0 ? 'none' : samples === bookings.length ? 'all' : 'mixed';
 	const usedBanks = [...new Set(bookings.map((t) => t.accountId).filter(Boolean))];
 	const checks = {
+		loanSplitHeld,
 		unassigned: bookings.filter((t) => !isBookingConfirmed(t)),
 		noLedger: usedBanks
 			.map((id) => accounts.find((a) => a.id === id) ?? null)

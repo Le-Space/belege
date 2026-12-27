@@ -13,9 +13,10 @@
 // in the balance, and the account says that it is incomplete.
 //
 // Money out that pays interest (lenders.js isInterestPayment) pays off no
-// loan: it is listed apart and is not in the balance. Pure.
+// loan: it is listed apart and is not in the balance. A payment marked with
+// its interest part is both: the rest in the balance, the interest apart. Pure.
 
-import { isInterestPayment, loanDirection } from './lenders.js';
+import { isInterestPayment, loanDirection, loanParts } from './lenders.js';
 
 /** @typedef {Record<string, any>} Rec */
 /** @typedef {Record<string, import('../matching/classify.js').Classification>} Classifications */
@@ -31,6 +32,7 @@ import { isInterestPayment, loanDirection } from './lenders.js';
  * @property {string} text the booking's purpose, else its counterparty
  * @property {boolean} unpriced no euro value (no rate): not in the balance
  * @property {boolean} marked a person's mark, not the classifier's recognition
+ * @property {number} interestCents the part of the payment that is interest, without sign: not in `cents`
  * @property {Rec} tx
  */
 
@@ -55,6 +57,7 @@ import { isInterestPayment, loanDirection } from './lenders.js';
  * @property {string} accountId
  * @property {string} text
  * @property {boolean} unpriced
+ * @property {boolean} part a part of a payment whose rest pays the loan back
  * @property {Rec} tx
  */
 
@@ -132,21 +135,25 @@ export function loanTimeline({ transactions, classifications, lenderId, from = '
 		const date = String(tx.bookedOn ?? '');
 		if (to && date > to) break;
 		const missing = isUnpriced(tx);
-		const cents = missing ? 0 : Number(tx.amountCents);
-		if (isInterestPayment(classifications[tx.id])) {
-			if (from && date < from) continue;
-			interestPaidCents += -cents;
+		const parts = loanParts(tx, classifications[tx.id]);
+		const whole = isInterestPayment(classifications[tx.id]);
+		// What pays interest, whole or as a part of the payment: apart, never in the balance.
+		if ((whole || parts.interest) && !(from && date < from)) {
+			const paid = missing ? 0 : -parts.interest;
+			interestPaidCents += paid;
 			interestPayments.push({
 				id: String(tx.id),
 				date,
-				cents: -cents,
+				cents: paid,
 				accountId: String(tx.accountId ?? ''),
 				text: String(tx.purpose ?? '').trim() || String(tx.counterparty ?? '').trim(),
 				unpriced: missing,
+				part: !whole,
 				tx
 			});
-			continue;
 		}
+		if (whole) continue;
+		const cents = missing ? 0 : parts.principal;
 		if (missing) unpriced++;
 		balance += cents;
 		if (from && date < from) {
@@ -165,6 +172,7 @@ export function loanTimeline({ transactions, classifications, lenderId, from = '
 			text: String(tx.purpose ?? '').trim() || String(tx.counterparty ?? '').trim(),
 			unpriced: missing,
 			marked: classifications[tx.id]?.via === 'manual',
+			interestCents: missing ? 0 : -parts.interest,
 			tx
 		});
 	}
@@ -193,5 +201,8 @@ export function loanTimeline({ transactions, classifications, lenderId, from = '
 export function loanMovements(transactions, classifications, lenderId) {
 	return loanBookings(transactions, classifications, lenderId)
 		.filter((tx) => !isUnpriced(tx) && !isInterestPayment(classifications[tx.id]))
-		.map((tx) => ({ date: String(tx.bookedOn ?? ''), cents: Number(tx.amountCents) }));
+		.map((tx) => ({
+			date: String(tx.bookedOn ?? ''),
+			cents: loanParts(tx, classifications[tx.id]).principal
+		}));
 }

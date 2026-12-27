@@ -212,7 +212,7 @@ export async function loanAccountPdf(
 		row({
 			date: date(r.date),
 			account: accountName(r.accountId),
-			text: `${r.text || (r.direction === 'payout' ? 'Auszahlung' : 'Rückzahlung')}${r.unpriced ? ' (ohne Kurs)' : ''}`,
+			text: `${r.text || (r.direction === 'payout' ? 'Auszahlung' : 'Rückzahlung')}${r.unpriced ? ' (ohne Kurs)' : ''}${r.interestCents ? ` (ohne ${euro(r.interestCents)} Zinsen)` : ''}`,
 			payout: r.direction === 'payout' && !r.unpriced ? euro(r.cents) : '',
 			repayment: r.direction === 'repayment' && !r.unpriced ? euro(-r.cents) : '',
 			balance: euro(r.balanceCents)
@@ -286,7 +286,7 @@ export async function loanAccountPdf(
 			row({
 				date: date(p.date),
 				account: accountName(p.accountId),
-				text: `${p.text || 'Zinszahlung'}${p.unpriced ? ' (ohne Kurs)' : ''}`,
+				text: `${p.text || 'Zinszahlung'}${p.part ? ' (Zinsanteil)' : ''}${p.unpriced ? ' (ohne Kurs)' : ''}`,
 				balance: p.unpriced ? '' : euro(p.cents)
 			});
 		}

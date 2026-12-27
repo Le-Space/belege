@@ -247,6 +247,8 @@
 			// Not remembered: all bookings again next time.
 		}
 	});
+	/** The saved accounts of loans to the company (#1258). */
+	let loanSaved = $derived(loanAccounts(app.datevSettings, app.chart).saved);
 	let plan = $derived(
 		month
 			? planMonth({
@@ -267,7 +269,8 @@
 					realised,
 					// The day of a chain or exchange movement, where the Bestandsliste cuts (#1236).
 					timeZone: booksZone(app.holdingsSettings),
-					transfers
+					transfers,
+					loanInterestAccount: loanSaved?.accrued ?? ''
 				})
 			: null
 	);
@@ -277,7 +280,6 @@
 	 * rate or the interest accounts are missing. Bank and wallet loans alike,
 	 * so – as the exchange difference – not in the crypto-only package.
 	 */
-	let loanSaved = $derived(loanAccounts(app.datevSettings, app.chart).saved);
 	let loanYearEnd = $derived.by(() => {
 		const none = { lines: [], held: [], documents: [], period: null };
 		if (!month || scope === 'crypto' || !app.loanSettings.lenders.length) return none;
@@ -1258,6 +1260,19 @@
 						account: transitAccounts(app.chart)[0]
 					}),
 					plan.checks.transitAtValue.map((tx) => ({
+						id: tx.id,
+						text: txText(tx),
+						href: txLink(tx.id)
+					}))
+				)}
+			{/if}
+			{#if plan.checks.loanSplitHeld.length}
+				<!-- A loan payment with an interest part, no account of accrued interest (#1258). -->
+				{@render item(
+					'loan-split-held',
+					'warning',
+					t('export.check.loanSplitHeld', { count: plan.checks.loanSplitHeld.length }),
+					plan.checks.loanSplitHeld.map((tx) => ({
 						id: tx.id,
 						text: txText(tx),
 						href: txLink(tx.id)

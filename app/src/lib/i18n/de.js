@@ -2322,6 +2322,7 @@ export default {
 			'{count} Buchung(en) ohne Kurs: Sie haben keinen Euro-Wert und fehlen im Saldo. Trage den Kurs an der Buchung nach.',
 		overpaid:
 			'Es wurde {amount} mehr zurückgezahlt als ausgezahlt. Prüfe, ob eine Auszahlung fehlt oder eine Rückzahlung etwas anderes ist (zum Beispiel Zinsen).',
+		withInterest: 'ohne {amount} Zinsen',
 		noRate: 'ohne Kurs',
 		noRows: 'Keine Bewegung in diesem Geschäftsjahr.',
 		direction: { payout: 'Auszahlung', repayment: 'Rückzahlung', interest: 'Zinszahlung' },
@@ -2387,6 +2388,7 @@ export default {
 			number: 'Nr. {number} · PDF/A, der Beleg für die Zinsen des Geschäftsjahrs'
 		},
 		paid: {
+			part: 'Zinsanteil',
 			title: 'Gezahlte Zinsen im Geschäftsjahr',
 			sum: 'Summe',
 			how: 'Zinszahlungen tilgen das Darlehen nicht und stehen nicht im Saldo. Sie werden gegen die aufgelaufenen Zinsen gebucht; ob dabei Kapitalertragsteuer einzubehalten ist, klärt die Steuerberatung.'
@@ -4416,6 +4418,8 @@ export default {
 				'{count} eigene Umbuchungen, bei denen eine Seite auf ein anderes Konto als Geldtransit ({account}) bestätigt ist: Eine Krypto-Umbuchung steht dort zu den Anschaffungskosten der bewegten Einheiten, nicht zum Tageswert, und die andere Seite bleibt auf Geldtransit offen. Ist es eine Umbuchung, stell das Konto auf Geldtransit; ist es keine, heb die Verbindung der beiden Buchungen auf.',
 			tradeOpen:
 				'{count} Abgänge aus einem Handel, dessen Gegenseite nicht in den Büchern ist: Sie sind wie eine Umbuchung zu Anschaffungskosten ausgebucht, ein Kursgewinn oder -verlust ist nicht ermittelt. Nimm das andere Konto der Börse (Euro oder den anderen Wert) in die Bücher, dann rechnet Belege das Ergebnis.',
+			loanSplitHeld:
+				'{count} Darlehenszahlung(en) mit Zinsanteil, aber das Konto für aufgelaufene Zinsen ist nicht gespeichert: Die ganze Zahlung geht auf das Darlehenskonto. Speichere das Konto unter Einstellungen → Buchhaltung → Darlehen an die Firma.',
 			transitAtValue:
 				'{count} Krypto-Buchungen stehen auf Geldtransit ({account}), sind aber nicht als eigene Umbuchung erkannt: Sie bleiben beim Tageswert, ein Abgang mit Kursgewinn oder -verlust, ein Zugang als Anschaffung. Ist es eine Umbuchung zwischen zwei eigenen Konten, verbinde die beiden Buchungen – dann steht sie zu Anschaffungskosten.',
 			openTransit:
@@ -4668,6 +4672,7 @@ export default {
 			transitAtValue: 'auf Geldtransit, aber nicht als eigene Umbuchung erkannt: zum Tageswert',
 			suspense: 'auf Sammelkonto, umbuchen',
 			vatPair: 'Gebühr {fee} und USt {tax} vom {date} als eine Buchung',
+			loanPart: { principal: 'Tilgung', interest: 'Zinsanteil' },
 			share: {
 				business: 'betrieblicher Anteil {percent} % der Zahlung',
 				private: 'Privatanteil {percent} % der Zahlung, ohne Vorsteuer'
@@ -5822,7 +5827,8 @@ export default {
 				save: {
 					payout: 'Als Auszahlung des Darlehens markieren',
 					repayment: 'Als Rückzahlung des Darlehens markieren',
-					interest: 'Als Zinszahlung markieren'
+					interest: 'Als Zinszahlung markieren',
+					both: 'Als Rückzahlung mit Zinsanteil markieren'
 				},
 				hint: 'Geld, das hereinkommt, ist eine Auszahlung des Darlehens an die Firma, Geld, das hinausgeht, eine Rückzahlung. Die Buchung braucht keinen eigenen Beleg; der schriftliche Darlehensvertrag gehört zu den Unterlagen.',
 				payout: 'Darlehen von {name}: Auszahlung an die Firma',
@@ -5833,6 +5839,10 @@ export default {
 				what: 'Diese Zahlung ist',
 				whatRepayment: 'eine Rückzahlung des Darlehens',
 				whatInterest: 'eine Zinszahlung',
+				whatBoth: 'Rückzahlung und Zinsen zugleich',
+				part: 'davon Zinsen (EUR)',
+				partInvalid: 'Der Zinsanteil muss größer als null und kleiner als die Zahlung sein.',
+				parts: 'davon Tilgung {principal}, Zinsen {interest} – im Export zwei Buchungen',
 				unknownLender: 'einem gelöschten Darlehensgeber',
 				markedHint: 'Von dir als Darlehen markiert. Der Darlehensvertrag ist der Beleg.',
 				unmark: 'Kein Darlehen'

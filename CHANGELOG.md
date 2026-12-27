@@ -9,6 +9,7 @@ All notable changes to Le Space Belege. The format follows
 ### Added
 
 - **A payment of interest on a loan is told apart from a repayment** (#1258, seventh part). Money out to a lender whose purpose names interest and no repayment – or that you mark as _eine Zinszahlung_ – pays off no loan: it is not in the loan's balance, the year's interest is computed without it, and the loan page and the PDF list the interest paid in the fiscal year apart. It is proposed against the account of accrued interest once that is saved, never against the loan account. A transfer that pays both the loan back and interest stays a repayment and cannot be split yet; tax withheld on interest is not booked. Not tax advice.
+- **One transfer that pays a loan back and interest can be split** (#1258, eighth part). Marking a payment to a lender now offers _Rückzahlung und Zinsen zugleich_ with the interest part in euros: the rest pays the loan back and stands in its balance, the interest part stands with the interest paid, on the loan page and in the PDF. The DATEV export writes two lines that add up to the payment – the loan on its account, the interest against the account of accrued interest – each with an id of its own in the export's record; while that account is not saved, the check list says the payment goes out whole on the loan account. The split is the person's word, never computed. Not tax advice.
 
 ## [0.80.0] – 2026-12-27
 

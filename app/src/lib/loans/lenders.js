@@ -195,18 +195,39 @@ export function lenderOf(tx, lenders) {
 /**
  * The person's word on a booking: it belongs to this lender's loan. Money in
  * is a payout of the loan to the company, money out a repayment – or, where
- * the person said so, a payment of interest, which pays off no loan.
+ * the person said so, a payment of interest, which pays off no loan; or both
+ * in one transfer, with the part that is interest in cents.
  *
  * @param {Record<string, any> | null | undefined} tx
- * @returns {{ lenderId: string, interest: boolean } | null}
+ * @returns {{ lenderId: string, interest: boolean, interestCents: number } | null}
+ *   `interest`: the whole payment is interest; `interestCents`: the part of a payment that
+ *   is interest while the rest pays the loan back – 0 for none
  */
 export function loanMark(tx) {
 	const id = text(tx?.loan?.lenderId);
 	if (!id) return null;
+	const out = loanDirection(/** @type {Record<string, any>} */ (tx)) === 'repayment';
+	const interest = out && tx?.loan?.part === 'interest';
 	return {
 		lenderId: id,
-		interest: tx?.loan?.part === 'interest' && loanDirection(tx) === 'repayment'
+		interest,
+		interestCents:
+			interest || !out ? 0 : splitInterestCents(tx?.amountCents, tx?.loan?.interestCents)
 	};
+}
+
+/**
+ * The interest part of a payment that pays both, as it may stand: whole
+ * cents, more than nothing and less than the payment. 0 for anything else.
+ *
+ * @param {unknown} amountCents the payment, signed: money out
+ * @param {unknown} interestCents without sign
+ */
+export function splitInterestCents(amountCents, interestCents) {
+	const amount = Number(amountCents);
+	const part = Number(interestCents);
+	if (!Number.isSafeInteger(amount) || !Number.isSafeInteger(part)) return 0;
+	return amount < 0 && part > 0 && part < -amount ? part : 0;
 }
 
 /**
@@ -217,6 +238,24 @@ export function loanMark(tx) {
  */
 export const isInterestPayment = (classification) =>
 	classification?.kind === 'loan' && classification.part === 'interest';
+
+/**
+ * A loan booking's two parts in signed cents: what changes the loan's
+ * balance, and what pays interest (0 or negative). A whole payment of
+ * interest has no principal; a payment marked with its interest part has
+ * both, and they add up to it.
+ *
+ * @param {Record<string, any>} tx
+ * @param {{ kind?: string, part?: string, interestCents?: number } | null | undefined} classification
+ * @returns {{ principal: number, interest: number }}
+ */
+export function loanParts(tx, classification) {
+	const amount = Number(tx.amountCents ?? 0);
+	if (isInterestPayment(classification)) return { principal: 0, interest: amount };
+	const part =
+		classification?.kind === 'loan' ? splitInterestCents(amount, classification.interestCents) : 0;
+	return { principal: amount + part, interest: -part };
+}
 
 /**
  * Which way a loan movement goes, from the company's side.

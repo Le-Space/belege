@@ -159,6 +159,33 @@ describe('loanTimeline', () => {
 		).toEqual([]);
 	});
 
+	it('a payment with an interest part: the rest in the balance, the interest apart', () => {
+		const both = [
+			...txs,
+			{
+				id: 's',
+				accountId: 'bank',
+				bookedOn: '2026-12-20',
+				amountCents: -32406,
+				purpose: 'wie besprochen'
+			}
+		];
+		const c = {
+			...classifications,
+			s: { kind: 'loan', via: 'manual', lenderId: 'L1', interestCents: 2406 }
+		};
+		const t = loanTimeline({ transactions: both, classifications: c, lenderId: 'L1' });
+		expect(t.rows.at(-1)).toMatchObject({
+			id: 's',
+			cents: -30000,
+			balanceCents: 50000,
+			interestCents: 2406
+		});
+		expect(t).toMatchObject({ closingCents: 50000, repaidCents: 160000, interestPaidCents: 2406 });
+		expect(t.interestPayments).toMatchObject([{ id: 's', cents: 2406, part: true }]);
+		expect(loanMovements(both, c, 'L1').at(-1)).toEqual({ date: '2026-12-20', cents: -30000 });
+	});
+
 	it('of two bookings on one day the payout comes first', () => {
 		const sameDay = [
 			{ id: 'r', bookedOn: '2026-03-10', amountCents: -50000 },

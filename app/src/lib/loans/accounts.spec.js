@@ -114,6 +114,15 @@ describe('a loan booking’s account', () => {
 		expect(back.account).toBe('0730');
 	});
 
+	it('a payment with an interest part is proposed against the loan account: the export splits it', () => {
+		const both = /** @type {any} */ ({ kind: 'loan', interestCents: 2406 });
+		const s = suggestBooking(
+			{ ...tx, amountCents: -102406 },
+			{ classification: both, loanAccount: '0730', loanInterestAccount: '1665' }
+		);
+		expect(s).toMatchObject({ account: '0730', source: 'loan' });
+	});
+
 	it('interest paid goes against the accrued interest, never against the loan account', () => {
 		const paid = { ...tx, amountCents: -2406, purpose: 'Zinsen 2026' };
 		const interest = /** @type {any} */ ({ kind: 'loan', part: 'interest' });

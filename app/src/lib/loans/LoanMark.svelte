@@ -7,7 +7,9 @@
 	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
 	import { btn } from '#lib/ui/styles.js';
 	import { t } from '#lib/i18n/index.js';
-	import { lenderOf, loanDirection, loanMark } from './lenders.js';
+	import { formatMoney } from '#lib/bank/format.js';
+	import { parseAmount } from '#lib/receipts/correction.js';
+	import { lenderOf, loanDirection, loanMark, splitInterestCents } from './lenders.js';
 	import { markLoan, markLoanOfNewLender, mayMarkLoan, unmarkLoan } from './mark.js';
 
 	/** @type {{ tx: Record<string, any> }} */
@@ -28,8 +30,11 @@
 	let choosing = $state(false);
 	let who = $state(NEW);
 	let name = $state('');
-	/** Money out: the loan paid back, or interest paid. @type {'repayment' | 'interest'} */
+	/** Money out: the loan paid back, interest paid, or both. @type {'repayment' | 'interest' | 'both'} */
 	let what = $state('repayment');
+	/** Of a payment that pays both: the part that is interest, as typed. */
+	let interestPart = $state('');
+	let split = $derived(splitInterestCents(tx.amountCents, parseAmount(interestPart)));
 	let busy = $state(false);
 	/** @type {string | null} */
 	let error = $state(null);
@@ -53,6 +58,7 @@
 		who = known?.id ?? lenders[0]?.id ?? NEW;
 		name = lenders.length ? '' : String(tx.counterparty ?? '').trim();
 		what = app.classifications[tx.id]?.part === 'interest' ? 'interest' : 'repayment';
+		interestPart = '';
 	}
 
 	/** @param {() => Promise<unknown>} fn */
@@ -72,7 +78,12 @@
 
 	const save = () =>
 		act(async () => {
-			const o = { interest: direction === 'repayment' && what === 'interest' };
+			const out = direction === 'repayment';
+			if (out && what === 'both' && !split) throw new Error(t('zahlungen.detail.loan.partInvalid'));
+			const o = {
+				interest: out && what === 'interest',
+				interestCents: out && what === 'both' ? split : 0
+			};
 			if (who === NEW) await markLoanOfNewLender(currentStore(), String(tx.id), name, o);
 			else await markLoan(currentStore(), String(tx.id), who, o);
 			choosing = false;
@@ -81,12 +92,24 @@
 </script>
 
 {#if mark}
-	<div class="mt-2 text-sm" data-testid="loan-marked" data-part={markedAs}>
+	<div
+		class="mt-2 text-sm"
+		data-testid="loan-marked"
+		data-part={mark.interestCents ? 'both' : markedAs}
+	>
 		<p class="font-medium text-heading">
 			{t(`zahlungen.detail.loan.${markedAs}`, {
 				name: marked?.name ?? t('zahlungen.detail.loan.unknownLender')
 			})}
 		</p>
+		{#if mark.interestCents}
+			<p class="mt-1 text-xs text-text" data-testid="loan-marked-parts">
+				{t('zahlungen.detail.loan.parts', {
+					principal: formatMoney(-Number(tx.amountCents) - mark.interestCents),
+					interest: formatMoney(mark.interestCents)
+				})}
+			</p>
+		{/if}
 		<p class="mt-1 text-xs text-text">
 			{t(mark.interest ? 'zahlungen.detail.loan.interestHint' : 'zahlungen.detail.loan.markedHint')}
 		</p>
@@ -139,8 +162,22 @@
 						<select class={field} bind:value={what} data-testid="loan-mark-what">
 							<option value="repayment">{t('zahlungen.detail.loan.whatRepayment')}</option>
 							<option value="interest">{t('zahlungen.detail.loan.whatInterest')}</option>
+							{#if Number(tx.amountCents ?? 0) < 0}
+								<option value="both">{t('zahlungen.detail.loan.whatBoth')}</option>
+							{/if}
 						</select>
 					</label>
+					{#if what === 'both'}
+						<label class="flex flex-col gap-1 text-xs text-text">
+							{t('zahlungen.detail.loan.part')}
+							<input
+								class="{field} w-32"
+								inputmode="decimal"
+								bind:value={interestPart}
+								data-testid="loan-mark-part"
+							/>
+						</label>
+					{/if}
 				{/if}
 				<button
 					type="button"
@@ -149,7 +186,7 @@
 					disabled={busy || (who === NEW && !name.trim())}
 					data-testid="loan-mark-save"
 					>{t(
-						`zahlungen.detail.loan.save.${direction === 'repayment' && what === 'interest' ? 'interest' : direction}`
+						`zahlungen.detail.loan.save.${direction === 'repayment' && what !== 'repayment' ? what : direction}`
 					)}</button
 				>
 			</div>

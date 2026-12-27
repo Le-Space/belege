@@ -346,6 +346,8 @@ export function feeKey(tx) {
  * @property {'iban' | 'mirrored' | 'company' | 'one-sided' | 'counter-booking' | 'reference' | 'own-address' | 'address' | 'custodian' | 'payment-contract' | 'aleph-purchase' | 'bridge' | 'cross-chain' | 'manual' | 'card' | 'card-settlement' | 'booking-type' | 'bank-code' | 'fee-words' | 'learned' | 'exchange-fee' | 'network-fee' | 'employee' | 'wage-words' | 'tax-office' | 'tax-number' | 'municipality' | 'insurer' | 'lender'} [via] how an own transfer, a bank fee or a loan was recognised
  * @property {string} [lender] for a loan: the lender's name
  * @property {'interest'} [part] for a loan: money out that pays interest, not the loan back (#1258)
+ * @property {number} [interestCents] for a loan: the part of a payment that is interest, in cents,
+ *   while the rest pays the loan back – a person's word (loans/mark.js)
  * @property {string} [lenderId] for a loan: the lender, where a person marked it or the other side is one (loans/lenders.js)
  * @property {string} [address] our own wallet's address, for via 'own-address'
  * @property {string} [vendor] the prepaid vendor, for kind 'prepaid-topup'
@@ -570,7 +572,8 @@ export function classifyTransaction(tx, ctx) {
 			via: 'manual',
 			lenderId: marked.lenderId,
 			...(name ? { lender: name } : {}),
-			...(marked.interest ? { part: /** @type {const} */ ('interest') } : {})
+			...(marked.interest ? { part: /** @type {const} */ ('interest') } : {}),
+			...(marked.interestCents ? { interestCents: marked.interestCents } : {})
 		};
 	}
 	for (const rule of ctx.rules) {
