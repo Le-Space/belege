@@ -3377,6 +3377,18 @@ export default {
 					'The method should stay the same from year to year (consistency). Changing it is for your tax adviser to decide – in the middle of a year only if they say so. It changes the holdings list, the yearly statement and the export, also of months already exported when you export them again.',
 				hint: 'Used by the holdings list, the yearly statement and the export. A sale, swap, payment or fee in crypto leaves the account at the value of its day; the export books the difference to the acquisition cost as an exchange gain or loss, one line per disposal, on the accounts under “Annual accounts”. Agree the method with your tax adviser.'
 			},
+			loanAccounts: {
+				title: 'Loans to the company',
+				intro:
+					'The accounts for loans somebody gives the company – a shareholder, mostly. A loan paid out and its repayments are proposed against the loan account; the year’s interest also needs the expense account and the account accrued interest stands on. Each field is prefilled with a proposal – the account of that name in your chart of accounts, else SKR 03 or SKR 04. Nothing is booked before the accounts are saved once. Agree the accounts with your tax adviser – the proposals decide nothing.',
+				loan: 'Loan (liability)',
+				interest: 'Interest expense',
+				accrued: 'Accrued interest',
+				savedLoanOnly: 'loan account saved, interest accounts missing',
+				note: 'A loan without interest needs the loan account only. {chart} also has {other} “Zinsen an Gesellschafter mit einer Beteiligung von mehr als 25 % bzw. diesen nahe stehende Personen” and sub-accounts by remaining term – which account applies is the tax adviser’s call.',
+				invalid:
+					'The loan account needs an account number of 4 to 8 digits; the other two fields such a number or nothing.'
+			},
 			yearEnd: {
 				title: 'Annual accounts: crypto and foreign currency',
 				intro:
@@ -4105,6 +4117,7 @@ export default {
 			'Which account this payment is booked to (contra account, SKR 03) and with which BU key. The app suggests, you confirm – only what you have confirmed gets exported.',
 		suggestion: 'Suggestion',
 		source: {
+			loan: 'loan, the loan account from the settings – clarify with your tax adviser',
 			payroll: 'by the kind of payment (wage, wage tax, contributions, tax)',
 			transfer: 'Own transfer',
 			swap: 'Swap, through cash in transit',

@@ -63,7 +63,8 @@ export function suggestFor(tx, app) {
 		privateShareRule: datev.privateShare,
 		travelSet: travelSetOf(datev, app.travel),
 		travelClearing: clearingAccountOf(datev, app.travel),
-		ruleAccounts: { reward: datev.rewardAccount, cloudCredits: datev.cloudCreditsAccount }
+		ruleAccounts: { reward: datev.rewardAccount, cloudCredits: datev.cloudCreditsAccount },
+		loanAccount: datev.loanAccounts?.loan ?? null
 	});
 }
 

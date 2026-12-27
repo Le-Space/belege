@@ -9,6 +9,7 @@
 
 import { CLOUD_CREDITS_ACCOUNT, REWARD_ACCOUNT, isAccountNumber } from './skr03.js';
 import { cleanYearEndAccounts } from '../holdings/year-end-accounts.js';
+import { cleanLoanAccounts } from '../loans/accounts.js';
 
 /**
  * @typedef {object} TaxKeys the BU keys per case; '' leaves the field empty
@@ -58,6 +59,9 @@ import { cleanYearEndAccounts } from '../holdings/year-end-accounts.js';
  * @property {import('../holdings/year-end-accounts.js').YearEndAccounts | null} yearEndAccounts the
  *   accounts of the realised result, the write-down/write-up and the exchange difference (#1230):
  *   a kind is booked only once saved; null until the settings page saved them once
+ * @property {import('../loans/accounts.js').LoanAccounts | null} loanAccounts the accounts of a
+ *   loan to the company (#1258): the liability, the interest expense, where accrued interest
+ *   stands; null until the settings page saved a loan account
  */
 
 /**
@@ -159,6 +163,8 @@ export function defaultDatevSettings() {
 		cryptoLossAccount: '',
 		// The accounts of the lines for the annual accounts (#1230): none booked until saved once.
 		yearEndAccounts: null,
+		// The accounts of a loan to the company (#1258, loans/accounts.js): none booked until saved.
+		loanAccounts: null,
 		// The usual numbers for a company doing its own books; check what the bookkeeping expects.
 		consultantNumber: '1001',
 		clientNumber: '1',
@@ -242,6 +248,7 @@ export function cleanDatevSettings(value) {
 		cryptoGainAccount: accountOr(value?.cryptoGainAccount, ''),
 		cryptoLossAccount: accountOr(value?.cryptoLossAccount, ''),
 		yearEndAccounts: cleanYearEndAccounts(value?.yearEndAccounts),
+		loanAccounts: cleanLoanAccounts(value?.loanAccounts),
 		consultantNumber: String(int(value?.consultantNumber, 1001, 9999999, 1001)),
 		clientNumber: String(int(value?.clientNumber, 1, 99999, 1)),
 		fiscalYearStartMonth: int(value?.fiscalYearStartMonth, 1, 12, d.fiscalYearStartMonth),
