@@ -1005,6 +1005,14 @@
 					plan.checks.unpriced.map((tx) => ({ id: tx.id, text: txText(tx), href: txLink(tx.id) }))
 				)}
 			{/if}
+			{#if plan.checks.notInEuros.length}
+				{@render item(
+					'not-in-euros',
+					'blocker',
+					t('export.check.notInEuros', { count: plan.checks.notInEuros.length }),
+					plan.checks.notInEuros.map((tx) => ({ id: tx.id, text: txText(tx), href: txLink(tx.id) }))
+				)}
+			{/if}
 			{#if suspenseAccount && plan.checks.unassigned.length}
 				<!-- On the suspense account (#323): no blocker, but to be re-booked. -->
 				{@render item(

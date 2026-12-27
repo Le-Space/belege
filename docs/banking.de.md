@@ -90,6 +90,13 @@ Hibiscus ist ein Programm für Online-Banking. Es läuft in Jameica. Hibiscus ru
 
 Du richtest es einmal ein, mit `pnpm setup:hibiscus`. Die Einzelheiten stehen in [bridge/README.md](../bridge/README.md#setup-macos).
 
+Ein Konto in einer anderen Währung wird bewertet wie das einer Kontoauszug-Datei (#1239):
+
+- Jeder Umsatz behält seinen Betrag in der Währung und bekommt seine Euro zum Tageskurs, den die Bridge kennt. Zum Stichtag steht das Konto auf der Bestände-Seite wie jedes andere.
+- Ist die Kursquelle nicht erreichbar, bleibt der Umsatz mit _Kurs fehlt_ und ohne Euro-Betrag stehen – nie 1:1. Die nächste Synchronisierung fragt noch einmal.
+- Umsätze, die so ein Konto vorher gebracht hat, standen in der Währung da, als wären es Euro. Die nächste Synchronisierung holt sie ab ihrem ersten Tag noch einmal und bewertet sie genauso. Jede zeigt dann die Änderung wie eine Buchung, die die Bank geändert hat, und wartet wieder auf deine Bestätigung. War der Monat schon exportiert, sagt es der Vergleich auf der Export-Seite.
+- Bis zu dieser Synchronisierung wird ein Monat mit so einem Umsatz nicht exportiert.
+
 ## Enable Banking
 
 [Enable Banking](https://enablebanking.com) ist ein Kontoinformationsdienst (AIS) nach PSD2. PSD2 ist die EU-Richtlinie, nach der Banken solchen Diensten Lesezugriff geben müssen. Du gibst den Zugriff bei deiner Bank frei. Dann liest Enable Banking deine Konten und Umsätze und reicht sie weiter.

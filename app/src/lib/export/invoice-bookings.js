@@ -143,7 +143,6 @@ export function invoicePlannedLines({
 		const serviceDay = serviceDateOf(receipt);
 		const invoiceLine = {
 			amountCents: cents,
-			currency: 'EUR',
 			account: personal,
 			contra: base.contra,
 			taxKey: base.taxKey,
@@ -203,7 +202,6 @@ export function invoicePlannedLines({
 			invoice: 'payment',
 			line: {
 				amountCents: base.amountCents,
-				currency: base.currency,
 				account: base.account,
 				contra: personal,
 				taxKey: '',

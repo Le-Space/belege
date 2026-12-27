@@ -4190,6 +4190,8 @@ export default {
 				'This month consists of sample data. The package is named BEISPIEL_… and is no bookkeeping.',
 			unpriced:
 				'{count} crypto bookings without a rate – without a euro amount nothing goes into the export. Enter the rate on the booking.',
+			notInEuros:
+				"{count} bank bookings in another currency without a euro value – nothing goes into the export like this. Synchronise the account again under Integrations → Bank: each booking is then valued at its day's rate.",
 			unassignedOk: 'Every booking has a confirmed account.',
 			unassigned: '{count} bookings without a confirmed account – no export until they have one.',
 			suspense:

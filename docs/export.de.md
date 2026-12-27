@@ -381,7 +381,8 @@ Dieser Teil ist für alle, die den Buchungsstapel prüfen oder anpassen wollen.
 - Der Betrag ist immer positiv. Er hat ein Dezimalkomma und keine Tausenderpunkte.
 - **S/H (Soll/Haben) bezieht sich auf das Feld _Konto_.** Dort steht das Sachkonto der Bank. Geld herein ist S, Geld hinaus ist H.
 - _Gegenkonto_ ist das übernommene Konto.
-- Ist eine Buchung nicht in Euro, steht ihre Währung im Feld _WKZ Umsatz_.
+- Jede Zeile steht in Euro, das Feld _WKZ Umsatz_ bleibt leer (die Währung des Kopfs). Ein Umsatz eines Kontos in anderer Währung wird zum Tageskurs in Euro bewertet, bevor er eine Zeile wird – egal auf welchem Weg er kam (Kontoauszug-Datei, Enable Banking, Hibiscus; #1239).
+- Eine Bankbuchung, die noch in fremder Währung ohne Euro-Wert dasteht, sperrt den Export, bis eine neue Synchronisierung sie bewertet hat.
 
 ### Die Felder einer Buchung
 
@@ -456,8 +457,7 @@ Die einzelnen Gebühren stehen im Nachweis. Eine einzelne Gebühr bleibt eine ei
   - ein BU-Schlüssel steht mit ein bis vier Ziffern da (`"9"`), wo das Portal genau vier druckt;
   - die Überschriften der Zeile 2, wo sie von DATEVs Tabelle abweichen;
   - _Datum Zuord. Steuerperiode_ wie oben gewählt, und ein _Leistungsdatum_ außerhalb des Zeitraums des Stapels;
-  - eine _Bezeichnung_ oder ein Text mit Zeichen außerhalb von DATEVs `\w` (Umlaute);
-  - eine Zeile in Fremdwährung, der Kurs und Basisumsatz fehlen (#1239).
+  - eine _Bezeichnung_ oder ein Text mit Zeichen außerhalb von DATEVs `\w` (Umlaute).
 
   Der erste echte Import ist der Test; sein Ergebnis gehört hierher.
 

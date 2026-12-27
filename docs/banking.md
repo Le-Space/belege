@@ -44,6 +44,8 @@ Not yet: statements as PDF.
 
 Hibiscus (in Jameica) fetches your German bank accounts via FinTS. The bridge reads them from it. Set it up once with `pnpm setup:hibiscus`; the details are in [bridge/README.md](../bridge/README.md#setup-macos).
 
+An account in another currency is valued like a statement file's (#1239): each movement keeps its amount in the currency and gets its euros at the day's rate, which the bridge has; the account is on the Bestände page at the balance-sheet date like any other. Where the rate source is not reached, the movement is kept with _Kurs fehlt_ and no euro amount – never at 1:1 – and the next sync asks again. Movements such an account brought before this, kept in the currency as if it were euros, are fetched again from their first day at the next sync and valued the same way. Each then shows the change like a booking the bank changed and waits for your confirmation again; a month exported before says so in the comparison on the export page. Until that sync, a month holding one is not exported.
+
 ## Enable Banking
 
 [Enable Banking](https://enablebanking.com) is an account information service (AIS) under PSD2. After you consent at your bank, it reads your accounts and transactions and passes them on. It reaches banks Hibiscus does not, for example some online banks and most banks outside Germany.

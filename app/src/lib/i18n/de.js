@@ -4257,6 +4257,8 @@ export default {
 				'Dieser Monat besteht aus Beispieldaten. Das Paket heißt BEISPIEL_… und ist keine Buchhaltung.',
 			unpriced:
 				'{count} Krypto-Buchungen ohne Kurs – ohne Euro-Betrag geht nichts in den Export. Trag den Kurs an der Buchung ein.',
+			notInEuros:
+				'{count} Bankbuchungen in fremder Währung ohne Euro-Wert – so geht nichts in den Export. Synchronisiere das Konto unter Integrationen → Bank noch einmal: Dann wird jede Buchung zum Kurs ihres Tages bewertet.',
 			unassignedOk: 'Jede Buchung hat ein übernommenes Konto.',
 			unassigned: '{count} Buchungen ohne übernommenes Konto – so lange geht kein Export.',
 			suspense:

@@ -214,7 +214,6 @@ export function valuationLines({ list, accounts, realised = null, now = new Date
 			line: {
 				// From the crypto account's view: a write-down lowers it (H), a write-up raises it (S).
 				amountCents: g.cents,
-				currency: 'EUR',
 				account: g.ledger,
 				contra: kind === 'writeDown' ? accounts.writeDown : accounts.writeUp,
 				taxKey: '',
@@ -240,7 +239,6 @@ export function valuationLines({ list, accounts, realised = null, now = new Date
 			line: {
 				// The ledger account gets back what the disposals' results (against cost) took too much.
 				amountCents: r.cents,
-				currency: 'EUR',
 				account: r.ledger,
 				contra: String(realised?.gain),
 				taxKey: '',
@@ -273,7 +271,6 @@ export function valuationLines({ list, accounts, realised = null, now = new Date
 			line: {
 				// The write-down follows the units: off the sender's ledger account, onto the receiver's.
 				amountCents: -x.cents,
-				currency: 'EUR',
 				account: x.to,
 				contra: x.from,
 				taxKey: '',

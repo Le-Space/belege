@@ -129,6 +129,21 @@ describe('DATEV fields', () => {
 			text: 'Kunde AG'
 		});
 		expect(inn.startsWith('119,00;"S";;;;;1200;8400;;1509;;;;"Kunde AG";')).toBe(true);
+		// "WKZ Umsatz" is never written: a code there would need "Kurs" and "Basis-Umsatz" too
+		// (#1239). A line is in euros, whatever the caller hands in beside it.
+		const foreign = bookingLine(
+			/** @type {any} */ ({
+				amountCents: -1111,
+				currency: 'USD',
+				account: '1200',
+				contra: '4930',
+				taxKey: '',
+				date: '2026-09-10',
+				receiptNumber: '',
+				text: 'Wolkenfabrik Hosting GmbH'
+			})
+		);
+		expect(foreign.split(';').slice(0, 6)).toEqual(['11,11', '"H"', '', '', '', '']);
 		const withCost = bookingLine({
 			amountCents: -500,
 			account: '1210',

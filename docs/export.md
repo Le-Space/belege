@@ -228,7 +228,7 @@ Bookkeeping programs and DATEV import a Buchungsstapel through their DATEV impor
 
 - EXTF, version 700, category 21 "Buchungsstapel", format version 13. Line 1: 31 header fields; line 2: the 125 column headings; then one line per booking with 125 fields (the first 14 are filled, KOST1 where there is a cost centre, and _Festschreibung_ = 0 in column 114).
 - `;` between fields, CRLF after each line, text in double quotes with inner quotes doubled, empty fields completely empty. Windows-1252 (ANSI); a character it lacks loses its accent, Cyrillic and Greek are written in Latin letters (`Москва` → `Moskva`), and what is still missing (Arabic, Chinese) becomes `?`. The PDFs in the ZIP (receipts made from a mail, statements, Eigenbelege) carry text in any script their fonts have – Latin, Cyrillic, Greek, Arabic – with IBM Plex Sans, DejaVu Sans Mono and Noto Sans Arabic embedded as subsets (`packages/pdf`, `@le-space/pdf`). The Eigenbelege are PDF/A-2b.
-- Amount positive, decimal comma, no thousands separator; a booking not in euros carries its currency in _WKZ Umsatz_. **S/H refers to _Konto_**, the bank's ledger account: money in is S, money out is H. _Gegenkonto_ is the confirmed account.
+- Amount positive, decimal comma, no thousands separator. Every line is in euros and _WKZ Umsatz_ stays empty (the header's currency): a movement of an account in another currency is valued in euros at its day's rate before it is a line, whichever way it came (statement file, Enable Banking, Hibiscus; #1239). A bank booking still kept in another currency without a euro value blocks the export until a new sync has valued it. **S/H refers to _Konto_**, the bank's ledger account: money in is S, money out is H. _Gegenkonto_ is the confirmed account.
 - _Belegdatum_ `DDMM` = the booking date (DATEV takes the year from the fiscal year, and every line lies in the stack's period). _Belegfeld 1_ = the receipt number `YYYY-MM-NNN` (at most 36 characters). _Buchungstext_ = the receipt's vendor, else the counterparty, else the purpose (at most 60). A crypto booking adds the quantity (`… 0,015 BTC`), cut in front of it so it is never lost; wages, payroll tax, contributions and tax payments say what they are and for when instead (#233).
 - A booking with several receipts: the first receipt's number in _Belegfeld 1_, all of them in the ZIP.
 - _KOST1_ (Kostenstelle): the cost centre of the booking's account, given per own wallet under _Integrationen → Eigene Wallets_ (letters and digits, at most 36). None on a transfer exported once between two banks.
@@ -258,8 +258,7 @@ Bookkeeping programs and DATEV import a Buchungsstapel through their DATEV impor
   - a BU key is written with one to four digits (`"9"`), where the portal prints exactly four;
   - the headings of line 2 where they differ from DATEV's table;
   - _Datum Zuord. Steuerperiode_ as chosen above, and a _Leistungsdatum_ outside the stack's period;
-  - a _Bezeichnung_ or text with characters outside DATEV's `\w` (umlauts);
-  - a line in a foreign currency, which lacks rate and base amount (#1239).
+  - a _Bezeichnung_ or text with characters outside DATEV's `\w` (umlauts).
 
   The first real import is the test; note its result here.
 
