@@ -85,6 +85,11 @@ jobs:
       # installed outside a lockfile, a deploy only from a release tag.
       - name: Workflow pins
         run: node --test scripts/workflow-pins.test.mjs
+      # … and the guide on building a release oneself (docs/verify.md) builds
+      # it the way deploy.yml does. unit.yml runs this too, for a change to
+      # the guide.
+      - name: The guide builds a release as the deploy does
+        run: node --test scripts/verify-guide.test.mjs
       - name: Tests
         run: pnpm run test:bridge
       # The hosted bridge's launcher (bridge/tee/launcher, #696).
