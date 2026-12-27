@@ -328,6 +328,20 @@ Der realisierte Kursgewinn und -verlust (#1224), die Ab- und Zuschreibung zum St
 
 Code: `app/src/lib/holdings/year-end-accounts.js`. **Die Konten mit der Steuerberatung abstimmen** – die Vorschläge legen nichts fest.
 
+### Die Konten eines Darlehens an die Firma (#1258)
+
+Jemand – meist eine Gesellschafterin oder ein Gesellschafter – leiht der Firma Geld. _Einstellungen → Buchhaltung (DATEV)_ hat dafür die Gruppe _Darlehen an die Firma_ mit drei Konten, nach der Regel der Jahresabschlusskonten oben: Jedes Feld zeigt einen Vorschlag (das Konto gleichen Namens aus deinem eingelesenen Kontenplan, sonst SKR 03 oder SKR 04), und auf ein Konto wird erst gebucht, wenn _Konten übernehmen_ es gespeichert hat.
+
+|                                                 | SKR 03 | SKR 04 | Name im DATEV-Kontenrahmen                         |
+| ----------------------------------------------- | ------ | ------ | -------------------------------------------------- |
+| Das Darlehen (Verbindlichkeit)                  | 0730   | 3510   | _Verbindlichkeiten gegenüber Gesellschaftern_      |
+| Zinsaufwand                                     | 2114   | 7316   | _Zinsen für Gesellschafterdarlehen_                |
+| Aufgelaufene Zinsen (geschuldet, nicht gezahlt) | 1665   | 3640   | _Verbindlichkeiten gegenüber GmbH-Gesellschaftern_ |
+
+Geprüft am DATEV-Kontenrahmen, gültig für 2026 (SKR 03 Art.-Nr. 11174, SKR 04 Art.-Nr. 11175). Die Kontenrahmen kennen daneben Unterkonten nach Restlaufzeit (0731 / 0740 / 0750, 3511 / 3514 / 3517; 1666 und 3641 _Restlaufzeit bis 1 Jahr_) und ein zweites Zinskonto, 2117 / 7317 _Zinsen an Gesellschafter mit einer Beteiligung von mehr als 25 % bzw. diesen nahe stehende Personen_. Welches gilt, entscheidet die Steuerberatung.
+
+Sobald das Darlehenskonto gespeichert ist, wird eine Buchung, die ein Darlehen ist – erkannt an ihrem Verwendungszweck oder von Hand markiert ([matching.de.md](matching.de.md)) –, gegen dieses Konto **vorgeschlagen**, die Auszahlung wie die Rückzahlung, ohne BU-Schlüssel; wie jeder Vorschlag wird sie erst exportiert, wenn du ihn übernommen hast. Das Darlehenskonto kann allein gespeichert werden: Ein Darlehen ohne Zinsen braucht nicht mehr. Die Zinskonten sind für die Zinszeilen des Jahres, die noch nicht gebaut sind (#1258); heute wird auf sie nichts gebucht.
+
 ## Ein Monat wird erneut exportiert: Was exportiert wurde, bleibt festgehalten (#1238)
 
 Realisierte Ergebnisse, Stichtagskurse und der Vortrag der Abschreibung werden bei jedem Export neu aus den Büchern abgeleitet. Eine später gefundene Buchung mit früherem Datum (eine nachgetragene Wallet, ein älterer Zeitraum), ein neu bewerteter Kurs, ein Stichtagskurs aus einer anderen Quelle oder eine andere Bewertungsmethode können deshalb ändern, was ein neuer Export eines Monats enthält. Belege **hält fest, was jeder Export enthielt, und sagt, was abweicht** – gesperrt wird nichts.
@@ -598,6 +612,7 @@ Code: `app/src/lib/export/crypto-ledger.js`, `crypto-ledger-import.js`.
 - **Rechnung und Zahlung getrennt** (#934): Nutzen deine Bücher das überhaupt? Personen- oder Sammelkonten und ihre Nummern? Wann zählt die Vorsteuer bei Rechnungen, die vor der Leistung bezahlt oder nach ihr empfangen werden?
 - **Gebühr und Umsatzsteuer als zwei Bankzeilen** (#927): eine Bruttobuchung mit Vorsteuer-Schlüssel, oder die Gebühr als Aufwand und die Steuer auf dem Vorsteuerkonto?
 - **Krypto-Abgänge** (#1224): FIFO oder gleitender Durchschnitt, von Jahr zu Jahr gleich, und die Konten für realisierte Kursgewinne und -verluste (vorgeschlagen: SKR 03 2725 / 2325, SKR 04 4905 / 6905; die Abschreibung: 4880 / 6270 oder, in üblicher Höhe, 4886 / 6910)?
+- **Darlehen an die Firma** (#1258): die Konten (Vorschlag: SKR 03 0730 / 2114 / 1665, SKR 04 3510 / 7316 / 3640; stattdessen nach Restlaufzeit oder 2117 / 7317?), Fremdüblichkeit und der schriftliche Darlehensvertrag (auch § 181 BGB, wenn der Darlehensgeber für die Firma unterschreibt), wie ein in Krypto ausgezahltes oder zurückgezahltes Darlehen behandelt wird, und was der Darlehensgeber erklären muss.
 
 ## Dein eigener Kontenplan
 

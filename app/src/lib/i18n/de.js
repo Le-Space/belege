@@ -3386,6 +3386,18 @@ export default {
 					'Die Methode soll von Jahr zu Jahr gleich bleiben (Stetigkeit). Ein Wechsel ist Sache der Steuerberatung – mitten im Jahr nur, wenn sie es so festlegt. Er ändert die Bestandsliste, den Jahresauszug und den Export, auch bereits exportierter Monate, wenn du sie noch einmal exportierst.',
 				hint: 'Gilt für die Bestandsliste, den Jahresauszug und den Export. Verkauf, Tausch, Zahlung oder Gebühr in Krypto gehen zum Wert ihres Tages vom Konto ab; der Export bucht die Differenz zu den Anschaffungskosten als Kursgewinn oder -verlust, eine eigene Zeile je Abgang, auf die Konten unter „Jahresabschluss“. Die Methode mit der Steuerberatung abstimmen.'
 			},
+			loanAccounts: {
+				title: 'Darlehen an die Firma',
+				intro:
+					'Die Konten für Darlehen, die jemand der Firma gibt – meist eine Gesellschafterin oder ein Gesellschafter. Auszahlungen und Rückzahlungen eines Darlehens werden gegen das Darlehenskonto vorgeschlagen; die Zinsen des Jahres brauchen zusätzlich das Aufwandskonto und das Konto, auf dem aufgelaufene Zinsen stehen. Jedes Feld ist mit einem Vorschlag vorbelegt – dem Konto gleichen Namens aus deinem Kontenplan, sonst SKR 03 oder SKR 04. Gebucht wird erst, wenn die Konten einmal gespeichert sind. Die Konten mit der Steuerberatung abstimmen – die Vorschläge sind keine Festlegung.',
+				loan: 'Darlehen (Verbindlichkeit)',
+				interest: 'Zinsaufwand',
+				accrued: 'Aufgelaufene Zinsen',
+				savedLoanOnly: 'Darlehenskonto gespeichert, Zinskonten fehlen',
+				note: 'Für ein Darlehen ohne Zinsen genügt das Darlehenskonto. {chart} kennt daneben {other} „Zinsen an Gesellschafter mit einer Beteiligung von mehr als 25 % bzw. diesen nahe stehende Personen“ und Unterkonten nach Restlaufzeit – welches Konto gilt, entscheidet die Steuerberatung.',
+				invalid:
+					'Das Darlehenskonto braucht eine Kontonummer mit 4 bis 8 Ziffern; die beiden anderen Felder eine solche Nummer oder nichts.'
+			},
 			yearEnd: {
 				title: 'Jahresabschluss: Krypto und Fremdwährung',
 				intro:
@@ -4126,6 +4138,7 @@ export default {
 			'Auf welches Konto diese Zahlung gebucht wird (Gegenkonto, SKR 03) und mit welchem BU-Schlüssel. Die App schlägt vor, du übernimmst – exportiert wird nur, was du übernommen hast.',
 		suggestion: 'Vorschlag',
 		source: {
+			loan: 'Darlehen, Darlehenskonto aus den Einstellungen – mit der Steuerberatung klären',
 			payroll: 'nach der Art der Zahlung (Lohn, Lohnsteuer, Abgaben, Steuer)',
 			transfer: 'Umbuchung',
 			swap: 'Tausch, über Geldtransit',

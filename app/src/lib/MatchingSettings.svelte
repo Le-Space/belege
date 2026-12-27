@@ -65,6 +65,7 @@
 	import { list, t } from './i18n/index.js';
 	import DataTable from './ui/DataTable.svelte';
 	import InfoHint from './InfoHint.svelte';
+	import LoanAccounts from './loans/LoanAccounts.svelte';
 	import IssuerLogoSetting from './settings/IssuerLogoSetting.svelte';
 
 	let companyText = $state('');
@@ -485,7 +486,9 @@
 			datev = cleanDatevSettings({
 				...$state.snapshot(datev),
 				cryptoCostMethod: costMethod,
-				yearEndAccounts: keepNull ? null : nextYearEnd
+				yearEndAccounts: keepNull ? null : nextYearEnd,
+				// Saved by its own group (loans/LoanAccounts.svelte): as stored.
+				loanAccounts: cleanDatevSettings(app.datevSettings).loanAccounts
 			});
 			await setSetting(store.settings, 'datev', datev);
 			if (!keepNull) yearEndSaved = nextYearEnd;
@@ -1279,6 +1282,7 @@
 						</p>
 					{/if}
 				</div>
+				<LoanAccounts chartList={chart ? 'ledger-chart' : undefined} />
 				<label class="mt-3 flex min-h-11 items-center gap-2">
 					<input
 						type="checkbox"
