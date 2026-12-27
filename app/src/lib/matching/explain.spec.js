@@ -100,7 +100,7 @@ describe('classificationLine', () => {
 			'Darlehen: der Verwendungszweck nennt ein Darlehen („Darlehen“, „Kredit“, „Tilgung“) – der Vertrag ist der Beleg'
 		);
 		expect(classificationLine({ kind: 'loan', via: 'manual', lender: 'Erika Mustermann' })).toBe(
-			'Darlehen von Erika Mustermann: von Ihnen markiert – der Vertrag ist der Beleg'
+			'Darlehen von Erika Mustermann: von dir markiert – der Vertrag ist der Beleg'
 		);
 		expect(
 			classificationLine({ kind: 'loan', via: 'lender', lender: 'Erika Mustermann' })

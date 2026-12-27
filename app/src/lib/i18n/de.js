@@ -2720,7 +2720,7 @@ export default {
 			loan: 'Darlehen: der Verwendungszweck nennt ein Darlehen („Darlehen“, „Kredit“, „Tilgung“) – der Vertrag ist der Beleg',
 			loanLender:
 				'Darlehen: {name} ist als Darlehensgeber eingerichtet, und der Verwendungszweck nennt ein Darlehen oder eine Rückzahlung – der Vertrag ist der Beleg',
-			loanMarked: 'Darlehen von {name}: von Ihnen markiert – der Vertrag ist der Beleg',
+			loanMarked: 'Darlehen von {name}: von dir markiert – der Vertrag ist der Beleg',
 			wageEmployee:
 				'Lohn an {employee} (auf deiner Mitarbeiterliste){period}: Der Beleg ist die Lohnabrechnung aus der Lohnbuchhaltung, nicht diese Zahlung.',
 			wageWords:
@@ -5679,7 +5679,7 @@ export default {
 				payout: 'Darlehen von {name}: Auszahlung an die Firma',
 				repayment: 'Darlehen von {name}: Rückzahlung',
 				unknownLender: 'einem gelöschten Darlehensgeber',
-				markedHint: 'Von Ihnen als Darlehen markiert. Der Darlehensvertrag ist der Beleg.',
+				markedHint: 'Von dir als Darlehen markiert. Der Darlehensvertrag ist der Beleg.',
 				unmark: 'Kein Darlehen'
 			},
 			outlayRepay: {
