@@ -68,11 +68,17 @@ pnpm run build
 ipfs add -r -Q --only-hash --hidden --cid-version=1 --chunker=size-262144 app/build
 ```
 
-The last line prints the CID on the release page and in the DNSLink record, or the site was not built from this tag. `--only-hash` uploads nothing. What the domain really answers, file by file:
+The last line prints the CID on the release page and in the DNSLink record, or the site was not built from this tag. `--only-hash` uploads nothing.
+
+What the domain really hands out can be downloaded as one archive (about 14 MB; the gateway can take a minute or two) and must give the same CID:
 
 ```bash
-node scripts/check-reproducible-build.mjs app/build https://belege.le-space.de
+curl -o site.tar "https://belege.le-space.de/?format=tar"
+mkdir site && tar -xf site.tar -C site
+ipfs add -r -Q --only-hash --hidden --cid-version=1 --chunker=size-262144 site/*
 ```
+
+Right after a release the gateway can still hand out the one before. `node scripts/check-reproducible-build.mjs app/build https://belege.le-space.de` compares file by file instead, asks for each file as a browser does, and names what differs.
 
 - Build a clean clone: with uncommitted changes, or from an archive without git, the build is named after the clock (`buildName()` in `app/vite.config.js`) and differs. So does every release whose `app/vite.config.js` has no `buildName()` yet.
 - `unit.yml` builds every change twice, in two folders, and fails when a file differs (`scripts/check-reproducible-build.mjs`).
