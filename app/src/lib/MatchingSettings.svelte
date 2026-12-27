@@ -457,10 +457,12 @@
 			for (const a of bankAccounts) {
 				const next = (ledgers[a.id] ?? '').trim();
 				if (next !== String(a.ledgerAccount ?? '')) {
-					const changed = { ...$state.snapshot(a), ledgerAccount: next || null };
-					await store.accounts.put(changed);
+					// The number only: a sync may have written the account since this page read it.
+					const changed = { id: a.id, ledgerAccount: next || null };
 					// A wallet keeps it for this asset only: the next sync leaves it be.
-					if (a.kind === 'wallet') await noteAssetLedger(store, changed);
+					if (a.kind === 'wallet')
+						await noteAssetLedger(store, { ...$state.snapshot(a), ...changed });
+					else await store.accounts.put(changed);
 				}
 			}
 			if (bankAccounts.some((a) => a.kind === 'wallet'))
