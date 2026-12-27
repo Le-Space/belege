@@ -359,7 +359,8 @@ export async function statementPdf(statement, { created }) {
 		row({
 			date: formatDate(l.date, DOCUMENT_LOCALE),
 			text: name,
-			contra: contraText(l),
+			// A collective line keeps the width for its text: its contra account stands in the line below.
+			contra: l.collective ? '' : contraText(l),
 			quantity:
 				l.quantity === null
 					? ''
@@ -372,7 +373,9 @@ export async function statementPdf(statement, { created }) {
 			y += 2;
 			regular.draw(
 				page,
-				pdfText(`${sum} · Sammelposten ${l.collective.label} · jede Gebühr im Anhang`),
+				pdfText(
+					`${sum} · Sammelposten ${l.collective.label} · jede Gebühr im Anhang${contraText(l) ? ` · Gegenkonto ${contraText(l)}` : ''}`
+				),
 				{ x: MARGIN + columns[0].width, y, size: 6, color: GREY }
 			);
 			y -= ROW - 2;
