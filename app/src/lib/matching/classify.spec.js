@@ -357,6 +357,43 @@ describe('classifyTransaction', () => {
 		expect(classifyTransaction({ ...back, purpose: 'Auslagen März' }, known)).toBeNull();
 	});
 
+	it('money out to a lender that names interest pays interest, not the loan back (#1258)', () => {
+		/** @type {any} */
+		const lender = { id: 'L1', number: 1, name: 'Erika Mustermann', ibans: [], addresses: [] };
+		const known = ctx({ lenderOf: () => lender, lenderName: () => lender.name });
+		const paid = tx({
+			amountCents: -2406,
+			counterparty: 'Erika Mustermann',
+			purpose: 'Zinsen 2026'
+		});
+		const interest = {
+			kind: 'loan',
+			via: 'lender',
+			lenderId: 'L1',
+			lender: 'Erika Mustermann',
+			part: 'interest'
+		};
+		expect(classifyTransaction(paid, known)).toEqual(interest);
+		expect(classifyTransaction({ ...paid, purpose: 'Darlehenszinsen' }, known)).toEqual(interest);
+		// Both named: it stays a repayment until a person says otherwise.
+		for (const purpose of [
+			'Tilgung und Zinsen',
+			'Rückzahlung inkl. Zinsen',
+			'Rückzahlung zinsloses Darlehen'
+		])
+			expect(classifyTransaction({ ...paid, purpose }, known)).not.toHaveProperty('part');
+		// Money in is never interest paid; nor is a payment to somebody else.
+		expect(classifyTransaction({ ...paid, amountCents: 2406 }, known)).toBeNull();
+		expect(classifyTransaction(paid, ctx({}))).toBeNull();
+		// A person's mark holds, whatever the purpose says.
+		const marked = {
+			...paid,
+			purpose: 'wie besprochen',
+			loan: { lenderId: 'L1', part: 'interest' }
+		};
+		expect(classifyTransaction(marked, known)).toEqual({ ...interest, via: 'manual' });
+	});
+
 	it('a booking a person marked as a loan is one, before every rule (#1258)', () => {
 		const rules = cleanMatchingSettings({
 			rules: [{ id: 'r1', contains: 'wallet', action: 'private', reason: 'privat', field: 'any' }]

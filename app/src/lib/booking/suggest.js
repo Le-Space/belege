@@ -44,7 +44,7 @@ import { isStatementReceipt } from '../travel/payout.js';
 import { cleanPrivateShare, suggestedShare } from './private-share.js';
 
 /** @typedef {Record<string, any>} Rec */
-/** @typedef {'confirmed' | 'transfer' | 'swap' | 'fee' | 'reward' | 'cloud-credits' | 'payroll' | 'learned' | 'private' | 'travel' | 'loan' | null} SuggestionSource */
+/** @typedef {'confirmed' | 'transfer' | 'swap' | 'fee' | 'reward' | 'cloud-credits' | 'payroll' | 'learned' | 'private' | 'travel' | 'loan' | 'loan-interest' | null} SuggestionSource */
 /** @typedef {'reward' | 'cloud-credits'} AccountRule a rule whose account the settings keep */
 
 /**
@@ -118,6 +118,8 @@ export function learnedPartner(partners, receipt, tx) {
  *   the settings' accounts for rewards and Aleph credits (settings.js); SKR 03 2700 and 4960 without
  * @param {string | null} [context.loanAccount]
  *   the saved account of a loan to the company (#1258, loans/accounts.js); none until saved
+ * @param {string | null} [context.loanInterestAccount]
+ *   the saved account of accrued interest on such loans: what a payment of interest pays off
  * @returns {Suggestion}
  */
 function suggestCore(
@@ -131,7 +133,8 @@ function suggestCore(
 		travelSet = null,
 		travelClearing = null,
 		ruleAccounts = {},
-		loanAccount = null
+		loanAccount = null,
+		loanInterestAccount = null
 	}
 ) {
 	if (isBookingConfirmed(tx)) {
@@ -192,9 +195,22 @@ function suggestCore(
 			vendor: null
 		};
 	}
+	// Interest paid on a loan (#1258) pays off the interest the year-end lines
+	// accrued, not the loan: against the account of accrued interest, once
+	// saved; never against the loan account.
+	const loanInterest = classification?.kind === 'loan' && classification.part === 'interest';
+	if (loanInterest && isAccountNumber(loanInterestAccount)) {
+		return {
+			account: String(loanInterestAccount),
+			taxKey: '',
+			source: 'loan-interest',
+			taxVia: 'none',
+			vendor: null
+		};
+	}
 	// A loan to the company (#1258): its payout and its repayment against the
 	// loan account, once the settings saved one – a proposal, as every other.
-	if (classification?.kind === 'loan' && isAccountNumber(loanAccount)) {
+	if (classification?.kind === 'loan' && !loanInterest && isAccountNumber(loanAccount)) {
 		return {
 			account: String(loanAccount),
 			taxKey: '',

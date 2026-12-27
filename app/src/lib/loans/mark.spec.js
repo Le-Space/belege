@@ -92,6 +92,23 @@ describe('markLoan', () => {
 		expect(lenders).toHaveLength(1);
 	});
 
+	it('money out marked as a payment of interest; money in stays a payout', async () => {
+		const first = await booking({ amountCents: 150000 });
+		const lenderId = await markLoanOfNewLender(store, first.id, 'Erika Mustermann');
+		const paid = await booking({ amountCents: -2406, purpose: 'wie besprochen' });
+		await markLoan(store, paid.id, lenderId, { interest: true });
+		expect((await store.transactions.get(paid.id)).loan.part).toBe('interest');
+		expect(await classified(await store.transactions.get(paid.id))).toMatchObject({
+			kind: 'loan',
+			via: 'manual',
+			lenderId,
+			part: 'interest'
+		});
+		// Money in cannot pay interest to the lender.
+		await markLoan(store, first.id, lenderId, { interest: true });
+		expect((await store.transactions.get(first.id)).loan.part).toBeUndefined();
+	});
+
 	it('refuses an unknown lender, a fee and a private payment', async () => {
 		const tx = await booking({ amountCents: -100000 });
 		await expect(markLoan(store, tx.id, 'nobody')).rejects.toThrow();

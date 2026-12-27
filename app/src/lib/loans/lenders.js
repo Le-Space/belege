@@ -194,15 +194,29 @@ export function lenderOf(tx, lenders) {
 
 /**
  * The person's word on a booking: it belongs to this lender's loan. Money in
- * is a payout of the loan to the company, money out a repayment.
+ * is a payout of the loan to the company, money out a repayment – or, where
+ * the person said so, a payment of interest, which pays off no loan.
  *
  * @param {Record<string, any> | null | undefined} tx
- * @returns {{ lenderId: string } | null}
+ * @returns {{ lenderId: string, interest: boolean } | null}
  */
 export function loanMark(tx) {
 	const id = text(tx?.loan?.lenderId);
-	return id ? { lenderId: id } : null;
+	if (!id) return null;
+	return {
+		lenderId: id,
+		interest: tx?.loan?.part === 'interest' && loanDirection(tx) === 'repayment'
+	};
 }
+
+/**
+ * Whether a loan booking pays interest rather than the loan back: the
+ * classifier's word (`part: 'interest'`, matching/classify.js).
+ *
+ * @param {{ kind?: string, part?: string } | null | undefined} classification
+ */
+export const isInterestPayment = (classification) =>
+	classification?.kind === 'loan' && classification.part === 'interest';
 
 /**
  * Which way a loan movement goes, from the company's side.

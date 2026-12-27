@@ -345,6 +345,7 @@ export function feeKey(tx) {
  *   deposit: what it was for (the explanation says so)
  * @property {'iban' | 'mirrored' | 'company' | 'one-sided' | 'counter-booking' | 'reference' | 'own-address' | 'address' | 'custodian' | 'payment-contract' | 'aleph-purchase' | 'bridge' | 'cross-chain' | 'manual' | 'card' | 'card-settlement' | 'booking-type' | 'bank-code' | 'fee-words' | 'learned' | 'exchange-fee' | 'network-fee' | 'employee' | 'wage-words' | 'tax-office' | 'tax-number' | 'municipality' | 'insurer' | 'lender'} [via] how an own transfer, a bank fee or a loan was recognised
  * @property {string} [lender] for a loan: the lender's name
+ * @property {'interest'} [part] for a loan: money out that pays interest, not the loan back (#1258)
  * @property {string} [lenderId] for a loan: the lender, where a person marked it or the other side is one (loans/lenders.js)
  * @property {string} [address] our own wallet's address, for via 'own-address'
  * @property {string} [vendor] the prepaid vendor, for kind 'prepaid-topup'
@@ -399,6 +400,12 @@ const LOAN = /darlehen|\bkredit\b|\btilgung\b|\bloan\b/i;
  * "Rückzahlung" to anybody else is a refund.
  */
 const LENDER_WORDS = /r(?:ü|ue)ckzahlung|r(?:ü|ue)ckf(?:ü|ue)hrung|\brepayment\b/i;
+/**
+ * Words that mean a payment of interest, with a lender on the other side:
+ * "Zinsen", "Darlehenszinsen", "Zinszahlung", "interest" – not "zinslos" or
+ * "zinsfrei".
+ */
+const LOAN_INTEREST = /zins(?!los|frei)|\binterest\b/i;
 /** A purpose or name that says money moves between one's own accounts. */
 const TRANSFER_WORDS =
 	/umbuchung|übertrag|uebertrag|\btransfer\b|top.?up|aufladung|einzahlung|eigenes konto|own account/i;
@@ -562,7 +569,8 @@ export function classifyTransaction(tx, ctx) {
 			kind: 'loan',
 			via: 'manual',
 			lenderId: marked.lenderId,
-			...(name ? { lender: name } : {})
+			...(name ? { lender: name } : {}),
+			...(marked.interest ? { part: /** @type {const} */ ('interest') } : {})
 		};
 	}
 	for (const rule of ctx.rules) {
@@ -893,10 +901,20 @@ export function classifyTransaction(tx, ctx) {
 	// A loan by its purpose; with a lender the person set up on the other side
 	// (#1258), also by a word of repayment, and the lender is named.
 	const lender = ctx.lenderOf?.(tx);
-	if (LOAN.test(purpose) || (lender && LENDER_WORDS.test(purpose))) {
+	// Money out to a lender whose purpose names interest and no repayment pays
+	// interest: it pays off no loan. One that names both stays a repayment – a
+	// person splits it by marking.
+	const interest =
+		Boolean(lender) &&
+		Number(tx.amountCents ?? 0) < 0 &&
+		LOAN_INTEREST.test(purpose) &&
+		!LENDER_WORDS.test(purpose) &&
+		!/\btilgung\b/i.test(purpose);
+	if (LOAN.test(purpose) || (lender && LENDER_WORDS.test(purpose)) || interest) {
 		return {
 			kind: 'loan',
-			...(lender ? { via: 'lender', lenderId: lender.id, lender: lender.name } : {})
+			...(lender ? { via: 'lender', lenderId: lender.id, lender: lender.name } : {}),
+			...(interest ? { part: /** @type {const} */ ('interest') } : {})
 		};
 	}
 	// An address a person said is their own private one, or own money at an

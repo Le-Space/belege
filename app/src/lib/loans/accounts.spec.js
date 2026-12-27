@@ -114,6 +114,21 @@ describe('a loan booking’s account', () => {
 		expect(back.account).toBe('0730');
 	});
 
+	it('interest paid goes against the accrued interest, never against the loan account', () => {
+		const paid = { ...tx, amountCents: -2406, purpose: 'Zinsen 2026' };
+		const interest = /** @type {any} */ ({ kind: 'loan', part: 'interest' });
+		const s = suggestBooking(paid, {
+			classification: interest,
+			loanAccount: '0730',
+			loanInterestAccount: '1665'
+		});
+		expect(s).toMatchObject({ account: '1665', taxKey: '', source: 'loan-interest' });
+		// The account of accrued interest is not saved: no proposal, not the loan account.
+		expect(
+			suggestBooking(paid, { classification: interest, loanAccount: '0730' }).account
+		).toBeNull();
+	});
+
 	it('a booking the person confirmed keeps its account', () => {
 		const confirmed = {
 			...tx,

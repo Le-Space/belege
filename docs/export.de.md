@@ -353,7 +353,7 @@ Der Export des **letzten Monats des Geschäftsjahrs** enthält die Jahreszinsen 
 - Wie die Kursdifferenz stehen die Zeilen im Paket aller Konten und in dem der Bankkonten, nicht im reinen Krypto-Paket – so werden sie nicht doppelt gebucht.
 - Die Zeilen werden **wie jeder Export festgehalten und verglichen** (#1238/#1245): Wird nach einer Auszahlung, einer Rückzahlung, einem geänderten Zinssatz oder geänderten Zinstagen erneut exportiert, zeigt die Seite die Abweichung mit dem Grund „Bewegungen, Zinssatz oder Zinstage des Darlehens haben sich geändert“. Die Zinskonten und der Standardzinssatz gehören zu den Einstellungen, die das Protokoll festhält.
 
-Nicht von Belege gebucht: die Auszahlung der Zinsen und was daraus für den Darlehensgeber folgt (Kapitalertragsteuer, wo sie anfällt). Keine Steuerberatung – ob die Zinsen so abziehbar sind, die Konten und die Seite des Darlehensgebers klärt die Steuerberatung.
+Werden die Zinsen ausgezahlt, wird die Zahlung von einer Rückzahlung unterschieden ([matching.de.md](matching.de.md)) und gegen das Konto der aufgelaufenen Zinsen vorgeschlagen – so wird dieses Konto getilgt, nicht das Darlehen. Nicht von Belege gebucht: einzubehaltende Kapitalertragsteuer, wo sie anfällt. Keine Steuerberatung – ob die Zinsen so abziehbar sind, die Konten und die Seite des Darlehensgebers klärt die Steuerberatung.
 
 ## Ein Monat wird erneut exportiert: Was exportiert wurde, bleibt festgehalten (#1238)
 
