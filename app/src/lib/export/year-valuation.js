@@ -19,6 +19,9 @@
 // balance × the ECB reference rate of the date (§ 256a HGB), its euro book
 // value and the exchange difference – the Bestandsliste's figures for its
 // row (holdings/foreign.js), so the two agree as well.
+//
+// The carrying value of the opening and the closing balance and the euro
+// reconciliation between them (#1255) come with it: year-carrying.js.
 
 import { cutoffAt } from '@le-space/holdings/cutoff';
 import { marketCents } from '@le-space/holdings/value';
@@ -27,6 +30,7 @@ import { listNumber } from '../holdings/list.js';
 import { realisedResults, realisedSum } from '../holdings/realised.js';
 import { foreignList, isForeignBankAccount } from '../holdings/foreign.js';
 import { cryptoRowCount } from '../holdings/report.js';
+import { withCarryingValues } from './year-carrying.js';
 
 /** @typedef {Record<string, any>} Rec */
 /** @typedef {import('@le-space/rates/closing-rate').ClosingRate} ClosingRate */
@@ -211,9 +215,11 @@ export function withRealisedResults(statements, { books, settings }) {
  * @param {import('../holdings/report.js').FetchRates} p.fetchRates
  * @returns {Promise<import('./statement.js').Statement[]>}
  */
-export async function withClosingValuations(statements, { books, settings, fetchRates }) {
+export async function withClosingValuations(statements, { books, settings, fetchRates: ask }) {
+	const fetchRates = onceEach(ask);
 	statements = withRealisedResults(statements, { books, settings });
-	const withCrypto = await cryptoValuations(statements, { books, settings, fetchRates });
+	const valued = await cryptoValuations(statements, { books, settings, fetchRates });
+	const withCrypto = await withCarryingValues(valued, { books, settings, fetchRates });
 	const fx = statements.find(foreignYear);
 	if (!fx) return withCrypto;
 	const date = fx.period.to;
@@ -228,6 +234,34 @@ export async function withClosingValuations(statements, { books, settings, fetch
 		const v = foreignYear(s) ? foreignValuation(list, s, settings.method) : null;
 		return v ? { ...s, closingValuation: v } : s;
 	});
+}
+
+/**
+ * A way of asking that asks each asset's rate at each cut-off once: the
+ * closing date's rates are needed for the valuation line and again for the
+ * carrying values, and an answer – also a failed one – stands for both.
+ *
+ * @param {import('../holdings/report.js').FetchRates} fetchRates
+ * @returns {import('../holdings/report.js').FetchRates}
+ */
+function onceEach(fetchRates) {
+	/** @type {Map<string, ClosingRate | { error: string }>} */
+	const known = new Map();
+	return async (assets, cutoff, manual) => {
+		const key = (/** @type {string} */ a) => `${cutoff.instant} ${a}`;
+		const open = assets.filter((a) => !known.has(key(a)));
+		if (open.length) {
+			const answer = await fetchRates(open, cutoff, manual);
+			for (const a of open) if (answer[a]) known.set(key(a), answer[a]);
+		}
+		/** @type {Record<string, ClosingRate | { error: string }>} */
+		const out = {};
+		for (const a of assets) {
+			const r = known.get(key(a));
+			if (r) out[a] = r;
+		}
+		return out;
+	};
 }
 
 /**

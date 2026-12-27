@@ -330,7 +330,7 @@ describe('statement PDF', () => {
 			'02.09.2026 Kraken · Handel · Ref. R-1 0,01 60.000,00¹ 600,00 —',
 			'-0,002 60.000,00² -120,00',
 			'Endbestand (errechnet) 0,009',
-			'Summe des Monats 0,007 420,00',
+			'Veränderung im Monat 0,007 420,00',
 			'auf sechs Stellen gerundet angezeigt',
 			'Kursquellen: ¹ Preis des Handels · ² Kraken.'
 		]) {
@@ -485,6 +485,9 @@ describe('network fees on the statement (#1044)', () => {
 			`Tx ${'0003'.repeat(16)}`
 		])
 			expect(flat).toContain(part);
-		expect(flat.indexOf('Summe des Monats')).toBeLessThan(flat.indexOf('Anhang: Netzwerkgebühren'));
+		expect(flat).toContain('Veränderung im Monat');
+		expect(flat.indexOf('Veränderung im Monat')).toBeLessThan(
+			flat.indexOf('Anhang: Netzwerkgebühren')
+		);
 	});
 });

@@ -137,6 +137,9 @@ const STANDS_IN = /** @type {Record<string, string>} */ ({
  *   rate (#1220)
  * @property {import('./year-valuation.js').RealisedOfYear} [realised] a year's statement of a
  *   crypto account: the realised results of the year's disposals (#1224)
+ * @property {import('./year-carrying.js').Carrying} [carrying] a year's statement of a crypto
+ *   account: the carrying value of its opening and closing balance, and what leads from one to
+ *   the other (#1255)
  */
 
 /**
