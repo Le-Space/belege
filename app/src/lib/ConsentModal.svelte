@@ -162,6 +162,27 @@
 					</li>
 				{/each}
 			</ul>
+			<!-- That this is the published app is not for the app to say, but for anybody to check. -->
+			<section
+				class="rounded-md border border-l-4 border-border border-l-success p-3 text-sm"
+				aria-labelledby="consent-verify-title"
+				data-testid="consent-verify"
+			>
+				<h3 id="consent-verify-title" class="font-semibold text-heading">
+					{t('consent.verify.title')}
+				</h3>
+				<p class="mt-1 leading-relaxed">
+					{t('consent.verify.text')}
+					<a
+						class="font-medium underline hover:text-heading"
+						href={docUrl('docs/verify{de}.md', currentLocale())}
+						target="_blank"
+						rel="noopener noreferrer"
+						data-testid="consent-verify-link">{t('consent.verify.link')}</a
+					>
+				</p>
+				<p class="mt-1 text-xs text-faint">{t('consent.verify.forged')}</p>
+			</section>
 		</div>
 		<div class="flex min-w-0 flex-col gap-5">
 			<p class="rounded-md border border-border p-3 text-sm" data-testid="consent-warning">

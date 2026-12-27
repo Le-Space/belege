@@ -55,7 +55,9 @@ Whoever can change what `belege.le-space.de` serves can read the books a browser
 dig +short TXT _dnslink.belege.le-space.de   # "dnslink=/ipfs/<cid>"
 ```
 
-The two are the same CID for the release that is live. A CID is the hash of the published files, so the same CID is the same site, wherever it is fetched from. Building a tag again does not yet give the same CID byte for byte; a reproducible build is its own piece of work.
+The two are the same CID for the release that is live. A CID is the hash of the published files, so the same CID is the same site, wherever it is fetched from.
+
+The build is reproducible: the same commit gives the same files, on another computer and in another folder too, and so the same CID. [verify.md](verify.md) says for everyone how to check what the domain serves, and for developers how to build a release again. `unit.yml` builds every change twice, in two folders, and fails when a file differs (`scripts/check-reproducible-build.mjs`).
 
 ## Related origins
 

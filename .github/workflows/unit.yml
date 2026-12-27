@@ -95,3 +95,14 @@ jobs:
         run: |
           node --test scripts/check-chunk-count.test.mjs
           node scripts/check-chunk-count.mjs app/build
+      # The same commit gives the same files, in another folder too – so anybody
+      # can build a release and get the CID the domain names (docs/verify.md).
+      - name: A second build gives the same files
+        env:
+          AGAIN: ${{ runner.temp }}/a-second-build
+        run: |
+          set -eo pipefail
+          node --test scripts/check-reproducible-build.test.mjs
+          git worktree add --quiet --detach "$AGAIN" HEAD
+          (cd "$AGAIN" && pnpm install --frozen-lockfile && pnpm run build)
+          node scripts/check-reproducible-build.mjs app/build "$AGAIN/app/build"

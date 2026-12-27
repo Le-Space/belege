@@ -847,6 +847,14 @@ export default {
 				text: 'Kontoumsätze und Belege aus Mail, Upload oder Portalen finden zueinander – jeden Monat ein DATEV-Paket für die Buchhaltung.'
 			}
 		},
+		// How anybody checks that the domain serves the published app (docs/verify.de.md).
+		verify: {
+			title: 'Ist das die echte App? Prüf es nach.',
+			text: 'Jede Version von Belege hat einen Fingerabdruck, die CID, und er steht öffentlich auf GitHub. Du kannst selbst prüfen, ob belege.le-space.de auf genau diese Version zeigt – in einer Minute, ohne etwas zu installieren. Wer mehr will, lädt die App herunter und rechnet den Fingerabdruck nach.',
+			link: 'So prüfst du es',
+			forged:
+				'Öffne die Anleitung am besten selbst auf GitHub (Le-Space/belege): Eine gefälschte App könnte hier auch falsch verlinken.'
+		},
 		earlyHeading: 'Noch früh.',
 		earlyBody:
 			'Le Space Belege ist in Entwicklung. Bewahre Kontoauszüge und Belege weiterhin auch anderswo auf.',

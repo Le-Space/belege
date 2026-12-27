@@ -6,6 +6,11 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Anybody can check that belege.le-space.de serves the published app.** [`docs/verify.md`](docs/verify.md) says how, for everyone: compare the CID on the GitHub release with the one the domain names, in a minute and with nothing to install; compute it from a download; or build the release from the code. It also says what that does not show. The README and the first screen of the app point there.
+- **The same commit gives the same files, and so the same CID**, on another computer and in another folder too. Two things stood in the way: SvelteKit named the build after the clock (`_app/version.json`, the service worker's cache), and Svelte derived the style class of a component of a package from the folder it lies in. The build is now named after the commit, and a component's class comes from its styles. CI builds every change twice, in two folders, and fails when a file differs (`scripts/check-reproducible-build.mjs`, which also compares a build with what an address serves).
+
 ## [0.78.1] – 2026-12-27
 
 ### Fixed
