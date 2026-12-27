@@ -2336,6 +2336,10 @@ export default {
 				interest: 'Interest'
 			}
 		},
+		pdf: {
+			button: 'Loan account as PDF',
+			number: 'No. {number} · PDF/A, the receipt for the fiscal year’s interest'
+		},
 		unassigned: {
 			title: 'Loans without a lender',
 			how: 'These bookings name a loan but belong to no loan account yet. Open the booking and choose “Loan …”.'
