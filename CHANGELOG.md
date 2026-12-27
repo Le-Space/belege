@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.81.0] – 2026-12-27
+
 ### Added
 
 - **The account statement names both parts of a split loan payment** (#1258, ninth part). A payment marked as paying a loan back and interest in one stands once in the monthly and the yearly statement, with a note under it: how much pays the loan back on which account, how much is interest on the account of accrued interest – as the export's two lines. Without that account the statement says nothing, as the export writes one line.
