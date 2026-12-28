@@ -19,6 +19,7 @@ import { planMonth } from './plan.js';
 import { statementPath } from './build.js';
 import { periodMonths, yearPeriod, yearStatements } from './statement.js';
 import { inBooksDays } from '../holdings/books-day.js';
+import { inBooks } from '../takeover/rule.js';
 
 /** @typedef {Record<string, any>} Rec */
 
@@ -70,9 +71,10 @@ export function statementsOfYear({ year, startMonth = 1, ...books }) {
 		startMonth,
 		accounts: books.accounts,
 		// By the day in the books' time zone, as the months' statements (#1236).
-		transactions: inBooksDays(books.transactions, books.accounts, books.timeZone).filter(
-			(t) => classifications[t.id]?.kind !== 'token-spam'
-		),
+		transactions: inBooks(
+			inBooksDays(books.transactions, books.accounts, books.timeZone),
+			books.accounts
+		).filter((t) => classifications[t.id]?.kind !== 'token-spam'),
 		classifications,
 		receiptNumbers,
 		transferAmounts,

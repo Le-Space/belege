@@ -10,6 +10,7 @@
 	import { syncedAgo } from './wallet-groups.js';
 	import WalletDetails from './WalletDetails.svelte';
 	import WalletMetaFields from './WalletMetaFields.svelte';
+	import TakeoverForm from '#lib/takeover/TakeoverForm.svelte';
 	import { walletLedgers } from './wallet-sync.js';
 	import { walletChain } from './chains.js';
 
@@ -39,6 +40,8 @@
 	let detailsOpen = $state(false);
 	let menuOpen = $state(false);
 	let editing = $state(false);
+	/** "Übernommen am …": the form for this wallet's accounts (takeover/takeover.js). */
+	let takingOver = $state(false);
 	let editName = $state('');
 	let editLedger = $state('');
 	/** @type {Record<string, string>} asset → its ledger account, as typed */
@@ -314,6 +317,19 @@
 						}}
 						data-testid="wallet-revalue-at-time">{t('integrationen.wallets.revalueAtTime')}</button
 					>
+					{#if accounts.length}
+						<button
+							type="button"
+							role="menuitem"
+							class={item}
+							disabled={ctx.busy}
+							onclick={() => {
+								menuOpen = false;
+								takingOver = true;
+							}}
+							data-testid="wallet-takeover">{t('takeover.menu')}</button
+						>
+					{/if}
 					<hr class="my-1 border-border" />
 					<button
 						type="button"
@@ -383,6 +399,12 @@
 			{/if}
 		</form>
 	{/if}
+
+	<TakeoverForm
+		accounts={accounts.map((a) => a.account)}
+		client={ctx.client}
+		bind:editing={takingOver}
+	/>
 
 	<WalletDetails
 		{wallet}

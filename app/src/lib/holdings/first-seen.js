@@ -3,6 +3,9 @@
 // holdings list must tell apart from "the books do not reach that far back".
 //
 // Established by, in this order:
+// - `takeover`: the moment a wallet that existed before became the company's
+//   (takeover/rule.js): before it the account held nothing of the company's,
+//   whatever the chain shows, and the take-over's booking is its first,
 // - `chain`: the asset's first transaction on the address, found by a reader
 //   that read from the address's beginning (@le-space/chains history-start;
 //   the wallet sync keeps it on the account as `firstSeen`),
@@ -13,13 +16,15 @@
 //   a chain whose reader does not see everything.
 // Pure.
 
+import { takeoverOf } from '../takeover/rule.js';
+
 /** @typedef {Record<string, any>} Rec */
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * @typedef {object} AccountStart
- * @property {'chain' | 'ledger' | 'manual'} source
+ * @property {'takeover' | 'chain' | 'ledger' | 'manual'} source
  * @property {string} [at] ISO 8601: the instant of the first transaction or entry
  * @property {string} [day] YYYY-MM-DD: the day a person states
  * @property {string} [checkedOn] YYYY-MM-DD: when the source was read
@@ -68,14 +73,16 @@ export function provenStart(account) {
 }
 
 /**
- * An account's established first appearance: what a source proved, else what
- * a person states; null when neither.
+ * An account's established first appearance: its take-over, else what a
+ * source proved, else what a person states; null when none.
  *
  * @param {Rec} account
  * @param {Record<string, ManualStart>} [manual]
  * @returns {AccountStart | null}
  */
 export function accountStart(account, manual = {}) {
+	const taken = takeoverOf(account);
+	if (taken) return { source: 'takeover', at: new Date(taken.at).toISOString() };
 	const proven = provenStart(account);
 	if (proven) return proven;
 	const m = Object.hasOwn(manual, String(account?.id)) ? manual[String(account.id)] : null;

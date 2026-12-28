@@ -28,7 +28,11 @@ const NEITHER = new Set([
 	'crypto-dust',
 	'token-burn',
 	'token-migration',
-	'rule-ignore'
+	'rule-ignore',
+	// Not the company's (takeover/rule.js); and what a taken-over account held, come in
+	// against a ledger account: neither income nor expense.
+	'before-takeover',
+	'takeover'
 ]);
 
 /**

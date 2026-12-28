@@ -374,7 +374,8 @@
 					at: last.at,
 					lines: recordLines(plan.lines),
 					shape,
-					transactions: app.transactions
+					transactions: app.transactions,
+					accounts: app.accounts
 				})
 			: null
 	);
@@ -634,6 +635,7 @@
 					lines: recordLines(plan.lines, [...yearEnd.lines, ...fx.lines, ...loans.lines]),
 					shape,
 					transactions: $state.snapshot(app.transactions),
+					accounts: $state.snapshot(app.accounts),
 					yearEnd: true
 				}).differences.filter((d) => (d.now ?? d.old)?.kind === 'yearEnd');
 				const signature = JSON.stringify(found);
@@ -1062,6 +1064,11 @@
 			{#if plan.fakeTokens}
 				<li class="text-faint" data-testid="export-fake-tokens">
 					{t('export.check.fakeTokens', { count: plan.fakeTokens })}
+				</li>
+			{/if}
+			{#if plan.beforeTakeovers}
+				<li class="text-faint" data-testid="export-before-takeover">
+					{t('export.check.beforeTakeovers', { count: plan.beforeTakeovers })}
 				</li>
 			{/if}
 			{#if plan.sample !== 'none'}

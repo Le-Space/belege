@@ -28,6 +28,7 @@ const GREY = rgb(0.4, 0.4, 0.4);
 const RULE = rgb(0.8, 0.8, 0.8);
 
 const START_SOURCE = /** @type {Record<string, string>} */ ({
+	takeover: 'Übernahme',
 	chain: 'erste Transaktion auf der Chain',
 	ledger: 'erster Eintrag im Ledger der Börse',
 	manual: 'eigene Angabe'

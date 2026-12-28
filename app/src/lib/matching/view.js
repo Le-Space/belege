@@ -44,6 +44,8 @@ export function isTxCovered(tx, classifications) {
  * @returns {string | null}
  */
 export function coverageBadge(tx, classifications) {
+	// Not the company's booking, whatever was linked to it before (takeover/rule.js).
+	if (classifications[tx.id]?.kind === 'before-takeover') return 'before-takeover';
 	if (tx.receiptId) return 'receipt';
 	if (tx.noReceipt) return 'no-receipt';
 	return privateKind(tx) ?? classifications[tx.id]?.kind ?? null;

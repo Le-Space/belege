@@ -48,6 +48,7 @@ import { coverageBadge } from '../matching/view.js';
 import { withFeeGroups, isFeeGroup } from '../booking/fee-groups.js';
 import { amount } from './datev.js';
 import { sourceDay } from '../holdings/books-day.js';
+import { monthBalancesInBooks, takeoverOf } from '../takeover/rule.js';
 
 /** What stands in the Beleg column for a booking without a receipt, by its kind. */
 const STANDS_IN = /** @type {Record<string, string>} */ ({
@@ -63,6 +64,7 @@ const STANDS_IN = /** @type {Record<string, string>} */ ({
 	'crypto-dust': 'Staub',
 	'token-spam': 'Fake-Token',
 	loan: 'Darlehen',
+	takeover: 'Übernahme',
 	'rule-ignore': 'ignoriert',
 	'rule-private': 'privat',
 	'private-mistake': 'Privat (Irrläufer)',
@@ -592,7 +594,9 @@ export function reconcile(account, own, month, { opening, closing }) {
  */
 function fromSource(account, own, period) {
 	const known =
-		period.kind === 'month' ? account.monthBalances?.[period.key] : yearKnown(account, period);
+		period.kind === 'month'
+			? monthBalancesInBooks(account)[period.key]
+			: yearKnown(account, period);
 	if (!known || !/^-?\d+$/.test(String(known.closing ?? '')) || !Number.isInteger(account.decimals))
 		return null;
 	const decimals = /** @type {number} */ (account.decimals);
@@ -660,7 +664,7 @@ function carried(own, by, crypto, decimals) {
  */
 function yearKnown(account, period) {
 	/** @type {Record<string, Rec>} */
-	const all = account.monthBalances ?? {};
+	const all = monthBalancesInBooks(account);
 	const months = Object.keys(all)
 		.filter((m) => /^\d{4}-\d{2}$/.test(m) && /^-?\d+$/.test(String(all[m]?.closing ?? '')))
 		.sort();
@@ -808,12 +812,18 @@ export function yearStatements({
 }) {
 	const period = yearPeriod(year, startMonth);
 	const live = transactions.filter((tx) => !tx.deleted);
+	// An account taken over after the period was not the company's in it.
+	const ours = (/** @type {Rec} */ a) => {
+		const taken = takeoverOf(a);
+		return !taken || taken.at.slice(0, 10) <= period.to;
+	};
 	const existed = (/** @type {Rec} */ a) =>
-		live.some((tx) => tx.accountId === a.id && String(tx.bookedOn ?? '') <= period.to) ||
-		Object.keys(a.monthBalances ?? {}).some((m) => m <= period.last) ||
-		(typeof a.balance === 'string' &&
-			String(a.balanceOn ?? '') >= period.to &&
-			existedBy(a, period));
+		ours(a) &&
+		(live.some((tx) => tx.accountId === a.id && String(tx.bookedOn ?? '') <= period.to) ||
+			Object.keys(monthBalancesInBooks(a)).some((m) => m <= period.last) ||
+			(typeof a.balance === 'string' &&
+				String(a.balanceOn ?? '') >= period.to &&
+				existedBy(a, period)));
 	const sorted = accounts.filter((a) => !a.deleted && existed(a)).sort(byLedger);
 	return sorted.map((account, index) =>
 		buildStatement({

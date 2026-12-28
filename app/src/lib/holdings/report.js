@@ -54,7 +54,7 @@ import { fiscalYearOf } from '../year/year.js';
  *   booking at all, while its source reports a balance
  * @property {string | null} first the day of its first booking
  * @property {string | null} start the day it first appeared, where established
- * @property {'chain' | 'ledger' | 'manual' | null} startSource
+ * @property {'takeover' | 'chain' | 'ledger' | 'manual' | null} startSource
  */
 
 /**
