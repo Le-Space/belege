@@ -40,6 +40,7 @@ import {
 	walletLedgers,
 	exchangeWithdrawalHashes,
 	loadWallets,
+	readWholeHistory,
 	reconcileSourceIds,
 	removeWallet,
 	syncWallet,
@@ -464,6 +465,17 @@ describe('a wallet’s name, ledger accounts and cost centre', () => {
 		} finally {
 			await nyxNode.close();
 		}
+	});
+});
+
+describe('whether a read gave the whole history (#287)', () => {
+	it('not a pruned node’s part, nor a read that ended early or cannot vouch for its start', () => {
+		expect(readWholeHistory(undefined)).toBe(true);
+		expect(readWholeHistory({ pruned: false, start: { reason: 'inner-receipts' } })).toBe(true);
+		expect(readWholeHistory({ pruned: true })).toBe(false);
+		expect(readWholeHistory({ pruned: true, completedBy: 'indexer' })).toBe(true);
+		for (const reason of ['limit', 'no-count', 'unverified'])
+			expect(readWholeHistory({ pruned: false, start: { reason } })).toBe(false);
 	});
 });
 

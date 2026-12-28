@@ -27,6 +27,12 @@ const SIZE = 7.5;
 const GREY = rgb(0.4, 0.4, 0.4);
 const RULE = rgb(0.8, 0.8, 0.8);
 
+const START_SOURCE = /** @type {Record<string, string>} */ ({
+	chain: 'erste Transaktion auf der Chain',
+	ledger: 'erster Eintrag im Ledger der Börse',
+	manual: 'eigene Angabe'
+});
+
 const WARNING = /** @type {Record<string, string>} */ ({
 	negative: 'mehr abgegangen als zugegangen – eine Buchung fehlt',
 	'unpaired-out': 'Umbuchung versandt, bis zum Stichtag nicht empfangen',
@@ -57,6 +63,8 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 	/** An instant in the books' time zone, with seconds. @param {string} iso */
 	const local = (iso) => localTime(iso, c.timeZone);
 	const dateText = local(c.instant).slice(0, 10);
+	/** `2026-12-31` → `31.12.2026` @param {string} d */
+	const day = (d) => d.split('-').reverse().join('.');
 
 	/** @type {import('pdf-lib').PDFPage} */
 	let page = pdf.addPage(PAGE);
@@ -339,7 +347,8 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 		);
 
 	// Differences and notes.
-	if (list.differences.length || list.warnings.length) {
+	const absent = list.absent ?? [];
+	if (list.differences.length || list.warnings.length || absent.length) {
 		y -= ROW / 2;
 		line('Abgleich und Hinweise', bold, 10);
 		for (const d of list.differences) {
@@ -352,6 +361,19 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 			const l = list.lines.find((x) => x.accountId === /** @type {any} */ (w).account);
 			line(
 				`${[l?.account, /** @type {any} */ (w).asset].filter(Boolean).join(' ')}: ${WARNING[w.code] ?? w.code}`
+			);
+		}
+		// Not in the list, and not known to be new at the date (first-seen.js).
+		for (const a of absent) {
+			const since = a.start
+				? `seit ${day(a.start)} (${START_SOURCE[a.startSource ?? ''] ?? 'belegt'})`
+				: '';
+			line(
+				a.reason === 'history-missing'
+					? `${a.label}: nicht in der Liste, obwohl es das Konto ${since} gibt – bis zum Stichtag keine Buchung: Historie fehlt.`
+					: a.reason === 'no-bookings'
+						? `${a.label}: nicht in der Liste – keine Buchung, die Quelle meldet aber einen Saldo.`
+						: `${a.label}: nicht in der Liste – erste Buchung am ${day(a.first ?? '')}, nach dem Stichtag; seit wann es das Konto gibt, ist nicht belegt.`
 			);
 		}
 	}
