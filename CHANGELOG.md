@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.83.0] – 2026-12-28
+
 ### Fixed
 
 - **A click in a payment's detail no longer ends in silence** (#1281, #1283). Marking a payment as a loan – also one taken for a wage because the lender is on the employees list – showed nothing for as long as the matching run behind it took: the buttons stayed pale, without a word, also for the next payment opened in the meantime. The same held for sixteen other decisions in the detail (private, bank fee, own transfer, swap, refund, own IBAN and more), for _Erstattet Auslagen …_ and for the take-over form. A decision now shows as soon as it is saved, and the matching run goes on by itself. A line at the foot of the detail, in view wherever you have scrolled to, says _Wird gespeichert …_ when a click takes longer, and shows what went wrong – until now that stood far below the button. What only the matching run writes (a question closed, a link made) follows a moment after the decision instead of together with it.
