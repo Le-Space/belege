@@ -4186,6 +4186,26 @@ export default {
 			bookings: 'Automatic accounts adopted',
 			'fee-group': 'Network fees {month} confirmed on one account',
 			'fee-group-undone': 'Network fees {month}: confirmation undone',
+			'akash-statement': 'Akash usage statement {number} for {month} created',
+			'consumption-eigenbeleg': 'Consumption Eigenbeleg {number} for {month} created',
+			'fee-rule-applied': 'Network fees booked to an account by the rule',
+			'loan-mark': 'Marked as a loan',
+			'loan-unmark': 'Loan mark taken back',
+			'outlay-repayment-link': 'Linked as a repayment of outlays',
+			'outlay-repayment-unlink': 'Repayment of outlays unlinked',
+			'payroll-doc': 'Payroll document linked to the wage payments',
+			'payroll-doc-undo': 'Payroll document unlinked',
+			'private-mark': 'Marked as private (paid by mistake)',
+			'private-unmark': '“Private (paid by mistake)” taken back',
+			'private-repayment-link': 'Linked as the settlement of a private payment',
+			'private-repayment-unlink': 'Settlement of a private payment unlinked',
+			takeover: 'Take-over of an account recorded',
+			'takeover-undo': 'Take-over of an account taken back',
+			'travel-advance': 'Marked as a travel advance',
+			'travel-advance-undo': 'Travel advance taken back',
+			'travel-payout-link': 'Linked as the payout of a travel expense statement',
+			'travel-payout-unlink': 'Payout of a travel expense statement unlinked',
+			'travel-statement': 'Travel expense statement {number} for {month} created',
 			answer: 'Question answered: {choice}'
 		},
 		source: {
@@ -4205,6 +4225,8 @@ export default {
 			filecoin: 'Wallet (Filecoin)',
 			near: 'Wallet (NEAR)',
 			monero: 'Wallet (Monero)',
+			solana: 'Wallet (Solana)',
+			hedera: 'Wallet (Hedera)',
 			'crypto-ledger': 'crypto-ledger import'
 		},
 		technical: [
@@ -4213,6 +4235,13 @@ export default {
 		]
 	},
 	booking: {
+		takeoverLoan: {
+			ready:
+				'This take-over was recorded before the loan account was saved – that is why it has no account yet. It is proposed here now: take it over with “{confirm}”.',
+			missing:
+				'This take-over was recorded before the loan account was saved – that is why it has no account yet. Save it first; then it is proposed here and you take it over.',
+			link: 'Settings → Bookkeeping → Loans'
+		},
 		vatPair: {
 			title: 'Fee and VAT belong together',
 			titleConfirmed: 'Fee and VAT: booked as a pair',

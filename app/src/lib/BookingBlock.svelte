@@ -29,6 +29,9 @@
 	import AiCostHint from './AiCostHint.svelte';
 	import { recordEvent } from './activity/events.js';
 	import { list, t } from './i18n/index.js';
+	import { resolve } from '$app/paths';
+	import { isTakeoverBooking } from './takeover/rule.js';
+	import { loanMark } from './loans/lenders.js';
 
 	/**
 	 * @type {{ tx: import('./store/repository.js').StoredRecord, client?: { bookingAssist: (body: any) => Promise<any> } | null }}
@@ -108,6 +111,19 @@
 	let valid = $derived(isAccountNumber(number) && /^\d{0,4}$/.test(keyText.trim()) && shareValid);
 	let known = $derived(catalogueAccount(number, chart));
 	let confirmed = $derived(suggestion.source === 'confirmed');
+	/**
+	 * A take-over into a lender's loan that still has no account: whether the
+	 * loan account is saved by now (`ready`: it stands proposed, to be taken
+	 * over here) or not yet (`missing`: saved in the settings first). Null for
+	 * any other booking.
+	 */
+	let takeoverLoanOpen = $derived(
+		confirmed || !isTakeoverBooking(tx) || !loanMark(tx)
+			? null
+			: cleanDatevSettings(app.datevSettings).loanAccounts?.loan
+				? 'ready'
+				: 'missing'
+	);
 	let unchanged = $derived(
 		confirmed &&
 			number === suggestion.account &&
@@ -288,6 +304,24 @@
 		<p class="mt-1 text-xs text-danger" data-testid="tx-booking-open">
 			{t('booking.notConfirmed')}
 		</p>
+		{#if takeoverLoanOpen}
+			<!-- A take-over into a lender's loan, set before the loan accounts were saved
+			     (takeover/takeover.js): it got no account then, and none comes by itself. -->
+			<p
+				class="mt-1 text-xs text-text"
+				data-testid="tx-booking-takeover-hint"
+				data-accounts={takeoverLoanOpen}
+			>
+				{t(`booking.takeoverLoan.${takeoverLoanOpen}`, { confirm: t('booking.confirm') })}
+				{#if takeoverLoanOpen === 'missing'}
+					<a
+						class="underline"
+						href={resolve('/einstellungen/[id]', { id: 'buchhaltung' })}
+						data-testid="tx-booking-takeover-accounts">{t('booking.takeoverLoan.link')}</a
+					>
+				{/if}
+			</p>
+		{/if}
 	{/if}
 
 	<form

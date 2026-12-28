@@ -4253,6 +4253,26 @@ export default {
 			bookings: 'Automatische Konten übernommen',
 			'fee-group': 'Netzwerkgebühren {month} auf ein Konto übernommen',
 			'fee-group-undone': 'Netzwerkgebühren {month}: Übernehmen rückgängig gemacht',
+			'akash-statement': 'Akash-Verbrauchsnachweis {number} für {month} erstellt',
+			'consumption-eigenbeleg': 'Verbrauchs-Eigenbeleg {number} für {month} erstellt',
+			'fee-rule-applied': 'Netzwerkgebühren nach der Regel auf ein Konto übernommen',
+			'loan-mark': 'Als Darlehen markiert',
+			'loan-unmark': 'Darlehens-Markierung zurückgenommen',
+			'outlay-repayment-link': 'Als Erstattung von Auslagen verknüpft',
+			'outlay-repayment-unlink': 'Erstattung von Auslagen gelöst',
+			'payroll-doc': 'Lohnunterlage den Lohnzahlungen zugeordnet',
+			'payroll-doc-undo': 'Zuordnung der Lohnunterlage gelöst',
+			'private-mark': 'Als privat (Irrläufer) markiert',
+			'private-unmark': '„Privat (Irrläufer)“ zurückgenommen',
+			'private-repayment-link': 'Als Ausgleich einer privaten Zahlung verknüpft',
+			'private-repayment-unlink': 'Ausgleich einer privaten Zahlung gelöst',
+			takeover: 'Übernahme eines Kontos eingetragen',
+			'takeover-undo': 'Übernahme eines Kontos zurückgenommen',
+			'travel-advance': 'Als Reisekostenvorschuss markiert',
+			'travel-advance-undo': 'Reisekostenvorschuss zurückgenommen',
+			'travel-payout-link': 'Als Auszahlung einer Reisekostenabrechnung verknüpft',
+			'travel-payout-unlink': 'Auszahlung einer Reisekostenabrechnung gelöst',
+			'travel-statement': 'Reisekostenabrechnung {number} für {month} erstellt',
 			answer: 'Rückfrage beantwortet: {choice}'
 		},
 		source: {
@@ -4272,6 +4292,8 @@ export default {
 			filecoin: 'Wallet (Filecoin)',
 			near: 'Wallet (NEAR)',
 			monero: 'Wallet (Monero)',
+			solana: 'Wallet (Solana)',
+			hedera: 'Wallet (Hedera)',
 			'crypto-ledger': 'crypto-ledger-Import'
 		},
 		technical: [
@@ -4280,6 +4302,13 @@ export default {
 		]
 	},
 	booking: {
+		takeoverLoan: {
+			ready:
+				'Diese Übernahme wurde eingetragen, bevor das Darlehenskonto gespeichert war – deshalb hat sie noch kein Konto. Es steht jetzt als Vorschlag da: mit „{confirm}“ übernimmst du es.',
+			missing:
+				'Diese Übernahme wurde eingetragen, bevor das Darlehenskonto gespeichert war – deshalb hat sie noch kein Konto. Speichere es zuerst, dann steht es hier als Vorschlag und du übernimmst es.',
+			link: 'Einstellungen → Buchhaltung → Darlehen'
+		},
 		vatPair: {
 			title: 'Gebühr und Umsatzsteuer gehören zusammen',
 			titleConfirmed: 'Gebühr und Umsatzsteuer: als Paar gebucht',
