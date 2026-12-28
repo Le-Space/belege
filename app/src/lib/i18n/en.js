@@ -5853,6 +5853,10 @@ export default {
 			},
 			loan: {
 				offer: 'Loan …',
+				saving: 'Saving …',
+				savingWhileMatching:
+					'Matching is running right now, so saving can take a while. The view shows the mark as soon as it is saved.',
+				nameNeeded: 'Enter the lender’s name – then the booking can be marked.',
 				offerTitle:
 					'This booking belongs to a loan to the company: the lender pays the loan out, or the company pays it back. The loan agreement is the receipt.',
 				lender: 'Lender',

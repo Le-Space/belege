@@ -69,8 +69,12 @@
 		error = null;
 		try {
 			await fn();
+			// The person's word shows as soon as the lists are read again. The
+			// matching run that follows takes its time (a minute and more in large
+			// books, longer behind a run already under way): it goes on by itself,
+			// and the button does not wait for it.
 			await refreshNow();
-			await runMatchingNow();
+			void runMatchingNow();
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 		} finally {
@@ -91,6 +95,10 @@
 			choosing = false;
 		});
 	const drop = () => act(() => unmarkLoan(currentStore(), String(tx.id)));
+	/** Why the mark cannot be saved yet; null when it can. */
+	let missing = $derived(
+		who === NEW && !name.trim() ? t('zahlungen.detail.loan.nameNeeded') : null
+	);
 </script>
 
 {#if mark}
@@ -121,8 +129,12 @@
 				class="mt-1 text-xs text-faint underline"
 				onclick={drop}
 				disabled={busy}
-				data-testid="loan-unmark">{t('zahlungen.detail.loan.unmark')}</button
+				data-testid="loan-unmark"
+				>{busy ? t('zahlungen.detail.loan.saving') : t('zahlungen.detail.loan.unmark')}</button
 			>
+		{/if}
+		{#if error}
+			<p class="mt-1 text-sm text-danger" role="alert" data-testid="loan-mark-error">{error}</p>
 		{/if}
 	</div>
 {:else if offered}
@@ -187,15 +199,27 @@
 					type="button"
 					class={btn.primary}
 					onclick={save}
-					disabled={busy || (who === NEW && !name.trim())}
+					disabled={busy || Boolean(missing)}
+					aria-busy={busy}
 					data-testid="loan-mark-save"
-					>{t(
-						`zahlungen.detail.loan.save.${direction === 'repayment' && what !== 'repayment' ? what : direction}`
-					)}</button
+					>{busy
+						? t('zahlungen.detail.loan.saving')
+						: t(
+								`zahlungen.detail.loan.save.${direction === 'repayment' && what !== 'repayment' ? what : direction}`
+							)}</button
 				>
 			</div>
+			{#if busy && app.matching}
+				<p class="mt-1 text-xs text-text" role="status" data-testid="loan-mark-waiting">
+					{t('zahlungen.detail.loan.savingWhileMatching')}
+				</p>
+			{:else if missing && !busy}
+				<p class="mt-1 text-xs text-text" data-testid="loan-mark-missing">{missing}</p>
+			{/if}
+			{#if error}
+				<p class="mt-1 text-sm text-danger" role="alert" data-testid="loan-mark-error">{error}</p>
+			{/if}
 			<p class="mt-1 text-xs text-faint">{t('zahlungen.detail.loan.hint')}</p>
 		{/if}
 	</div>
 {/if}
-{#if error}<p class="text-sm text-danger" role="alert">{error}</p>{/if}
