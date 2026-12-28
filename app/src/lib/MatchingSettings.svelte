@@ -31,6 +31,7 @@
 	import { walletChain } from './wallets/chains.js';
 	import { recordEvent } from './activity/events.js';
 	import { setSetting } from './store/settings.js';
+	import { saveDatevChanges } from './booking/save-settings.js';
 	import { costMethodOf } from './holdings/settings.js';
 	import {
 		YEAR_END_FIELDS,
@@ -91,6 +92,11 @@
 	/** When output VAT counts (#195), as cleanDatevSettings keeps it. */
 	const VAT_BASES = /** @type {const} */ (['ist', 'soll']);
 	let datev = $state(cleanDatevSettings(null));
+	/**
+	 * The DATEV settings as this page read them, or last wrote them: a save
+	 * writes only what differs from these (booking/save-settings.js).
+	 */
+	let datevRead = cleanDatevSettings(null);
 	/**
 	 * The cost method of crypto disposals (#1224): the books' one setting, read
 	 * by the Bestandsliste, the yearly statement and the export. FIFO unless
@@ -181,6 +187,7 @@
 		graceDays = current.graceDays;
 		paymentAccount = current.paymentAccountLedger;
 		datev = cleanDatevSettings(app.datevSettings);
+		datevRead = cleanDatevSettings(app.datevSettings);
 		costMethod = costMethodSaved = costMethodOf(app.datevSettings, app.holdingsSettings);
 		const yearEnd = yearEndAccounts(app.datevSettings, app.holdingsSettings, app.chart);
 		yearEndSaved = yearEnd.saved;
@@ -483,14 +490,21 @@
 			const keepNull =
 				!cleanDatevSettings(app.datevSettings).yearEndAccounts &&
 				YEAR_END_KINDS.every((k) => !nextYearEnd[k]);
-			datev = cleanDatevSettings({
-				...$state.snapshot(datev),
-				cryptoCostMethod: costMethod,
-				yearEndAccounts: keepNull ? null : nextYearEnd,
-				// Saved by its own group (loans/LoanAccounts.svelte): as stored.
-				loanAccounts: cleanDatevSettings(app.datevSettings).loanAccounts
-			});
-			await setSetting(store.settings, 'datev', datev);
+			// Only what was changed on this page, over the record as stored now:
+			// a field another device saved meanwhile stays. The loan accounts are
+			// saved by their own group (loans/LoanAccounts.svelte).
+			const written = await saveDatevChanges(
+				store.settings,
+				{ ...datevRead, cryptoCostMethod: costMethodSaved },
+				cleanDatevSettings({
+					...$state.snapshot(datev),
+					cryptoCostMethod: costMethod,
+					yearEndAccounts: keepNull ? null : nextYearEnd,
+					loanAccounts: datevRead.loanAccounts
+				})
+			);
+			datev = written;
+			datevRead = written;
 			if (!keepNull) yearEndSaved = nextYearEnd;
 			costMethodSaved = costMethod;
 			const value = cleanMatchingSettings({
@@ -545,13 +559,16 @@
 		yearEndBusy = true;
 		try {
 			const next = yearEndToStore(draft, $state.snapshot(yearEndSaved), YEAR_END_KINDS);
-			// Only this group: the rest of the DATEV settings as stored.
-			const value = cleanDatevSettings({
-				...cleanDatevSettings(app.datevSettings),
+			// Only this group, and of it the kinds that changed: over the record as stored now.
+			const written = await saveDatevChanges(store.settings, datevRead, {
+				...datevRead,
 				yearEndAccounts: next
 			});
-			await setSetting(store.settings, 'datev', value);
-			datev = cleanDatevSettings({ ...$state.snapshot(datev), yearEndAccounts: next });
+			datevRead = { ...datevRead, yearEndAccounts: written.yearEndAccounts };
+			datev = cleanDatevSettings({
+				...$state.snapshot(datev),
+				yearEndAccounts: written.yearEndAccounts
+			});
 			yearEndSaved = next;
 			yearEndDone = t('anweisungen.books.yearEnd.confirmed');
 			await refreshNow();

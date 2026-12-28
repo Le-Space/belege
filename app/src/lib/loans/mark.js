@@ -8,11 +8,12 @@
 
 import { recordEvent } from '../activity/events.js';
 import { privateKind } from '../matching/private-kind.js';
-import { getSetting, setSetting } from '../store/settings.js';
+import { getSetting, patchSetting, setSetting } from '../store/settings.js';
 import {
 	addLender,
 	cleanLoanSettings,
 	keepUnknown,
+	lenderChanges,
 	loanDirection,
 	loanMark,
 	splitInterestCents,
@@ -129,20 +130,27 @@ export async function createLender(store, name) {
 
 /**
  * A lender's name, own IBANs and wallet addresses, own rates, day count and
- * opening balance, changed. Only what this version knows is written over
- * what is stored (lenders.js keepUnknown).
+ * opening balance, changed. With `before` – the lender as the form read
+ * them – only the fields the person changed are written, over the lender as
+ * stored at that moment: what another device changed of them meanwhile
+ * stays. Only what this version knows is written over what is stored
+ * (lenders.js keepUnknown).
  *
  * @param {any} store settings
  * @param {string} id
- * @param {{ name: string, ibans: string[], addresses: string[], rates?: unknown, dayCount?: unknown, opening?: unknown }} fields
+ * @param {import('./lenders.js').LenderFields} fields
+ * @param {import('./lenders.js').Lender | null} [before]
  * @returns {Promise<boolean>} false when the name is empty or another lender's
  */
-export async function saveLender(store, id, fields) {
-	const stored = await getSetting(store.settings, 'loans');
-	const next = updateLender(stored, id, fields);
-	if (!next) return false;
-	await setSetting(store.settings, 'loans', keepUnknown(stored, next));
-	return true;
+export async function saveLender(store, id, fields, before = null) {
+	const changed = before ? lenderChanges(before, fields) : fields;
+	let ok = true;
+	await patchSetting(store.settings, 'loans', (stored) => {
+		const next = updateLender(stored, id, changed);
+		ok = Boolean(next);
+		return next ? keepUnknown(stored, next) : undefined;
+	});
+	return ok;
 }
 
 /**
