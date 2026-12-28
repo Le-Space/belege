@@ -17,6 +17,7 @@ import { lastDay } from '../export/statement.js';
 import { toUnits } from '../assets/quantity.js';
 import { bookRates, rateKey, rateSource } from '../wallets/value-chart.js';
 import { isCryptoAccount } from './books.js';
+import { accountStart, manualStarts } from './first-seen.js';
 
 /** @typedef {Record<string, any>} Rec */
 
@@ -37,6 +38,8 @@ const UNITS = /^-?\d+$/;
 /**
  * @typedef {object} DailySettings
  * @property {Record<string, Record<string, ManualBalance>>} manual by account id, then date
+ * @property {Record<string, import('./first-seen.js').ManualStart>} starts by account id: since when
+ *   the account exists, as a person states it (first-seen.js)
  */
 
 /**
@@ -57,7 +60,22 @@ export function dailySettings(raw) {
 			(manual[account] ??= {})[date] = { units: String(m.units), reason: reason.slice(0, 500) };
 		}
 	}
-	return { manual };
+	return { manual, starts: manualStarts(r.starts) };
+}
+
+/**
+ * Since when an account exists, stated by hand with a reason, or taken away (null).
+ *
+ * @param {DailySettings} s
+ * @param {string} account
+ * @param {import('./first-seen.js').ManualStart | null} m
+ * @returns {DailySettings}
+ */
+export function withManualStart(s, account, m) {
+	const starts = { ...s.starts };
+	if (m) starts[account] = { on: m.on, reason: m.reason.trim() };
+	else delete starts[account];
+	return dailySettings({ manual: s.manual, starts });
 }
 
 /**
@@ -75,7 +93,7 @@ export function withManualBalance(s, account, date, m) {
 	else delete byDate[date];
 	const manual = { ...s.manual, [account]: byDate };
 	if (!Object.keys(byDate).length) delete manual[account];
-	return dailySettings({ manual });
+	return dailySettings({ manual, starts: s.starts });
 }
 
 /**
@@ -128,11 +146,23 @@ export function reportedDaily(accounts, settings, timeZone) {
 	return out;
 }
 
-/** The crypto accounts as the daily balances list them, also without a booking. @param {Rec[]} accounts */
-export const listedAccounts = (accounts) =>
-	accounts
-		.filter(isCryptoAccount)
-		.map((a) => ({ account: String(a.id), asset: String(a.asset), decimals: Number(a.decimals) }));
+/**
+ * The crypto accounts as the daily balances list them, also without a
+ * booking, each with its established first appearance (first-seen.js).
+ *
+ * @param {Rec[]} accounts
+ * @param {Record<string, import('./first-seen.js').ManualStart>} [starts]
+ */
+export const listedAccounts = (accounts, starts = {}) =>
+	accounts.filter(isCryptoAccount).map((a) => {
+		const start = accountStart(a, starts);
+		return {
+			account: String(a.id),
+			asset: String(a.asset),
+			decimals: Number(a.decimals),
+			...(start ? { start: start.at ? { at: start.at } : { day: start.day } } : {})
+		};
+	});
 
 /**
  * What the rates of the crypto accounts go by: per account its rate key
@@ -168,13 +198,26 @@ export function rateHoldings(accounts) {
  */
 
 /**
+ * @typedef {object} WithoutLine
+ * @property {string} accountId
+ * @property {string} account
+ * @property {string} asset
+ * @property {import('@le-space/holdings/daily').NoBalanceReason | 'no-rate'} reason
+ * @property {string | null} first the day of the first booking
+ * @property {string | null} start the day it first appeared, where established
+ * @property {'chain' | 'ledger' | 'manual' | null} startSource who established it
+ * @property {string} startReason a person's reason, '' otherwise
+ */
+
+/**
  * @typedef {object} DayView
  * @property {string} date
  * @property {string} timeZone
  * @property {string} instant the end of the day, UTC
  * @property {DayLine[]} lines
- * @property {{ accountId: string, account: string, asset: string, reason: 'before-first' | 'no-bookings' | 'no-rate', first: string | null }[]} without
- *   accounts with no balance on the date, or none in euros
+ * @property {WithoutLine[]} without accounts with no balance on the date, or none in euros.
+ *   `not-yet` – the account is established not to have existed on the date – is nothing
+ *   missing; the page shows those apart, quietly
  * @property {number} totalCents of the lines with a rate
  * @property {boolean} complete every line has a rate
  */
@@ -200,7 +243,7 @@ export function dayView({ movements, accounts, transactions, settings, date, tim
 		timeZone,
 		time: DAY_END,
 		balances: reportedDaily(accounts, settings, timeZone),
-		accounts: listedAccounts(accounts)
+		accounts: listedAccounts(accounts, settings.starts)
 	});
 	const holdings = rateHoldings(accounts);
 	const keyOf = new Map(holdings.map((h) => [h.key, h.asset]));
@@ -209,13 +252,19 @@ export function dayView({ movements, accounts, transactions, settings, date, tim
 		fetched: fetched ?? new Map()
 	});
 	/** @type {DayView['without']} */
-	const without = on.without.map((w) => ({
-		accountId: w.account,
-		account: accountLabel(byId.get(w.account) ?? {}),
-		asset: w.asset,
-		reason: w.reason,
-		first: w.first
-	}));
+	const without = on.without.map((w) => {
+		const start = accountStart(byId.get(w.account) ?? {}, settings.starts);
+		return {
+			accountId: w.account,
+			account: accountLabel(byId.get(w.account) ?? {}),
+			asset: w.asset,
+			reason: w.reason,
+			first: w.first,
+			start: w.start,
+			startSource: start?.source ?? null,
+			startReason: start?.reason ?? ''
+		};
+	});
 	/** @type {DayLine[]} */
 	const lines = [];
 	let totalCents = 0;
@@ -235,7 +284,10 @@ export function dayView({ movements, accounts, transactions, settings, date, tim
 				account: accountLabel(a ?? {}),
 				asset: r.asset,
 				reason: 'no-rate',
-				first: r.first
+				first: r.first,
+				start: r.start,
+				startSource: null,
+				startReason: ''
 			});
 		} else totalCents += cents;
 		lines.push({
@@ -354,7 +406,7 @@ export function accountView({
 		timeZone,
 		time: DAY_END,
 		balances: reportedDaily([a], settings, timeZone),
-		accounts: listedAccounts([a])
+		accounts: listedAccounts([a], settings.starts)
 	});
 	const s = all.series.find((x) => x.account === accountId && x.asset === a.asset);
 	if (!s) return null;

@@ -6,7 +6,11 @@
 // value in euros is the caller's.
 //
 // A day before an account's first booking has no balance (null), not zero:
-// the account did not exist yet, or its history was not read that far.
+// the account did not exist yet, or its history was not read that far. Which
+// of the two, only a proven first appearance tells (`start`: the asset's
+// first transaction on the chain, the first entry of an exchange's whole
+// ledger, or what a person states): before it the account did not exist;
+// from it on, a day without a booking is history the books lack.
 
 import { cutoffAt, localDay } from './cutoff.js';
 import { checkBalances } from './balance-check.js';
@@ -32,7 +36,16 @@ export const MAX_DAYS = 3660;
  * @property {string} asset
  * @property {number | null} decimals
  * @property {string | null} first the day of the first booking; null: none
+ * @property {string | null} start the day the account first appeared, where that is established; null: unknown
  * @property {DailyBalance[]} days
+ */
+
+/**
+ * @typedef {object} ListedAccount an account to list even without a booking
+ * @property {string} account
+ * @property {string} asset
+ * @property {number} [decimals]
+ * @property {{ at?: string, day?: string }} [start] its established first appearance: an instant, or a day
  */
 
 /**
@@ -97,8 +110,7 @@ function firstDay(m, o, cutoffOf) {
  * @param {string} [p.timeZone] IANA name; Europe/Berlin by default
  * @param {string} [p.time] the end of a day; 23:59:59 by default
  * @param {import('./balance-check.js').ReportedBalance[]} [p.balances] to check the days against
- * @param {{ account: string, asset: string, decimals?: number }[]} [p.accounts]
- *   accounts to list even without a booking
+ * @param {ListedAccount[]} [p.accounts] accounts to list even without a booking
  * @returns {DailyBalances}
  */
 export function dailyBalances({
@@ -124,7 +136,7 @@ export function dailyBalances({
 	const index = new Map(days.map((d, i) => [d, i]));
 	const o = { timeZone, time };
 
-	/** @type {Map<string, { account: string, asset: string, decimals: number | null, first: string | null, opening: bigint, change: bigint[], count: number[], checks: import('./balance-check.js').BalanceCheck[][] }>} */
+	/** @type {Map<string, { account: string, asset: string, decimals: number | null, first: string | null, start: string | null, opening: bigint, change: bigint[], count: number[], checks: import('./balance-check.js').BalanceCheck[][] }>} */
 	const per = new Map();
 	const entry = (
 		/** @type {string} */ account,
@@ -139,6 +151,7 @@ export function dailyBalances({
 				asset,
 				decimals: Number.isInteger(decimals) ? Number(decimals) : null,
 				first: null,
+				start: null,
 				opening: 0n,
 				change: days.map(() => 0n),
 				count: days.map(() => 0),
@@ -149,7 +162,10 @@ export function dailyBalances({
 		return e;
 	};
 
-	for (const a of accounts) entry(String(a.account), String(a.asset), a.decimals);
+	for (const a of accounts) {
+		const e = entry(String(a.account), String(a.asset), a.decimals);
+		if (a.start) e.start = firstDay(a.start, o, cutoffOf);
+	}
 
 	for (const m of movements) {
 		if (!UNITS.test(String(m.units))) continue;
@@ -195,6 +211,7 @@ export function dailyBalances({
 				asset: e.asset,
 				decimals: e.decimals,
 				first: e.first,
+				start: e.start,
 				days: days.map((date, i) => {
 					running += e.change[i];
 					const held = e.first !== null && date >= e.first;
@@ -217,6 +234,7 @@ export function dailyBalances({
  * @property {string} asset
  * @property {number | null} decimals
  * @property {string | null} first
+ * @property {string | null} start
  * @property {string} units
  * @property {string} change
  * @property {import('./balance-check.js').BalanceCheck[]} checks
@@ -228,8 +246,31 @@ export function dailyBalances({
  * @property {string} asset
  * @property {number | null} decimals
  * @property {string | null} first the day of the first booking, after the date; null: none at all
- * @property {'before-first' | 'no-bookings'} reason
+ * @property {string | null} start the day it first appeared, where established
+ * @property {NoBalanceReason} reason
  */
+
+/**
+ * Why an account has no balance on a day.
+ *
+ * - `not-yet`: it is established that the account first appeared after the day – nothing is missing
+ * - `history-missing`: it had appeared by the day, and the books have no booking that early
+ * - `before-first`: the day is before its first booking, and when it first appeared is not known
+ * - `no-bookings`: no booking at all, and no known first appearance
+ *
+ * @typedef {'not-yet' | 'history-missing' | 'before-first' | 'no-bookings'} NoBalanceReason
+ */
+
+/**
+ * @param {string} date
+ * @param {string | null} first the day of the first booking
+ * @param {string | null} start the established first appearance
+ * @returns {NoBalanceReason}
+ */
+export function noBalanceReason(date, first, start) {
+	if (start !== null) return date < start ? 'not-yet' : 'history-missing';
+	return first === null ? 'no-bookings' : 'before-first';
+}
 
 /**
  * Every account's balance at the end of one day, and the accounts that have
@@ -241,7 +282,7 @@ export function dailyBalances({
  * @param {string} [p.timeZone]
  * @param {string} [p.time]
  * @param {import('./balance-check.js').ReportedBalance[]} [p.balances]
- * @param {{ account: string, asset: string, decimals?: number }[]} [p.accounts]
+ * @param {ListedAccount[]} [p.accounts]
  * @returns {{ date: string, cutoff: import('./cutoff.js').Cutoff, rows: BalanceOn[], without: NoBalanceOn[] }}
  */
 export function balancesOn({
@@ -267,9 +308,15 @@ export function balancesOn({
 	const without = [];
 	for (const s of all.series) {
 		const d = s.days[0];
-		const base = { account: s.account, asset: s.asset, decimals: s.decimals, first: s.first };
+		const base = {
+			account: s.account,
+			asset: s.asset,
+			decimals: s.decimals,
+			first: s.first,
+			start: s.start
+		};
 		if (d.units === null) {
-			without.push({ ...base, reason: s.first === null ? 'no-bookings' : 'before-first' });
+			without.push({ ...base, reason: noBalanceReason(date, s.first, s.start) });
 		} else rows.push({ ...base, units: d.units, change: d.change, checks: d.checks });
 	}
 	return { date, cutoff: cutoffAt({ date, time, timeZone }), rows, without };

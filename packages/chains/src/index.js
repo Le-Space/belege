@@ -34,6 +34,7 @@
 export * from './core.js';
 export { CHAINS, KNOWN_EVM_CONTRACTS, chainOf, publicChains } from './registry.js';
 export { createWalletService } from './wallets.js';
+export { FROM_THE_START, firstAppearances, startUnknown } from './history-start.js';
 
 export { AKASH_CHAIN, NYX_CHAIN } from './cosmos-chains.js';
 export {

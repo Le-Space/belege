@@ -22,6 +22,7 @@ import { createNearClient } from './near-wallet.js';
 import { createSolanaClient } from './solana-wallet.js';
 import { createHederaClient } from './hedera-wallet.js';
 import { checkEndpoint, WalletError } from './http.js';
+import { FROM_THE_START, startUnknown } from './history-start.js';
 
 /**
  * @param {object} [options]
@@ -248,6 +249,9 @@ export function createWalletService({
 							history: {
 								...history,
 								completedBy: 'indexer',
+								// The indexer's list read to its end; a transaction it has no
+								// amount for may be an asset's first.
+								start: unknownAmounts ? startUnknown('unknown-amounts') : FROM_THE_START,
 								unknownAmounts,
 								indexerFrom: older.earliestTime,
 								...archive,

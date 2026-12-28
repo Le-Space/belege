@@ -8,7 +8,8 @@ import {
 	dayView,
 	monthPeriod,
 	reportedDaily,
-	withManualBalance
+	withManualBalance,
+	withManualStart
 } from './daily.js';
 import { accountCsv, dayCsv } from './daily-csv.js';
 import { BOOKS } from './holdings.fixtures.js';
@@ -71,6 +72,106 @@ describe('daily balances (#1208)', () => {
 		]);
 	});
 
+	describe('an account that did not exist yet is told from one whose history is missing', () => {
+		// Made-up accounts: what the sync, or a person, established of their start.
+		/** @type {Record<string, any>[]} */
+		const accounts = [
+			// Wallet A: its books start on 1 Feb 2025, nothing proven of its start.
+			...BOOKS.accounts.filter((a) => a.id !== 'acc-wallet-b-fil' && a.id !== 'acc-wallet-b-usdc'),
+			// Wallet B, FIL: the chain's first transaction is its first booking.
+			{
+				...BOOKS.accounts.find((a) => a.id === 'acc-wallet-b-fil'),
+				firstSeen: { at: '2026-05-01T10:00:00Z', source: 'chain', checkedOn: '2026-12-01' }
+			},
+			// Wallet B, USDC: on the chain since January 2026, the books start in March.
+			{
+				...BOOKS.accounts.find((a) => a.id === 'acc-wallet-b-usdc'),
+				firstSeen: { at: '2026-01-10T08:00:00Z', source: 'chain', checkedOn: '2026-12-01' }
+			},
+			// Two accounts with no booking at all: one an exchange's ledger proves a start for.
+			{ id: 'acc-wallet-c', kind: 'wallet', name: 'Wallet C', asset: 'FIL', decimals: 18 },
+			{
+				id: 'acc-exchange-d',
+				kind: 'exchange',
+				name: 'Exchange D',
+				asset: 'FIL',
+				decimals: 18,
+				firstSeen: { at: '2026-08-01T00:00:00Z', source: 'ledger', checkedOn: '2026-12-01' }
+			}
+		];
+		const view = (/** @type {string} */ date, settings = dailySettings(null)) =>
+			dayView({ ...base, accounts, settings, date })
+				.without.filter((w) => w.reason !== 'no-rate')
+				.map((w) => [w.account, w.asset, w.reason, w.start, w.startSource]);
+
+		it('before every start: proven ones did not exist yet, the unknown one keeps its note', () => {
+			expect(view('2025-01-15')).toEqual([
+				['Exchange D', 'FIL', 'not-yet', '2026-08-01', 'ledger'],
+				['Wallet A', 'FIL', 'before-first', null, null],
+				['Wallet B', 'FIL', 'not-yet', '2026-05-01', 'chain'],
+				['Wallet B', 'USDC', 'not-yet', '2026-01-10', 'chain'],
+				['Wallet C', 'FIL', 'no-bookings', null, null]
+			]);
+		});
+
+		it('between the proven start and the first booking: history is missing', () => {
+			expect(view('2026-02-15')).toEqual([
+				['Exchange D', 'FIL', 'not-yet', '2026-08-01', 'ledger'],
+				['Wallet B', 'FIL', 'not-yet', '2026-05-01', 'chain'],
+				['Wallet B', 'USDC', 'history-missing', '2026-01-10', 'chain'],
+				['Wallet C', 'FIL', 'no-bookings', null, null]
+			]);
+			// An account a ledger proves a start for, and still without a booking after it.
+			expect(view('2026-09-01')).toEqual([
+				['Exchange D', 'FIL', 'history-missing', '2026-08-01', 'ledger'],
+				['Wallet C', 'FIL', 'no-bookings', null, null]
+			]);
+		});
+
+		it('takes a person’s statement where no source proves a start, never over one', () => {
+			let settings = withManualStart(dailySettings(null), 'acc-wallet-a-fil', {
+				on: '2025-02-01',
+				reason: ' created on that day, see the wallet’s backup note '
+			});
+			settings = withManualStart(settings, 'acc-wallet-b-fil', {
+				on: '2020-01-01',
+				reason: 'a guess'
+			});
+			expect(settings.starts['acc-wallet-a-fil']).toEqual({
+				on: '2025-02-01',
+				reason: 'created on that day, see the wallet’s backup note'
+			});
+			const lines = view('2025-01-15', settings);
+			expect(lines[1]).toEqual(['Wallet A', 'FIL', 'not-yet', '2025-02-01', 'manual']);
+			expect(lines[2]).toEqual(['Wallet B', 'FIL', 'not-yet', '2026-05-01', 'chain']);
+			// Taken away again, and only complete statements are kept.
+			expect(withManualStart(settings, 'acc-wallet-a-fil', null).starts).toEqual({
+				'acc-wallet-b-fil': { on: '2020-01-01', reason: 'a guess' }
+			});
+			expect(
+				dailySettings({ starts: { a: { on: '2025-2-1', reason: 'x' }, b: { on: '2025-02-01' } } })
+					.starts
+			).toEqual({});
+		});
+
+		it('ignores a stored start that is no proof', () => {
+			const odd = accounts.map((a) =>
+				a.id === 'acc-wallet-b-fil'
+					? { ...a, firstSeen: { at: 'soon', source: 'chain' } }
+					: a.id === 'acc-wallet-b-usdc'
+						? { ...a, firstSeen: { at: '2026-01-10T08:00:00Z', source: 'hearsay' } }
+						: a
+			);
+			const reasons = dayView({ ...base, accounts: odd, date: '2025-01-15' }).without.map((w) => [
+				w.account,
+				w.asset,
+				w.reason
+			]);
+			expect(reasons).toContainEqual(['Wallet B', 'FIL', 'before-first']);
+			expect(reasons).toContainEqual(['Wallet B', 'USDC', 'before-first']);
+		});
+	});
+
 	it('takes the rate a booking of the day was valued with', () => {
 		const view = dayView({ ...base, date: '2026-05-01' });
 		const b = view.lines.find((l) => l.accountId === 'acc-wallet-b-fil');
@@ -129,7 +230,7 @@ describe('daily balances (#1208)', () => {
 					b: 'nothing'
 				}
 			})
-		).toEqual({ manual: { a: { '2026-05-10': { units: '7', reason: 'ok' } } } });
+		).toEqual({ manual: { a: { '2026-05-10': { units: '7', reason: 'ok' } } }, starts: {} });
 	});
 
 	it('reports every month-end balance, the last sync and the balances by hand', () => {

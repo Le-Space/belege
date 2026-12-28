@@ -15,7 +15,8 @@ import {
 	parseExtendedKey,
 	readEvents,
 	toChecksumAddress,
-	toFilecoinAddress
+	toFilecoinAddress,
+	firstAppearances
 } from '../../src/index.js';
 import { fetchRaw, mapRaw } from '../../src/near.js';
 import { alephEntries, createAlephClient } from '../../src/aleph.js';
@@ -152,7 +153,7 @@ export default async function scenario() {
 				]
 			})
 		],
-		accounts: { '0.0.1234567': { hbar: 500_000_000 } }
+		accounts: { '0.0.1234567': { hbar: 500_000_000, created: '2026-09-15' } }
 	});
 	const hedera = await createWalletService({ fetch: mirror.fetch, sleep: async () => {} }).sync({
 		chain: 'hedera',
@@ -177,7 +178,11 @@ export default async function scenario() {
 		},
 		hedera: {
 			entries: hedera.entries.map((e) => `${e.type} ${e.amount} ${e.asset}`),
-			balance: hedera.balances[0]
+			balance: hedera.balances[0],
+			// When HBAR first appeared: the account's creation, which the read proves.
+			first: firstAppearances(CHAINS.hedera, hedera),
+			// A read that says nothing about its start proves none.
+			unproven: firstAppearances(CHAINS.hedera, { entries: hedera.entries, history: {} })
 		},
 		monero: { closing: monero.closing.XMR, method: monero.method, entries: monero.entries.length },
 		evm: {

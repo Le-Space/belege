@@ -4977,7 +4977,7 @@ export default {
 		title: 'Daily balances',
 		back: 'To payments',
 		intro:
-			'Every wallet and exchange account with its balance at the end of a day, from the bookings, in euros at the day’s rate – checked against the balances the sources reported. A day before an account’s first booking has no balance.',
+			'Every wallet and exchange account with its balance at the end of a day, from the bookings, in euros at the day’s rate – checked against the balances the sources reported. A day before an account’s first booking has no balance: where the account is established not to have existed yet, nothing is missing; otherwise history may be missing.',
 		date: 'Date',
 		dayEnd: 'End of the day: {local} ({zone}) = {utc}',
 		zoneNote: 'The time zone is that of the balance-sheet date (Crypto holdings → Settings).',
@@ -5009,9 +5009,36 @@ export default {
 		without: {
 			summary: '{count} accounts have no balance on {date}',
 			summaryOne: '1 account has no balance on {date}',
-			'before-first': 'no balance yet – first booking on {first}',
+			'before-first':
+				'no balance yet – first booking on {first}; since when the account exists is not established',
 			'no-bookings': 'no booking at all',
+			'history-missing':
+				'History missing: the account exists since {start} ({source}), the first booking is of {first}',
+			'history-missing-none':
+				'History missing: the account exists since {start} ({source}), but it has no booking',
 			'no-rate': 'no rate for this day – no value in euros'
+		},
+		notYet: {
+			summary: '{count} accounts did not exist yet on {date}',
+			summaryOne: '1 account did not exist yet on {date}',
+			item: 'since {start} ({source})'
+		},
+		startSources: {
+			chain: 'first transaction on the chain',
+			ledger: 'first entry in the exchange’s ledger',
+			manual: 'own statement'
+		},
+		start: {
+			open: 'State the start',
+			change: 'Change the statement',
+			title: 'Since when does {account} exist?',
+			intro:
+				'For an account whose start no source can prove (a wallet imported from a file, a chain that does not show everything): the day since which the account exists, with a reason. Before that day nothing is missing then. What a chain or an exchange’s ledger proves comes first.',
+			date: 'Exists since',
+			reason: 'Reason',
+			save: 'Keep',
+			remove: 'Remove the statement',
+			cancel: 'Cancel'
 		},
 		account: {
 			title: '{account} day by day',

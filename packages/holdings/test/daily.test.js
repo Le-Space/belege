@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { balancesOn, dailyBalances, daysBetween, MAX_DAYS } from '../src/index.js';
+import { balancesOn, dailyBalances, daysBetween, MAX_DAYS, noBalanceReason } from '../src/index.js';
 import { mv, units } from './support.js';
 
 const movements = [
@@ -112,6 +112,46 @@ test('on one date: the balances, and who has none with the reason', () => {
 			['Wallet C', 'no-bookings', null]
 		]
 	);
+});
+
+test('an established first appearance tells "did not exist yet" from "history missing"', () => {
+	const r = balancesOn({
+		movements,
+		date: '2026-03-01',
+		accounts: [
+			// Proven to start after the day: its first booking is its first appearance.
+			{ account: 'Wallet B', asset: 'USDC', start: { day: '2026-03-02' } },
+			// No booking, and nothing known of its start.
+			{ account: 'Wallet C', asset: 'FIL', decimals: 18 },
+			// First seen on the chain in January; the books have nothing of it.
+			{ account: 'Wallet D', asset: 'FIL', start: { at: '2026-01-10T08:00:00Z' } },
+			// Stated to exist since 23:30 UTC on 1 March: 2 March in Berlin, after the day.
+			{ account: 'Wallet E', asset: 'FIL', start: { at: '2026-03-01T23:30:00Z' } }
+		]
+	});
+	assert.deepEqual(
+		r.without.map((x) => [x.account, x.reason, x.first, x.start]),
+		[
+			['Wallet B', 'not-yet', '2026-03-02', '2026-03-02'],
+			['Wallet C', 'no-bookings', null, null],
+			['Wallet D', 'history-missing', null, '2026-01-10'],
+			['Wallet E', 'not-yet', null, '2026-03-02']
+		]
+	);
+	// The books of Wallet A start on 27 February; the chain knows it since 1 February.
+	const early = balancesOn({
+		movements,
+		date: '2026-02-15',
+		accounts: [{ account: 'Wallet A', asset: 'FIL', start: { day: '2026-02-01' } }]
+	});
+	assert.deepEqual(
+		early.without.map((x) => [x.account, x.reason, x.first, x.start]),
+		[
+			['Wallet A', 'history-missing', '2026-02-27', '2026-02-01'],
+			['Wallet B', 'before-first', '2026-03-02', null]
+		]
+	);
+	assert.equal(noBalanceReason('2026-01-31', '2026-02-27', '2026-02-01'), 'not-yet');
 });
 
 test('a period is checked', () => {

@@ -17,6 +17,7 @@
 		"./http": "./src/http.js",
 		"./registry": "./src/registry.js",
 		"./wallets": "./src/wallets.js",
+		"./history-start": "./src/history-start.js",
 		"./cosmos": "./src/cosmos.js",
 		"./cosmos-chains": "./src/cosmos-chains.js",
 		"./bech32": "./src/bech32.js",

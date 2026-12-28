@@ -35,4 +35,9 @@ test('holdings, both methods and a write-up are the same in Chromium and in Node
 		['Wallet B', 'USDC', Array(3).fill('1000000000')]
 	]);
 	assert.deepEqual(r.without, [['Wallet B', 'USDC', 'before-first']]);
+	// 22:30 UTC on 1 May is 2 May in Berlin: Wallet B did not exist yet on the 1st.
+	assert.deepEqual(r.known, [
+		['Wallet B', 'USDC', 'not-yet', '2025-05-02'],
+		['Wallet C', 'FIL', 'history-missing', '2025-01-01']
+	]);
 });

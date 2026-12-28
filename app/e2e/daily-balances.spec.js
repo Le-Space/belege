@@ -2,7 +2,8 @@
 // 12,5 FIL since 1 March 2025, Wallet B with 1.000 USDC since 1 June 2025 –
 // and the page "Tagessalden" from the export menu on Zahlungen. No bridge in
 // this run: a value only where the books have the day's rate. A date before
-// the first bookings lists both accounts without a balance; Wallet B day by
+// the first bookings lists both accounts without a balance, and one stated by
+// hand to exist only since its first booking leaves that list; Wallet B day by
 // day takes a balance typed by hand, compared with the bookings, kept in the
 // sealed settings across a reload; the date's CSV has the table's numbers.
 // Every address, amount and rate is made up.
@@ -103,6 +104,27 @@ test('the balances of a day, the accounts without one, and a balance by hand', a
 	await expect(page.getByTestId('daily-empty')).toBeVisible();
 	await expect(page.getByTestId('daily-without-item')).toHaveCount(2);
 	await expect(page.getByTestId('daily-without')).toContainText('erste Buchung am 01.03.2025');
+	// Nothing proves when the wallets first appeared: nothing is hidden.
+	await expect(page.getByTestId('daily-not-yet')).toHaveCount(0);
+
+	// Stated by hand for one of them, with a reason: it did not exist yet on
+	// that day, and leaves the list for one quiet line. Kept across a reload.
+	await page.getByTestId('daily-without').locator('summary').click();
+	await page.getByTestId('daily-start-open').first().click();
+	await expect(page.getByTestId('daily-start-save')).toBeDisabled();
+	await page.getByTestId('daily-start-date').fill('2025-03-01');
+	await page.getByTestId('daily-start-reason').fill('angelegt am Tag der ersten Einzahlung');
+	await page.getByTestId('daily-start-save').click();
+	await expect(page.getByTestId('daily-without-item')).toHaveCount(1);
+	await expect(page.getByTestId('daily-not-yet')).toContainText('1 Konto gab es am 15.02.2025');
+	await page.reload();
+	await page.getByRole('button', { name: 'Mit gespeichertem Passkey entsperren' }).click();
+	await page.getByTestId('daily-date-input').fill('2025-02-15');
+	await expect(page.getByTestId('daily-not-yet-item')).toContainText('eigene Angabe');
+	await expect(page.getByTestId('daily-not-yet-item')).toContainText(
+		'angelegt am Tag der ersten Einzahlung'
+	);
+	await expect(page.getByTestId('daily-without-item')).toHaveCount(1);
 
 	// The day of the USDC booking: its rate values it; FIL has no rate that day.
 	await page.getByTestId('daily-date-input').fill('2025-06-01');

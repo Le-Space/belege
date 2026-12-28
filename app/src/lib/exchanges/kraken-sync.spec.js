@@ -6,6 +6,7 @@ import { classifyTransaction } from '../matching/classify.js';
 import {
 	describeEntry,
 	krakenTransactions,
+	ledgerKnownFrom,
 	mergeMonthBalances,
 	monthBalances,
 	syncKraken
@@ -496,6 +497,39 @@ describe('syncKraken', () => {
 		});
 		const eur = (await s.accounts.list()).find((a) => a.name === 'Kraken EUR');
 		expect(eur?.monthBalances).toEqual({ '2026-09': { opening: '0', closing: '983500' } });
+	});
+
+	it('proves an asset’s first appearance only by a ledger read from Kraken’s beginning', async () => {
+		const s = store();
+		const { client } = fakeClient(LEDGER);
+		const now = new Date('2026-09-26T08:00:00Z');
+		// The first sync reads from 1 January of the year: no proof of a start.
+		await syncKraken({ client, store: s, now });
+		let accounts = await s.accounts.list();
+		expect(accounts.every((a) => a.ledgerFrom === '2026-01-01' && !a.firstSeen)).toBe(true);
+
+		// Read again from before Kraken existed: the whole ledger.
+		await syncKraken({ client, store: s, now, from: '2011-01-01' });
+		accounts = await s.accounts.list();
+		const btc = accounts.find((a) => a.name === 'Kraken BTC');
+		expect(btc?.ledgerFrom).toBe('2011-01-01');
+		expect(btc?.firstSeen).toMatchObject({ source: 'ledger', checkedOn: '2026-09-26' });
+		expect(btc?.firstSeen.at).toBe('2026-09-02T10:00:00.000Z');
+
+		// The next ordinary sync starts a week before the last: no gap, the proof stays.
+		await syncKraken({ client, store: s, now: new Date('2026-09-27T08:00:00Z') });
+		const later = (await s.accounts.list()).find((a) => a.name === 'Kraken BTC');
+		expect(later?.ledgerFrom).toBe('2011-01-01');
+		expect(later?.firstSeen).toEqual(btc?.firstSeen);
+	});
+
+	it('knows the ledger without a gap only from where the reads join', () => {
+		const known = [{ ledgerFrom: '2026-01-01', lastSyncedOn: '2026-09-26' }];
+		expect(ledgerKnownFrom([], '2026-01-01')).toBe('2026-01-01');
+		expect(ledgerKnownFrom(known, '2026-09-19')).toBe('2026-01-01');
+		expect(ledgerKnownFrom(known, '2025-01-01')).toBe('2025-01-01');
+		// A read that starts after the last one ended leaves a gap before it.
+		expect(ledgerKnownFrom(known, '2026-10-15')).toBe('2026-10-15');
 	});
 
 	it('the legs of a trade and of a spot/earn transfer are own transfers; fees and rewards need no receipt', async () => {

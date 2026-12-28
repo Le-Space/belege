@@ -264,7 +264,14 @@ export function createNearClient({ fetch: f, timeoutMs = 20_000, now = () => new
 				transactions: new Set(entries.map((e) => e.hash)).size,
 				unknownAssets: unknown.size,
 				superseded: [...superseded].sort(),
-				history: { earliestHeight: 0, earliestTime: null, pruned: false },
+				history: {
+					earliestHeight: 0,
+					earliestTime: null,
+					pruned: false,
+					// NEAR that arrives through an inner receipt (a staking payout) is
+					// not read: the coin's first movement may be one of those.
+					start: { native: false, tokens: true, reason: 'inner-receipts' }
+				},
 				addressUrl: addressUrl(chain.explorer, account)
 			};
 		}

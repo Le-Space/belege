@@ -35,6 +35,7 @@
 // it was started with; and what reads and then writes them takes turns
 // (`inTurn`).
 
+import { firstAppearances } from '@le-space/chains/history-start';
 import { NothingReadError } from './wallet-error.js';
 import { recordEvent } from '../activity/events.js';
 import { isActive } from '../matching/engine.js';
@@ -1107,6 +1108,19 @@ export async function bookWalletHistory({ client, store, wallet, result, now = n
 	// bookings, summed from nothing, must give the balance (#287).
 	const fullHistory = !(result.history?.pruned && result.history?.completedBy !== 'indexer');
 	const thisMonth = today.slice(0, 7);
+	// When each asset first appeared on the address, where this read proves it
+	// (@le-space/chains history-start): the day before it the account did not
+	// exist, which is not the same as "no booking yet" (holdings/first-seen.js).
+	// An entry that moves nothing is no booking, and so no appearance either.
+	const firstSeen = new Map(
+		firstAppearances(
+			{ native: { symbol: chain.nativeSymbol } },
+			{
+				history: result.history,
+				entries: result.entries.filter((e) => !/^-?0*(\.0*)?$/.test(String(e.amount ?? '')))
+			}
+		).map((f) => [f.asset, f.at])
+	);
 
 	// The wallet as stored now; the one given where it is not on the list (any more).
 	const storedWallet = async () =>
@@ -1163,6 +1177,11 @@ export async function bookWalletHistory({ client, store, wallet, result, now = n
 				balance: info.balance,
 				balanceOn: info.balance === null ? null : today,
 				fullHistory,
+				// Kept from an earlier read where this one proves none: a first
+				// transaction once found by a read from the start stays the first.
+				...(firstSeen.has(asset)
+					? { firstSeen: { at: firstSeen.get(asset), source: 'chain', checkedOn: today } }
+					: {}),
 				// The month's opening and closing as the source has them (#287, step
 				// 3; month-balances.js): the explorer's running balance first, else
 				// the source's own history where it adds up to today's balance.

@@ -243,10 +243,25 @@ export async function fetchRaw(p) {
 		account: given,
 		id,
 		hbar: String(BigInt(info?.balance?.balance ?? 0)),
+		// When the account was created, as the Mirror Node names it; null where it does not.
+		created: createdAt(info?.created_timestamp),
 		held,
 		decimals,
 		transactions
 	};
+}
+
+/**
+ * `<seconds>.<nanoseconds>` as ISO 8601, to the millisecond; null for anything else.
+ *
+ * @param {unknown} stamp
+ * @returns {string | null}
+ */
+function createdAt(stamp) {
+	const m = /^(\d{1,12})\.(\d{1,9})$/.exec(String(stamp ?? ''));
+	if (!m) return null;
+	const ms = Number(m[1]) * 1000 + Math.floor(Number(m[2].padEnd(9, '0')) / 1e6);
+	return Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null;
 }
 
 /**
