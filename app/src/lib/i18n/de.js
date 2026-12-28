@@ -2379,6 +2379,20 @@ export default {
 			how: 'Öffne unter Zahlungen die Buchung, mit der das Geld kam oder zurückging, und wähle „Darlehen …“: Dort legst du den Darlehensgeber mit Namen an. Oder lege ihn unten an und markiere die Buchungen danach.'
 		},
 		opening: 'Stand vor dem {date}',
+		openingBalance: {
+			legend: 'Anfangsbestand (Darlehen von vor der Buchhaltung in Belege)',
+			amount: 'Betrag in Euro',
+			date: 'Stand am Ende des Tages',
+			source: 'Quelle',
+			sourceExample: 'z. B. Saldo laut Jahresabschluss des Vorjahrs',
+			hint: 'Für ein Darlehen, das schon bestand, bevor die Buchhaltung in Belege begann: der Stand am letzten Tag davor, meist dem letzten Tag des Vorjahrs. Nur das Kapital – noch nicht gezahlte Zinsen aus Vorjahren gehören nicht hinein; sie stehen im EB-Wert des Kontos für die Zinsverbindlichkeit. Zinsen laufen ab dem Tag danach. Als Darlehen markierte Buchungen bis zu diesem Tag zählen nicht mehr mit: Sie stecken im Anfangsbestand. Der DATEV-Export schreibt dafür keine Buchung – den Anfangsbestand trägt der EB-Wert des Darlehenskontos. Alle drei Felder leer: kein Anfangsbestand. Welcher Betrag der richtige ist, entscheidet die Steuerberatung.',
+			invalid:
+				'Der Anfangsbestand braucht einen Betrag über 0, den Tag, für den er gilt, und die Quelle – oder alle drei Felder bleiben leer.',
+			note: 'Mit Anfangsbestand {amount} zum {date} ({source}). Dafür steht keine Buchung im DATEV-Export: Ihn trägt der EB-Wert des Darlehenskontos.',
+			replaced:
+				'{count} als Darlehen markierte Buchung(en) bis zu diesem Tag zählen nicht mit: Sie stecken im Anfangsbestand.',
+			row: 'Anfangsbestand'
+		},
 		closing: 'Stand am {date}',
 		paidOut: 'Ausgezahlt an die Firma',
 		repaid: 'Zurückgezahlt',
@@ -4556,7 +4570,7 @@ export default {
 				realised: 'Konten für Kursgewinn und -verlust',
 				valuation: 'Konten für Ab- und Zuschreibung',
 				fx: 'Konten für Kursdifferenzen',
-				loans: 'Zinskonten und Standardzinssatz der Darlehen',
+				loans: 'Zinskonten, Standardzinssatz und Anfangsbestände der Darlehen',
 				transit: 'Geldtransit',
 				suspense: 'Sammelkonto',
 				invoiceBookings: 'Rechnung und Zahlung als zwei Buchungen',

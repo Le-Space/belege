@@ -4,11 +4,12 @@
 	// accounts – for the fiscal year chosen at the top of the app, and the
 	// year's interest line by line (loans/interest.js): from, to, days,
 	// balance, rate, interest, and their sum; the lender's name, own IBANs,
-	// wallet addresses, own rates ("valid from") and day count to change; loan bookings nobody's account has yet. Reached from
-	// the payments page.
+	// wallet addresses, own rates ("valid from"), day count and opening balance
+	// (the principal carried over from books kept elsewhere) to change; loan
+	// bookings nobody's account has yet. Reached from the payments page.
 	import { resolve } from '$app/paths';
 	import { app, currentStore, readOnly, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
-	import { t } from '#lib/i18n/index.js';
+	import { intlLocale, t } from '#lib/i18n/index.js';
 	import { accountLabel, formatDate, formatMoney } from '#lib/bank/format.js';
 	import { formatQuantity } from '#lib/assets/quantity.js';
 	import { booksZone, inBooksDays } from '#lib/holdings/books-day.js';
@@ -21,6 +22,7 @@
 	import { formatPercent } from '#lib/loans/format.js';
 	import { loanAccountNumber } from '#lib/loans/document.js';
 	import { cleanMatchingSettings } from '#lib/matching/classify.js';
+	import { parseAmount } from '#lib/receipts/correction.js';
 	import { saveFile } from '#lib/ui/save-file.js';
 
 	let year = $derived(shownYear());
@@ -40,6 +42,7 @@
 				transactions,
 				classifications: app.classifications,
 				lenderId: lender.id,
+				opening: lender.opening,
 				from: period.from,
 				to: period.to
 			}),
@@ -68,6 +71,10 @@
 	/** @type {{ from: string, percent: string }[]} the lender's own rates, as typed */
 	let rates = $state([]);
 	let dayCount = $state('act/act');
+	/** The opening balance, as typed: all three empty for none. */
+	let openingAmount = $state('');
+	let openingDate = $state('');
+	let openingSource = $state('');
 	let newName = $state('');
 	let busy = $state(false);
 	/** @type {string | null} */
@@ -104,6 +111,15 @@
 		addresses = lender.addresses.join('\n');
 		rates = lender.rates.map((r) => ({ from: r.from, percent: formatPercent(r.percent, false) }));
 		dayCount = lender.dayCount;
+		openingAmount = lender.opening
+			? new Intl.NumberFormat(intlLocale(), {
+					minimumFractionDigits: 2,
+					maximumFractionDigits: 2,
+					useGrouping: false
+				}).format(lender.opening.cents / 100)
+			: '';
+		openingDate = lender.opening?.date ?? '';
+		openingSource = lender.opening?.source ?? '';
 		error = null;
 	}
 
@@ -128,12 +144,18 @@
 			const typed = $state.snapshot(rates).filter((r) => r.from || r.percent.trim());
 			if (typed.some((r) => !r.from || cleanPercent(r.percent) === null))
 				throw new Error(t('loans.rate.invalid'));
+			// All three empty: no opening balance. Else an amount above zero, its day and its source.
+			const cents = parseAmount(openingAmount);
+			const none = !openingAmount.trim() && !openingDate && !openingSource.trim();
+			if (!none && (!cents || cents <= 0 || !openingDate || !openingSource.trim()))
+				throw new Error(t('loans.openingBalance.invalid'));
 			const ok = await saveLender(currentStore(), String(editing), {
 				name,
 				ibans: lines(ibans),
 				addresses: lines(addresses),
 				rates: typed,
-				dayCount
+				dayCount,
+				opening: none ? null : { cents, date: openingDate, source: openingSource }
 			});
 			if (!ok) throw new Error(t('loans.edit.invalid'));
 			editing = null;
@@ -289,6 +311,40 @@
 						{/each}
 					</select>
 				</label>
+				<fieldset class="sm:col-span-3" data-testid="loan-lender-opening">
+					<legend class="text-xs text-text">{t('loans.openingBalance.legend')}</legend>
+					<div class="mt-1 flex flex-wrap items-end gap-3">
+						<label class="text-xs text-faint">
+							{t('loans.openingBalance.amount')}
+							<input
+								class="{field} w-36 font-mono"
+								inputmode="decimal"
+								bind:value={openingAmount}
+								data-testid="loan-lender-opening-amount"
+							/>
+						</label>
+						<label class="text-xs text-faint">
+							{t('loans.openingBalance.date')}
+							<input
+								type="date"
+								class="{field} w-40"
+								bind:value={openingDate}
+								data-testid="loan-lender-opening-date"
+							/>
+						</label>
+						<label class="min-w-64 flex-1 text-xs text-faint">
+							{t('loans.openingBalance.source')}
+							<input
+								class={field}
+								maxlength="200"
+								placeholder={t('loans.openingBalance.sourceExample')}
+								bind:value={openingSource}
+								data-testid="loan-lender-opening-source"
+							/>
+						</label>
+					</div>
+					<p class="mt-1 text-xs text-faint">{t('loans.openingBalance.hint')}</p>
+				</fieldset>
 				<div class="flex flex-wrap items-center gap-3 sm:col-span-3">
 					<button type="submit" class={button} disabled={busy} data-testid="loan-lender-save"
 						>{t('loans.edit.save')}</button
@@ -328,6 +384,18 @@
 				</dd>
 			</div>
 		</dl>
+		{#if timeline.carried}
+			<p class="mt-2 text-xs text-faint" data-testid="loan-carried">
+				{t('loans.openingBalance.note', {
+					amount: money(timeline.carried.cents),
+					date: formatDate(timeline.carried.date),
+					source: timeline.carried.source
+				})}
+				{#if timeline.replaced}
+					{t('loans.openingBalance.replaced', { count: timeline.replaced })}
+				{/if}
+			</p>
+		{/if}
 		{#if timeline.unpriced}
 			<p class="mt-2 text-sm text-warning" role="note" data-testid="loan-unpriced">
 				{t('loans.unpriced', { count: timeline.unpriced })}
@@ -339,7 +407,7 @@
 			</p>
 		{/if}
 
-		{#if timeline.rows.length}
+		{#if timeline.rows.length || timeline.carriedCents}
 			<div class="mt-3 overflow-x-auto">
 				<table class="w-full text-sm" data-testid="loan-rows">
 					<thead>
@@ -353,6 +421,23 @@
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-border">
+						{#if timeline.carried && timeline.carriedCents}
+							<tr data-testid="loan-row-opening">
+								<td class="py-1.5 pr-3 whitespace-nowrap text-text"
+									>{formatDate(timeline.carried.date)}</td
+								>
+								<td class="py-1.5 pr-3 text-text"></td>
+								<td class="py-1.5 pr-3 break-words text-text"
+									>{t('loans.openingBalance.row')}
+									<span class="ml-1 text-xs text-faint">{timeline.carried.source}</span></td
+								>
+								<td class="py-1.5 pr-3"></td>
+								<td class="py-1.5 pr-3"></td>
+								<td class="py-1.5 text-right font-mono text-heading tabular-nums"
+									>{money(timeline.carriedCents)}</td
+								>
+							</tr>
+						{/if}
 						{#each timeline.rows as row (row.id)}
 							<tr data-testid="loan-row" data-direction={row.direction}>
 								<td class="py-1.5 pr-3 whitespace-nowrap text-text">{formatDate(row.date)}</td>

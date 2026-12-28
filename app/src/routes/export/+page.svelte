@@ -48,6 +48,7 @@
 	import { transferCosts } from '#lib/holdings/transfers.js';
 	import { yearEndAccounts } from '#lib/holdings/year-end-accounts.js';
 	import { loanAccounts } from '#lib/loans/accounts.js';
+	import { loanOpeningsShape } from '#lib/loans/lenders.js';
 	import { loanYearEndLines, loanDocumentPath } from '#lib/loans/datev.js';
 	import { fiscalYearOf } from '#lib/year/year.js';
 	import { yearPeriod } from '#lib/export/statement.js';
@@ -302,7 +303,7 @@
 	});
 	let loanShape = $derived(
 		app.loanSettings.lenders.length
-			? `${loanSaved?.interest ?? ''}/${loanSaved?.accrued ?? ''}/${app.loanSettings.defaultPercent ?? ''}`
+			? `${loanSaved?.interest ?? ''}/${loanSaved?.accrued ?? ''}/${app.loanSettings.defaultPercent ?? ''}${loanOpeningsShape(app.loanSettings.lenders)}`
 			: ''
 	);
 

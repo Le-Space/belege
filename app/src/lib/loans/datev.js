@@ -10,11 +10,15 @@
 // computation. Held back with the reason rather than booked half: no rate, a
 // booking without a euro value, or the two interest accounts never saved
 // (accounts.js). A lender without interest in the year – no balance, or
-// interest-free – has no line. Pure.
+// interest-free – has no line.
+//
+// A lender's opening balance (lenders.js) is never a line: it is no booking
+// of the year, the ledger's own opening balance carries it. It only shapes
+// the interest. Pure.
 
 import { loanAccountNumber } from './document.js';
 import { loanInterest } from './interest.js';
-import { loanBookings, loanTimeline } from './timeline.js';
+import { carriedInto, loanBookings, loanTimeline } from './timeline.js';
 import { missingForInterest } from './accounts.js';
 
 /** @typedef {Record<string, any>} Rec */
@@ -52,9 +56,11 @@ export function loanYearEndLines({ settings, transactions, classifications, acco
 	const noAccounts = missingForInterest(accounts).length > 0;
 	const range = { from: period.from, to: period.to };
 	for (const lender of settings.lenders) {
-		const any = loanBookings(transactions, classifications, lender.id).some(
-			(tx) => String(tx.bookedOn ?? '') <= period.to
-		);
+		const any =
+			Boolean(carriedInto(lender.opening, period.to)) ||
+			loanBookings(transactions, classifications, lender.id).some(
+				(tx) => String(tx.bookedOn ?? '') <= period.to
+			);
 		if (!any) continue;
 		const interest = loanInterest({
 			transactions,
@@ -89,7 +95,13 @@ export function loanYearEndLines({ settings, transactions, classifications, acco
 			number,
 			lender,
 			interest,
-			timeline: loanTimeline({ transactions, classifications, lenderId: lender.id, ...range })
+			timeline: loanTimeline({
+				transactions,
+				classifications,
+				lenderId: lender.id,
+				opening: lender.opening,
+				...range
+			})
 		});
 	}
 	return { lines, held, documents };

@@ -12,6 +12,7 @@ import { getSetting, setSetting } from '../store/settings.js';
 import {
 	addLender,
 	cleanLoanSettings,
+	keepUnknown,
 	loanDirection,
 	loanMark,
 	splitInterestCents,
@@ -90,9 +91,10 @@ export async function markLoan(
  * @returns {Promise<string>} the lender's id
  */
 export async function markLoanOfNewLender(store, transactionId, name, o = {}) {
-	const { settings, lender } = addLender(await getSetting(store.settings, 'loans'), name);
+	const stored = await getSetting(store.settings, 'loans');
+	const { settings, lender } = addLender(stored, name);
 	if (!lender) throw new Error('A lender needs a name');
-	await setSetting(store.settings, 'loans', settings);
+	await setSetting(store.settings, 'loans', keepUnknown(stored, settings));
 	await markLoan(store, transactionId, lender.id, o);
 	return lender.id;
 }
@@ -118,24 +120,28 @@ export async function unmarkLoan(store, transactionId) {
  * @returns {Promise<string>} the lender's id
  */
 export async function createLender(store, name) {
-	const { settings, lender } = addLender(await getSetting(store.settings, 'loans'), name);
+	const stored = await getSetting(store.settings, 'loans');
+	const { settings, lender } = addLender(stored, name);
 	if (!lender) throw new Error('A lender needs a name');
-	await setSetting(store.settings, 'loans', settings);
+	await setSetting(store.settings, 'loans', keepUnknown(stored, settings));
 	return lender.id;
 }
 
 /**
- * A lender's name, own IBANs and wallet addresses, own rates and day count, changed.
+ * A lender's name, own IBANs and wallet addresses, own rates, day count and
+ * opening balance, changed. Only what this version knows is written over
+ * what is stored (lenders.js keepUnknown).
  *
  * @param {any} store settings
  * @param {string} id
- * @param {{ name: string, ibans: string[], addresses: string[], rates?: unknown, dayCount?: unknown }} fields
+ * @param {{ name: string, ibans: string[], addresses: string[], rates?: unknown, dayCount?: unknown, opening?: unknown }} fields
  * @returns {Promise<boolean>} false when the name is empty or another lender's
  */
 export async function saveLender(store, id, fields) {
-	const next = updateLender(await getSetting(store.settings, 'loans'), id, fields);
+	const stored = await getSetting(store.settings, 'loans');
+	const next = updateLender(stored, id, fields);
 	if (!next) return false;
-	await setSetting(store.settings, 'loans', next);
+	await setSetting(store.settings, 'loans', keepUnknown(stored, next));
 	return true;
 }
 
@@ -147,8 +153,9 @@ export async function saveLender(store, id, fields) {
  * @returns {Promise<boolean>} false when what was typed is no rate
  */
 export async function saveDefaultRate(store, percent) {
-	const next = withDefaultRate(await getSetting(store.settings, 'loans'), percent);
+	const stored = await getSetting(store.settings, 'loans');
+	const next = withDefaultRate(stored, percent);
 	if (!next) return false;
-	await setSetting(store.settings, 'loans', next);
+	await setSetting(store.settings, 'loans', keepUnknown(stored, next));
 	return true;
 }
