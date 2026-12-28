@@ -2332,6 +2332,20 @@ export default {
 			how: 'Under Payments, open the booking the money came or went back with and choose “Loan …”: there you set the lender up by name. Or set them up below and mark the bookings afterwards.'
 		},
 		opening: 'Balance before {date}',
+		openingBalance: {
+			legend: 'Opening balance (a loan from before the books in Belege)',
+			amount: 'Amount in euros',
+			date: 'Balance at the end of the day',
+			source: 'Source',
+			sourceExample: 'e.g. balance per the annual accounts of the year before',
+			hint: "For a loan that existed before the bookkeeping in Belege began: the balance on the last day before it, usually the last day of the year before. Principal only – interest of earlier years that is not paid yet does not belong in it; it stands in the opening balance of the account for accrued interest. Interest runs from the day after. Bookings marked as loan up to that day no longer count: they are in the opening balance. The DATEV export writes no booking for it – the opening balance of the loan account in the ledger carries it. All three fields empty: no opening balance. Which amount is the right one is the tax adviser's decision.",
+			invalid:
+				'The opening balance needs an amount above 0, the day it stands for, and the source – or all three fields stay empty.',
+			note: 'With an opening balance of {amount} at {date} ({source}). There is no booking for it in the DATEV export: the opening balance of the loan account in the ledger carries it.',
+			replaced:
+				'{count} booking(s) marked as loan up to that day do not count: they are in the opening balance.',
+			row: 'Opening balance'
+		},
 		closing: 'Balance on {date}',
 		paidOut: 'Paid out to the company',
 		repaid: 'Repaid',
@@ -4485,7 +4499,7 @@ export default {
 				realised: 'accounts for realised gain and loss',
 				valuation: 'accounts for write-down and write-up',
 				fx: 'accounts for exchange differences',
-				loans: 'Interest accounts and default rate of the loans',
+				loans: 'Interest accounts, default rate and opening balances of the loans',
 				transit: 'Geldtransit',
 				suspense: 'suspense account',
 				invoiceBookings: 'invoice and payment as two bookings',

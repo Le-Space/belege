@@ -14,7 +14,14 @@
 //
 // Money out that pays interest (lenders.js isInterestPayment) pays off no
 // loan: it is listed apart and is not in the balance. A payment marked with
-// its interest part is both: the rest in the balance, the interest apart. Pure.
+// its interest part is both: the rest in the balance, the interest apart.
+//
+// A lender's opening balance (lenders.js) is the principal at the end of its
+// day, from books kept elsewhere: for a period that reaches that day, it
+// replaces every booking up to and including it – they are in it already –
+// and the balance starts there. A period that ends before the day is as the
+// bookings say. Payments of interest are never replaced: they are not in a
+// balance. Pure.
 
 import { isInterestPayment, loanDirection, loanParts } from './lenders.js';
 
@@ -47,6 +54,11 @@ import { isInterestPayment, loanDirection, loanParts } from './lenders.js';
  * @property {InterestPayment[]} interestPayments money out that paid interest in the period: not in
  *   the rows and not in the balance – it pays off no loan
  * @property {number} interestPaidCents their sum, without sign
+ * @property {import('./lenders.js').LoanOpening | null} carried the opening balance the account
+ *   starts from; null when the lender has none or the period ends before its day
+ * @property {number} carriedCents the opening balance where its day lies in the period – then it
+ *   is not in `openingCents` but stands as the account's first line; else 0
+ * @property {number} replaced bookings up to the opening balance's day: in it, so not counted
  */
 
 /**
@@ -90,6 +102,18 @@ export function loanBookings(transactions, classifications, lenderId) {
 }
 
 /**
+ * The opening balance as a period sees it: null when there is none, or the
+ * period ends before its day.
+ *
+ * @param {import('./lenders.js').LoanOpening | null | undefined} opening
+ * @param {string} [to] the period's last day; without it, any
+ * @returns {import('./lenders.js').LoanOpening | null}
+ */
+export function carriedInto(opening, to = '') {
+	return opening && (!to || opening.date <= to) ? opening : null;
+}
+
+/**
  * Loan bookings no lender is known for: recognised by their purpose only.
  *
  * @param {Rec[]} transactions
@@ -116,15 +140,26 @@ export function loansWithoutLender(transactions, classifications, { from = '', t
  * @param {Rec[]} p.transactions with `bookedOn` as the day in the books
  * @param {Classifications} p.classifications
  * @param {string} p.lenderId
+ * @param {import('./lenders.js').LoanOpening | null} [p.opening] the lender's opening balance
  * @param {string} [p.from] YYYY-MM-DD; without it, from the first booking
  * @param {string} [p.to] YYYY-MM-DD; without it, to the last
  * @returns {LoanTimeline}
  */
-export function loanTimeline({ transactions, classifications, lenderId, from = '', to = '' }) {
+export function loanTimeline({
+	transactions,
+	classifications,
+	lenderId,
+	opening = null,
+	from = '',
+	to = ''
+}) {
 	/** @type {LoanRow[]} */
 	const rows = [];
-	let balance = 0;
-	let openingCents = 0;
+	const carried = carriedInto(opening, to);
+	const carriedBefore = Boolean(carried && from && carried.date < from);
+	let balance = carried ? carried.cents : 0;
+	let openingCents = carriedBefore ? balance : 0;
+	let replaced = 0;
 	let paidOutCents = 0;
 	let repaidCents = 0;
 	let unpriced = 0;
@@ -153,6 +188,11 @@ export function loanTimeline({ transactions, classifications, lenderId, from = '
 			});
 		}
 		if (whole) continue;
+		// In the opening balance already.
+		if (carried && date <= carried.date) {
+			replaced++;
+			continue;
+		}
 		const cents = missing ? 0 : parts.principal;
 		if (missing) unpriced++;
 		balance += cents;
@@ -184,7 +224,10 @@ export function loanTimeline({ transactions, classifications, lenderId, from = '
 		repaidCents,
 		unpriced,
 		interestPayments,
-		interestPaidCents
+		interestPaidCents,
+		carried,
+		carriedCents: carried && !carriedBefore ? carried.cents : 0,
+		replaced
 	};
 }
 
@@ -193,16 +236,29 @@ export function loanTimeline({ transactions, classifications, lenderId, from = '
  * a day and signed cents, the bookings without a euro value left out – and
  * the payments of interest, which do not change the balance.
  *
+ * An opening balance is the first movement, on its day, in place of the
+ * bookings up to it: as money that came that day, it bears interest from the
+ * next day on – the first day of the fiscal year when it stands for the last
+ * day before it.
+ *
  * @param {Rec[]} transactions
  * @param {Classifications} classifications
  * @param {string} lenderId
+ * @param {import('./lenders.js').LoanOpening | null} [carried] the opening balance as the period
+ *   sees it (carriedInto)
  * @returns {{ date: string, cents: number }[]}
  */
-export function loanMovements(transactions, classifications, lenderId) {
-	return loanBookings(transactions, classifications, lenderId)
-		.filter((tx) => !isUnpriced(tx) && !isInterestPayment(classifications[tx.id]))
+export function loanMovements(transactions, classifications, lenderId, carried = null) {
+	const movements = loanBookings(transactions, classifications, lenderId)
+		.filter(
+			(tx) =>
+				!isUnpriced(tx) &&
+				!isInterestPayment(classifications[tx.id]) &&
+				!(carried && String(tx.bookedOn ?? '') <= carried.date)
+		)
 		.map((tx) => ({
 			date: String(tx.bookedOn ?? ''),
 			cents: loanParts(tx, classifications[tx.id]).principal
 		}));
+	return carried ? [{ date: carried.date, cents: carried.cents }, ...movements] : movements;
 }

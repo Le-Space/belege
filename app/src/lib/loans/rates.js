@@ -42,8 +42,8 @@ export function cleanPercent(value) {
 	return frac ? `${int}.${frac}` : int;
 }
 
-/** @param {unknown} day */
-function cleanDay(day) {
+/** A day as stored or typed: `YYYY-MM-DD` that exists; '' for anything else. @param {unknown} day */
+export function cleanDay(day) {
 	const s = String(day ?? '').trim();
 	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
 	if (!m || Number(m[1]) < 1900) return '';

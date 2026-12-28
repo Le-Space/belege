@@ -2,7 +2,8 @@
 // receipt – the receipt of the year's interest. The head names the lender,
 // the fiscal year, the rate and how the days are counted; then every payout
 // and repayment with the running balance between the balance before the year
-// and at its end; then the interest line by line – from, to, days, balance,
+// and at its end – an opening balance carried over from books kept elsewhere
+// named with its day and its source; then the interest line by line – from, to, days, balance,
 // rate, interest – and its sum, and the interest paid in the year. Where the
 // interest is held back, the reason stands instead of a figure. Every page ends with a note to check it with
 // the tax adviser. Loaded only when the account is downloaded.
@@ -208,6 +209,12 @@ export async function loanAccountPdf(
 	columns = MOVEMENTS;
 	tableHeader();
 	row({ text: `Stand vor dem ${date(period.from)}`, balance: euro(timeline.openingCents) }, bold);
+	if (timeline.carried && timeline.carriedCents)
+		row({
+			date: date(timeline.carried.date),
+			text: 'Anfangsbestand',
+			balance: euro(timeline.carriedCents)
+		});
 	for (const r of timeline.rows) {
 		row({
 			date: date(r.date),
@@ -231,6 +238,10 @@ export async function loanAccountPdf(
 	);
 	columns = null;
 	y -= 3;
+	if (timeline.carried)
+		paragraph(
+			`Anfangsbestand zum ${date(timeline.carried.date)}: ${euro(timeline.carried.cents)} – ${timeline.carried.source || 'ohne Angabe der Quelle'}. Nur das Kapital, ohne aufgelaufene Zinsen aus Vorjahren. Keine Buchung dieses Geschäftsjahrs: Der Betrag steht im Eröffnungsbilanzwert des Darlehenskontos.${timeline.replaced ? ` ${timeline.replaced} als Darlehen markierte Buchung(en) bis zu diesem Tag sind darin enthalten und zählen nicht gesondert.` : ''}`
+		);
 	if (timeline.unpriced)
 		paragraph(
 			`${timeline.unpriced} Buchung(en) ohne Kurs: Sie haben keinen Euro-Wert und fehlen im Saldo.`

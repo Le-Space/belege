@@ -7,10 +7,23 @@
 // A lender's accounts recognise nothing by themselves: the same person is
 // paid a wage and gets outlays back. A booking with a known lender is a loan
 // movement only when its purpose says so (classify.js), or when a person
-// marks it. Pure.
+// marks it.
+//
+// A loan that began before the books did has an opening balance: the
+// principal owed at the end of a day, with where the figure comes from. It
+// replaces every loan booking up to that day (timeline.js) and is no booking
+// of any year: the ledger's own opening balance carries it. Principal only –
+// interest of earlier years that is still owed is not part of it. Pure.
 
 import { compactIban } from '../matching/normalize.js';
-import { cleanDayCount, cleanPercent, cleanRates } from './rates.js';
+import { cleanDay, cleanDayCount, cleanPercent, cleanRates } from './rates.js';
+
+/**
+ * @typedef {object} LoanOpening the principal carried over from before the books
+ * @property {number} cents what was owed at the end of `date`, above zero
+ * @property {string} date YYYY-MM-DD: the balance stands for the end of this day
+ * @property {string} source where the figure comes from, e.g. the annual accounts of the year before
+ */
 
 /**
  * @typedef {object} Lender
@@ -21,6 +34,7 @@ import { cleanDayCount, cleanPercent, cleanRates } from './rates.js';
  * @property {string[]} addresses the lender's own wallet addresses, as written
  * @property {import('./rates.js').LoanRate[]} rates the lender's own rates, each valid from a day (rates.js)
  * @property {import('./rates.js').DayCount} dayCount how the interest days are counted
+ * @property {LoanOpening | null} [opening] the balance carried over from before the books; without: none
  */
 
 /**
@@ -44,6 +58,65 @@ function list(v, each) {
 }
 
 /**
+ * An opening balance as stored or typed: whole cents above zero and a day.
+ * Null for anything else – no opening balance.
+ *
+ * @param {unknown} value
+ * @returns {LoanOpening | null}
+ */
+export function cleanOpening(value) {
+	const v = /** @type {any} */ (value);
+	const cents = Number(v?.cents);
+	const date = cleanDay(v?.date);
+	if (!Number.isSafeInteger(cents) || cents <= 0 || !date) return null;
+	return { cents, date, source: text(v?.source).replace(/\s+/g, ' ').slice(0, 200) };
+}
+
+/**
+ * What is written for cleaned settings: the fields this version knows, laid
+ * over what is stored – a field another version of the app wrote, on the
+ * record or on a lender, stays.
+ *
+ * @param {unknown} stored the stored `loans` value
+ * @param {LoanSettings} next
+ * @returns {Record<string, any>}
+ */
+export function keepUnknown(stored, next) {
+	const raw =
+		stored && typeof stored === 'object' ? /** @type {Record<string, any>} */ (stored) : {};
+	/** @type {Map<string, any>} */
+	const byId = new Map();
+	for (const l of Array.isArray(raw.lenders) ? raw.lenders : []) {
+		const id = text(l?.id);
+		if (id && !byId.has(id)) byId.set(id, l);
+	}
+	return {
+		...raw,
+		...next,
+		// A lender without an opening balance has no such field: said, so one taken away is gone.
+		lenders: next.lenders.map((l) => ({
+			...(byId.get(l.id) ?? {}),
+			...l,
+			opening: l.opening ?? null
+		}))
+	};
+}
+
+/**
+ * The lenders' opening balances as a part of an export's shape (export/
+ * record.js): '' while no lender has one, so an export from before them
+ * compares as unchanged; else one entry per lender with one.
+ *
+ * @param {Lender[]} lenders
+ */
+export function loanOpeningsShape(lenders) {
+	const parts = lenders
+		.filter((l) => l.opening)
+		.map((l) => `${l.number}:${l.opening?.date}:${l.opening?.cents}`);
+	return parts.length ? `/${parts.join(',')}` : '';
+}
+
+/**
  * The stored `loans` value, cleaned: lenders without a name or an id are
  * dropped, numbers are unique.
  *
@@ -64,6 +137,7 @@ export function cleanLoanSettings(value) {
 		if (!Number.isInteger(number) || number < 1 || numbers.has(number)) continue;
 		ids.add(id);
 		numbers.add(number);
+		const opening = cleanOpening(l?.opening);
 		lenders.push({
 			id,
 			number,
@@ -71,7 +145,8 @@ export function cleanLoanSettings(value) {
 			ibans: list(l?.ibans, (s) => compactIban(s)),
 			addresses: list(l?.addresses, (s) => s.slice(0, 200)),
 			rates: cleanRates(l?.rates),
-			dayCount: cleanDayCount(l?.dayCount)
+			dayCount: cleanDayCount(l?.dayCount),
+			...(opening ? { opening } : {})
 		});
 	}
 	return { lenders, defaultPercent: cleanPercent(/** @type {any} */ (value)?.defaultPercent) };
@@ -106,13 +181,13 @@ export function addLender(value, name, newId = () => crypto.randomUUID()) {
 
 /**
  * The settings with one lender changed: the name, the own IBANs and wallet
- * addresses, and – when handed in – the own rates and the day count. The id
- * and the number stay. Null when there is no such lender,
+ * addresses, and – when handed in – the own rates, the day count and the
+ * opening balance (null takes it away). The id and the number stay. Null when there is no such lender,
  * the name is empty, or another lender has that name.
  *
  * @param {unknown} value the stored `loans` value
  * @param {string} id
- * @param {{ name: string, ibans: string[], addresses: string[], rates?: unknown, dayCount?: unknown }} fields
+ * @param {{ name: string, ibans: string[], addresses: string[], rates?: unknown, dayCount?: unknown, opening?: unknown }} fields
  * @returns {LoanSettings | null}
  */
 export function updateLender(value, id, fields) {
@@ -132,7 +207,8 @@ export function updateLender(value, id, fields) {
 						ibans: fields.ibans,
 						addresses: fields.addresses,
 						rates: fields.rates ?? l.rates,
-						dayCount: fields.dayCount ?? l.dayCount
+						dayCount: fields.dayCount ?? l.dayCount,
+						opening: fields.opening === undefined ? l.opening : fields.opening
 					}
 				: l
 		)
