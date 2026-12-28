@@ -16,8 +16,11 @@ import {
 	valuationSeries,
 	valueHoldings
 } from '@le-space/holdings';
+import { balancesOn } from '@le-space/holdings/daily';
+import { toUnits } from '../assets/quantity.js';
+import { accountStart, manualStarts } from './first-seen.js';
 import { listPositions } from './list.js';
-import { movementsOf, reportedBalances } from './books.js';
+import { isCryptoAccount, movementsOf, reportedBalances } from './books.js';
 import { fiscalYearOf } from '../year/year.js';
 
 /** @typedef {Record<string, any>} Rec */
@@ -34,9 +37,84 @@ import { fiscalYearOf } from '../year/year.js';
  * @property {Record<string, string>} rateErrors earlier dates' missing rates: `<date> <asset>` → why
  * @property {import('@le-space/holdings/balance-check').BalanceCheck[]} checks
  * @property {Map<string, Rec>} accounts by id
+ * @property {Absent[]} absent crypto accounts not in the list that may have held something
+ *   at the date: nothing establishes that they did not exist yet
+ * @property {number} notYet crypto accounts established not to have existed at the date
  * @property {RealisedOfYear} realised the realised results of the disposals since the date a
  *   year before, up to this one (#1224)
  */
+
+/**
+ * @typedef {object} Absent a crypto account without a booking by the date, and not known to be new
+ * @property {string} account its id
+ * @property {string} asset
+ * @property {'before-first' | 'history-missing' | 'no-bookings'} reason `before-first`: its
+ *   first booking is after the date and nothing says since when it exists; `history-missing`:
+ *   it had appeared by the date and the books have no booking that early; `no-bookings`: no
+ *   booking at all, while its source reports a balance
+ * @property {string | null} first the day of its first booking
+ * @property {string | null} start the day it first appeared, where established
+ * @property {'takeover' | 'chain' | 'ledger' | 'manual' | null} startSource
+ */
+
+/**
+ * The crypto accounts the list at a date does not have, and why that may be
+ * a gap (first-seen.js): the list counts an account without a booking by the
+ * date as holding nothing, which is right only for one that did not exist
+ * yet. An account without any booking is named only where its source
+ * reports a balance – a listed token never touched is no gap.
+ *
+ * @param {object} p
+ * @param {import('@le-space/holdings/holdings').Movement[]} p.movements
+ * @param {Rec[]} p.accounts
+ * @param {import('./settings.js').HoldingsSettings} p.settings
+ * @param {string} p.date
+ * @param {Record<string, import('./first-seen.js').ManualStart>} p.starts
+ * @returns {{ absent: Absent[], notYet: number }}
+ */
+export function absentAt({ movements, accounts, settings, date, starts }) {
+	const crypto = accounts.filter(isCryptoAccount);
+	const byId = new Map(crypto.map((a) => [String(a.id), a]));
+	const startOf = (/** @type {Rec} */ a) => accountStart(a, starts);
+	const { without } = balancesOn({
+		movements,
+		date,
+		timeZone: settings.timeZone,
+		time: settings.cutoffTime,
+		accounts: crypto.map((a) => {
+			const start = startOf(a);
+			return {
+				account: String(a.id),
+				asset: String(a.asset),
+				...(start ? { start: start.at ? { at: start.at } : { day: start.day } } : {})
+			};
+		})
+	});
+	const reportsBalance = (/** @type {Rec | undefined} */ a) => {
+		try {
+			return BigInt(toUnits(String(a?.balance), Number(a?.decimals))) !== 0n;
+		} catch {
+			return false;
+		}
+	};
+	/** @type {Absent[]} */
+	const absent = [];
+	let notYet = 0;
+	for (const w of without) {
+		const a = byId.get(w.account);
+		if (w.reason === 'not-yet') notYet++;
+		else if (w.reason !== 'no-bookings' || reportsBalance(a))
+			absent.push({
+				account: w.account,
+				asset: w.asset,
+				reason: w.reason,
+				first: w.first,
+				start: w.start,
+				startSource: (a && startOf(a)?.source) ?? null
+			});
+	}
+	return { absent, notYet };
+}
 
 /**
  * @typedef {object} RealisedOfYear
@@ -162,9 +240,11 @@ export function cryptoRowCount({ books, settings, date }) {
  * @param {import('./settings.js').HoldingsSettings} p.settings
  * @param {string} p.date YYYY-MM-DD, the balance-sheet date
  * @param {FetchRates} p.fetchRates
+ * @param {unknown} [p.starts] since when accounts exist, as a person states it (the daily
+ *   balances' settings, `starts`): what no source proves
  * @returns {Promise<HoldingsReport>}
  */
-export async function holdingsReport({ books, settings, date, fetchRates }) {
+export async function holdingsReport({ books, settings, date, fetchRates, starts }) {
 	const movements = movementsOf(books);
 	const at = (/** @type {string} */ d) =>
 		cutoffAt({ date: d, time: settings.cutoffTime, timeZone: settings.timeZone });
@@ -217,6 +297,13 @@ export async function holdingsReport({ books, settings, date, fetchRates }) {
 		rates,
 		rateErrors,
 		checks: checkBalances({ movements, balances: reportedBalances(books.accounts, cutoff) }),
+		...absentAt({
+			movements,
+			accounts: books.accounts,
+			settings,
+			date,
+			starts: manualStarts(starts)
+		}),
 		accounts: new Map(books.accounts.map((a) => [String(a.id), a]))
 	};
 }

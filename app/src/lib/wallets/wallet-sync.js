@@ -1051,6 +1051,22 @@ export async function retireSuperseded({ store, chain, wallet, ids }) {
 }
 
 /**
+ * Whether a read gave the whole history, so that its bookings, summed from
+ * nothing, must give the balance (#287): not a pruned node's part of it
+ * (unless the chain's indexer completed it), and not a read its reader says
+ * ended early or could not vouch for its beginning (@le-space/chains
+ * history-start: `limit`, `no-count`, `unverified`). A reader that leaves
+ * out a kind of movement still read everything it reads: the statement's
+ * check then shows the difference.
+ *
+ * @param {{ pruned?: boolean, completedBy?: string, start?: { reason?: string } } | undefined} history
+ */
+export function readWholeHistory(history) {
+	if (history?.pruned && history?.completedBy !== 'indexer') return false;
+	return !['limit', 'no-count', 'unverified'].includes(String(history?.start?.reason ?? ''));
+}
+
+/**
  * A wallet's history into the books, wherever it came from: the bridge
  * (`syncWallet`) or the wallet's own export (Monero, monero-import.js). Every
  * entry valued at the price of its moment (its block's time; the day's rate
@@ -1106,7 +1122,7 @@ export async function bookWalletHistory({ client, store, wallet, result, now = n
 
 	// The whole history was read (not a pruned node's part of it): its
 	// bookings, summed from nothing, must give the balance (#287).
-	const fullHistory = !(result.history?.pruned && result.history?.completedBy !== 'indexer');
+	const fullHistory = readWholeHistory(result.history);
 	const thisMonth = today.slice(0, 7);
 	// When each asset first appeared on the address, where this read proves it
 	// (@le-space/chains history-start): the day before it the account did not

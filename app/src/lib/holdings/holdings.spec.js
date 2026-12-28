@@ -224,6 +224,66 @@ describe('the report', () => {
 	});
 });
 
+describe('accounts the list does not have (first-seen.js)', () => {
+	const at2025 = async (/** @type {Record<string, any>[]} */ accounts, starts = {}) => {
+		const { holdingsList } = await import('./list.js');
+		const report = await holdingsReport({
+			books: { ...BOOKS, accounts },
+			settings: holdingsSettings({ method: 'average' }),
+			date: '2025-12-31',
+			fetchRates,
+			starts
+		});
+		const list = holdingsList(report);
+		return {
+			absent: list.absent.map((a) => [a.label, a.asset, a.reason, a.start, a.startSource]),
+			notYet: list.notYet,
+			lines: list.lines.map((l) => l.account)
+		};
+	};
+
+	it('names an account whose first booking is after the date while its start is unknown', async () => {
+		// Wallet B's bookings start in 2026: at the end of 2025 nothing says it was not there.
+		expect(await at2025(BOOKS.accounts)).toEqual({
+			absent: [
+				['Wallet B', 'FIL', 'before-first', null, null],
+				['Wallet B', 'USDC', 'before-first', null, null]
+			],
+			notYet: 0,
+			lines: ['Wallet A']
+		});
+	});
+
+	it('is silent about one proven or stated to be newer, and says where history is missing', async () => {
+		const accounts = [
+			...BOOKS.accounts.map((a) =>
+				a.id === 'acc-wallet-b-fil'
+					? // the chain's first transaction is its first booking, in 2026
+						{ ...a, firstSeen: { at: '2026-05-01T10:00:00Z', source: 'chain' } }
+					: a.id === 'acc-wallet-b-usdc'
+						? // on the chain since autumn 2025, the books start in March 2026
+							{ ...a, firstSeen: { at: '2025-10-01T08:00:00Z', source: 'chain' } }
+						: a
+			),
+			// No booking at all: named only where the source reports a balance.
+			{ id: 'acc-c', kind: 'wallet', name: 'Wallet C', asset: 'FIL', decimals: 18, balance: '0' },
+			{ id: 'acc-d', kind: 'wallet', name: 'Wallet D', asset: 'FIL', decimals: 18, balance: '2.5' },
+			// Stated by hand to exist only since 2026.
+			{ id: 'acc-e', kind: 'wallet', name: 'Wallet E', asset: 'XMR', decimals: 12, balance: '1' }
+		];
+		expect(
+			await at2025(accounts, { 'acc-e': { on: '2026-02-01', reason: 'created then' } })
+		).toEqual({
+			absent: [
+				['Wallet B', 'USDC', 'history-missing', '2025-10-01', 'chain'],
+				['Wallet D', 'FIL', 'no-bookings', null, null]
+			],
+			notYet: 2,
+			lines: ['Wallet A']
+		});
+	});
+});
+
 describe('the Bestandsliste', () => {
 	it('lines, totals and the CSV agree with the valuation', async () => {
 		const { holdingsList } = await import('./list.js');

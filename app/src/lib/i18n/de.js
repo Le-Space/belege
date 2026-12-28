@@ -5280,6 +5280,15 @@ export default {
 		difference:
 			'{account}: Die Buchungen weichen um {difference} vom Saldo laut {source} ({at}) ab – eine Buchung fehlt oder ist falsch.',
 		missingRate: '{asset}: kein Stichtagskurs ({error}). Setze ihn unten von Hand mit Begründung.',
+		absent: {
+			'before-first':
+				'{account}: nicht in der Liste – die erste Buchung ist vom {first}, nach dem Stichtag, und seit wann es das Konto gibt, ist nicht belegt. Hatte es am Stichtag einen Bestand, fehlt er hier.',
+			'history-missing':
+				'{account}: nicht in der Liste, obwohl es das Konto seit {start} gibt ({source}) – bis zum Stichtag hat es keine Buchung: Historie fehlt.',
+			'no-bookings':
+				'{account}: nicht in der Liste – es hat keine Buchung, die Quelle meldet aber einen Saldo.',
+			where: 'Beginn unter Tagessalden angeben'
+		},
 		missingEarlierRate:
 			'{what}: kein Kurs zum früheren Stichtag ({error}); eine Abschreibung von damals fehlt.',
 		warning: {

@@ -29,6 +29,7 @@
 	import { movementsOf } from '#lib/holdings/books.js';
 	import { fiscalYears, holdingsReport } from '#lib/holdings/report.js';
 	import { holdingsList } from '#lib/holdings/list.js';
+	import { DAILY_KEY } from '#lib/holdings/daily.js';
 	import { foreignCurrencies, foreignList, isForeignBankAccount } from '#lib/holdings/foreign.js';
 	import { fxYearEndLines } from '#lib/holdings/foreign-datev.js';
 	import { yearEndAccounts } from '#lib/holdings/year-end-accounts.js';
@@ -133,7 +134,16 @@
 					accounts
 				});
 			const b = books();
-			const report = await holdingsReport({ books: b, settings: s, date, fetchRates });
+			// Since when accounts exist, as stated by hand on the daily balances.
+			const store = currentStore();
+			const daily = store ? await getSetting(store.settings, DAILY_KEY) : null;
+			const report = await holdingsReport({
+				books: b,
+				settings: s,
+				date,
+				fetchRates,
+				starts: /** @type {any} */ (daily)?.starts
+			});
 			const crypto = holdingsList(report);
 			const foreign = await foreignList({
 				books: b,
@@ -287,6 +297,14 @@
 	const money = (cents) => (cents === null ? '—' : formatMoney(cents));
 	/** @param {string} units @param {number} decimals @param {string} [asset] */
 	const qty = (units, decimals, asset = '') => formatQuantity(units, decimals, asset);
+	/** @param {string} d YYYY-MM-DD */
+	const dayText = (d) =>
+		new Intl.DateTimeFormat(intlLocale(), {
+			day: '2-digit',
+			month: '2-digit',
+			year: 'numeric',
+			timeZone: 'UTC'
+		}).format(Date.parse(`${d}T00:00:00Z`));
 	/** An instant in the books' time zone. @param {string} iso */
 	const when = (iso) => {
 		const ms = Date.parse(iso);
@@ -548,7 +566,7 @@
 {/if}
 
 {#if list}
-	{#if list.differences.length || list.missingRates.length || list.warnings.length || Object.keys(list.rateErrors).length}
+	{#if list.differences.length || list.missingRates.length || list.warnings.length || list.absent.length || Object.keys(list.rateErrors).length}
 		<section class="mt-4 {card}" data-testid="holdings-warnings">
 			<h2 class="text-sm font-semibold text-heading">{t('bestaende.warnings')}</h2>
 			<ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-text">
@@ -573,6 +591,17 @@
 				{/each}
 				{#each list.warnings as w, i (i)}
 					<li data-testid="holdings-warning">{warningText(w)}</li>
+				{/each}
+				{#each list.absent as a (a.account + a.asset)}
+					<li data-testid="holdings-absent" data-reason={a.reason}>
+						{t(`bestaende.absent.${a.reason}`, {
+							account: a.label,
+							first: a.first ? dayText(a.first) : '',
+							start: a.start ? dayText(a.start) : '',
+							source: a.startSource ? t(`tagessalden.startSources.${a.startSource}`) : ''
+						})}
+						<a class="underline" href={resolve('/tagessalden')}>{t('bestaende.absent.where')}</a>
+					</li>
 				{/each}
 			</ul>
 		</section>

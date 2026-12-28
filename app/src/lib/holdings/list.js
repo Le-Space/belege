@@ -62,6 +62,10 @@ import { ledgerOf } from '../booking/settings.js';
  * @property {Record<string, string>} rateErrors the earlier dates' missing rates
  * @property {import('@le-space/holdings/balance-check').BalanceCheck[]} differences checks that do not add up
  * @property {Array<Record<string, any>>} warnings what the computation reports
+ * @property {(import('./report.js').Absent & { label: string })[]} absent crypto accounts the
+ *   list does not have although nothing establishes that they did not exist yet at the date
+ *   (first-seen.js): what they held then, if anything, is missing here
+ * @property {number} notYet crypto accounts established not to have existed yet at the date
  * @property {{ sum: number, count: number, unknown: number, other: number }} realised the
  *   realised results of the year's disposals by the method (#1224); `other` the sum by the other
  * @property {Release[]} releases the write-downs of the date before that the disposals since
@@ -221,6 +225,10 @@ export function holdingsList(report) {
 		rateErrors: report.rateErrors,
 		differences: lines.map((l) => l.check).filter((c) => c !== null && !c.ok),
 		warnings: v.warnings,
+		absent: (report.absent ?? [])
+			.map((a) => ({ ...a, label: accountLabel(report.accounts.get(a.account) ?? {}) }))
+			.sort((x, y) => x.label.localeCompare(y.label) || x.asset.localeCompare(y.asset)),
+		notYet: report.notYet ?? 0,
 		realised: {
 			sum: report.realised.sum[m],
 			count: report.realised.count,

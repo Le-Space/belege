@@ -5204,6 +5204,15 @@ export default {
 		difference:
 			'{account}: the bookings differ by {difference} from the balance by {source} ({at}) – a booking is missing or wrong.',
 		missingRate: '{asset}: no closing rate ({error}). Set it by hand below, with a reason.',
+		absent: {
+			'before-first':
+				'{account}: not in the list – its first booking is of {first}, after the date, and since when the account exists is not established. If it held something at the date, that is missing here.',
+			'history-missing':
+				'{account}: not in the list although the account exists since {start} ({source}) – it has no booking by the date: history is missing.',
+			'no-bookings':
+				'{account}: not in the list – it has no booking, but its source reports a balance.',
+			where: 'State the start under Daily balances'
+		},
 		missingEarlierRate:
 			'{what}: no rate at the earlier balance-sheet date ({error}); a write-down of then is missing.',
 		warning: {
