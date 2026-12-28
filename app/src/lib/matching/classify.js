@@ -36,6 +36,7 @@ import { compactIban, normalizeRef } from './normalize.js';
 import { cosmosChainOf, normalizeAddress, walletChain } from '../wallets/chains.js';
 import { isDust, isSpoofedToken } from './dust.js';
 import { loanMark } from '../loans/lenders.js';
+import { isTakeoverBooking } from '../takeover/rule.js';
 import { t } from '../i18n/index.js';
 
 /** Legal forms dropped before two company names are compared. */
@@ -323,12 +324,15 @@ export function feeKey(tx) {
  * @property {(tx: Record<string, any>) => string | null} [lookalikeOf] a known address the booking's other side looks like, but is not
  * @property {(tx: Record<string, any>) => { kind: string, name: string, alias: string } | null} [addressKindOf] what a person said the booking's address is (partners.js)
  * @property {(id: string) => string | null} [lenderName] a lender's name by id
+ * @property {(tx: Record<string, any>) => boolean} [beforeTakeover] moved before its account was taken over (takeover/takeover.js)
  * @property {(tx: Record<string, any>) => import('../loans/lenders.js').Lender | null} [lenderOf] the lender on the booking's other side (loans/lenders.js)
  */
 
 /**
  * @typedef {object} Classification
- * @property {'rule-ignore' | 'rule-private' | 'bank-fee' | 'own-transfer' | 'loan' | 'wage' | 'payroll-tax' | 'social-security' | 'tax-payment' | 'crypto-reward' | 'crypto-stake' | 'crypto-dust' | 'token-spam' | 'crypto-swap' | 'token-burn' | 'token-migration' | 'refund' | 'prepaid-topup'} kind
+ * @property {'rule-ignore' | 'rule-private' | 'bank-fee' | 'own-transfer' | 'loan' | 'wage' | 'payroll-tax' | 'social-security' | 'tax-payment' | 'crypto-reward' | 'crypto-stake' | 'crypto-dust' | 'token-spam' | 'crypto-swap' | 'token-burn' | 'token-migration' | 'refund' | 'prepaid-topup' | 'before-takeover' | 'takeover'} kind
+ *   `before-takeover`: moved before the account was taken over – not the company's, out of the books;
+ *   `takeover`: what a taken-over account held, come in at that moment (takeover/takeover.js)
  *   `token-burn`: tokens burned in the token project's transaction, not the person's (#162);
  *   `token-migration`: such a burn and its replacement, linked by a person
  *   `token-spam`: a fake token's transfer on an own wallet – address poisoning (dust.js `isSpoofedToken`);
@@ -563,6 +567,9 @@ const isBurnTarget = (a) =>
 export function classifyTransaction(tx, ctx) {
 	const counterparty = String(tx.counterparty ?? '');
 	const purpose = String(tx.purpose ?? '');
+	// Moved before the account became the company's (takeover/takeover.js): not in
+	// the books at all, whatever it looks like or was marked as.
+	if (ctx.beforeTakeover?.(tx)) return { kind: 'before-takeover' };
 	// A person said this booking belongs to a lender's loan (#1258): that holds.
 	const marked = loanMark(tx);
 	if (marked) {
@@ -576,6 +583,9 @@ export function classifyTransaction(tx, ctx) {
 			...(marked.interestCents ? { interestCents: marked.interestCents } : {})
 		};
 	}
+	// What a taken-over account held, come in against a ledger account: an
+	// acquisition at its value, never the other side of a transfer.
+	if (isTakeoverBooking(tx)) return { kind: 'takeover' };
 	for (const rule of ctx.rules) {
 		const needle = rule.contains.toLowerCase();
 		const inName = counterparty.toLowerCase().includes(needle);

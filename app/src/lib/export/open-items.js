@@ -138,7 +138,7 @@ export function openItems({
 	for (const t of txById.values()) {
 		const date = day(t.bookedOn);
 		if (!date || date > asOf) continue;
-		if (classifications[t.id]?.kind === 'token-spam') continue;
+		if (['token-spam', 'before-takeover'].includes(classifications[t.id]?.kind)) continue;
 		const linked = receiptsOf.get(t.id) ?? [];
 		const invoicesLinked = linked.filter((r) => !isAdvice(r));
 		if (!linked.length) {

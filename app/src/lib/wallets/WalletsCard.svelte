@@ -409,7 +409,10 @@
 		revalueAtTime,
 		rateNote: (w) => rateNotes[w.id] ?? null,
 		remove,
-		saveMeta
+		saveMeta,
+		get client() {
+			return paired ? client : null;
+		}
 	};
 
 	// ── The groups: one per chain, in the chart's colour and order; the search narrows them.

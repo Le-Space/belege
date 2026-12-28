@@ -8,6 +8,7 @@
 // and one movement per booking, the fee apart as it is booked apart.
 
 import { inert } from './inert.js';
+import { beforeTakeover } from '../takeover/rule.js';
 import { fromUnits } from '../assets/quantity.js';
 import { walletChain } from '../wallets/chains.js';
 
@@ -205,10 +206,13 @@ export function cryptoLedger({
 	}
 	/** @type {Map<string, Rec>} */
 	const used = new Map();
+	// Not the company's movements: before the account was taken over.
+	const before = beforeTakeover(accounts);
 	const movements = transactions
 		.filter(
 			(tx) =>
 				!tx.deleted &&
+				!before(tx) &&
 				crypto.has(tx.accountId) &&
 				/^\d{4}-\d{2}-\d{2}$/.test(String(tx.bookedOn ?? '')) &&
 				(!year || String(tx.bookedOn).startsWith(`${year}-`))

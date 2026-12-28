@@ -9,6 +9,7 @@
 // balance-sheet date (holdings/settings.js).
 
 import { balancesOn, dailyBalances } from '@le-space/holdings/daily';
+import { monthBalancesInBooks } from '../takeover/rule.js';
 import { cutoffAt } from '@le-space/holdings/cutoff';
 import { marketCents } from '@le-space/holdings/value';
 import { accountLabel } from '../bank/format.js';
@@ -112,7 +113,7 @@ export function reportedDaily(accounts, settings, timeZone) {
 	const out = [];
 	for (const a of accounts.filter(isCryptoAccount)) {
 		const base = { account: String(a.id), asset: String(a.asset) };
-		for (const [month, known] of Object.entries(a.monthBalances ?? {})) {
+		for (const [month, known] of Object.entries(monthBalancesInBooks(a))) {
 			if (!/^\d{4}-\d{2}$/.test(month) || !UNITS.test(String(known?.closing ?? ''))) continue;
 			out.push({
 				...base,
@@ -205,7 +206,7 @@ export function rateHoldings(accounts) {
  * @property {import('@le-space/holdings/daily').NoBalanceReason | 'no-rate'} reason
  * @property {string | null} first the day of the first booking
  * @property {string | null} start the day it first appeared, where established
- * @property {'chain' | 'ledger' | 'manual' | null} startSource who established it
+ * @property {'takeover' | 'chain' | 'ledger' | 'manual' | null} startSource who established it
  * @property {string} startReason a person's reason, '' otherwise
  */
 

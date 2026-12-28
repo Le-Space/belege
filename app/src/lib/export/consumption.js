@@ -186,6 +186,7 @@ export function consumptionBookings({ source, month, transactions, accounts, cla
 	return transactions.filter((tx) => {
 		if (tx.deleted || !String(tx.bookedOn ?? '').startsWith(month)) return false;
 		const c = classifications[tx.id];
+		if (c?.kind === 'before-takeover') return false;
 		if (source.chain === 'aleph')
 			return (
 				c?.kind === 'prepaid-topup' &&

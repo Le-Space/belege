@@ -154,6 +154,31 @@ describe('daily balances (#1208)', () => {
 			).toEqual({});
 		});
 
+		it('a wallet taken over starts at its take-over, whatever the chain shows', () => {
+			const taken = accounts.map((a) =>
+				a.id === 'acc-wallet-b-usdc'
+					? {
+							...a,
+							takenOver: {
+								at: '2026-03-01T09:00:00+01:00',
+								transactionId: 'tx-takeover',
+								contra: { account: '0730' },
+								setAt: '2026-12-01T10:00:00Z'
+							}
+						}
+					: a
+			);
+			const line = dayView({ ...base, accounts: taken, date: '2026-02-15' }).without.find(
+				(w) => w.accountId === 'acc-wallet-b-usdc'
+			);
+			// On the chain since January – and not the company's before March.
+			expect([line?.reason, line?.start, line?.startSource]).toEqual([
+				'not-yet',
+				'2026-03-01',
+				'takeover'
+			]);
+		});
+
 		it('ignores a stored start that is no proof', () => {
 			const odd = accounts.map((a) =>
 				a.id === 'acc-wallet-b-fil'
