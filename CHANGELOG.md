@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- **The bridge's HTTP client is past undici's 7.30.1 security release.** `ccxt` 4.5.85 → 4.5.99, which pins `undici` 7.30.2 (from 7.29.1); the client for a model in an enclave (`@libertai/confidential-inference`) resolves to the same copy, so the bridge still carries one undici 7. Nothing the bridge calls changed its shape: the Kraken reader's tests go through ccxt and undici to the fake exchange as before. In the lockfile only ccxt, the `@noble/*` and `@scure/*` copies that come with ccxt, and undici 7 moved.
+
 ## [0.81.0] – 2026-12-27
 
 ### Added
