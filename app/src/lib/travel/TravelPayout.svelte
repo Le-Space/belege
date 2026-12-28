@@ -208,6 +208,11 @@
 				disabled={busy || !picked.length}
 				data-testid="travel-payout-link">{t('zahlungen.detail.travelPayout.link')}</button
 			>
+			{#if !busy && !picked.length}
+				<p class="mt-1 text-xs text-text" data-testid="travel-payout-missing">
+					{t('zahlungen.detail.travelPayout.pickFirst')}
+				</p>
+			{/if}
 		{/if}
 	</div>
 {/if}

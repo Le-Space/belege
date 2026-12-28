@@ -439,6 +439,18 @@
 			>{confirmed ? t('booking.confirmChange') : t('booking.confirm')}</button
 		>
 	</form>
+	{#if !busy && (!valid || unchanged)}
+		<!-- Why the button is off: nothing valid to take over, or nothing changed. -->
+		<p class="-mt-3 mb-2 text-xs text-text" data-testid="tx-booking-off">
+			{t(
+				valid
+					? 'booking.off.unchanged'
+					: accountText.trim()
+						? 'booking.off.invalid'
+						: 'booking.off.empty'
+			)}
+		</p>
+	{/if}
 	{#if !confirmed}
 		<p class="text-xs text-faint" data-testid="tx-booking-tax-via">{taxText}</p>
 	{/if}

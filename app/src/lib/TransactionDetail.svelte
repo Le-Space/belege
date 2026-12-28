@@ -3254,6 +3254,11 @@
 									>
 								{/if}
 							</form>
+							{#if !client && canRetryRate(tx) && classification?.kind !== 'token-spam'}
+								<p class="mt-1 text-xs text-text" data-testid="tx-rate-no-bridge">
+									{t('zahlungen.detail.rate.noBridge')}
+								</p>
+							{/if}
 							<p class="mt-1 text-xs text-faint">{t('zahlungen.detail.rate.hint')}</p>
 						{:else}
 							<button
@@ -4318,6 +4323,11 @@
 												query: findQuery.trim() || tx.counterparty || ''
 											})}</button
 								>
+								{#if !client}
+									<p class="mt-1 text-sm text-text" data-testid="tx-paperless-no-bridge">
+										{t('zahlungen.detail.noBridge')}
+									</p>
+								{/if}
 								{#if paperlessHits}
 									{#if paperlessHits.length === 0}
 										<p class="mt-2 text-sm text-faint" data-testid="tx-paperless-none">
