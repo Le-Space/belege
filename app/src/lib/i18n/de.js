@@ -5932,6 +5932,11 @@ export default {
 			},
 			loan: {
 				offer: 'Darlehen …',
+				saving: 'Wird gespeichert …',
+				savingWhileMatching:
+					'Gerade läuft ein Abgleich – das Speichern kann deshalb etwas dauern. Die Ansicht zeigt die Markierung, sobald sie gespeichert ist.',
+				nameNeeded:
+					'Gib den Namen des Darlehensgebers ein – dann lässt sich die Buchung markieren.',
 				offerTitle:
 					'Diese Buchung gehört zu einem Darlehen an die Firma: eine Auszahlung des Darlehensgebers oder eine Rückzahlung an ihn. Der Darlehensvertrag ist der Beleg.',
 				lender: 'Darlehensgeber',
