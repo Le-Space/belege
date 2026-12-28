@@ -4280,6 +4280,12 @@ export default {
 		]
 	},
 	booking: {
+		off: {
+			empty: 'Trag ein Konto ein oder wähle eines aus der Liste – dann lässt es sich übernehmen.',
+			invalid: 'Konto, BU-Schlüssel oder privater Anteil sind so nicht gültig – bitte prüfen.',
+			unchanged:
+				'Nichts geändert: Ändere Konto, BU-Schlüssel oder Anteil, dann lässt sich die Änderung übernehmen.'
+		},
 		vatPair: {
 			title: 'Gebühr und Umsatzsteuer gehören zusammen',
 			titleConfirmed: 'Gebühr und Umsatzsteuer: als Paar gebucht',
@@ -5939,6 +5945,8 @@ export default {
 				undo: 'Kein Vorschuss'
 			},
 			travelPayout: {
+				pickFirst:
+					'Wähle mindestens eine Abrechnung aus – dann lässt sich die Auszahlung zuordnen.',
 				title: 'Zahlt Reisekosten aus',
 				item: '{number} · Reisekosten {month} · {amount}',
 				share: 'davon {amount}',

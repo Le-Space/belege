@@ -78,4 +78,19 @@ test('the status line of a payment: an error in view, a decision at once', async
 	await again.click();
 	await expect(detail.getByTestId('tx-detail-no-receipt')).toHaveCount(0);
 	await expect(status).toHaveCount(0);
+
+	// "Übernehmen" is off for a reason, and the reason is said: no account,
+	// one that is none, and – once taken over – nothing changed.
+	const off = detail.getByTestId('tx-booking-off');
+	await detail.getByTestId('tx-booking-account').fill('');
+	await expect(detail.getByTestId('tx-booking-confirm')).toBeDisabled();
+	await expect(off).toContainText('Trag ein Konto ein');
+	await detail.getByTestId('tx-booking-account').fill('x');
+	await expect(off).toContainText('nicht gültig');
+	await detail.getByTestId('tx-booking-account').fill('4240');
+	await expect(off).toHaveCount(0);
+	await detail.getByTestId('tx-booking-confirm').click();
+	await expect(detail.getByTestId('tx-booking-confirmed')).toBeVisible();
+	await expect(detail.getByTestId('tx-booking-confirm')).toBeDisabled();
+	await expect(off).toContainText('Nichts geändert');
 });

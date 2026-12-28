@@ -760,6 +760,12 @@ test('the statement paid out in two transfers, each linked to it (#213, step 7)'
 		// A matching run in between keeps the list open and the tick (it closed it before).
 		await page.evaluate(() => /** @type {any} */ (window).__belegeE2E.runMatching());
 		await expect(choice.locator('input')).toBeChecked();
+		// Nothing ticked: the button is off, and a sentence says why.
+		await choice.locator('input').uncheck();
+		await expect(tx.getByTestId('travel-payout-link')).toBeDisabled();
+		await expect(tx.getByTestId('travel-payout-missing')).toContainText('mindestens eine');
+		await choice.locator('input').check();
+		await expect(tx.getByTestId('travel-payout-missing')).toHaveCount(0);
 		await tx.getByTestId('travel-payout-link').click();
 		await expect(tx.getByTestId('travel-payout-item')).toContainText('RK-2025-001');
 	};

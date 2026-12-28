@@ -4213,6 +4213,12 @@ export default {
 		]
 	},
 	booking: {
+		off: {
+			empty: 'Enter an account or pick one from the list – then it can be confirmed.',
+			invalid: 'Account, tax key or private share are not valid like this – please check.',
+			unchanged:
+				'Nothing changed: change the account, tax key or share, then the change can be confirmed.'
+		},
 		vatPair: {
 			title: 'Fee and VAT belong together',
 			titleConfirmed: 'Fee and VAT: booked as a pair',
@@ -5859,6 +5865,7 @@ export default {
 				undo: 'Not an advance'
 			},
 			travelPayout: {
+				pickFirst: 'Pick at least one statement – then the payout can be assigned.',
 				title: 'Pays out travel costs',
 				item: '{number} · travel costs {month} · {amount}',
 				share: 'of it {amount}',
