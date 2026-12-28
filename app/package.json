@@ -2,7 +2,7 @@
 	"name": "@belege/app",
 	"private": true,
 	"license": "AGPL-3.0-or-later",
-	"version": "0.81.0",
+	"version": "0.82.0",
 	"type": "module",
 	"imports": {
 		"#lib/*": "./src/lib/*"

@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.82.0] – 2026-12-28
+
 ### Added
 
 - **A wallet that existed before it was the company's can be taken over at a moment.** _Integrationen → Wallets → ⋯ → Übernommen am …_ sets the day and time (in the books' time zone) from which a wallet's account counts – for a wallet handed over with its keys, as a loan in kind for instance, where nothing moved on the chain. What the account held then comes into the books as one booking at the price of that moment (a euro value by hand needs a reason): the company's acquisition cost, one lot for the cost methods. Its other side is a lender's loan – the booking is then that loan's payout on the loan page – or a ledger account. What moved before stays under Zahlungen as _Vor der Übernahme_ and is out of holdings, statements, the sums on Home and the DATEV export; the wallet's balance still reconciles. A take-over can be changed or taken back; an export made before shows what fell away with the reason _take-over_, and a later import of older movements is reported on the wallet, not booked silently. For Monero's imported history and for wallets read from a chain alike. Whether the earlier movements were private and which value counts is for the tax adviser; this is not tax advice.
