@@ -6,6 +6,13 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A click in a payment's detail no longer ends in silence** (#1281, #1283). Marking a payment as a loan – also one taken for a wage because the lender is on the employees list – showed nothing for as long as the matching run behind it took: the buttons stayed pale, without a word, also for the next payment opened in the meantime. The same held for sixteen other decisions in the detail (private, bank fee, own transfer, swap, refund, own IBAN and more), for _Erstattet Auslagen …_ and for the take-over form. A decision now shows as soon as it is saved, and the matching run goes on by itself. A line at the foot of the detail, in view wherever you have scrolled to, says _Wird gespeichert …_ when a click takes longer, and shows what went wrong – until now that stood far below the button. What only the matching run writes (a question closed, a link made) follows a moment after the decision instead of together with it.
+- **A button that is off says why** (#1281, #1287). _Kurs abrufen_ and the Paperless search without a paired bridge, _Übernehmen_ of an account (nothing entered, not valid, nothing changed), linking outlays or a travel payout with nothing ticked, and a new lender without a name each have a sentence next to them.
+- **Verlauf has a text for every decision and source** (#1284). Twenty decisions – a loan mark, a take-over, a private payment, a repayment of outlays, a payroll document, a travel advance, payout and statement, an Akash statement, a consumption Eigenbeleg, the fee rule – and Solana and Hedera as a source were listed by their internal names.
+- **A take-over without an account says why** (#1284). A take-over into a lender's loan that was set before the loan account was saved has no account, and none comes by itself. The booking's detail now says so: where to save the loan account, or – once it is saved – that it stands proposed and which button takes it over.
+
 ## [0.82.0] – 2026-12-28
 
 ### Added
