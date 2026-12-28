@@ -4280,12 +4280,6 @@ export default {
 		]
 	},
 	booking: {
-		off: {
-			empty: 'Trag ein Konto ein oder wähle eines aus der Liste – dann lässt es sich übernehmen.',
-			invalid: 'Konto, BU-Schlüssel oder privater Anteil sind so nicht gültig – bitte prüfen.',
-			unchanged:
-				'Nichts geändert: Ändere Konto, BU-Schlüssel oder Anteil, dann lässt sich die Änderung übernehmen.'
-		},
 		vatPair: {
 			title: 'Gebühr und Umsatzsteuer gehören zusammen',
 			titleConfirmed: 'Gebühr und Umsatzsteuer: als Paar gebucht',
@@ -4415,6 +4409,12 @@ export default {
 		},
 		confirm: 'Übernehmen',
 		confirmChange: 'Änderung übernehmen',
+		off: {
+			empty: 'Trag ein Konto ein oder wähle eines aus der Liste – dann lässt es sich übernehmen.',
+			invalid: 'Konto, BU-Schlüssel oder privater Anteil sind so nicht gültig – bitte prüfen.',
+			unchanged:
+				'Nichts geändert: Ändere Konto, BU-Schlüssel oder Anteil, dann lässt sich die Änderung übernehmen.'
+		},
 		confirmed: 'Übernommen: {account} · {key} · am {date}',
 		keyValue: 'BU {key}',
 		keyNone: 'ohne BU-Schlüssel',
