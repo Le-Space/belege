@@ -107,6 +107,11 @@
 					</tbody>
 				</table>
 			</div>
+			{#if account.back !== '0'}
+				<p class="mt-1 text-xs text-faint" data-testid="akash-act-back">
+					{t('akash.act.back', { back: act(account.back), cost: eur(account.backCents) })}
+				</p>
+			{/if}
 			{#if account.derived}
 				<p class="mt-1 text-xs text-faint" data-testid="akash-act-derived">
 					{t('akash.act.derived')}

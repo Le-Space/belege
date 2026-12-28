@@ -24,6 +24,17 @@ import { fromMicro, micro, usageInMonth } from '@le-space/chains/akash-deploymen
 export { fromMicro, monthRange, usageInMonth } from '@le-space/chains/akash-deployments';
 
 /**
+ * The AKT a month's top-ups burnt, as `akashMonth` totals it – for telling
+ * whether a statement made before still says what the books say (a top-up
+ * the chain cancelled is none any more, export/consumption.js).
+ *
+ * @param {{ month: string, address: string, accounts: Rec[], transactions: Rec[] }} p
+ */
+export const topUpsAkt = ({ month, address, accounts, transactions }) =>
+	akashMonth({ month, address, accounts, transactions, deployments: [], eurPerUsd: null }).totals
+		.topUpsAkt;
+
+/**
  * @typedef {object} AkashMonth
  * @property {string} month
  * @property {string} address

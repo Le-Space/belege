@@ -13,8 +13,10 @@
 import { chainOf, publicChains } from './registry.js';
 import { createCosmosClient } from './cosmos.js';
 import { createAkashConsoleClient } from './akash-console.js';
-import { createAkashDeploymentsClient } from './akash-deployments.js';
-import { isCosmosAddress } from './bech32.js';
+import { createAkashDeploymentsClient, escrowRefund } from './akash-deployments.js';
+import { applyBmeLedger, createAkashBmeClient } from './akash-bme.js';
+import { isCosmosAddress, moduleAddress } from './bech32.js';
+import { txUrl, unitsToDecimal } from './core.js';
 import { createEvmClient } from './evm.js';
 import { createBitcoinClient } from './bitcoin.js';
 import { createFilecoinClient } from './filecoin.js';
@@ -68,6 +70,154 @@ export function createWalletService({
 	});
 	const hedera = createHederaClient({ fetch: f, sleep });
 	const deployments = createAkashDeploymentsClient({ fetch: f, timeoutMs, sleep });
+	const bme = createAkashBmeClient({ fetch: f, timeoutMs, sleep });
+
+	/**
+	 * What Akash's state still tells of a wallet's history where its
+	 * transactions do not (akash-bme.js, akash-deployments.js `escrowRefund`):
+	 * what the BME module minted, paid back or paid out in a block's end, and
+	 * what a closed deployment's escrow paid back. `unread`: the transactions
+	 * the indexer has no amount for, each with the kinds it lacks; those the
+	 * state answers are taken off the count.
+	 *
+	 * @param {object} p
+	 * @param {import('./cosmos-chains.js').CosmosChain} p.chain
+	 * @param {string} p.address
+	 * @param {Record<string, string>} p.endpoints
+	 * @param {any} p.result
+	 * @param {{ hash: string, height: number, time: string, kinds: string[], closes: { dseq: string, message: number }[] }[] | null} p.unread
+	 *   null: the indexer was not read
+	 */
+	async function akashState({ chain, address, endpoints, result, unread }) {
+		const history = /** @type {any} */ (result.history);
+		const native = chain.denoms[chain.nativeDenom];
+		/** @type {import('./cosmos.js').WalletEntry[]} */
+		let entries = result.entries;
+		/** @type {Record<string, unknown>} */
+		const state = {};
+		let bmeRead = false;
+		try {
+			const records = await bme.ledger({ rest: endpoints.rest, address });
+			// Below the node's window nothing is booked unless the indexer gave it.
+			const floor =
+				history.pruned && history.completedBy !== 'indexer'
+					? Math.max(Number(history.earliestHeight) || 1, 1)
+					: 1;
+			let applied = applyBmeLedger({ entries, records, address, chain, floor });
+			if (applied.missingTimes.length && endpoints.indexer) {
+				/** @type {Map<number, string>} */
+				const times = new Map();
+				for (const height of applied.missingTimes.slice(0, 200)) {
+					const time = await bme.blockTime({ indexer: endpoints.indexer, height });
+					if (time) times.set(height, time);
+				}
+				applied = applyBmeLedger({ entries, records, address, chain, floor, times });
+			}
+			entries = applied.entries;
+			bmeRead = applied.missingTimes.length === 0;
+			state.bme = { ...applied.stats, unread: applied.missingTimes.length };
+		} catch (/** @type {any} */ error) {
+			state.bmeError = String(error?.code ?? 'WALLET_BME');
+		}
+
+		/** @type {Set<string>} closing transactions whose escrow refund the state told */
+		const refunded = new Set();
+		const closing = (unread ?? []).filter((t) => t.closes.length && t.time);
+		if (closing.length) {
+			try {
+				const escrows = await deployments.escrows({ address, rest: endpoints.rest });
+				const units = (/** @type {string} */ amount) => {
+					const m = /^-?(\d+)(?:\.(\d+))?$/.exec(amount);
+					return m
+						? BigInt(m[1] + (m[2] ?? '').slice(0, native.decimals).padEnd(native.decimals, '0'))
+						: 0n;
+				};
+				let found = 0;
+				for (const t of closing) {
+					let all = true;
+					for (const c of t.closes) {
+						const escrow = escrows.get(c.dseq);
+						const deposited = entries
+							.filter(
+								(e) => e.deployment === c.dseq && e.type === 'sent' && e.asset === native.symbol
+							)
+							.reduce((n, e) => n + units(e.amount), 0n);
+						const refund = escrow
+							? escrowRefund({
+									escrow,
+									owner: address,
+									denom: chain.nativeDenom,
+									deposited,
+									closeHeight: t.height
+								})
+							: null;
+						if (refund === null) {
+							all = false;
+							continue;
+						}
+						if (refund === 0n) continue;
+						found++;
+						// The id the indexer's reading gives a message's movement, so a later
+						// read of the same transaction from a node's events keeps it
+						// (wallet-sync.js reconcileSourceIds: transaction, kind, quantity).
+						entries = [
+							...entries,
+							{
+								id: `${t.hash}:c${c.message}.0:${native.symbol}`,
+								hash: t.hash,
+								height: t.height,
+								time: t.time,
+								date: t.time.slice(0, 10),
+								type: 'received',
+								kind: 'transfer',
+								asset: native.symbol,
+								amount: unitsToDecimal(refund, native.decimals),
+								decimals: native.decimals,
+								counterparty: moduleAddress(chain.bech32Prefix, 'escrow'),
+								counterpartyLabel: 'Akash-Escrow (Deployment)',
+								deployment: c.dseq,
+								memo: '',
+								success: true,
+								explorerUrl: txUrl(chain.explorer, t.hash)
+							}
+						];
+					}
+					if (all) refunded.add(t.hash);
+				}
+				state.escrowRefunds = found;
+			} catch (/** @type {any} */ error) {
+				state.escrowError = String(error?.code ?? 'WALLET_ESCROW');
+			}
+		}
+
+		// What is still without its amount, by kind.
+		/** @type {Record<string, number>} */
+		const unknownKinds = {};
+		let unknownAmounts = 0;
+		for (const t of unread ?? []) {
+			const open = t.kinds.filter((k) =>
+				k === 'bme' ? !bmeRead : k === 'escrow' ? !refunded.has(t.hash) : true
+			);
+			if (!open.length) continue;
+			unknownAmounts++;
+			for (const k of open) unknownKinds[k] = (unknownKinds[k] ?? 0) + 1;
+		}
+		return {
+			...result,
+			entries: [...entries].sort((a, b) => a.height - b.height),
+			history: {
+				...history,
+				...(unread
+					? {
+							start: unknownAmounts ? startUnknown('unknown-amounts') : FROM_THE_START,
+							unknownAmounts,
+							unknownKinds
+						}
+					: {}),
+				...state
+			}
+		};
+	}
 	const bitcoin = createBitcoinClient({
 		fetch: f,
 		getZpub,
@@ -184,6 +334,8 @@ export function createWalletService({
 			// A pruned node: what it no longer knows, from the chain's indexer. If
 			// that fails, the sync keeps what the node gave and says the history
 			// is short, as without an indexer.
+			/** @type {Parameters<typeof akashState>[0]['unread']} what the indexer has no amount for, still unread */
+			let unread = null;
 			if (chain.kind === 'cosmos' && endpoints.indexer && 'history' in result) {
 				const history = /** @type {any} */ (result.history);
 				if (history.pruned) {
@@ -199,6 +351,7 @@ export function createWalletService({
 						let unknownAssets = older.unknownAssets;
 						/** @type {{ hash: string, height: number, validator: string, completionTime?: string, time?: string }[]} */
 						let unbondings = older.unbondings;
+						unread = older.withoutAmounts;
 						/** @type {Record<string, unknown>} */
 						const archive = {};
 						// What the indexer has no amount for, from an archive node's blocks
@@ -216,6 +369,7 @@ export function createWalletService({
 									...got.entries
 								].sort((a, b) => a.height - b.height);
 								unknownAmounts -= got.read.size;
+								unread = older.withoutAmounts.filter((t) => !got.read.has(t.hash));
 								unknownAssets += got.unknownAssets;
 								unbondings = [
 									...unbondings.filter((u) => !got.read.has(u.hash)),
@@ -263,12 +417,17 @@ export function createWalletService({
 							}
 						};
 					} catch (/** @type {any} */ error) {
+						unread = null;
 						result = {
 							...result,
 							history: { ...history, indexerError: String(error?.code ?? 'WALLET_INDEXER') }
 						};
 					}
 				}
+			}
+			// Akash: what the chain's state still tells where the transactions do not.
+			if (chain.kind === 'cosmos' && chain.bme && 'history' in result) {
+				result = await akashState({ chain, address, endpoints, result, unread });
 			}
 			// Transactions another source names for this wallet (an exchange's
 			// withdrawal hash, #303): asked of the indexer where the address's

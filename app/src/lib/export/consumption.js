@@ -23,11 +23,14 @@
 // Filecoin Pay, an Akash wallet's network fees), which then carry its number
 // in Belegfeld 1. Which bookings it was linked to is kept on the receipt
 // (`selfReceipt.consumption.bookings`); when they no longer match the month,
-// the export page says so and changes nothing (the card corrects it).
+// the export page says so and changes nothing (the card corrects it). So it
+// does when an Akash statement names other top-ups than the books hold now:
+// a top-up the chain cancelled and paid back is none (akash-bme.js).
 
 import { monthOver } from '@le-space/eigenbeleg/needs';
 import { findStatement } from '../aleph/aleph.js';
 import { findAkashStatement } from '../akash/statement.js';
+import { topUpsAkt } from '../akash/usage.js';
 import { findFilecoinPayStatement } from '../filecoin-pay/filecoin-pay.js';
 import { isActive } from '../matching/engine.js';
 import { balanceGap } from '../wallets/balance-check.js';
@@ -260,13 +263,19 @@ export function planConsumption({
 			: bookings;
 		const gaps = consumptionGaps(source, accounts, transactions);
 		const kept = existing?.selfReceipt?.consumption?.bookings;
+		// An Akash statement says how much AKT the month's top-ups burnt.
+		const said = source.chain === 'akash' ? existing?.selfReceipt?.akash?.topUpsAkt : undefined;
+		const otherTopUps =
+			typeof said === 'string' &&
+			said !== topUpsAkt({ month, address: source.address, accounts, transactions });
 		/** @type {ConsumptionStatus} */
 		const status = existing
-			? Array.isArray(kept) &&
-				!sameIds(
-					kept.map(String),
-					bookings.map((tx) => String(tx.id))
-				)
+			? otherTopUps ||
+				(Array.isArray(kept) &&
+					!sameIds(
+						kept.map(String),
+						bookings.map((tx) => String(tx.id))
+					))
 				? 'changed'
 				: 'reuse'
 			: !over

@@ -17,10 +17,14 @@
 // event carries: the rewards a withdrawal pays (the message has none), the
 // rewards a delegation, undelegation or redelegation withdraws on the way,
 // escrow refunds and lease payouts, whatever an authz MsgExec does. Those
-// transactions are counted (`unknownAmounts`) and named (`withoutAmounts`):
-// with an archive node, wallets.js reads them from its blocks (cosmos.js
-// `archived`, #1029); without, they are not booked and the balance check on
-// the wallet card shows the gap. An undelegation is named too
+// transactions are counted (`unknownAmounts`) and named (`withoutAmounts`,
+// each with the kinds of amount it lacks – `kinds` – and the deployments it
+// closed – `closes`). wallets.js fills in what the chain's state still
+// tells: what the BME module paid out (akash-bme.js) and what a closed
+// deployment's escrow paid back (akash-deployments.js `escrowRefund`). With
+// an archive node it reads the rest from its blocks (cosmos.js `archived`,
+// #1029); without, they are not booked and the balance check on the wallet
+// card shows the gap. An undelegation is named too
 // (`unbondings`), for the tokens that come back when it ends. What is booked comes from the
 // message: sends, multi-sends, IBC transfers out and in, delegations, escrow
 // deposits from the balance, governance deposits – and the fee of every
@@ -41,25 +45,40 @@ import { unitsToDecimal } from './cosmos.js';
 const PER_PAGE = 100;
 const HASH = /^[0-9A-F]{64}$/;
 
-/** Messages whose effect on the balance only events tell. */
-const AMOUNT_IN_EVENTS = new Set([
-	'MsgWithdrawDelegatorReward',
-	'MsgWithdrawValidatorCommission',
-	'MsgUndelegate',
-	'MsgBeginRedelegate',
-	'MsgCancelUnbondingDelegation',
-	'MsgExec',
-	'MsgCloseDeployment',
-	// ACT burnt for AKT: the AKT paid out is in the events only.
-	'MsgBurnACT',
-	'MsgCloseGroup',
-	'MsgCloseLease',
-	'MsgWithdrawLease',
-	'MsgCreateBid',
-	'MsgCloseBid',
-	'MsgAcknowledgement',
-	'MsgTimeout'
-]);
+/**
+ * @typedef {'staking' | 'escrow' | 'market' | 'bme' | 'authz' | 'ibc'} UnknownKind what kind of amount a
+ *   transaction lacks here: staking rewards; a closed deployment's escrow paid back; a lease's or a bid's
+ *   payout or deposit; AKT the BME module paid out; whatever an authz MsgExec did; an IBC transfer refunded
+ */
+
+/** Messages whose effect on the balance only events tell, and what kind of amount that is. */
+const AMOUNT_IN_EVENTS = /** @type {Map<string, UnknownKind>} */ (
+	new Map([
+		['MsgWithdrawDelegatorReward', 'staking'],
+		['MsgWithdrawValidatorCommission', 'staking'],
+		['MsgUndelegate', 'staking'],
+		['MsgBeginRedelegate', 'staking'],
+		['MsgCancelUnbondingDelegation', 'staking'],
+		['MsgExec', 'authz'],
+		// ACT burnt for AKT: the AKT is paid out in a later block's end.
+		['MsgBurnACT', 'bme'],
+		['MsgCloseGroup', 'market'],
+		['MsgCloseLease', 'market'],
+		['MsgWithdrawLease', 'market'],
+		['MsgCreateBid', 'market'],
+		['MsgCloseBid', 'market'],
+		['MsgAcknowledgement', 'ibc'],
+		['MsgTimeout', 'ibc']
+	])
+);
+
+/** A deployment's sequence from a message's id: `{ dseq }`, or an escrow account's `{ scope, xid: '<owner>/<dseq>' }`. @param {any} id */
+function dseqOf(id) {
+	const dseq = str(id?.dseq) || (typeof id?.dseq === 'number' ? String(id.dseq) : '');
+	if (/^\d+$/.test(dseq)) return dseq;
+	const xid = str(id?.xid).split('/');
+	return (!id?.scope || id.scope === 'deployment') && /^\d+$/.test(xid[1] ?? '') ? xid[1] : '';
+}
 
 /** @param {unknown} v */
 const str = (v) => (typeof v === 'string' ? v : '');
@@ -105,7 +124,9 @@ function packetTransfer(packet) {
  *
  * @param {any} tx
  * @param {{ address: string, chain: import('./cosmos-chains.js').CosmosChain }} context
- * @returns {{ entries: import('./cosmos.js').WalletEntry[], unknownDenoms: string[], unknownAmount: boolean, unbondings: { hash: string, height: number, validator: string, time: string }[] }}
+ * @returns {{ entries: import('./cosmos.js').WalletEntry[], unknownDenoms: string[], unknownAmount: boolean, unknownKinds: UnknownKind[], closes: { dseq: string, message: number }[], unbondings: { hash: string, height: number, validator: string, time: string }[] }}
+ *   `unknownKinds`: what kinds of amount it lacks (empty unless `unknownAmount`); `closes`: the
+ *   deployments of the address it closed
  */
 export function normalizeConsoleTx(tx, { address, chain }) {
 	const hash = str(tx?.hash).toUpperCase();
@@ -124,9 +145,20 @@ export function normalizeConsoleTx(tx, { address, chain }) {
 	const entries = [];
 	/** @type {string[]} */
 	const unknownDenoms = [];
-	let unknownAmount = false;
+	/** @type {Set<UnknownKind>} */
+	const lacks = new Set();
+	/** @type {{ dseq: string, message: number }[]} */
+	const closes = [];
 	/** @type {{ hash: string, height: number, validator: string, time: string }[]} undelegations, without their completion time */
 	const unbondings = [];
+	const done = () => ({
+		entries,
+		unknownDenoms,
+		unknownAmount: lacks.size > 0,
+		unknownKinds: [...lacks].sort(),
+		closes,
+		unbondings
+	});
 
 	/** @param {{ denom: string, amount: bigint }} c */
 	const assetOf = (c) => {
@@ -138,9 +170,9 @@ export function normalizeConsoleTx(tx, { address, chain }) {
 	/**
 	 * @param {string} id
 	 * @param {{ denom: string, amount: bigint }} c
-	 * @param {{ out: boolean, kind: import('./cosmos.js').WalletEntry['kind'], counterparty: string, counterpartyLabel?: string }} how
+	 * @param {{ out: boolean, kind: import('./cosmos.js').WalletEntry['kind'], counterparty: string, counterpartyLabel?: string, deployment?: string }} how
 	 */
-	const push = (id, c, { out, kind, counterparty, counterpartyLabel = '' }) => {
+	const push = (id, c, { out, kind, counterparty, counterpartyLabel = '', deployment = '' }) => {
 		const asset = assetOf(c);
 		if (!asset || c.amount === 0n) return;
 		entries.push({
@@ -156,6 +188,7 @@ export function normalizeConsoleTx(tx, { address, chain }) {
 			decimals: asset.decimals,
 			counterparty,
 			counterpartyLabel,
+			...(deployment ? { deployment } : {}),
 			memo,
 			success: true,
 			explorerUrl
@@ -185,7 +218,7 @@ export function normalizeConsoleTx(tx, { address, chain }) {
 			explorerUrl
 		});
 	}
-	if (tx?.isSuccess === false) return { entries, unknownDenoms, unknownAmount, unbondings };
+	if (tx?.isSuccess === false) return done();
 
 	const messages = Array.isArray(tx?.messages) ? tx.messages : [];
 	messages.forEach((/** @type {any} */ m, /** @type {number} */ index) => {
@@ -266,7 +299,7 @@ export function normalizeConsoleTx(tx, { address, chain }) {
 						counterpartyLabel: 'Staking (gebunden)'
 					});
 				// Rewards withdrawn on the way are in the events only.
-				unknownAmount = true;
+				lacks.add('staking');
 				return;
 			}
 			case 'MsgUndelegate': {
@@ -276,7 +309,7 @@ export function normalizeConsoleTx(tx, { address, chain }) {
 				if (str(d.delegator_address ?? d.delegatorAddress) !== address) return;
 				const validator = str(d.validator_address ?? d.validatorAddress);
 				if (validator) unbondings.push({ hash, height, validator, time });
-				unknownAmount = true;
+				lacks.add('staking');
 				return;
 			}
 			case 'MsgCreateDeployment':
@@ -289,8 +322,18 @@ export function normalizeConsoleTx(tx, { address, chain }) {
 						out: true,
 						kind: 'transfer',
 						counterparty: '',
-						counterpartyLabel: 'Akash-Escrow (Deployment)'
+						counterpartyLabel: 'Akash-Escrow (Deployment)',
+						deployment: dseqOf(d.id)
 					});
+				return;
+			}
+			case 'MsgCloseDeployment': {
+				// What the escrow paid back is in the events only; the deployment is
+				// named, for what its escrow's state still tells (escrowRefund).
+				if (str(d.id?.owner) !== address) return;
+				const dseq = dseqOf(d.id);
+				if (dseq) closes.push({ dseq, message: index });
+				lacks.add('escrow');
 				return;
 			}
 			case 'MsgAccountDeposit': {
@@ -304,16 +347,24 @@ export function normalizeConsoleTx(tx, { address, chain }) {
 						out: true,
 						kind: 'transfer',
 						counterparty: '',
-						counterpartyLabel: 'Akash-Escrow (Deployment)'
+						counterpartyLabel: 'Akash-Escrow (Deployment)',
+						deployment: dseqOf(d.id)
 					});
 				return;
 			}
+			case 'MsgBurnMint':
 			case 'MsgMintACT': {
-				// AKT burnt for ACT (BME): the AKT is in the message, the ACT minted
-				// in the events only – a swap whose other side has no amount here.
+				// AKT handed to the BME module for ACT: the AKT is in the message; the
+				// ACT is minted in a later block's end, or the AKT paid back – a swap
+				// whose other side has no amount here (akash-bme.js has it).
 				if (str(d.owner) !== address) return;
 				const c = coin(d.coins_to_burn ?? d.coinsToBurn);
 				if (!c) return;
+				// Another coin (ACT) for AKT: what is paid out is not in the message.
+				if (c.denom !== chain.nativeDenom) {
+					lacks.add('bme');
+					return;
+				}
 				const before = entries.length;
 				push(`${at}.0`, c, {
 					out: true,
@@ -348,11 +399,13 @@ export function normalizeConsoleTx(tx, { address, chain }) {
 				);
 				return;
 			}
-			default:
-				if (AMOUNT_IN_EVENTS.has(type)) unknownAmount = true;
+			default: {
+				const kind = AMOUNT_IN_EVENTS.get(type);
+				if (kind) lacks.add(kind);
+			}
 		}
 	});
-	return { entries, unknownDenoms, unknownAmount, unbondings };
+	return done();
 }
 
 /**
@@ -414,7 +467,7 @@ export function createAkashConsoleClient({
 			/** @type {Set<string>} */
 			const unknown = new Set();
 			let unknownAmounts = 0;
-			/** @type {{ hash: string, height: number }[]} the transactions counted in `unknownAmounts` */
+			/** @type {{ hash: string, height: number, time: string, kinds: UnknownKind[], closes: { dseq: string, message: number }[] }[]} the transactions counted in `unknownAmounts` */
 			const withoutAmounts = [];
 			/** @type {ReturnType<typeof normalizeConsoleTx>['unbondings']} */
 			const unbondings = [];
@@ -431,7 +484,14 @@ export function createAkashConsoleClient({
 				unbondings.push(...result.unbondings);
 				if (result.unknownAmount) {
 					unknownAmounts++;
-					withoutAmounts.push({ hash, height: Number(tx?.height) });
+					const ms = Date.parse(str(tx?.datetime));
+					withoutAmounts.push({
+						hash,
+						height: Number(tx?.height),
+						time: Number.isNaN(ms) ? '' : new Date(ms).toISOString(),
+						kinds: result.unknownKinds,
+						closes: result.closes
+					});
 				}
 			}
 			return {

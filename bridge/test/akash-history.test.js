@@ -10,6 +10,8 @@ import { moduleAddress } from '@le-space/chains/bech32';
 import { CHAINS } from '@le-space/chains/registry';
 import { createWalletService } from '@le-space/chains';
 import {
+	akashDeployment,
+	bmeRecord,
 	consoleTx,
 	cosmosTx,
 	fakeCosmosAddress,
@@ -558,5 +560,238 @@ describe('AKT for ACT, and a funding the listing leaves out', () => {
 			await node.close();
 			await indexer.close();
 		}
+	});
+});
+
+// What Akash's state still tells where no transaction does (akash-bme.js,
+// akash-deployments.js escrowRefund): a cancelled top-up's AKT paid back, the
+// AKT ACT was burnt for, a closed deployment's escrow paid back.
+describe('what the chain’s state tells of an Akash wallet', () => {
+	const mint = (
+		/** @type {string} */ seed,
+		/** @type {number} */ height,
+		/** @type {string} */ uakt
+	) =>
+		consoleTx({
+			seed,
+			height,
+			signers: [wallet],
+			fee: 5000,
+			messages: [
+				{
+					type: 'MsgMintACT',
+					data: { owner: wallet, to: wallet, coins_to_burn: { denom: 'uakt', amount: uakt } }
+				}
+			]
+		});
+	const old = [
+		// 100 AKT in
+		consoleTx({
+			seed: 's-funding',
+			height: 100,
+			signers: [other],
+			fee: 2000,
+			messages: [
+				{
+					type: 'MsgSend',
+					data: {
+						from_address: other,
+						to_address: wallet,
+						amount: [{ denom: 'uakt', amount: '100000000' }]
+					}
+				}
+			]
+		}),
+		// a deployment paid in AKT: 5 in, closed later
+		consoleTx({
+			seed: 's-create',
+			height: 200,
+			signers: [wallet],
+			fee: 5000,
+			messages: [
+				{
+					type: 'MsgCreateDeployment',
+					data: {
+						id: { owner: wallet, dseq: '200' },
+						deposit: { denom: 'uakt', amount: '5000000' },
+						depositor: wallet
+					}
+				}
+			]
+		}),
+		consoleTx({
+			seed: 's-close',
+			height: 300,
+			signers: [wallet],
+			fee: 5000,
+			messages: [{ type: 'MsgCloseDeployment', data: { id: { owner: wallet, dseq: '200' } } }]
+		}),
+		// a top-up below the minimum: cancelled, the AKT came back
+		mint('s-mint-canceled', 400, '3000000'),
+		// one that went through
+		mint('s-mint-done', 500, '20000000'),
+		// ACT back into AKT
+		consoleTx({
+			seed: 's-burn',
+			height: 600,
+			signers: [wallet],
+			fee: 5000,
+			messages: [
+				{
+					type: 'MsgBurnMint',
+					data: {
+						owner: wallet,
+						to: wallet,
+						coins_to_burn: { denom: 'uact', amount: '4000000' },
+						denom_to_mint: 'uakt'
+					}
+				}
+			]
+		}),
+		// rewards: only an archive node has them
+		consoleTx({
+			seed: 's-reward',
+			height: 700,
+			signers: [wallet],
+			fee: 5000,
+			messages: [
+				{
+					type: 'MsgWithdrawDelegatorReward',
+					data: { delegator_address: wallet, validator_address: 'akashvaloper1example' }
+				}
+			]
+		})
+	];
+	const ledger = [
+		bmeRecord({ source: wallet, height: 400, status: 'canceled', gave: '3000000' }),
+		bmeRecord({ source: wallet, height: 500, gave: '20000000', got: '10000000', spread: '25000' }),
+		bmeRecord({
+			source: wallet,
+			height: 600,
+			from: 'uact',
+			to: 'uakt',
+			gave: '4000000',
+			got: '8000000'
+		}),
+		bmeRecord({ source: other, height: 400, status: 'canceled', gave: '3000000' })
+	];
+	const deployments = [
+		akashDeployment({
+			owner: wallet,
+			dseq: '200',
+			created: 200,
+			settled: 300,
+			escrow: {
+				transferred: [{ denom: 'uakt', amount: '1499999.250000000000000000' }],
+				funds: [{ denom: 'uakt', amount: '0.750000000000000000' }],
+				deposits: [{ owner: wallet, height: '0', source: 'balance' }]
+			}
+		})
+	];
+	const sync = async (/** @type {Record<string, unknown>} */ nodeOptions) => {
+		const node = await startFakeCosmos({
+			network: 'akashnet-2',
+			earliestHeight: 1000,
+			txs: [],
+			// 100 − 5 + 3.5 − 20 + 8 − six fees of 0.005 (the funding's fee was the sender's)
+			balances: { [wallet]: [{ denom: 'uakt', amount: '86470000' }] },
+			...nodeOptions
+		});
+		const indexer = await startFakeAkashConsole({ txs: old });
+		try {
+			const service = createWalletService({ allowLoopback: true, sleep: noSleep });
+			return /** @type {any} */ (
+				await service.sync({
+					chain: 'akash',
+					address: wallet,
+					endpoints: { ...node.endpoints, indexer: indexer.url }
+				})
+			);
+		} finally {
+			await node.close();
+			await indexer.close();
+		}
+	};
+	const booked = (/** @type {any[]} */ entries) =>
+		entries.reduce((n, e) => n + Math.round(Number(e.amount) * 1e6), 0);
+
+	test('the BME ledger and the escrow close the gap; only the rewards stay unread', async () => {
+		const result = await sync({ bmeLedger: ledger, deployments });
+		assert.deepEqual(
+			result.entries
+				.filter((/** @type {any} */ e) => e.type !== 'fee')
+				.map((/** @type {any} */ e) => [
+					e.height,
+					e.id.replace(/^[0-9A-F]{64}:/, ''),
+					e.kind,
+					e.amount
+				]),
+			[
+				[100, 'c0.0:AKT', 'transfer', '100'],
+				[200, 'c0.0:AKT', 'transfer', '-5'],
+				[300, 'c0.0:AKT', 'transfer', '3.5'],
+				[400, 'c0.0:AKT', 'transfer', '-3'],
+				[400, 'bme:400.1:refund:AKT', 'transfer', '3'],
+				[500, 'c0.0:AKT', 'swap', '-20'],
+				[600, 'bme:600.1:AKT', 'swap', '8']
+			]
+		);
+		const at = (/** @type {number} */ height) =>
+			result.entries.find((/** @type {any} */ e) => e.height === height && e.type !== 'fee');
+		assert.equal(at(300).hash, fakeHash('s-close'));
+		assert.equal(at(300).counterpartyLabel, 'Akash-Escrow (Deployment)');
+		assert.equal(at(300).deployment, '200');
+		assert.deepEqual(at(500).swap.got, [{ asset: 'ACT', amount: '9.975', listed: false }]);
+		assert.equal(at(600).hash, fakeHash('s-burn'));
+		// What is booked is what the node holds.
+		assert.equal(booked(result.entries), 86470000);
+		assert.equal(result.balances.find((/** @type {any} */ b) => b.asset === 'AKT').amount, '86.47');
+		assert.equal(result.history.unknownAmounts, 1);
+		assert.deepEqual(result.history.unknownKinds, { staking: 1 });
+		assert.deepEqual(result.history.bme, {
+			minted: 1,
+			canceled: 1,
+			pending: 0,
+			burnt: 1,
+			unmatched: 0,
+			unread: 0
+		});
+		assert.equal(result.history.escrowRefunds, 1);
+		assert.equal(result.history.bmeError, undefined);
+	});
+
+	test('a node without the BME ledger: as before, and the card can say so', async () => {
+		const result = await sync({});
+		assert.equal(result.history.bmeError, 'WALLET_NODE');
+		// The close, the burn and the rewards stay without their amounts.
+		assert.equal(result.history.unknownAmounts, 3);
+		assert.deepEqual(result.history.unknownKinds, { bme: 1, escrow: 1, staking: 1 });
+		assert.equal(
+			result.entries.find((/** @type {any} */ e) => e.height === 400 && e.type !== 'fee').kind,
+			'swap'
+		);
+		assert.equal(booked(result.entries), 86470000 - 3000000 - 8000000 - 3500000);
+	});
+
+	test('an escrow the state does not vouch for is left unread', async () => {
+		const result = await sync({
+			bmeLedger: ledger,
+			deployments: [
+				akashDeployment({
+					owner: wallet,
+					dseq: '200',
+					created: 200,
+					// settled later than the closing transaction: not the close's settlement
+					settled: 350,
+					escrow: { transferred: [{ denom: 'uakt', amount: '1500000.000000000000000000' }] }
+				})
+			]
+		});
+		assert.deepEqual(result.history.unknownKinds, { escrow: 1, staking: 1 });
+		assert.equal(result.history.escrowRefunds, 0);
+		assert.equal(
+			result.entries.some((/** @type {any} */ e) => e.height === 300 && e.type !== 'fee'),
+			false
+		);
 	});
 });

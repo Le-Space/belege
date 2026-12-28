@@ -21,6 +21,12 @@
 // Belege's Akash usage statement and the Eigenbeleg API's monthly consumption
 // Eigenbeleg (`akashUsageEntries`, Le-Space/eigenbeleg-agent#116).
 //
+// What a closed deployment's escrow paid back to its owner is in the events of
+// the transaction that closed it, which a pruned node and the indexer do not
+// have. The state still tells it (`escrowRefund`): what was deposited (the
+// wallet's own deposit messages) less what went to the providers and the
+// fraction left in the escrow – only where the state leaves no doubt.
+//
 // The log gets counts, never an address.
 
 import { entry } from '@le-space/ledger';
@@ -60,6 +66,71 @@ const sumOf = (coins, denom) =>
  */
 
 /**
+ * @typedef {object} DeploymentEscrow a deployment's escrow account, as the state keeps it
+ * @property {string} dseq
+ * @property {string} state the deployment's: active | closed
+ * @property {string} escrowState the escrow's: open | closed | overdrawn
+ * @property {number} settledHeight the last settlement; for a closed one, its end
+ * @property {{ denom: string, amount: string }[]} transferred paid to the providers, decimal coins
+ * @property {{ denom: string, amount: string }[]} funds left in the escrow, decimal coins
+ * @property {{ owner: string, source: string }[]} deposits what is left of each deposit: whose, and from
+ *   the balance or a grant
+ */
+
+/** Decimal coins as they are, those that read. @param {any} list */
+const decCoins = (list) =>
+	(Array.isArray(list) ? list : [])
+		.map((/** @type {any} */ c) => ({
+			denom: String(c?.denom ?? ''),
+			amount: String(c?.amount ?? '')
+		}))
+		.filter((c) => c.denom && /^\d+(\.\d+)?$/.test(c.amount));
+
+const ONE = 10n ** 18n;
+
+/** `250000.25` → that times 10^18, exact (a decimal coin has 18 places). @param {string} amount */
+function scaled(amount) {
+	const [int, frac = ''] = amount.split('.');
+	return BigInt(int) * ONE + BigInt(frac.slice(0, 18).padEnd(18, '0'));
+}
+
+/**
+ * What a closed deployment's escrow paid back to its owner when it was
+ * closed, in the smallest unit of `denom`: the owner's deposits less what
+ * went to the providers and the fraction that stays in the escrow. 0n when
+ * nothing came back in that coin (the escrow ran in another one, or ran
+ * dry); null when the state does not tell for sure:
+ *   - the escrow holds more than one coin (a deployment carried over to ACT),
+ *   - it was not settled in the block of the closing transaction,
+ *   - someone else's deposit or a grant is part of it – then who got what
+ *     back is not in the state,
+ *   - or the deposits known are less than what was paid out (a deposit by
+ *     someone else, or one the history does not hold).
+ *
+ * @param {object} p
+ * @param {DeploymentEscrow} p.escrow
+ * @param {string} p.owner
+ * @param {string} p.denom the wallet's coin, e.g. `uakt`
+ * @param {bigint} p.deposited the owner's own deposits into it, in `denom`'s smallest unit
+ * @param {number} p.closeHeight the block of the transaction that closed it
+ * @returns {bigint | null}
+ */
+export function escrowRefund({ escrow, owner, denom, deposited, closeHeight }) {
+	const coins = [...escrow.transferred, ...escrow.funds];
+	const denoms = new Set(coins.map((c) => c.denom));
+	if (!denoms.size) return null;
+	if (!denoms.has(denom)) return 0n;
+	if (denoms.size > 1) return null;
+	if (escrow.state !== 'closed' || escrow.settledHeight !== closeHeight) return null;
+	if (escrow.escrowState === 'overdrawn') return 0n;
+	if (escrow.escrowState !== 'closed') return null;
+	if (escrow.deposits.some((d) => d.owner !== owner || d.source !== 'balance')) return null;
+	if (deposited <= 0n) return null;
+	const left = deposited * ONE - coins.reduce((n, c) => n + scaled(c.amount), 0n);
+	return left < 0n ? null : left / ONE;
+}
+
+/**
  * @param {object} [options]
  * @param {typeof fetch} [options.fetch]
  * @param {number} [options.timeoutMs]
@@ -83,7 +154,61 @@ export function createAkashDeploymentsClient({ fetch: f = fetch, timeoutMs, slee
 		return iso;
 	}
 
+	/** Every deployment of an owner as the node hands it out. @param {{ address: string, rest: string }} p */
+	async function list({ address, rest }) {
+		/** @type {any[]} */
+		const raw = [];
+		let key = '';
+		for (let page = 0; page < 50; page++) {
+			const q = new URLSearchParams({
+				'filters.owner': address,
+				'pagination.limit': String(LIMIT),
+				...(key ? { 'pagination.key': key } : {})
+			});
+			const body = await getJson(`${rest}/akash/deployment/v1beta4/deployments/list?${q}`);
+			if (!Array.isArray(body?.deployments)) {
+				throw new WalletError('the node answered without deployments', 'WALLET_DATA');
+			}
+			raw.push(...body.deployments);
+			key = String(body?.pagination?.next_key ?? '');
+			if (!key) break;
+		}
+		return raw;
+	}
+
 	return {
+		/**
+		 * The escrow account of every deployment of an owner, by its dseq, as
+		 * the state keeps it – for `escrowRefund`.
+		 *
+		 * @param {{ address: string, rest: string }} p checked by the caller
+		 * @returns {Promise<Map<string, DeploymentEscrow>>}
+		 */
+		async escrows({ address, rest }) {
+			/** @type {Map<string, DeploymentEscrow>} */
+			const out = new Map();
+			for (const d of await list({ address, rest })) {
+				const dseq = String(d?.deployment?.id?.dseq ?? '');
+				if (!/^\d+$/.test(dseq)) continue;
+				const state = d?.escrow_account?.state ?? {};
+				out.set(dseq, {
+					dseq,
+					state: String(d?.deployment?.state ?? ''),
+					escrowState: String(state.state ?? ''),
+					settledHeight: Number(state.settled_at),
+					transferred: decCoins(state.transferred),
+					funds: decCoins(state.funds),
+					deposits: (Array.isArray(state.deposits) ? state.deposits : []).map(
+						(/** @type {any} */ x) => ({
+							owner: String(x?.owner ?? ''),
+							source: String(x?.source ?? '')
+						})
+					)
+				});
+			}
+			return out;
+		},
+
 		/**
 		 * The wallet's ACT held now, decimal.
 		 *
@@ -105,23 +230,7 @@ export function createAkashDeploymentsClient({ fetch: f = fetch, timeoutMs, slee
 		 * @returns {Promise<AkashDeployment[]>}
 		 */
 		async deployments({ address, rest, indexer }) {
-			/** @type {any[]} */
-			const raw = [];
-			let key = '';
-			for (let page = 0; page < 50; page++) {
-				const q = new URLSearchParams({
-					'filters.owner': address,
-					'pagination.limit': String(LIMIT),
-					...(key ? { 'pagination.key': key } : {})
-				});
-				const body = await getJson(`${rest}/akash/deployment/v1beta4/deployments/list?${q}`);
-				if (!Array.isArray(body?.deployments)) {
-					throw new WalletError('the node answered without deployments', 'WALLET_DATA');
-				}
-				raw.push(...body.deployments);
-				key = String(body?.pagination?.next_key ?? '');
-				if (!key) break;
-			}
+			const raw = await list({ address, rest });
 			/** @type {AkashDeployment[]} */
 			const out = [];
 			for (const d of raw) {

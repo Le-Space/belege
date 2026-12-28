@@ -18,6 +18,8 @@
  *   CometBFT RPC with every block, the person's own (no public one, #1029), for what the indexer has no
  *   amount for and for unbondings that ended before the node's window – empty by default
  * @property {{ rpc: string[], rest: string[] }} alternatives also public, e.g. an archive node
+ * @property {boolean} [bme] Akash: the chain has the burn-mint module, whose ledger in the state tells what a
+ *   top-up or a swap back gave in a later block's end (akash-bme.js)
  * @property {import('./explorer.js').Explorer} explorer
  */
 
@@ -60,6 +62,7 @@ export const AKASH_CHAIN = {
 	bech32Prefix: 'akash',
 	nativeDenom: 'uakt',
 	denoms: { uakt: { symbol: 'AKT', decimals: 6 } },
+	bme: true,
 	// Akash runs no public RPC of its own, and the public ones are pruned:
 	// checked 2026-09-27, PublicNode's keeps the longest history (from
 	// 2026-05-25), Polkachu's and Ecostake's only a few weeks (issue #105).

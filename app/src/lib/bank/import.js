@@ -369,6 +369,10 @@ export async function importTransactions({
 			// deposit tied to a swap before may be a transfer's cost now, or its own.
 			// Null, not left out: the store merges a record with what it held.
 			for (const f of TIED) if (next[f] === undefined && record[f] != null) record[f] = null;
+			// A wallet's swap its reader no longer calls one – an Akash top-up that
+			// was cancelled and paid back (@le-space/chains akash-bme.js) – loses
+			// what went each way with it.
+			if (next.movement && next.swap === undefined && record.swap != null) record.swap = null;
 			if (movedDifferently(match, next)) {
 				// Measured from what a person last saw: a second change keeps the first "before".
 				const fromCents = Number(match.importChange?.fromCents ?? match.amountCents);

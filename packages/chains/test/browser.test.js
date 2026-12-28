@@ -28,6 +28,16 @@ test('addresses, transactions, a NEAR read, an Aleph, a Bitcoin and a Monero sta
 			'fee -0.005 NYM NYM'
 		]
 	});
+	assert.deepEqual(r.akashBme, {
+		entries: [
+			'fee fee -0.005 AKT',
+			'sent transfer -3 AKT',
+			'received transfer 3 AKT',
+			'received swap 8 AKT'
+		],
+		stats: { minted: 0, canceled: 1, pending: 0, burnt: 1, unmatched: 0 },
+		refund: '4749999'
+	});
 	assert.deepEqual(r.monero, { closing: '2.999939', method: 'wallet', entries: 2 });
 	assert.deepEqual(r.btcWallet, { closing: '0.0001', entries: 1, account: true });
 	assert.ok(r.near.count > 0 && r.near.explorer);
