@@ -16,6 +16,7 @@ import { cosmosChainOf, normalizeAddress, walletChain } from '../wallets/chains.
 import { sameKey } from '../wallets/cross-swap.js';
 import { mutualTwin } from './twins.js';
 import { cleanLoanSettings, lenderOf } from '../loans/lenders.js';
+import { beforeTakeover, inBooks } from '../takeover/rule.js';
 import { LOOKALIKE_CHARS, addressBody, isDust, looksAlike } from './dust.js';
 
 /** A transfer between our accounts lands within this many days on the other side. */
@@ -110,6 +111,9 @@ export async function buildMatchingContext({
 	loans = null
 }) {
 	const { lenders } = cleanLoanSettings(loans);
+	// What moved before an account was taken over is nobody's other side.
+	const isBefore = beforeTakeover(accounts);
+	transactions = inBooks(transactions, accounts);
 	const boughtByRef = new Map(alephPurchases.map((p) => [normalizeTxRef(p.txHash), p]));
 	const clean = cleanMatchingSettings(settings);
 	// Our credit cards (#382): their bank debits are own transfers.
@@ -452,6 +456,7 @@ export async function buildMatchingContext({
 		employees: clean.employees,
 		lenderOf: (tx) => lenderOf(tx, lenders),
 		lenderName: (id) => lenders.find((l) => l.id === id)?.name ?? null,
+		beforeTakeover: isBefore,
 		sameReference(tx) {
 			if (tx.movement === 'fee' || !tx.amountCents) return [];
 			/** @type {Map<string, Record<string, any>>} */

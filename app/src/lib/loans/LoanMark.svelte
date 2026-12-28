@@ -11,6 +11,7 @@
 	import { parseAmount } from '#lib/receipts/correction.js';
 	import { lenderOf, loanDirection, loanMark, splitInterestCents } from './lenders.js';
 	import { markLoan, markLoanOfNewLender, mayMarkLoan, unmarkLoan } from './mark.js';
+	import { isTakeoverBooking } from '#lib/takeover/rule.js';
 
 	/** @type {{ tx: Record<string, any> }} */
 	let { tx } = $props();
@@ -25,7 +26,8 @@
 	let direction = $derived(loanDirection(tx));
 	/** What a marked booking is: money out can pay interest instead of the loan back. */
 	let markedAs = $derived(mark?.interest ? 'interest' : direction);
-	let offered = $derived(!mark && mayMarkLoan(tx));
+	// A take-over's booking gets its other side where the take-over is set (TakeoverForm).
+	let offered = $derived(!mark && mayMarkLoan(tx) && !isTakeoverBooking(tx));
 
 	let choosing = $state(false);
 	let who = $state(NEW);
@@ -113,13 +115,15 @@
 		<p class="mt-1 text-xs text-text">
 			{t(mark.interest ? 'zahlungen.detail.loan.interestHint' : 'zahlungen.detail.loan.markedHint')}
 		</p>
-		<button
-			type="button"
-			class="mt-1 text-xs text-faint underline"
-			onclick={drop}
-			disabled={busy}
-			data-testid="loan-unmark">{t('zahlungen.detail.loan.unmark')}</button
-		>
+		{#if !isTakeoverBooking(tx)}
+			<button
+				type="button"
+				class="mt-1 text-xs text-faint underline"
+				onclick={drop}
+				disabled={busy}
+				data-testid="loan-unmark">{t('zahlungen.detail.loan.unmark')}</button
+			>
+		{/if}
 	</div>
 {:else if offered}
 	<div class="mt-2 text-sm" data-testid="loan-mark">

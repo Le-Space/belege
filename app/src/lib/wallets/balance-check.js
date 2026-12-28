@@ -4,6 +4,7 @@
 // token movement the reader leaves out. Pure; quantities in the smallest unit.
 
 import { toUnits } from '../assets/quantity.js';
+import { beforeTakeover } from '../takeover/rule.js';
 
 /**
  * @param {Record<string, any>} account a wallet account with `balance` (decimal) and `decimals`
@@ -18,9 +19,11 @@ export function balanceGap(account, transactions) {
 	} catch {
 		return null;
 	}
+	// What moved before a take-over is in the balance through the take-over's booking.
+	const before = beforeTakeover([account]);
 	let booked = 0n;
 	for (const t of transactions) {
-		if (t.deleted || t.accountId !== account.id) continue;
+		if (t.deleted || t.accountId !== account.id || before(t)) continue;
 		if (typeof t.quantity === 'string' && /^-?\d+$/.test(t.quantity)) booked += BigInt(t.quantity);
 	}
 	return { booked, balance, gap: balance - booked };

@@ -11,13 +11,15 @@
 // an exchange are classified as an own transfer too (paired by their
 // reference: one line between the two ledger accounts in the export), but a
 // leg against euros or another asset moves no cost: it is a disposal, or an
-// acquisition at its value (#1247). A fake token is no holding and stays out.
+// acquisition at its value (#1247). A fake token is no holding and stays out;
+// so does what moved before an account was taken over (takeover/rule.js).
 // That rule is `ownTransferRule`, the one the export plan and the statements
 // ask too (#1256).
 
 import { hasQuantity } from '../assets/valuation.js';
 import { lastDay } from '../export/statement.js';
 import { toUnits } from '../assets/quantity.js';
+import { beforeTakeover, monthBalancesInBooks } from '../takeover/rule.js';
 
 /** @typedef {Record<string, any>} Rec */
 
@@ -89,10 +91,12 @@ export function movementsOf({ transactions, accounts, classifications }) {
 	const rule = ownTransferRule({ transactions, accounts, classifications });
 	/** An own transfer that moves cost, by the one rule. @param {Rec} tx */
 	const movesCost = (tx) => rule(tx)?.cost === true;
+	// Before the account was taken over it held nothing of the company's.
+	const before = beforeTakeover(accounts);
 	/** @type {import('@le-space/holdings/holdings').Movement[]} */
 	const out = [];
 	for (const tx of transactions) {
-		if (tx.deleted || !crypto.has(tx.accountId) || !hasQuantity(tx)) continue;
+		if (tx.deleted || !crypto.has(tx.accountId) || !hasQuantity(tx) || before(tx)) continue;
 		// The classification itself: a transfer with a receipt is still an own transfer.
 		const kind = classifications[tx.id]?.kind ?? null;
 		if (kind && NOT_HELD.has(kind)) continue;
@@ -135,7 +139,7 @@ export function reportedBalances(accounts, cutoff) {
 	/** @type {import('@le-space/holdings/balance-check').ReportedBalance[]} */
 	const out = [];
 	for (const a of accounts.filter(isCryptoAccount)) {
-		const known = a.monthBalances?.[month];
+		const known = monthBalancesInBooks(a)[month];
 		if (known && /^-?\d+$/.test(String(known.closing ?? ''))) {
 			out.push({
 				account: String(a.id),

@@ -430,6 +430,10 @@ export function classificationLine(c, { accounts = [], noReceipt = null } = {}) 
 		}
 		case 'token-spam':
 			return t('explain.rule.tokenSpam');
+		case 'before-takeover':
+			return t('explain.rule.beforeTakeover');
+		case 'takeover':
+			return t('explain.rule.takeover');
 		case 'crypto-dust':
 			return c.lookalike
 				? t('explain.rule.dustLookalike', { known: c.lookalike })

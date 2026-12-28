@@ -11,6 +11,10 @@
 //   - one line per booking; Konto = the bank's ledger account, Gegenkonto =
 //     the confirmed account; Belegdatum = the booking date, so every line
 //     lies inside the stack's period
+//   - what moved on a wallet or an exchange account before it was taken over
+//     (takeover/rule.js) is no booking of the company's: not in the lines, the
+//     statements or the check list; the take-over's own booking is one line,
+//     the crypto account against the loan account (or the account named)
 //   - a booking with several receipts: the first receipt's number in
 //     Belegfeld 1; all its receipts go into the ZIP
 //   - an own transfer between two of our accounts whose other side is in
@@ -102,6 +106,7 @@ import { ownTransferRule } from '../holdings/books.js';
 import { DOCUMENT_LOCALE } from '../i18n/index.js';
 import { monthStatements } from './statement.js';
 import { inBooksDays } from '../holdings/books-day.js';
+import { beforeTakeover, inBooks } from '../takeover/rule.js';
 import { consumptionReceipt } from './consumption.js';
 import { isTestBooking } from '../sample/test-bookings.js';
 import { invoicePlannedLines, isInvoiceFirst } from './invoice-bookings.js';
@@ -209,6 +214,7 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  * @property {string} month
  * @property {Rec[]} bookings the month's bookings, by date
  * @property {number} fakeTokens fake-token entries of the month left out (address poisoning: nothing moved)
+ * @property {number} beforeTakeovers bookings of the month left out: before their account was taken over
  * @property {PlannedLine[]} lines what goes into the Buchungsstapel
  * @property {{ tx: Rec, other: Rec, amountCents: number }[]} transferSides bookings left out: the other
  *   side of a transfer line, with the amount it is booked at there
@@ -684,7 +690,14 @@ export function planMonth({
 	transfers = null,
 	loanInterestAccount = ''
 }) {
-	const transactions = inBooksDays(stored, accounts, timeZone);
+	// What moved before an account was taken over is no booking of the company's
+	// (takeover/rule.js): out of the lines, the statements and the check list.
+	const everything = inBooksDays(stored, accounts, timeZone);
+	const transactions = inBooks(everything, accounts);
+	const isBefore = beforeTakeover(accounts);
+	const beforeTakeovers = everything.filter(
+		(t) => !t.deleted && String(t.bookedOn ?? '').slice(0, 7) === month && isBefore(t)
+	).length;
 	const suspense = /^\d{4,8}$/.test(suspenseAccount) ? suspenseAccount : '';
 	const transitList = transitAccounts.filter((a) => /^\d{4,8}$/.test(String(a)));
 	const transit = transitList.length ? new Set(transitList) : DEFAULT_TRANSIT;
@@ -1217,6 +1230,7 @@ export function planMonth({
 		sample,
 		tests,
 		fakeTokens,
+		beforeTakeovers,
 		testsIncluded: includeTests && tests > 0,
 		scope,
 		blocked:

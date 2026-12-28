@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A wallet that existed before it was the company's can be taken over at a moment.** _Integrationen → Wallets → ⋯ → Übernommen am …_ sets the day and time (in the books' time zone) from which a wallet's account counts – for a wallet handed over with its keys, as a loan in kind for instance, where nothing moved on the chain. What the account held then comes into the books as one booking at the price of that moment (a euro value by hand needs a reason): the company's acquisition cost, one lot for the cost methods. Its other side is a lender's loan – the booking is then that loan's payout on the loan page – or a ledger account. What moved before stays under Zahlungen as _Vor der Übernahme_ and is out of holdings, statements, the sums on Home and the DATEV export; the wallet's balance still reconciles. A take-over can be changed or taken back; an export made before shows what fell away with the reason _take-over_, and a later import of older movements is reported on the wallet, not booked silently. For Monero's imported history and for wallets read from a chain alike. Whether the earlier movements were private and which value counts is for the tax adviser; this is not tax advice.
+
 ### Security
 
 - **The bridge's HTTP client is past undici's 7.30.1 security release.** `ccxt` 4.5.85 → 4.5.99, which pins `undici` 7.30.2 (from 7.29.1); the client for a model in an enclave (`@libertai/confidential-inference`) resolves to the same copy, so the bridge still carries one undici 7. Nothing the bridge calls changed its shape: the Kraken reader's tests go through ccxt and undici to the fake exchange as before. In the lockfile only ccxt, the `@noble/*` and `@scure/*` copies that come with ccxt, and undici 7 moved.
