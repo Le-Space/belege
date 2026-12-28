@@ -180,21 +180,32 @@ export function addLender(value, name, newId = () => crypto.randomUUID()) {
 }
 
 /**
- * The settings with one lender changed: the name, the own IBANs and wallet
- * addresses, and – when handed in – the own rates, the day count and the
- * opening balance (null takes it away). The id and the number stay. Null when there is no such lender,
- * the name is empty, or another lender has that name.
+ * @typedef {object} LenderFields what a form may change of a lender; a field left out stays as stored
+ * @property {string} [name]
+ * @property {string[]} [ibans]
+ * @property {string[]} [addresses]
+ * @property {unknown} [rates]
+ * @property {unknown} [dayCount]
+ * @property {unknown} [opening] null takes the opening balance away
+ */
+
+/**
+ * The settings with one lender changed: of the name, the own IBANs and
+ * wallet addresses, the own rates, the day count and the opening balance
+ * those handed in. The id and the number stay. Null when there is no such
+ * lender, the name is empty, or another lender has that name.
  *
  * @param {unknown} value the stored `loans` value
  * @param {string} id
- * @param {{ name: string, ibans: string[], addresses: string[], rates?: unknown, dayCount?: unknown, opening?: unknown }} fields
+ * @param {LenderFields} fields
  * @returns {LoanSettings | null}
  */
 export function updateLender(value, id, fields) {
 	const settings = cleanLoanSettings(value);
 	const lender = settings.lenders.find((l) => l.id === id);
-	const name = text(fields.name).replace(/\s+/g, ' ');
-	if (!lender || !name) return null;
+	if (!lender) return null;
+	const name = fields.name === undefined ? lender.name : text(fields.name).replace(/\s+/g, ' ');
+	if (!name) return null;
 	const key = words(name).join(' ');
 	if (settings.lenders.some((l) => l.id !== id && words(l.name).join(' ') === key)) return null;
 	return cleanLoanSettings({
@@ -204,8 +215,8 @@ export function updateLender(value, id, fields) {
 				? {
 						...l,
 						name,
-						ibans: fields.ibans,
-						addresses: fields.addresses,
+						ibans: fields.ibans ?? l.ibans,
+						addresses: fields.addresses ?? l.addresses,
 						rates: fields.rates ?? l.rates,
 						dayCount: fields.dayCount ?? l.dayCount,
 						opening: fields.opening === undefined ? l.opening : fields.opening
@@ -213,6 +224,34 @@ export function updateLender(value, id, fields) {
 				: l
 		)
 	});
+}
+
+/**
+ * What a form changed of a lender: the fields of `fields` that differ from
+ * `before`, the lender as the form read them. Saved alone (mark.js
+ * saveLender), a field another device changed meanwhile stays. All of
+ * `fields` when they cannot be compared (no name).
+ *
+ * @param {Lender} before
+ * @param {LenderFields} fields as typed
+ * @returns {LenderFields}
+ */
+export function lenderChanges(before, fields) {
+	/** @param {Record<string, any>} l */
+	const clean = (l) =>
+		/** @type {Record<string, any> | undefined} */ (cleanLoanSettings({ lenders: [l] }).lenders[0]);
+	const was = clean(before);
+	const now = clean({
+		...before,
+		...fields,
+		...(fields.name === undefined ? {} : { name: text(fields.name).replace(/\s+/g, ' ') })
+	});
+	if (!was || !now) return fields;
+	/** @type {Record<string, any>} */
+	const out = {};
+	for (const [k, v] of Object.entries(fields))
+		if (JSON.stringify(now[k]) !== JSON.stringify(was[k])) out[k] = v;
+	return out;
 }
 
 /**

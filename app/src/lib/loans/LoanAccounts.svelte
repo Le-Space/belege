@@ -7,7 +7,7 @@
 	import { app, currentStore, refreshNow } from '#lib/session.svelte.js';
 	import { cleanDatevSettings } from '#lib/booking/settings.js';
 	import { chartSystem } from '#lib/holdings/year-end-accounts.js';
-	import { setSetting } from '#lib/store/settings.js';
+	import { saveDatevChanges } from '#lib/booking/save-settings.js';
 	import { t } from '#lib/i18n/index.js';
 	import {
 		LOAN_ACCOUNT_FIELDS,
@@ -75,12 +75,12 @@
 		}
 		busy = true;
 		try {
-			// Only this group: the rest of the DATEV settings as stored.
-			const value = cleanDatevSettings({
-				...cleanDatevSettings(app.datevSettings),
+			// Only this group, and of it the fields that changed: over the record as stored now.
+			const read = cleanDatevSettings(app.datevSettings);
+			await saveDatevChanges(store.settings, read, {
+				...read,
 				loanAccounts: cleanLoanAccounts(typed)
 			});
-			await setSetting(store.settings, 'datev', value);
 			await refreshNow();
 			done = t('anweisungen.books.yearEnd.confirmed');
 		} finally {

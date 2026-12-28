@@ -10,6 +10,7 @@
 import { CLOUD_CREDITS_ACCOUNT, REWARD_ACCOUNT, isAccountNumber } from './skr03.js';
 import { cleanYearEndAccounts } from '../holdings/year-end-accounts.js';
 import { cleanLoanAccounts } from '../loans/accounts.js';
+import { changedFields } from '../store/settings.js';
 
 /**
  * @typedef {object} TaxKeys the BU keys per case; '' leaves the field empty
@@ -270,6 +271,31 @@ export function cleanDatevSettings(value) {
 			mobile: int(value?.privateShare?.mobile, 0, 99, 0)
 		}
 	};
+}
+
+/** The two groups that are null until saved once, as groups of empty fields: so one field can be told from another. */
+const NO_YEAR_END = Object.freeze({ realised: null, valuation: null, fx: null });
+const NO_LOAN_ACCOUNTS = Object.freeze({ loan: '', interest: '', accrued: '' });
+
+/**
+ * What a form changed of the DATEV settings: the fields of `after` that
+ * differ from `before`, the settings as the form read them – of the tax
+ * keys, the private share, the loan accounts and each kind of the year-end
+ * accounts only the fields changed. A writer lays these over the stored
+ * record (save-settings.js) instead of writing everything it has in memory.
+ *
+ * @param {DatevSettings} before cleaned, as the form read them
+ * @param {DatevSettings} after cleaned, as the form has them now
+ * @returns {Record<string, any>} empty when nothing changed
+ */
+export function datevChanges(before, after) {
+	/** @param {DatevSettings} d */
+	const groups = (d) => ({
+		...d,
+		yearEndAccounts: d.yearEndAccounts ?? NO_YEAR_END,
+		loanAccounts: d.loanAccounts ?? NO_LOAN_ACCOUNTS
+	});
+	return changedFields(groups(before), groups(after));
 }
 
 /**

@@ -65,6 +65,8 @@
 
 	/** @type {string | null} the lender being edited */
 	let editing = $state(null);
+	/** @type {import('#lib/loans/lenders.js').Lender | null} the lender as the form read them */
+	let editingRead = null;
 	let name = $state('');
 	let ibans = $state('');
 	let addresses = $state('');
@@ -106,6 +108,7 @@
 	/** @param {import('#lib/loans/lenders.js').Lender} lender */
 	function edit(lender) {
 		editing = lender.id;
+		editingRead = $state.snapshot(lender);
 		name = lender.name;
 		ibans = lender.ibans.join('\n');
 		addresses = lender.addresses.join('\n');
@@ -149,14 +152,20 @@
 			const none = !openingAmount.trim() && !openingDate && !openingSource.trim();
 			if (!none && (!cents || cents <= 0 || !openingDate || !openingSource.trim()))
 				throw new Error(t('loans.openingBalance.invalid'));
-			const ok = await saveLender(currentStore(), String(editing), {
-				name,
-				ibans: lines(ibans),
-				addresses: lines(addresses),
-				rates: typed,
-				dayCount,
-				opening: none ? null : { cents, date: openingDate, source: openingSource }
-			});
+			const ok = await saveLender(
+				currentStore(),
+				String(editing),
+				{
+					name,
+					ibans: lines(ibans),
+					addresses: lines(addresses),
+					rates: typed,
+					dayCount,
+					opening: none ? null : { cents, date: openingDate, source: openingSource }
+				},
+				// Only what was changed here is written (lenders.js lenderChanges).
+				editingRead
+			);
 			if (!ok) throw new Error(t('loans.edit.invalid'));
 			editing = null;
 		});
