@@ -18,6 +18,7 @@
 
 import { canonical, fetchRaw, isAddress, mapRaw } from './hedera.js';
 import { addressUrl, unitsToDecimal, WalletError } from './core.js';
+import { FROM_THE_START } from './history-start.js';
 
 /**
  * Before Hedera's open access began (September 2019): where the reading starts
@@ -114,7 +115,13 @@ export function createHederaClient({ fetch: f, sleep }) {
 				transactions: new Set(entries.map((e) => e.hash)).size,
 				unknownAssets: unknown.size,
 				superseded: [],
-				history: { earliestHeight: 0, earliestTime: null, pruned: false },
+				history: {
+					earliestHeight: 0,
+					earliestTime: null,
+					pruned: false,
+					// Read from the account's creation on, which the Mirror Node names.
+					start: { ...FROM_THE_START, ...(raw.created ? { created: raw.created } : {}) }
+				},
 				// The account's page by its id, also when it was named by its EVM address.
 				addressUrl: addressUrl(chain.explorer, raw.id)
 			};

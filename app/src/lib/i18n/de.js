@@ -5126,7 +5126,7 @@ export default {
 		title: 'Tagessalden',
 		back: 'Zu den Zahlungen',
 		intro:
-			'Jedes Wallet und Börsenkonto mit seinem Saldo am Ende eines Tages, aus den Buchungen, in Euro zum Tageskurs – abgeglichen mit den Salden, die die Quellen gemeldet haben. Ein Tag vor der ersten Buchung eines Kontos hat keinen Saldo.',
+			'Jedes Wallet und Börsenkonto mit seinem Saldo am Ende eines Tages, aus den Buchungen, in Euro zum Tageskurs – abgeglichen mit den Salden, die die Quellen gemeldet haben. Ein Tag vor der ersten Buchung eines Kontos hat keinen Saldo: Gab es das Konto da nachweislich noch nicht, fehlt nichts; sonst kann Historie fehlen.',
 		date: 'Datum',
 		dayEnd: 'Tagesende: {local} ({zone}) = {utc}',
 		zoneNote: 'Die Zeitzone ist die des Bilanzstichtags (Krypto-Bestände → Einstellungen).',
@@ -5158,9 +5158,37 @@ export default {
 		without: {
 			summary: '{count} Konten haben am {date} keinen Saldo',
 			summaryOne: '1 Konto hat am {date} keinen Saldo',
-			'before-first': 'noch kein Saldo – erste Buchung am {first}',
+			'before-first':
+				'noch kein Saldo – erste Buchung am {first}; seit wann es das Konto gibt, ist nicht belegt',
 			'no-bookings': 'gar keine Buchung',
+			'history-missing':
+				'Historie fehlt: Das Konto gibt es seit {start} ({source}), die erste Buchung ist vom {first}',
+			'history-missing-none':
+				'Historie fehlt: Das Konto gibt es seit {start} ({source}), es hat aber keine Buchung',
 			'no-rate': 'kein Kurs für diesen Tag – kein Wert in Euro'
+		},
+		notYet: {
+			summary: '{count} Konten gab es am {date} noch nicht',
+			summaryOne: '1 Konto gab es am {date} noch nicht',
+			item: 'seit {start} ({source})'
+		},
+		startSources: {
+			takeover: 'Übernahme',
+			chain: 'erste Transaktion auf der Chain',
+			ledger: 'erster Eintrag im Ledger der Börse',
+			manual: 'eigene Angabe'
+		},
+		start: {
+			open: 'Beginn angeben',
+			change: 'Angabe ändern',
+			title: 'Seit wann gibt es {account}?',
+			intro:
+				'Für ein Konto, dessen Beginn keine Quelle belegen kann (ein aus einer Datei importiertes Wallet, eine Chain, die nicht alles zeigt): der Tag, seit dem es das Konto gibt, mit Begründung. Vor diesem Tag fehlt dann nichts. Was eine Chain oder ein Börsen-Ledger belegt, geht vor.',
+			date: 'Gibt es seit',
+			reason: 'Begründung',
+			save: 'Merken',
+			remove: 'Angabe entfernen',
+			cancel: 'Abbrechen'
 		},
 		account: {
 			title: '{account} Tag für Tag',

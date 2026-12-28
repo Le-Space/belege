@@ -39,6 +39,7 @@ import { blake2b } from '@noble/hashes/blake2.js';
 import { fromHex } from '@le-space/ledger/bytes';
 import { derivedStatement, fromWalletEntry, sortEntries } from '@le-space/ledger';
 import { FILECOIN } from './filecoin-chain.js';
+import { FROM_THE_START } from './history-start.js';
 
 import {
 	addressUrl,
@@ -306,6 +307,8 @@ export function createFilecoinClient({ fetch: f, timeoutMs, sleep }) {
 			const info = await get(`${endpoints.api}/address/${encodeURIComponent(a)}`);
 			/** @type {FilfoxTransfer[]} */
 			const transfers = [];
+			// A full page without the number of all: whether more follow is not known.
+			let uncounted = false;
 			let total = Infinity;
 			for (let page = 0; page * PAGE < total; page++) {
 				if (page >= MAX_PAGES) {
@@ -322,9 +325,11 @@ export function createFilecoinClient({ fetch: f, timeoutMs, sleep }) {
 				total = Number(body?.totalCount ?? 0);
 				transfers.push(...list);
 				if (list.length < PAGE) break;
+				if (!Number.isFinite(Number(body?.totalCount ?? NaN))) uncounted = true;
 			}
 			/** @type {FilfoxTokenTransfer[]} */
 			const tokenTransfers = [];
+			let tokensUncounted = false;
 			let tokenTotal = Number(info?.tokenTransferCount ?? 0) > 0 ? Infinity : 0;
 			for (let page = 0; page * PAGE < tokenTotal; page++) {
 				if (page >= MAX_PAGES) {
@@ -341,6 +346,7 @@ export function createFilecoinClient({ fetch: f, timeoutMs, sleep }) {
 				tokenTotal = Number(body?.totalCount ?? 0);
 				tokenTransfers.push(...list);
 				if (list.length < PAGE) break;
+				if (!Number.isFinite(Number(body?.totalCount ?? NaN))) tokensUncounted = true;
 			}
 			const tokens = normalizeFilecoinTokens(tokenTransfers, chain, a);
 			const entries = [...normalizeFilecoin(transfers, chain), ...tokens.entries];
@@ -392,7 +398,15 @@ export function createFilecoinClient({ fetch: f, timeoutMs, sleep }) {
 				],
 				transactions: new Set(entries.map((e) => e.hash)).size,
 				unknownAssets: tokens.unknownTokens.length,
-				history: { earliestHeight: 0, earliestTime: null, pruned: false },
+				history: {
+					earliestHeight: 0,
+					earliestTime: null,
+					pruned: false,
+					start:
+						uncounted || tokensUncounted
+							? { native: !uncounted, tokens: !tokensUncounted, reason: 'no-count' }
+							: FROM_THE_START
+				},
 				addressUrl: addressUrl(chain.explorer, a)
 			};
 		}

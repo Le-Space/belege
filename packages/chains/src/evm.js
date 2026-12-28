@@ -52,6 +52,7 @@ import { isEvmAddress, toChecksumAddress } from './evm-address.js';
 import { KNOWN_EVM_CONTRACTS } from './evm-contracts.js';
 import { addressUrl, txUrl } from './explorer.js';
 import { markSwaps } from './core.js';
+import { FROM_THE_START } from './history-start.js';
 import { createJsonFetcher, WalletError } from './http.js';
 import { unitsToDecimal } from './cosmos.js';
 import { alchemyBaseUrl, createAlchemyReader, isAlchemyKey, tokensMovedBy } from './alchemy.js';
@@ -668,7 +669,16 @@ export function createEvmClient({
 					unknownAssets: unknownTokens.length,
 					// transactions whose receipt has no status (before Byzantium): gas booked, value not
 					unknownStatus: read.unknownStatus,
-					history: { earliestHeight: 0, earliestTime: null, pruned: false },
+					history: {
+						earliestHeight: 0,
+						earliestTime: null,
+						pruned: false,
+						// Value moved before receipts had a status is not booked: the coin's
+						// first movement may be among it.
+						start: read.unknownStatus
+							? { native: false, tokens: true, reason: 'unknown-status' }
+							: FROM_THE_START
+					},
 					addressUrl: addressUrl(chain.explorer, address)
 				};
 			}
@@ -730,7 +740,7 @@ export function createEvmClient({
 					: {}),
 				transactions: new Set(entries.map((e) => e.hash)).size,
 				unknownAssets: unknownTokens.length,
-				history: { earliestHeight: 0, earliestTime: null, pruned: false },
+				history: { earliestHeight: 0, earliestTime: null, pruned: false, start: FROM_THE_START },
 				addressUrl: addressUrl(chain.explorer, address)
 			};
 		}

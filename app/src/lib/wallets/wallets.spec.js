@@ -496,6 +496,20 @@ describe('syncWallet against the fake chains', () => {
 		expect(accounts.every((a) => a.walletAddress === NYX.wallet && a.ibanLast4 === '')).toBe(true);
 		// The whole history was read: the statement may reconcile against it (#287).
 		expect(accounts.every((a) => a.fullHistory === true)).toBe(true);
+		// The node gave block 1: each asset's first transaction is its proven
+		// first appearance, the day of its first booking.
+		const bookings = await s.transactions.list();
+		for (const a of accounts) {
+			const first = bookings
+				.filter((t) => t.accountId === a.id)
+				.map((t) => String(t.bookedAt))
+				.sort()[0];
+			expect(a.firstSeen).toEqual({
+				at: new Date(first).toISOString(),
+				source: 'chain',
+				checkedOn: '2026-09-26'
+			});
+		}
 		// The months' balances from the history only where it sums to today's
 		// balance (#287, step 3): NYX's does; NYM's comes to 138.7… against the
 		// node's 137 – something the history lacks – and gives none.

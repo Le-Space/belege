@@ -36,9 +36,19 @@ export default async function scenario() {
 	const utc = holdingsAt({ movements, cutoff: cutoffAt({ date: '2025-12-31', timeZone: 'UTC' }) });
 	const daily = dailyBalances({ movements, from: '2025-12-30', to: '2026-01-01' });
 	const on = balancesOn({ movements, date: '2025-05-01' });
+	// The same day, with a first appearance established: after it, and before it.
+	const known = balancesOn({
+		movements,
+		date: '2025-05-01',
+		accounts: [
+			{ account: 'Wallet B', asset: 'USDC', start: { at: '2025-05-01T22:30:00Z' } },
+			{ account: 'Wallet C', asset: 'FIL', start: { day: '2025-01-01' } }
+		]
+	});
 	return {
 		daily: daily.series.map((s) => [s.account, s.asset, s.days.map((d) => d.units)]),
 		without: on.without.map((w) => [w.account, w.asset, w.reason]),
+		known: known.without.map((w) => [w.account, w.asset, w.reason, w.start]),
 		instants: series.map((v) => v.cutoff.instant),
 		units: series.map((v) => v.assets.FIL.units),
 		utcFil: utc.pools.find((p) => p.asset === 'FIL')?.units,

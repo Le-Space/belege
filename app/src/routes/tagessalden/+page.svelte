@@ -1,7 +1,8 @@
 <script>
 	// Tagessalden (#1208): every crypto account's balance at the end of a day,
 	// from the bookings, in euros at the day's rate, checked against what the
-	// sources reported; the accounts without a balance on the day, and why;
+	// sources reported; the accounts without a balance on the day, and why –
+	// those established not to have existed yet apart, as one quiet line;
 	// one account day by day for a month, with a balance typed by hand. Both
 	// as CSV. The rates the books do not have are asked through the bridge,
 	// never while the network is paused.
@@ -26,7 +27,8 @@
 		dayRateNeeds,
 		dayView,
 		monthPeriod,
-		withManualBalance
+		withManualBalance,
+		withManualStart
 	} from '#lib/holdings/daily.js';
 	import { accountCsv, dayCsv } from '#lib/holdings/daily-csv.js';
 	import { loadRates } from '#lib/wallets/value-chart.js';
@@ -273,9 +275,64 @@
 					difference: qty(c.difference, decimals, asset),
 					source: sourceName(c.source)
 				});
-	/** @param {import('#lib/holdings/daily.js').DayView['without'][number]} w */
+	/** @param {import('#lib/holdings/daily.js').WithoutLine} w */
+	const startVars = (w) => ({
+		first: w.first ? dayText(w.first) : '',
+		start: w.start ? dayText(w.start) : '',
+		source: w.startSource ? t(`tagessalden.startSources.${w.startSource}`) : ''
+	});
+	/** @param {import('#lib/holdings/daily.js').WithoutLine} w */
 	const withoutText = (w) =>
-		t(`tagessalden.without.${w.reason}`, { first: w.first ? dayText(w.first) : '' });
+		t(
+			w.reason === 'history-missing' && !w.first
+				? 'tagessalden.without.history-missing-none'
+				: `tagessalden.without.${w.reason}`,
+			startVars(w)
+		);
+
+	// Established not to have existed on the day: nothing is missing there.
+	let notYet = $derived((day.view?.without ?? []).filter((w) => w.reason === 'not-yet'));
+	let missing = $derived((day.view?.without ?? []).filter((w) => w.reason !== 'not-yet'));
+
+	// Since when an account exists, stated by hand: only where no source proves it.
+	/** @type {string | null} */
+	let startAccount = $state(null);
+	let startDate = $state('');
+	let startReason = $state('');
+	let startLine = $derived(
+		(day.view?.without ?? []).find((w) => w.accountId === startAccount) ?? null
+	);
+	let startValid = $derived(
+		/^\d{4}-\d{2}-\d{2}$/.test(startDate) && startDate <= today && startReason.trim().length > 0
+	);
+	/** @param {import('#lib/holdings/daily.js').WithoutLine} w */
+	const canState = (w) =>
+		w.reason !== 'no-rate' && (w.startSource === null || w.startSource === 'manual');
+
+	/** @param {string} accountId */
+	function openStart(accountId) {
+		const known = settings.starts[accountId];
+		startAccount = accountId;
+		startDate = known?.on ?? '';
+		startReason = known?.reason ?? '';
+	}
+
+	async function setStart() {
+		if (!startAccount || !startValid) return;
+		const next = withManualStart($state.snapshot(settings), startAccount, {
+			on: startDate,
+			reason: startReason
+		});
+		startAccount = null;
+		await save(next);
+	}
+
+	async function removeStart() {
+		if (!startAccount) return;
+		const next = withManualStart($state.snapshot(settings), startAccount, null);
+		startAccount = null;
+		await save(next);
+	}
 
 	const card = 'rounded-lg border border-border bg-surface px-5 py-4 shadow-sm';
 	const button =
@@ -342,24 +399,107 @@
 
 {#if day.view}
 	{@const view = day.view}
-	{#if view.without.length}
+	{#if missing.length}
 		<details class="mt-4 {card}" data-testid="daily-without">
 			<summary class="cursor-pointer text-sm font-semibold text-heading">
-				{view.without.length === 1
+				{missing.length === 1
 					? t('tagessalden.without.summaryOne', { date: dayText(view.date) })
 					: t('tagessalden.without.summary', {
-							count: view.without.length,
+							count: missing.length,
 							date: dayText(view.date)
 						})}
 			</summary>
 			<ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-text">
-				{#each view.without as w (w.accountId + w.asset + w.reason)}
-					<li data-testid="daily-without-item">
+				{#each missing as w (w.accountId + w.asset + w.reason)}
+					<li data-testid="daily-without-item" data-reason={w.reason}>
 						<span class="text-heading">{w.account}</span> · {withoutText(w)}
+						{#if w.startReason}<span class="text-faint"> – {w.startReason}</span>{/if}
+						{#if canState(w)}
+							<button
+								type="button"
+								class="ml-1 text-xs text-text underline"
+								onclick={() => openStart(w.accountId)}
+								data-testid="daily-start-open"
+								>{t(w.startSource ? 'tagessalden.start.change' : 'tagessalden.start.open')}</button
+							>
+						{/if}
 					</li>
 				{/each}
 			</ul>
 		</details>
+	{/if}
+	{#if notYet.length}
+		<details class="mt-2 px-1 text-xs text-faint" data-testid="daily-not-yet">
+			<summary class="cursor-pointer">
+				{notYet.length === 1
+					? t('tagessalden.notYet.summaryOne', { date: dayText(view.date) })
+					: t('tagessalden.notYet.summary', { count: notYet.length, date: dayText(view.date) })}
+			</summary>
+			<ul class="mt-1 list-disc space-y-0.5 pl-5">
+				{#each notYet as w (w.accountId + w.asset)}
+					<li data-testid="daily-not-yet-item">
+						{w.account} · {t('tagessalden.notYet.item', startVars(w))}
+						{#if w.startReason}– {w.startReason}{/if}
+						{#if canState(w)}
+							<button
+								type="button"
+								class="ml-1 underline"
+								onclick={() => openStart(w.accountId)}
+								data-testid="daily-start-open">{t('tagessalden.start.change')}</button
+							>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</details>
+	{/if}
+	{#if startLine}
+		<section class="mt-2 {card}" data-testid="daily-start">
+			<h2 class="text-sm font-semibold text-heading">
+				{t('tagessalden.start.title', { account: startLine.account })}
+			</h2>
+			<p class="mt-1 text-xs text-faint">{t('tagessalden.start.intro')}</p>
+			<div class="mt-3 flex flex-wrap items-end gap-2">
+				<label class="text-sm text-faint">
+					{t('tagessalden.start.date')}
+					<input
+						type="date"
+						class="mt-1 block {input}"
+						max={today}
+						bind:value={startDate}
+						data-testid="daily-start-date"
+					/>
+				</label>
+				<label class="min-w-48 flex-1 text-sm text-faint">
+					{t('tagessalden.start.reason')}
+					<input
+						type="text"
+						maxlength="500"
+						class="mt-1 block w-full {input}"
+						bind:value={startReason}
+						data-testid="daily-start-reason"
+					/>
+				</label>
+				<button
+					type="button"
+					class={button}
+					onclick={setStart}
+					disabled={!startValid}
+					data-testid="daily-start-save">{t('tagessalden.start.save')}</button
+				>
+				{#if settings.starts[startLine.accountId]}
+					<button
+						type="button"
+						class={button}
+						onclick={removeStart}
+						data-testid="daily-start-remove">{t('tagessalden.start.remove')}</button
+					>
+				{/if}
+				<button type="button" class={button} onclick={() => (startAccount = null)}
+					>{t('tagessalden.start.cancel')}</button
+				>
+			</div>
+		</section>
 	{/if}
 
 	<section class="mt-4 {card} overflow-x-auto" data-testid="daily-table">

@@ -9,7 +9,14 @@ export { cutoffAt, countsBy, localDay, isTimeZone, earlierDates } from './cutoff
 export { holdingsAt, allocate } from './holdings.js';
 export { valueHoldings, marketCents, METHODS } from './value.js';
 export { checkBalances } from './balance-check.js';
-export { dailyBalances, balancesOn, daysBetween, addDays, MAX_DAYS } from './daily.js';
+export {
+	dailyBalances,
+	balancesOn,
+	noBalanceReason,
+	daysBetween,
+	addDays,
+	MAX_DAYS
+} from './daily.js';
 
 import { holdingsAt } from './holdings.js';
 import { valueHoldings } from './value.js';

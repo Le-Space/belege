@@ -31,6 +31,35 @@ import { bookingMoment, tradeRate, valuedFields } from '../assets/valuation.js';
 /** A sync starts this many days before the last one, for late entries. */
 export const OVERLAP_DAYS = 7;
 
+/**
+ * Kraken was founded in July 2011: a ledger read from this day or before is
+ * the whole ledger, and an asset's first entry in it its first appearance.
+ */
+export const KRAKEN_BEGAN = '2011-07-28';
+
+/**
+ * The day the ledger is known from without a gap, after a read from `since`:
+ * the earlier of what was known and this read, where this read starts no
+ * later than the last one ended; else this read's own start.
+ *
+ * @param {Record<string, any>[]} known the Kraken accounts as stored
+ * @param {string} since YYYY-MM-DD
+ * @returns {string}
+ */
+export function ledgerKnownFrom(known, since) {
+	const day = (/** @type {unknown} */ v) =>
+		/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : '';
+	const from = known
+		.map((a) => day(a.ledgerFrom))
+		.filter(Boolean)
+		.sort()[0];
+	const synced = known
+		.map((a) => day(a.lastSyncedOn))
+		.filter(Boolean)
+		.sort()[0];
+	return from && synced && since <= synced && from < since ? from : since;
+}
+
 const TRADE_TYPES = new Set(['trade', 'spend', 'receive']);
 
 /** @typedef {import('../bridge/client.js').KrakenLedgerEntry} Entry */
@@ -369,6 +398,17 @@ export async function syncKraken({ client, store, now = new Date(), from }) {
 		client.rate(asset, date, { prefer: 'kraken', ...(moment ? { at: moment } : {}) })
 	);
 	const fromLedger = monthBalances(entries, since);
+	// From which day the ledger is in the books without a gap; from Kraken's
+	// own beginning on, an asset's first entry is its first appearance.
+	const ledgerFrom = ledgerKnownFrom(known, since);
+	/** @type {Map<string, string>} account key → the time of its first entry in this read */
+	const firstEntry = new Map();
+	for (const e of entries) {
+		const key = accountKey(e.asset, e.wallet);
+		const at = Number.isFinite(Date.parse(String(e.time))) ? new Date(e.time).toISOString() : '';
+		if (at && (!firstEntry.has(key) || at < /** @type {string} */ (firstEntry.get(key))))
+			firstEntry.set(key, at);
+	}
 
 	/** @type {Map<string, { asset: string, wallet: 'spot' | 'earn', decimals: number, balance: string | null }>} */
 	const wanted = new Map();
@@ -409,6 +449,11 @@ export async function syncKraken({ client, store, now = new Date(), from }) {
 			lastSyncedOn: resumeOn,
 			balance: info.balance,
 			balanceOn: today,
+			ledgerFrom,
+			// Proven once, by a ledger read from the beginning: kept after that.
+			...(ledgerFrom <= KRAKEN_BEGAN && !record.firstSeen && firstEntry.has(key)
+				? { firstSeen: { at: firstEntry.get(key), source: 'ledger', checkedOn: today } }
+				: {}),
 			// Kraken's own balance at each month's end, for the monthly statement (#287).
 			monthBalances: mergeMonthBalances(record.monthBalances, fromLedger.get(key))
 		});

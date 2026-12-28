@@ -64,6 +64,7 @@ import { fromBase64, fromUtf8 } from '@le-space/ledger/bytes';
 import { isCosmosAddress, moduleAddress } from './bech32.js';
 import { decodeTx } from './protobuf.js';
 import { addressUrl, createJsonFetcher, txUrl, unitsToDecimal, WalletError } from './core.js';
+import { FROM_THE_START, startUnknown } from './history-start.js';
 
 /** Module accounts a transfer may go to or come from, and how they are named. */
 const MODULES = /** @type {const} */ ({
@@ -792,10 +793,13 @@ export function createCosmosClient({ fetch: f = fetch, timeoutMs, maxPages = 200
 			// is not available, lowest height is N" (issue #105).
 			let earliestHeight = Number(status?.sync_info?.earliest_block_height ?? 0);
 			let earliestTime = String(status?.sync_info?.earliest_block_time ?? '') || null;
+			// Whether the node gave block 1 itself: only then is its beginning the chain's.
+			let fromGenesis = false;
 			if (earliestHeight <= 1) {
 				try {
 					await rpcCall(endpoints.rpc, 'header', { height: '1' });
 					earliestHeight = 1;
+					fromGenesis = true;
 				} catch (/** @type {any} */ error) {
 					const lowest = /lowest height is (\d+)/.exec(String(error?.message ?? ''));
 					if (lowest) {
@@ -897,6 +901,14 @@ export function createCosmosClient({ fetch: f = fetch, timeoutMs, maxPages = 200
 					earliestTime,
 					// A node that starts after block 1 has forgotten older transactions.
 					pruned: earliestHeight > 1,
+					// Block 1 asked for and not given, without the node naming its lowest:
+					// not known to be pruned, and not proven to reach back either.
+					start:
+						earliestHeight > 1
+							? startUnknown('pruned')
+							: fromGenesis
+								? FROM_THE_START
+								: startUnknown('unverified'),
 					// Undelegations whose tokens came back, are still unbonding, or
 					// whose end the node cannot tell (#1029).
 					unbonding: {

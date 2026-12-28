@@ -45,6 +45,7 @@ import { toHex, utf8 } from '@le-space/ledger/bytes';
 import { txUrl } from './explorer.js';
 import { createJsonFetcher, WalletError } from './http.js';
 import { unitsToDecimal } from './cosmos.js';
+import { FROM_THE_START, startUnknown } from './history-start.js';
 
 /** SLIP-132 version bytes (mainnet) of each extended public key, with its private twin. */
 const VERSIONS = /** @type {const} */ ({
@@ -60,6 +61,8 @@ const GAP_LIMIT = 20;
 /** Outputs (and input addresses) listed by name in `utxo`; the rest only counted and summed. */
 const UTXO_LISTED = 12;
 const MAX_ADDRESSES = 2000;
+/** Pages of 25 transactions read per address; beyond them the read says its start is not proven. */
+const MAX_PAGES = 1000;
 
 /**
  * The fingerprint the app knows a key by: `btc-` + the first 8 hex of its
@@ -435,10 +438,16 @@ export function createBitcoinClient({
 
 			/** @type {Map<string, EsploraTx>} */
 			const confirmed = new Map();
+			// An address with more pages than are read: its oldest are not among them.
+			let cut = false;
 			for (const [a, stats] of used) {
 				if (!stats.txs) continue;
 				let last = '';
-				for (let page = 0; page < 1000; page++) {
+				for (let page = 0; ; page++) {
+					if (page >= MAX_PAGES) {
+						cut = true;
+						break;
+					}
 					/** @type {EsploraTx[]} */
 					const list = await get(
 						`${endpoints.api}/address/${a}/txs/chain${last ? `/${last}` : ''}`
@@ -479,7 +488,12 @@ export function createBitcoinClient({
 				],
 				transactions: confirmed.size,
 				unknownAssets: 0,
-				history: { earliestHeight: 0, earliestTime: null, pruned: false },
+				history: {
+					earliestHeight: 0,
+					earliestTime: null,
+					pruned: false,
+					start: cut ? startUnknown('limit') : FROM_THE_START
+				},
 				addresses: { used: used.size, derived: own.size },
 				...(Number.isInteger(tip) && tip > 0 ? { tipHeight: tip } : {}),
 				addressUrl: ''

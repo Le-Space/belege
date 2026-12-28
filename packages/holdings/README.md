@@ -67,7 +67,7 @@ A write-down goes with its units. Hand `holdingsAt` the earlier date's `carry` a
 
 `dailyBalances({ movements, from, to, timeZone?, time?, balances?, accounts? })` gives each account and asset its balance at the end of every day of the period (`daysBetween`, both ends included, at most `MAX_DAYS`), in one walk over the bookings: `units` at the end of the day, `change` and `count` of the day, and `checks`, the reported `balances` whose instant falls on that day, compared as `checkBalances` does. A day ends at `time` (`23:59:59`) in `timeZone` (`Europe/Berlin`): a booking at 23:30 UTC on 31 Dec counts on 1 Jan in Berlin; a day-only booking counts on its day. **A day before an account's first booking has no balance** (`units: null`), not zero; `first` names that day. `accounts` lists accounts that have no booking at all.
 
-`balancesOn({ movements, date, … })` is the same for one date: `rows` with a balance, and `without`, each with its `reason` – `before-first` (with `first`) or `no-bookings`.
+`balancesOn({ movements, date, … })` is the same for one date: `rows` with a balance, and `without`, each with its `reason` – `before-first` (with `first`) or `no-bookings`. Where an account's first appearance is established (`accounts[].start`, an instant `at` or a `day`: the asset's first transaction on its chain, the first entry of an exchange's whole ledger, a person's statement), the reason tells the two cases apart: `not-yet` – the account did not exist on the date, nothing is missing – or `history-missing` – it had appeared by then and the books have no booking that early (`start` names the day; `noBalanceReason(date, first, start)`).
 
 A reported balance may carry a `reason` (`source: 'manual'`, a balance typed by hand); the check keeps it.
 

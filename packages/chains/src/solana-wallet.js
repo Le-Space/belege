@@ -17,6 +17,7 @@
 import { heliusRpc, readSolanaWallet, WRAPPED_SOL } from './solana.js';
 import { sum } from '@le-space/ledger';
 import { addressUrl, hostOf, WalletError } from './core.js';
+import { startUnknown } from './history-start.js';
 
 /** Before Solana's mainnet beta began (March 2020). */
 const FROM = '2020-03-01';
@@ -122,7 +123,14 @@ export function createSolanaClient({
 				transactions: new Set(entries.map((e) => e.hash)).size,
 				unknownAssets: Object.keys(read.unlisted).length,
 				superseded: [],
-				history: { earliestHeight: 0, earliestTime: null, pruned: false },
+				history: {
+					earliestHeight: 0,
+					earliestTime: null,
+					pruned: false,
+					// Whether the node keeps the whole history is not asked, and a token
+					// account closed before the read is not seen.
+					start: startUnknown('node-history')
+				},
 				addressUrl: addressUrl(chain.explorer, read.account)
 			};
 		}

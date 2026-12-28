@@ -15,7 +15,9 @@ test('addresses, transactions, a NEAR read, an Aleph, a Bitcoin and a Monero sta
 	assert.deepEqual(r.bitcoin, { closing: '0.0001', entries: 1 });
 	assert.deepEqual(r.hedera, {
 		entries: ['received 5 HBAR'],
-		balance: { asset: 'HBAR', amount: '5', decimals: 8 }
+		balance: { asset: 'HBAR', amount: '5', decimals: 8 },
+		first: [{ asset: 'HBAR', at: '2026-09-15T00:00:00.000Z' }],
+		unproven: []
 	});
 	assert.deepEqual(r.nyx, {
 		closing: { NYM: '237.495', NYX: '2' },
