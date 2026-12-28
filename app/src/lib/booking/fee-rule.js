@@ -18,6 +18,7 @@ import { getSetting, setSetting } from '../store/settings.js';
 import { walletChain } from '../wallets/chains.js';
 import { isAccountNumber } from './skr03.js';
 import { isBookingConfirmed } from './suggest.js';
+import { beforeTakeover } from '../takeover/rule.js';
 
 /** @typedef {Record<string, any>} Rec */
 
@@ -29,7 +30,7 @@ export const isNetworkFee = (tx) =>
  * The rule's account on every network fee not confirmed yet; a swap's cost
  * made in a transaction of its own takes its gas's account first.
  *
- * @param {{ transactions: any, settings: any, events: any }} store
+ * @param {{ transactions: any, settings: any, events: any, accounts?: any }} store
  * @param {{ now?: () => Date }} [options]
  * @returns {Promise<number>} bookings confirmed
  */
@@ -40,8 +41,10 @@ export async function applyFeeRule(store, { now = () => new Date() } = {}) {
 		await getSetting(store.settings, 'matching')
 	);
 	if (!account) return followed;
+	// A fee from before its account was taken over is not the company's: no account.
+	const before = store.accounts ? beforeTakeover(await store.accounts.list()) : () => false;
 	const open = await store.transactions.list({
-		where: (/** @type {Rec} */ t) => isNetworkFee(t) && !isBookingConfirmed(t)
+		where: (/** @type {Rec} */ t) => isNetworkFee(t) && !isBookingConfirmed(t) && !before(t)
 	});
 	for (const tx of open) {
 		await store.transactions.put({

@@ -109,6 +109,7 @@
 	"vat-pair": 3,
 	"wallet-detail": 5,
 	"wallet-offer": 4,
+	"wallet-takeover": 6,
 	"wallets": 9,
 	"wallets-alchemy": 17
 }

@@ -39,6 +39,7 @@ import { intlLocale, t } from '../i18n/index.js';
  * @property {(w: import('./wallet-sync.js').Wallet) => string | null} rateNote what the last "Fehlende Kurse holen" said, or is doing
  * @property {(w: import('./wallet-sync.js').Wallet) => Promise<void>} remove
  * @property {(w: import('./wallet-sync.js').Wallet, meta: { name: string, ledgerAccounts: Record<string, string>, costCentre: string }) => Promise<void>} saveMeta
+ * @property {{ rate: (asset: string, date: string, options?: any) => Promise<any> } | null} client the bridge, for a rate; null while not paired
  */
 /**
  * The wallets as groups

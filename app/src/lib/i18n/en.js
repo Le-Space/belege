@@ -2019,6 +2019,68 @@ export default {
 			}
 		}
 	},
+	takeover: {
+		menu: 'Taken over on …',
+		title: 'Take-over of this account',
+		intro:
+			'For a wallet or an exchange account that existed before it was the company’s – handed over with its keys as a loan, say, with nothing moving on the chain. The account counts from the moment of the take-over: what it held then comes into the books as one inflow at the price of that moment; everything before stays visible, but outside.',
+		account: 'Account',
+		date: 'Day of the take-over',
+		time: 'Time',
+		zone: 'Time zone of the books: {zone}',
+		held: 'Held at that moment: {quantity} from {count} earlier bookings.',
+		heldNone: 'By its bookings the account holds nothing before that moment.',
+		last: 'Last booking before it: {date}.',
+		contra: 'Other side',
+		contraLoan: 'Loan from {name}',
+		contraAccount: 'Another account …',
+		ledger: 'Ledger account',
+		noLender: 'No lender set up yet. Add one under Loans, or choose another account.',
+		noLoanAccount:
+			'The loan account is not saved yet (Settings → Bookkeeping → Loans). The booking is made without an account; confirm it on the booking afterwards.',
+		value: 'Value',
+		valueRate: 'Price at the moment of the take-over',
+		valueManual: 'Euro value by hand',
+		amount: 'Euro value of the holdings',
+		reason: 'Reason',
+		reasonHint: 'Where the value comes from, for example the contract or the hand-over record.',
+		save: 'Take over',
+		saveChange: 'Apply the change',
+		change: 'Change the take-over',
+		undo: 'Take the take-over back',
+		cancel: 'Cancel',
+		state: 'Taken over on {date}: {quantity} · {value}',
+		stateUnpriced: 'Taken over on {date}: {quantity} · no rate',
+		stateLoan: 'Other side: loan from {name}',
+		stateAccount: 'Other side: account {account}',
+		before:
+			'{count} earlier bookings are listed under Payments as “Before the take-over” and are not in the books.',
+		drift:
+			'The history now gives {held} for the moment of the take-over; {booked} are booked. A later import probably brought older bookings. Change the take-over so the holdings fit again.',
+		unpriced:
+			'There was no rate for that moment. The booking is in the books without a euro value; add the rate on the booking.',
+		open: 'Open the booking',
+		hint: 'No tax advice. Whether the earlier movements were private, and which value counts as the acquisition cost, is for your tax adviser. The contract and the hand-over record belong to the booking as its documents.',
+		error: {
+			moment: 'The moment of the take-over is missing or cannot be read.',
+			future: 'The moment of the take-over lies in the future.',
+			account: 'A take-over is only for a wallet or an exchange account in a cryptocurrency.',
+			already: 'This account is taken over already. Change the take-over or take it back.',
+			lender: 'There is no such lender.',
+			value: 'The euro value must be more than nothing.',
+			reason: 'A value by hand needs a reason.',
+			nothing:
+				'By its bookings the account holds nothing at that moment: there is nothing to take over.',
+			noBridge:
+				'Without the bridge there is no rate. Connect the bridge or enter the value by hand.',
+			notBooked: 'The take-over’s booking could not be made.'
+		},
+		booking: {
+			purpose: 'Take-over of the holdings',
+			purposeLoan: 'Take-over of the holdings · loan from {lender}',
+			type: 'Take-over'
+		}
+	},
 	walletBooks: {
 		fee: 'Network fee',
 		feeFailed: 'Network fee (failed transaction)',
@@ -2651,6 +2713,8 @@ export default {
 			'token-migration': 'Token migration',
 			'crypto-dust': 'Dust',
 			'token-spam': 'Fake token',
+			'before-takeover': 'Before the take-over',
+			takeover: 'Take-over',
 			'rule-ignore': 'Ignored',
 			'rule-private': 'Private'
 		},
@@ -2673,6 +2737,9 @@ export default {
 				'Token migration – both transactions in the block explorer are the receipt',
 			'crypto-dust': 'Dust under one cent – no receipt needed',
 			'token-spam': 'Fake token (address poisoning) – nothing moved, no receipt needed',
+			'before-takeover': 'Before the account was taken over – not in the books',
+			takeover:
+				'Take-over of the holdings – the contract and the hand-over record are its documents',
 			'rule-ignore': 'Ignored per own instruction: {reason}',
 			'rule-private': 'Private per own instruction: {reason}',
 			'no-receipt': 'No receipt needed: {reason}'
@@ -2835,6 +2902,10 @@ export default {
 			staking:
 				'Staking: the tokens are delegated and remain yours. No receipt needed. Not on 1360 – their return after unbonding is not a transaction, so a transfer would never balance; clarify the account with your tax advisor.',
 			dust: 'Dust: worth less than a cent, received without you doing anything. No receipt needed. Often a test or advertising – or the start of address poisoning: never use the sender address as a recipient.',
+			beforeTakeover:
+				'Before the take-over: this movement lies before the moment the account was handed over to the company. It does not belong in the company’s books – not in holdings, statements or the export – and needs neither a receipt nor an account. What was held then is in the take-over’s booking.',
+			takeover:
+				'Take-over: what the account held when it was handed over to the company, as one inflow at the value of that moment – the company’s acquisition cost. The contract and the hand-over record are its documents; attach them to this booking.',
 			tokenSpam:
 				'Fake token: a token without any rate that this wallet did not move, or whose name imitates a real one. A token contract can report a transfer from any address without its key – nothing moved. No receipt needed. It is meant to put an address into your history: never send to it.',
 			dustLookalike:
@@ -4311,6 +4382,8 @@ export default {
 			'Not reconciled: {accounts}. The closing balance does not match the bookings – a movement is missing, or a booking was deleted. The statement gives the difference.',
 		checks: 'Before the export',
 		check: {
+			beforeTakeovers:
+				'{count} bookings from before their account was taken over are not in the export: they do not belong in the company’s books.',
 			fakeTokens:
 				'{count} fake-token entries (address poisoning) are not in the export: nothing moved, they need neither an account nor a rate.',
 			tests:
@@ -4399,6 +4472,8 @@ export default {
 				accounts: 'The accounts were changed.',
 				bookingAdded: 'The booking came into the books after the export.',
 				bookingDeleted: 'The booking was deleted.',
+				takeover:
+					'The booking lies before the take-over of its account and is no longer in the books.',
 				transferCost:
 					'An own crypto transfer is booked at the acquisition cost of its units, no longer at the day’s value; both sides carry the same amount.',
 				transferSide: 'The booking is now contained in the line of its counter-booking.'

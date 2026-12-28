@@ -53,6 +53,7 @@ export const BRIDGE_SPECS = [
 	'travel-reread',
 	'upload-to-booking',
 	'wallet-groups',
+	'wallet-takeover',
 	'wallets',
 	'wallets-alchemy'
 ];
