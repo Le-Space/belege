@@ -105,10 +105,33 @@ test('a wallet taken over at a moment: one inflow, the loan’s payout, nothing 
 	await expect(takeover).toContainText('150,00');
 	await expect(takeover.getByTestId('coverage-badge')).toHaveText('Darlehen');
 
+	// Set before the loan account was saved: the booking has no account, and
+	// its detail says why and where to save it.
+	const detail = page.getByTestId('tx-detail');
+	const hint = detail.getByTestId('tx-booking-takeover-hint');
+	await takeover.click();
+	await expect(hint).toHaveAttribute('data-accounts', 'missing');
+	await expect(hint).toContainText('bevor das Darlehenskonto gespeichert war');
+	await hint.getByTestId('tx-booking-takeover-accounts').click();
+	await expect(page).toHaveURL(/\/einstellungen\/buchhaltung/);
+	await page.getByTestId('loan-accounts-confirm').click();
+	await expect(page.getByTestId('loan-accounts-done')).toBeVisible();
+	// Saved: the loan account stands proposed, and one click takes it over.
+	await page.getByRole('navigation').getByRole('link', { name: 'Zahlungen' }).click();
+	await page.getByTestId('filter-all').click();
+	await page.getByTestId('year-switch').selectOption('2025');
+	await month('April 2025');
+	await takeover.click();
+	await expect(hint).toHaveAttribute('data-accounts', 'ready');
+	await expect(hint).toContainText('„Übernehmen“');
+	await detail.getByTestId('tx-booking-confirm').click();
+	await expect(detail.getByTestId('tx-booking-confirmed')).toBeVisible();
+	await expect(hint).toHaveCount(0);
+	await detail.getByTestId('tx-detail-close').click();
+
 	// The payment out is a repayment of that loan.
 	await month('Mai 2025');
 	await rows.filter({ hasText: '-70,00' }).click();
-	const detail = page.getByTestId('tx-detail');
 	await detail.getByTestId('loan-mark-open').click();
 	await detail.getByTestId('loan-mark-save').click();
 	await expect(detail.getByTestId('loan-marked')).toBeVisible();
