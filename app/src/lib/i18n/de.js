@@ -2088,6 +2088,7 @@ export default {
 		reasonHint: 'Woher der Wert stammt, zum Beispiel aus dem Vertrag oder dem Übergabeprotokoll.',
 		save: 'Übernehmen',
 		saveChange: 'Änderung übernehmen',
+		saving: 'Wird gespeichert …',
 		change: 'Übernahme ändern',
 		undo: 'Übernahme zurücknehmen',
 		cancel: 'Abbrechen',
@@ -5522,6 +5523,12 @@ export default {
 		tradeOpen: 'andere Seite öffnen',
 		time: '{time} Uhr',
 		detail: {
+			working: {
+				saving: 'Wird gespeichert …',
+				savingWhileMatching:
+					'Wird gespeichert … Gerade läuft ein Abgleich – das kann deshalb etwas dauern.',
+				dismiss: 'Schließen'
+			},
 			invoice: {
 				missing: 'Der Verwendungszweck nennt Rechnung {number} – die ist nicht in den Büchern.',
 				other: 'Der Verwendungszweck nennt Rechnung {named}, zugeordnet ist Rechnung {number}.',
@@ -5961,6 +5968,8 @@ export default {
 				unmark: 'Kein Darlehen'
 			},
 			outlayRepay: {
+				pickFirst:
+					'Wähle mindestens eine Auslage aus – dann lässt sich die Überweisung verknüpfen.',
 				offer: 'Erstattet Auslagen …',
 				offerTitle:
 					'Diese Überweisung zahlt privat ausgelegtes Geld zurück: Sie gleicht offene Auslagen aus und braucht keinen eigenen Beleg.',

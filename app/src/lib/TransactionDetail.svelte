@@ -266,12 +266,12 @@
 			await markPrivate(/** @type {any} */ (currentStore()), txId, privateText);
 			privateAsking = false;
 			altOpen = false;
-			await runMatchingNow();
+			matchSoon();
 		});
 	const notPrivate = () =>
 		act(async () => {
 			await unmarkPrivate(/** @type {any} */ (currentStore()), txId);
-			await runMatchingNow();
+			matchSoon();
 		});
 	/** @param {string} otherId */
 	const repayWith = (otherId) =>
@@ -417,7 +417,7 @@
 			if (perBooking) await sayForBooking(store, String(tx.id), kind, name, { accountId });
 			else await nameAddress(store.partners, tx, name, kind);
 			await refreshNow();
-			await runMatchingNow();
+			matchSoon();
 		});
 	const forgetAddressKind = () =>
 		act(async () => {
@@ -426,7 +426,7 @@
 			if (addressKind?.booking) await sayForBooking(store, String(tx.id), null);
 			else await forgetAddress(store.partners, tx);
 			await refreshNow();
-			await runMatchingNow();
+			matchSoon();
 		});
 	/** A payout wallet's remembered name: kept for this booking only, or dropped for the address. @param {boolean} keep */
 	const reviewPayoutName = (keep) =>
@@ -438,13 +438,13 @@
 			}
 			await forgetAddress(store.partners, tx);
 			await refreshNow();
-			await runMatchingNow();
+			matchSoon();
 		});
 	/** @param {string} otherId */
 	const linkCandidate = (otherId) =>
 		act(async () => {
 			await linkTransfer(/** @type {any} */ (currentStore()), txId, otherId);
-			await runMatchingNow();
+			matchSoon();
 		});
 
 	// "Als Gegenbuchung verknüpfen …" (issue #98): the other side of an own transfer, by hand.
@@ -588,7 +588,7 @@
 			const store = /** @type {any} */ (currentStore());
 			if (yes) await linkSwap(store, txId, String(swapOffer.other.id));
 			else await rejectSwapSuggestion(store, txId, String(swapOffer.other.id));
-			await runMatchingNow();
+			matchSoon();
 		});
 
 	let ownIbanOffer = $derived.by(() => {
@@ -613,14 +613,14 @@
 				/** @type {any} */ (currentStore()),
 				ownIbanOffer.iban
 			);
-			await runMatchingNow();
+			matchSoon();
 		});
 	// "Diese Regel vergessen" (#320): the learned bank fee that covers this booking.
 	const forgetFeeRule = () =>
 		act(async () => {
 			const key = feeKey(/** @type {any} */ (tx));
 			if (key) await forgetBankFee(/** @type {any} */ (currentStore()), key);
-			await runMatchingNow();
+			matchSoon();
 		});
 	let ruleLine = $derived(
 		tx
@@ -1073,7 +1073,13 @@
 			await acknowledgeImportChange(/** @type {any} */ (currentStore()), txId);
 		});
 
-	/** @param {() => Promise<unknown>} fn */
+	/**
+	 * What a click here does: the buttons are off while it is written and the
+	 * lists are read again, and no longer. The status line at the panel's foot
+	 * says so when that takes time, and shows what went wrong.
+	 *
+	 * @param {() => Promise<unknown>} fn
+	 */
 	async function act(fn) {
 		const store = currentStore();
 		if (!store) return;
@@ -1088,6 +1094,22 @@
 			busy = false;
 		}
 	}
+	/**
+	 * The matching run a decision asks for: started, not waited for. It takes a
+	 * minute and more in large books, longer behind a run under way, and reads
+	 * the lists again itself when it ends – the buttons do not stay off for it.
+	 */
+	const matchSoon = () => void runMatchingNow();
+	/** Busy for longer than a blink: then the status line says so. */
+	let busyLong = $state(false);
+	$effect(() => {
+		if (!busy) {
+			busyLong = false;
+			return;
+		}
+		const timer = setTimeout(() => (busyLong = true), 300);
+		return () => clearTimeout(timer);
+	});
 
 	/**
 	 * @param {string} receiptId @param {number} score @param {string[]} reasons
@@ -1199,13 +1221,13 @@
 	const answerTransfer = (questionId, choice) =>
 		act(async () => {
 			await answerQuestion(/** @type {any} */ (currentStore()), questionId, { choice });
-			await runMatchingNow();
+			matchSoon();
 		});
 	const acceptOwnName = () =>
 		act(async () => {
 			if (!ownName) return;
 			await addCompanyName(/** @type {any} */ (currentStore()), ownName.name);
-			await runMatchingNow();
+			matchSoon();
 		});
 
 	// Token migration (#162): the replacement a burned token may have, and a rate by hand.
@@ -1218,7 +1240,7 @@
 	const migrateWith = (otherId) =>
 		act(async () => {
 			await linkMigration(/** @type {any} */ (currentStore()), txId, otherId);
-			await runMatchingNow();
+			matchSoon();
 		});
 	let rateOpen = $state(false);
 	let rateText = $state('');
@@ -1268,7 +1290,7 @@
 							? unlinkMigration
 							: rejectTransfer
 			)(/** @type {any} */ (currentStore()), txId, classification.counterBookingId);
-			await runMatchingNow();
+			matchSoon();
 		});
 
 	// A swap linked by hand is valued from one side (#1115): which, and whether this one could.
@@ -1290,7 +1312,7 @@
 		act(async () => {
 			if (!swapValue?.canSwitch) return;
 			await setSwapValueFrom(/** @type {any} */ (currentStore()), txId, swapValue.otherId);
-			await runMatchingNow();
+			matchSoon();
 		});
 
 	let linkChoices = $derived(
@@ -1346,13 +1368,13 @@
 			linkQuery = '';
 			linkAi = null;
 			altOpen = false;
-			await runMatchingNow();
+			matchSoon();
 		});
 
 	const bankFee = () =>
 		act(async () => {
 			await markBankFee(/** @type {any} */ (currentStore()), txId);
-			await runMatchingNow();
+			matchSoon();
 		});
 
 	const needsReceipt = () =>
@@ -4458,10 +4480,6 @@
 			<VatPairBlock {tx} {onopen} />
 			<div id="tx-konto-part" class="scroll-mt-4"><BookingBlock {tx} {client} /></div>
 
-			{#if error}
-				<p class="mt-3 text-sm text-danger" role="alert" data-testid="tx-detail-error">{error}</p>
-			{/if}
-
 			<section class="mt-4" id="tx-others" data-testid="tx-others">
 				<button
 					type="button"
@@ -4540,6 +4558,34 @@
 							? t('zahlungen.detail.find.title')
 							: t('zahlungen.detail.nextKonto')}</button
 					>
+				</div>
+			{/if}
+			<!-- One place for what a click is doing and what went wrong: at the
+			     panel's foot, in view wherever the person has scrolled to. -->
+			{#if error || busyLong}
+				<div
+					class="sticky -bottom-4 z-10 -mx-4 mt-4 -mb-4 flex items-start gap-3 border-t border-border bg-surface px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6"
+					data-testid="tx-detail-status"
+				>
+					{#if error}
+						<p class="flex-1 text-sm text-danger" role="alert" data-testid="tx-detail-error">
+							{error}
+						</p>
+						<button
+							type="button"
+							class="text-sm text-faint underline hover:text-heading"
+							onclick={() => (error = null)}
+							data-testid="tx-detail-error-close">{t('zahlungen.detail.working.dismiss')}</button
+						>
+					{:else}
+						<p class="flex-1 text-sm text-text" role="status" data-testid="tx-detail-busy">
+							{t(
+								app.matching
+									? 'zahlungen.detail.working.savingWhileMatching'
+									: 'zahlungen.detail.working.saving'
+							)}
+						</p>
+					{/if}
 				</div>
 			{/if}
 		{/if}

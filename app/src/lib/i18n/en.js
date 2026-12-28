@@ -2046,6 +2046,7 @@ export default {
 		reasonHint: 'Where the value comes from, for example the contract or the hand-over record.',
 		save: 'Take over',
 		saveChange: 'Apply the change',
+		saving: 'Saving …',
 		change: 'Change the take-over',
 		undo: 'Take the take-over back',
 		cancel: 'Cancel',
@@ -5442,6 +5443,11 @@ export default {
 		tradeOpen: 'open the other side',
 		time: '{time}',
 		detail: {
+			working: {
+				saving: 'Saving …',
+				savingWhileMatching: 'Saving … Matching is running right now, so this can take a while.',
+				dismiss: 'Close'
+			},
 			invoice: {
 				missing: 'The purpose names invoice {number} – which is not in the books.',
 				other: 'The purpose names invoice {named}; linked is invoice {number}.',
@@ -5883,6 +5889,7 @@ export default {
 				unmark: 'Not a loan'
 			},
 			outlayRepay: {
+				pickFirst: 'Pick at least one outlay – then the transfer can be linked.',
 				offer: 'Pays outlays back …',
 				offerTitle:
 					'This transfer pays back money laid out privately: it clears open outlays and needs no receipt of its own.',

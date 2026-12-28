@@ -134,8 +134,10 @@
 		note = null;
 		try {
 			await fn();
+			// Shown as soon as the lists are read again; the matching run that
+			// follows goes on by itself, and the buttons do not wait for it.
 			await refreshNow();
-			await runMatchingNow();
+			void runMatchingNow();
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 		} finally {
@@ -372,7 +374,11 @@
 					held.units <= 0n ||
 					(who === OTHER && !isAccountNumber(ledger.trim())) ||
 					(how === 'manual' && (!amount.trim() || !reason.trim()))}
-				data-testid="takeover-save">{t(existing ? 'takeover.saveChange' : 'takeover.save')}</button
+				aria-busy={busy}
+				data-testid="takeover-save"
+				>{busy
+					? t('takeover.saving')
+					: t(existing ? 'takeover.saveChange' : 'takeover.save')}</button
 			>
 			<button
 				type="button"

@@ -67,8 +67,10 @@
 		error = null;
 		try {
 			await fn();
+			// Shown as soon as the lists are read again; the matching run that
+			// follows goes on by itself, and the buttons do not wait for it.
 			await refreshNow();
-			await runMatchingNow();
+			void runMatchingNow();
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 		} finally {
@@ -193,9 +195,20 @@
 				class="mt-2 {btn.primary}"
 				onclick={link}
 				disabled={busy || !picked.length}
-				data-testid="outlay-repay-link">{t('zahlungen.detail.outlayRepay.link')}</button
+				aria-busy={busy}
+				data-testid="outlay-repay-link"
+				>{busy
+					? t('zahlungen.detail.working.saving')
+					: t('zahlungen.detail.outlayRepay.link')}</button
 			>
+			{#if !busy && !picked.length}
+				<p class="mt-1 text-xs text-text" data-testid="outlay-repay-missing">
+					{t('zahlungen.detail.outlayRepay.pickFirst')}
+				</p>
+			{/if}
 		{/if}
 	</div>
 {/if}
-{#if error}<p class="text-sm text-danger" role="alert">{error}</p>{/if}
+{#if error}
+	<p class="mt-1 text-sm text-danger" role="alert" data-testid="outlay-repay-error">{error}</p>
+{/if}
