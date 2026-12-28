@@ -20,6 +20,7 @@ All notable changes to Le Space Belege. The format follows
 ### Security
 
 - **The bridge's HTTP client is past undici's 7.30.1 security release.** `ccxt` 4.5.85 → 4.5.99, which pins `undici` 7.30.2 (from 7.29.1); the client for a model in an enclave (`@libertai/confidential-inference`) resolves to the same copy, so the bridge still carries one undici 7. Nothing the bridge calls changed its shape: the Kraken reader's tests go through ccxt and undici to the fake exchange as before. In the lockfile only ccxt, the `@noble/*` and `@scure/*` copies that come with ccxt, and undici 7 moved.
+- **One `ws` in the workspace, and `ip-address` and `pbkdf2`, past their security releases.** ccxt (the bridge) and viem (the app, through `@le-space/aleph-vm`) pin `ws` 8.21.0 exactly; an override in `pnpm-workspace.yaml` gives whoever asks for a ws 8 that could be older than 8.23.0 at least that release – the copy `@libp2p/websockets` already resolves to, so 8.21.0 leaves the lockfile and nothing new comes in. `ip-address` 10.7.2 → 10.7.8 (the bridge, through imapflow's `socks`) and `pbkdf2` 3.1.6 → 3.1.7 (the app's `crypto` polyfill) move within the ranges their parents ask for. The lockfile changes only these three.
 
 ## [0.81.0] – 2026-12-27
 
