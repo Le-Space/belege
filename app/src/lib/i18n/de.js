@@ -2060,6 +2060,70 @@ export default {
 			}
 		}
 	},
+	takeover: {
+		menu: 'Übernommen am …',
+		title: 'Übernahme dieses Kontos',
+		intro:
+			'Für eine Wallet oder ein Börsenkonto, das es schon gab, bevor es der Firma gehörte – zum Beispiel als Darlehen mit den Schlüsseln übergeben, ohne Bewegung auf der Chain. Das Konto zählt ab dem Zeitpunkt der Übernahme: Der Bestand von da kommt als ein Zugang zum Kurs dieses Zeitpunkts in die Bücher, alles davor bleibt sichtbar, aber draußen.',
+		account: 'Konto',
+		date: 'Tag der Übernahme',
+		time: 'Uhrzeit',
+		zone: 'Zeitzone der Bücher: {zone}',
+		held: 'Bestand zu diesem Zeitpunkt: {quantity} aus {count} früheren Buchungen.',
+		heldNone: 'Vor diesem Zeitpunkt hält das Konto nach seinen Buchungen nichts.',
+		last: 'Letzte Buchung davor: {date}.',
+		contra: 'Gegenseite',
+		contraLoan: 'Darlehen von {name}',
+		contraAccount: 'Anderes Konto …',
+		ledger: 'Sachkonto',
+		noLender:
+			'Noch kein Darlehensgeber eingerichtet. Lege ihn unter Darlehen an, oder wähle ein anderes Konto.',
+		noLoanAccount:
+			'Das Darlehenskonto ist noch nicht gespeichert (Einstellungen → Buchhaltung → Darlehen). Die Buchung wird ohne Gegenkonto angelegt; bestätige es danach an der Buchung.',
+		value: 'Wert',
+		valueRate: 'Kurs zum Zeitpunkt der Übernahme',
+		valueManual: 'Euro-Wert von Hand',
+		amount: 'Euro-Wert des Bestands',
+		reason: 'Begründung',
+		reasonHint: 'Woher der Wert stammt, zum Beispiel aus dem Vertrag oder dem Übergabeprotokoll.',
+		save: 'Übernehmen',
+		saveChange: 'Änderung übernehmen',
+		change: 'Übernahme ändern',
+		undo: 'Übernahme zurücknehmen',
+		cancel: 'Abbrechen',
+		state: 'Übernommen am {date}: {quantity} · {value}',
+		stateUnpriced: 'Übernommen am {date}: {quantity} · ohne Kurs',
+		stateLoan: 'Gegenseite: Darlehen von {name}',
+		stateAccount: 'Gegenseite: Konto {account}',
+		before:
+			'{count} frühere Buchungen stehen unter Zahlungen als „Vor der Übernahme“ und sind nicht in den Büchern.',
+		drift:
+			'Der Verlauf ergibt für den Zeitpunkt der Übernahme jetzt {held}, gebucht sind {booked}. Wahrscheinlich hat ein späterer Import ältere Buchungen gebracht. Ändere die Übernahme, damit der Bestand wieder stimmt.',
+		unpriced:
+			'Für diesen Zeitpunkt gab es keinen Kurs. Die Buchung steht ohne Euro-Wert in den Büchern; trage den Kurs an der Buchung nach.',
+		open: 'Buchung öffnen',
+		hint: 'Keine Steuerberatung. Ob die früheren Bewegungen privat waren und welcher Wert als Anschaffungskosten gilt, klärst du mit der Steuerberatung. Vertrag und Übergabeprotokoll gehören als Belege an die Buchung.',
+		error: {
+			moment: 'Der Zeitpunkt der Übernahme fehlt oder ist nicht lesbar.',
+			future: 'Der Zeitpunkt der Übernahme liegt in der Zukunft.',
+			account:
+				'Eine Übernahme gibt es nur für eine Wallet oder ein Börsenkonto in einer Kryptowährung.',
+			already: 'Dieses Konto ist schon übernommen. Ändere die Übernahme oder nimm sie zurück.',
+			lender: 'Diesen Darlehensgeber gibt es nicht.',
+			value: 'Der Euro-Wert muss größer als null sein.',
+			reason: 'Ein Wert von Hand braucht eine Begründung.',
+			nothing:
+				'Zu diesem Zeitpunkt hält das Konto nach seinen Buchungen nichts: Es gibt nichts zu übernehmen.',
+			noBridge:
+				'Ohne Bridge gibt es keinen Kurs. Verbinde die Bridge oder trage den Wert von Hand ein.',
+			notBooked: 'Die Buchung der Übernahme konnte nicht angelegt werden.'
+		},
+		booking: {
+			purpose: 'Übernahme des Bestands',
+			purposeLoan: 'Übernahme des Bestands · Darlehen von {lender}',
+			type: 'Übernahme'
+		}
+	},
 	walletBooks: {
 		fee: 'Netzwerkgebühr',
 		feeFailed: 'Netzwerkgebühr (fehlgeschlagene Transaktion)',
@@ -2701,6 +2765,8 @@ export default {
 			'token-migration': 'Token-Migration',
 			'crypto-dust': 'Staub',
 			'token-spam': 'Fake-Token',
+			'before-takeover': 'Vor der Übernahme',
+			takeover: 'Übernahme',
 			'rule-ignore': 'Ignoriert',
 			'rule-private': 'Privat'
 		},
@@ -2721,6 +2787,8 @@ export default {
 			'token-migration': 'Token-Migration – beide Transaktionen im Block-Explorer sind der Beleg',
 			'crypto-dust': 'Staub unter einem Cent – kein Beleg nötig',
 			'token-spam': 'Fake-Token (Adressvergiftung) – nichts bewegt, kein Beleg nötig',
+			'before-takeover': 'Vor der Übernahme des Kontos – nicht in den Büchern',
+			takeover: 'Übernahme des Bestands – Vertrag und Übergabeprotokoll sind die Belege',
 			'rule-ignore': 'Ignoriert nach eigener Anweisung: {reason}',
 			'rule-private': 'Privat nach eigener Anweisung: {reason}',
 			'no-receipt': 'Kein Beleg nötig: {reason}'
@@ -2886,6 +2954,10 @@ export default {
 			dust: 'Staub: weniger als ein Cent wert, empfangen, ohne dass du etwas getan hast. Kein Beleg nötig. Oft ein Test oder Werbung – oder der Anfang einer Adressvergiftung: Verwende die Absenderadresse nie als Empfänger.',
 			dustLookalike:
 				'Staub von einer Adresse, die aussieht wie {known}, aber eine andere ist – sehr wahrscheinlich Adressvergiftung. Kein Beleg nötig.',
+			beforeTakeover:
+				'Vor der Übernahme: Diese Bewegung liegt vor dem Zeitpunkt, an dem das Konto der Firma übergeben wurde. Sie gehört nicht in die Bücher der Firma – nicht in Bestände, Auszüge und Export – und braucht weder Beleg noch Konto. Der Bestand von damals steht in der Buchung der Übernahme.',
+			takeover:
+				'Übernahme: der Bestand, den das Konto bei der Übergabe an die Firma hielt, als ein Zugang zum Wert dieses Zeitpunkts – die Anschaffungskosten der Firma. Vertrag und Übergabeprotokoll sind die Belege; hänge sie an diese Buchung.',
 			tokenSpam:
 				'Fake-Token: ein Token ohne Kurs, den nicht diese Wallet bewegt hat, oder dessen Name einen echten nachahmt. Ein Token-Vertrag kann eine Überweisung von jeder Adresse melden, ohne deren Schlüssel – bewegt wurde nichts. Kein Beleg nötig. Er soll eine Adresse in deine Historie legen: nie an sie senden.',
 			cryptoReward:
@@ -4380,6 +4452,8 @@ export default {
 			'Nicht abgestimmt: {accounts}. Der Endbestand passt nicht zu den Buchungen – es fehlt eine Bewegung, oder eine Buchung wurde gelöscht. Der Kontoauszug nennt die Differenz.',
 		checks: 'Vor dem Export',
 		check: {
+			beforeTakeovers:
+				'{count} Buchungen aus der Zeit vor der Übernahme ihres Kontos sind nicht im Export: Sie gehören nicht in die Bücher der Firma.',
 			fakeTokens:
 				'{count} Fake-Token-Einträge (Adressvergiftung) sind nicht im Export: Bewegt wurde nichts, sie brauchen weder Konto noch Kurs.',
 			tests:
@@ -4469,6 +4543,8 @@ export default {
 				accounts: 'Die Konten wurden geändert.',
 				bookingAdded: 'Die Buchung kam nach dem Export in die Bücher.',
 				bookingDeleted: 'Die Buchung wurde gelöscht.',
+				takeover:
+					'Die Buchung liegt vor der Übernahme ihres Kontos und ist nicht mehr in den Büchern.',
 				transferCost:
 					'Eine eigene Krypto-Umbuchung wird zu den Anschaffungskosten ihrer Einheiten gebucht, nicht mehr zum Tageswert; beide Seiten tragen denselben Betrag.',
 				transferSide: 'Die Buchung ist jetzt in der Zeile ihrer Gegenbuchung enthalten.'

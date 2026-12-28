@@ -402,6 +402,20 @@ A bank account in another currency than the euro (a USD or CHF account from a CA
 - **The yearly statement** of such an account gets the same line as a crypto account's: _Wert zum Stichtag_, balance × reference rate = value, the book value, the difference, and the row in the Bestandsliste (`BL-<date>, Zeile <n>`) – the list's own figures.
 - **Stablecoin wallets** (USDC, USDT) stay crypto accounts, valued at 1 USD × the ECB rate.
 
+## A wallet taken over at a moment
+
+A wallet or an exchange account may have existed before it was the company's: handed over with its keys – as a loan in kind, say – with nothing moving on the chain. Its history, as Belege reads it, then starts earlier than the company's books. _Integrationen → Wallets → ⋯ → Übernommen am …_ says from when the account counts (`app/src/lib/takeover/`).
+
+- **The moment** is a day and a time in the books' time zone. Bookings are cut by their instant, not by their day: a payment later the same day is the company's.
+- **What the account held then** – the sum of its bookings before that moment – comes into the books as **one booking** at that moment, valued at the price of that moment like every wallet booking, with the rate's source. That value is the company's acquisition cost: one lot for FIFO and the average method. A euro value by hand is possible and needs a reason, which is kept with the rate.
+- **The other side** is a lender's loan – the booking then carries the loan mark and is that loan's payout on the loan page, with interest from that day – or a ledger account you name. With a lender, the saved loan account is confirmed on the booking; while it is not saved, the booking has no account and the export's check list waits for it.
+- **What moved before** stays under Zahlungen, badged _Vor der Übernahme_, and is out of the books: no holding, no lot, no line in a statement or the export, no receipt or account asked for, not in the sums on Home. The export page says how many bookings of a month were left out.
+- **The balances still reconcile.** The take-over's booking stands for what was there, so bookings and the wallet's reported balance add up as before. Month balances a source reported for months before the take-over are not compared; the month of the take-over starts at nothing.
+- **Changing and taking back.** A take-over can be set anew – another moment, another side, another value – or taken back; its booking is then deleted and a new one made. An export made before shows the lines that fell away with the reason _take-over_, and the new booking as added. When a later import brings older movements, the wallet's row says that the holdings at the take-over no longer fit; nothing is changed silently.
+- The crypto ledger file (`schema/`) lists the take-over as an ordinary inflow and leaves out what moved before.
+
+Whether the earlier movements were private, which value counts as the acquisition cost, and what a hand-over without a transfer means for the power of disposal is for the tax adviser; Belege records what you say. Not tax advice.
+
 ## Daily balances (#1208)
 
 _Zahlungen → Export → Tagessalden_ opens the page **Tagessalden**: every wallet's and exchange account's balance at the end of a day, computed from the bookings (`@le-space/holdings/daily`, the same in the browser and in Node).

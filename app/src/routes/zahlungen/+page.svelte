@@ -211,7 +211,11 @@
 	}
 	let withoutReceipt = $derived(searched.filter((tx) => !covered(tx)));
 	// Bookings without a confirmed account ("Konto"): the export waits for them.
-	let withoutAccount = $derived(searched.filter((tx) => !itemConfirmed(tx, isBookingConfirmed)));
+	// What moved before its account was taken over is not in the books: it needs none.
+	const outside = (/** @type {Tx} */ tx) => app.classifications[tx.id]?.kind === 'before-takeover';
+	let withoutAccount = $derived(
+		searched.filter((tx) => !outside(tx) && !itemConfirmed(tx, isBookingConfirmed))
+	);
 	// Listed under "Ohne Konto": those, and a group just confirmed – with its
 	// "Rückgängig" – that the count no longer holds.
 	let listedWithoutAccount = $derived(
@@ -327,6 +331,8 @@
 		'token-burn': 'border-border bg-surface-2 text-text',
 		'token-migration': 'border-border bg-surface-2 text-text',
 		'crypto-dust': 'border-border bg-surface-2 text-faint',
+		'before-takeover': 'border-border bg-surface-2 text-faint',
+		takeover: 'border-border bg-surface-2 text-text',
 		'rule-ignore': 'border-border bg-surface-2 text-faint',
 		'rule-private': 'border-border bg-surface-2 text-faint',
 		'private-mistake': 'border-warning/40 bg-surface-2 text-warning',
@@ -773,7 +779,7 @@
 													data-testid="changed-badge">{t('zahlungen.changedBadge')}</span
 												>
 											{/if}
-											{#if !isBookingConfirmed(tx)}
+											{#if !isBookingConfirmed(tx) && !outside(tx)}
 												<span
 													class="mt-1 mr-1 inline-block rounded border border-coral-700/40 px-1.5 py-0.5 text-xs text-coral-800 dark:border-coral/40 dark:text-coral"
 													data-testid="no-account-badge">{t('zahlungen.noAccountBadge')}</span

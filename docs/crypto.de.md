@@ -951,6 +951,20 @@ Ein Bankkonto in einer anderen Währung als Euro (ein USD- oder CHF-Konto aus ei
 - **Der Jahresauszug** eines solchen Kontos bekommt dieselbe Zeile wie ein Krypto-Konto: _Wert zum Stichtag_, Saldo × Referenzkurs = Wert, der Buchwert, die Differenz und die Zeile in der Bestandsliste (`BL-<Datum>, Zeile <n>`) – die Zahlen der Liste.
 - **Stablecoin-Wallets** (USDC, USDT) bleiben Krypto-Konten, bewertet zu 1 USD × EZB-Kurs.
 
+## Eine Wallet, die zu einem Zeitpunkt übernommen wurde
+
+Eine Wallet oder ein Börsenkonto kann es schon gegeben haben, bevor es der Firma gehörte: mit den Schlüsseln übergeben – etwa als Sachdarlehen –, ohne Bewegung auf der Chain. Ihr Verlauf, wie Belege ihn liest, beginnt dann früher als die Bücher der Firma. _Integrationen → Wallets → ⋯ → Übernommen am …_ sagt, ab wann das Konto zählt (`app/src/lib/takeover/`).
+
+- **Der Zeitpunkt** ist ein Tag und eine Uhrzeit in der Zeitzone der Bücher. Geschnitten wird nach dem Zeitpunkt der Buchung, nicht nach ihrem Tag: Eine Zahlung später am selben Tag gehört der Firma.
+- **Der Bestand von da** – die Summe der Buchungen vor diesem Zeitpunkt – kommt als **eine Buchung** zu diesem Zeitpunkt in die Bücher, bewertet zum Kurs dieses Zeitpunkts wie jede Wallet-Buchung, mit der Quelle des Kurses. Dieser Wert sind die Anschaffungskosten der Firma: ein Los für FIFO und die Durchschnittsmethode. Ein Euro-Wert von Hand ist möglich und braucht eine Begründung, die beim Kurs steht.
+- **Die Gegenseite** ist das Darlehen eines Darlehensgebers – die Buchung trägt dann die Darlehensmarke und ist die Auszahlung dieses Darlehens auf der Darlehensseite, verzinst ab diesem Tag – oder ein Sachkonto, das du nennst. Mit Darlehensgeber wird das gespeicherte Darlehenskonto an der Buchung bestätigt; solange es nicht gespeichert ist, hat die Buchung kein Konto und die Prüfliste des Exports wartet darauf.
+- **Was davor bewegt wurde**, bleibt unter Zahlungen stehen, mit der Marke _Vor der Übernahme_, und ist nicht in den Büchern: kein Bestand, kein Los, keine Zeile in einem Auszug oder im Export, kein Beleg und kein Konto verlangt, nicht in den Summen auf Home. Die Exportseite nennt, wie viele Buchungen eines Monats draußen blieben.
+- **Die Salden gehen weiter auf.** Die Buchung der Übernahme steht für das, was da war: Buchungen und gemeldeter Saldo der Wallet ergeben dasselbe wie zuvor. Monatssalden, die eine Quelle für Monate vor der Übernahme gemeldet hat, werden nicht verglichen; der Monat der Übernahme beginnt bei null.
+- **Ändern und Zurücknehmen.** Eine Übernahme lässt sich neu setzen – anderer Zeitpunkt, andere Gegenseite, anderer Wert – oder zurücknehmen; ihre Buchung wird dann gelöscht und eine neue angelegt. Ein früherer Export zeigt die weggefallenen Zeilen mit dem Grund _Übernahme_ und die neue Buchung als hinzugekommen. Bringt ein späterer Import ältere Bewegungen, sagt die Zeile der Wallet, dass der Bestand zur Übernahme nicht mehr passt; still geändert wird nichts.
+- Die Krypto-Hauptbuch-Datei (`schema/`) führt die Übernahme als gewöhnlichen Zugang und lässt weg, was davor bewegt wurde.
+
+Ob die früheren Bewegungen privat waren, welcher Wert als Anschaffungskosten gilt und was eine Übergabe ohne Überweisung für die Verfügungsmacht bedeutet, klärt die Steuerberatung; Belege hält fest, was du sagst. Keine Steuerberatung.
+
 ## Tagessalden (#1208)
 
 _Zahlungen → Export → Tagessalden_ öffnet die Seite **Tagessalden**: den Saldo jedes Wallets und Börsenkontos am Ende eines Tages, berechnet aus den Buchungen (`@le-space/holdings/daily`, im Browser wie in Node).

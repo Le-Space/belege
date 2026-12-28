@@ -27,6 +27,7 @@
 // Pure, but for the two digests (WebCrypto, in the browser and in Node).
 
 import { bookingLine } from './datev.js';
+import { beforeTakeover } from '../takeover/rule.js';
 import { encodeWindows1252 } from './cp1252.js';
 
 /** @typedef {Record<string, any>} Rec */
@@ -314,7 +315,7 @@ export const COMPARED = /** @type {const} */ ([
 ]);
 
 /**
- * @typedef {'method' | 'earlier' | 'rate' | 'valuation' | 'loan' | 'settings' | 'accounts' | 'bookingAdded' | 'bookingDeleted' | 'transferCost' | 'transferSide'} Reason
+ * @typedef {'method' | 'earlier' | 'rate' | 'valuation' | 'loan' | 'settings' | 'accounts' | 'bookingAdded' | 'bookingDeleted' | 'transferCost' | 'transferSide' | 'takeover'} Reason
  *   method: the cost method changed; earlier: a booking with an earlier date came into the books
  *   after the export; rate: the booking's rate changed; valuation: rates or holdings behind a
  *   result or a year-end line changed; loan: a loan's movements, rate or day count changed, so the
@@ -323,7 +324,8 @@ export const COMPARED = /** @type {const} */ ([
  *   transferCost: an own crypto transfer exported at its day's value is now booked at the
  *   acquisition cost of its units (#1234) – also the reason its other side's line is gone, where
  *   the two sides now carry the same amount and are one line; transferSide: the line is gone
- *   because its booking is now contained in the line of its other side
+ *   because its booking is now contained in the line of its other side; takeover: the line is
+ *   gone because its booking lies before the take-over of its account (takeover/rule.js)
  */
 
 /**
@@ -353,6 +355,7 @@ export const COMPARED = /** @type {const} */ ([
  * @param {RecordedLine[]} p.lines the plan's lines (`recordLines`)
  * @param {Partial<ExportShape>} [p.shape] today's settings
  * @param {Rec[]} [p.transactions] the books' bookings, for the reasons
+ * @param {Rec[]} [p.accounts] the books' accounts, for the reason `takeover`
  * @param {boolean} [p.yearEnd] compare the lines of the balance-sheet date too: only when the
  *   plan's were computed (they need the closing rates); else they are left out on both sides
  * @returns {Comparison}
@@ -363,8 +366,10 @@ export function compareWithRecord({
 	lines,
 	shape = {},
 	transactions = [],
+	accounts = [],
 	yearEnd = false
 }) {
+	const isBefore = beforeTakeover(accounts);
 	const keep = (/** @type {RecordedLine} */ l) => yearEnd || l.kind !== 'yearEnd';
 	const before = record.lines.filter(keep);
 	const after = lines.filter(keep);
@@ -420,6 +425,8 @@ export function compareWithRecord({
 		}
 		if (!now) {
 			if (l.tx && !live(l.tx)) return 'bookingDeleted';
+			const gone = live(l.tx);
+			if (gone && isBefore(gone)) return 'takeover';
 			// Its other side's line holds it now: at cost both sides carry the same amount (#1234).
 			const holder = l.tx ? containedIn.get(l.tx) : undefined;
 			if (holder) return holder.cost && !l.cost ? 'transferCost' : 'transferSide';
