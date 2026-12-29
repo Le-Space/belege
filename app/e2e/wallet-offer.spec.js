@@ -38,10 +38,10 @@ test('a withdrawal to an unknown address offers it as an own wallet, filled in',
 	await page.getByRole('link', { name: 'Integrationen' }).click();
 	await pairBridge(page, bridge);
 
-	await page.evaluate(
+	const txId = await page.evaluate(
 		async ({ day, ACCOUNT, HASH }) => {
 			const e2e = /** @type {any} */ (window).__belegeE2E;
-			await e2e.addTransaction({
+			const tx = await e2e.addTransaction({
 				bookedOn: day,
 				counterparty: 'Kraken NEAR Auszahlung',
 				purpose: 'Auszahlung',
@@ -53,6 +53,7 @@ test('a withdrawal to an unknown address offers it as an own wallet, filled in',
 				chainMethod: 'NEAR',
 				chainAddress: ACCOUNT
 			});
+			return String(tx.id);
 		},
 		{ day, ACCOUNT, HASH }
 	);
@@ -82,6 +83,12 @@ test('a withdrawal to an unknown address offers it as an own wallet, filled in',
 
 	// Own money at an exchange Belege does not read: an own transfer, said so.
 	await kind.getByTestId('tx-address-kind-custodian').check();
+	// The payments read again meanwhile (matching, sync): the pick stays.
+	await page.evaluate(
+		(id) => /** @type {any} */ (window).__belegeE2E.updateTransaction(id, {}),
+		txId
+	);
+	await expect(kind.getByTestId('tx-address-kind-custodian')).toBeChecked();
 	await kind.getByTestId('tx-where-name').fill('Testbörse Nordlicht');
 	await kind.getByTestId('tx-where-name-save').click();
 	await expect(page.getByTestId('tx-why-rule-line')).toContainText(
