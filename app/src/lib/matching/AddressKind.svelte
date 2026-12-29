@@ -9,6 +9,7 @@
 	// this booking's alone: such an address pays many people, the person's own
 	// withdrawals from that exchange among them. Own money at an exchange then
 	// names one of the exchange accounts in the books, where there are some.
+	import { untrack } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
 
 	/** @type {('private' | 'vendor' | 'custodian')[]} */
@@ -50,10 +51,20 @@
 	let kind = $state('vendor');
 	let name = $state('');
 	// What is remembered, else an own wallet where one can be added, else a vendor.
+	// Reset only when what is remembered changes: `current` is a new object
+	// after every refresh of the payments or partners (matching, sync), and a
+	// reset then would undo what the person is picking.
+	let remembered = $derived(
+		current ? JSON.stringify([current.kind, current.name, Boolean(current.booking)]) : ''
+	);
 	$effect(() => {
-		kind = current?.kind ?? (offerOwn ? 'own' : 'vendor');
-		name = current?.name ?? '';
-		exchangeId = '';
+		void remembered;
+		const own = offerOwn;
+		untrack(() => {
+			kind = current?.kind ?? (own ? 'own' : 'vendor');
+			name = current?.name ?? '';
+			exchangeId = '';
+		});
 	});
 	/** @param {'own' | 'private' | 'vendor' | 'custodian'} k */
 	function choose(k) {
