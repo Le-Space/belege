@@ -1,9 +1,9 @@
 // The store against a real OrbitDB and Helia, in Node, in memory.
 //
 // Proves that put/get/list/softDelete work with encryption switched on, and —
-// because @orbitdb/core 4.0.0 silently drops `encryption` for documents
-// databases (see sealed-documents.js) — that what lands in the blockstore is
-// ciphertext, by reading the raw blocks back and looking for the plaintext.
+// because @orbitdb/core 4.0.0–4.0.2 silently dropped `encryption` for
+// documents databases — that what lands in the blockstore is ciphertext, by
+// reading the raw blocks back and looking for the plaintext.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createHeliaLight } from 'helia';
@@ -237,9 +237,9 @@ describe('store (real OrbitDB + Helia, sealed)', () => {
 		await db.close();
 	});
 
-	it('guards the upstream bug: stock Documents leaves the same data readable', async () => {
-		// When this starts failing, @orbitdb/core forwards `encryption` for
-		// documents again and sealed-documents.js can go.
+	it('stock Documents seals too (@orbitdb/core 4.0.3, orbitdb/orbitdb#1257)', async () => {
+		// 4.0.0–4.0.2 dropped `encryption` for documents and wrote this marker in
+		// plaintext. If it shows up again, an upgrade brought the bug back.
 		const db = await orbitdb.open('upstream-documents-check', {
 			type: 'documents',
 			Database: Documents({ indexBy: 'id' }),
@@ -249,7 +249,8 @@ describe('store (real OrbitDB + Helia, sealed)', () => {
 		const marker = 'Upstream-Plaintext-Check-51c2';
 		await db.put({ id: 'x', counterparty: marker });
 
-		expect(await blockstoreText()).toContain(marker);
+		expect((await db.get('x'))?.value.counterparty).toBe(marker);
+		expect(await blockstoreText()).not.toContain(marker);
 		await db.close();
 	});
 

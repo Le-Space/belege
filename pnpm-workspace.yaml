@@ -23,7 +23,7 @@ onlyBuiltDependencies:
 # entry, which neither Node nor a browser loads, and its peer react-native
 # brought ~290 MiB (react-native, Babel, Metro, Hermes) into the bridge's
 # image, which must stay below Aleph's 1 GiB upload once encrypted.
-# @orbitdb/core: one copy, 4.0.2. @le-space/orbitdb-storage-bridge (backups)
+# @orbitdb/core: one copy, 4.0.4. @le-space/orbitdb-storage-bridge (backups)
 # asks for ^4.0.0 and would otherwise keep its own 4.0.0 next to the app's.
 # ws: ccxt (the bridge) and viem (the app, through @le-space/aleph-vm) pin
 # 8.21.0 exactly. Whoever asks for a ws 8 that could be older than 8.23.0, a
@@ -32,7 +32,7 @@ onlyBuiltDependencies:
 # is left alone, so the line can go once ccxt and viem do.
 overrides:
   '@libp2p/gossipsub': 17.2.7
-  '@orbitdb/core': 4.0.2
+  '@orbitdb/core': 4.0.4
   react-native-webrtc: '-'
   'ws@>=8.0.0 <8.23.0': ^8.23.0
 # Playwright records its videos as VP8 capped at 1 Mbit/s, too soft for text

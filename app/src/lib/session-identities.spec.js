@@ -17,8 +17,7 @@ import {
 	LEGACY_KEYSTORE_DATABASE,
 	SIGNING_KEY_TYPE,
 	createSessionIdentities,
-	forgetLegacyKeystore,
-	withoutStaleIdentityCache
+	forgetLegacyKeystore
 } from './session-identities.js';
 
 const did = 'did:key:zDnaeSessionIdentitiesSpec';
@@ -185,58 +184,42 @@ describe('forgetLegacyKeystore', () => {
 	});
 });
 
-describe('withoutStaleIdentityCache (orbitdb/orbitdb#1258)', () => {
-	/** An identity's shape, made up; its proof proves nothing. */
-	const identity = (/** @type {Record<string, any>} */ over = {}) => ({
-		id: 'did:key:zDnaeExampleOnlyNotARealKeyAAAAAAAAAAAAAAAAAAAAAAAA',
-		hash: 'zdpuExampleIdentityHash',
-		bytes: new Uint8Array([1]),
-		publicKey: '02' + 'ab'.repeat(32),
-		signatures: { id: 'aa'.repeat(70), publicKey: 'not-a-webauthn-proof' },
-		type: 'webauthn',
-		...over
-	});
-	/** @param {{ cached: boolean, idSignature: boolean }} answers */
-	const fake = ({ cached, idSignature }) => {
-		const calls = { verify: 0 };
-		/** @type {{ verifyIdentity: (identity: any) => Promise<boolean>, verify: (signature: string, publicKey: string, data: string) => Promise<boolean> }} */
-		const identities = {
-			verifyIdentity: async () => cached,
-			verify: async () => {
-				calls.verify++;
-				return idSignature;
-			}
+describe('two sessions of one passkey (orbitdb/orbitdb#1258)', () => {
+	it('verifies both with stock Identities, and still refuses what the provider refuses', async () => {
+		// Like the WebAuthn provider: the key derived from the passkey is the same
+		// in every session, so is the id signature; the provider's proof is new.
+		const sessionDid = 'did:key:zTwoSessionsOfOnePasskey';
+		let proof = '';
+		const provider = () => {
+			const instance = async () => instance;
+			instance.type = 'spec-session';
+			instance.getId = async () => sessionDid;
+			instance.signIdentity = async (/** @type {any} */ data) => `${proof}:${data}`;
+			return instance;
 		};
-		return { identities: withoutStaleIdentityCache(identities), calls };
-	};
+		provider.type = 'spec-session';
+		provider.verifyIdentity = async (/** @type {any} */ identity) =>
+			!identity.signatures.publicKey.startsWith('forged');
+		useIdentityProvider(provider);
+		const ipfs = await helia();
+		const key = await generateKeyPair('Ed25519');
 
-	it('keeps what OrbitDB accepts, without asking again', async () => {
-		const { identities, calls } = fake({ cached: true, idSignature: false });
-		expect(await identities.verifyIdentity(identity())).toBe(true);
-		expect(calls.verify).toBe(0);
-	});
+		async function session(/** @type {string} */ name) {
+			proof = name;
+			const identities = await createSessionIdentitiesForSpec(ipfs, sessionDid, key.raw);
+			const identity = await identities.createIdentity({ id: sessionDid, provider: provider() });
+			return { identities, identity };
+		}
+		const today = await session('today');
+		const earlier = await session('earlier');
+		const forged = await session('forged');
+		expect(earlier.identity.signatures.id).toBe(today.identity.signatures.id);
+		expect(earlier.identity.hash).not.toBe(today.identity.hash);
 
-	it('asks again only for a webauthn identity, and never takes one OrbitDB would refuse', async () => {
-		// Another provider's identity: OrbitDB's no stands.
-		expect(
-			await fake({ cached: false, idSignature: true }).identities.verifyIdentity(
-				identity({ type: 'publickey' })
-			)
-		).toBe(false);
-		// Not an identity at all.
-		expect(
-			await fake({ cached: false, idSignature: true }).identities.verifyIdentity({
-				type: 'webauthn'
-			})
-		).toBe(false);
-		// The id not signed by its key.
-		expect(
-			await fake({ cached: false, idSignature: false }).identities.verifyIdentity(identity())
-		).toBe(false);
-		// Signed, but the key not bound to the DID by a passkey proof: the provider says no.
-		expect(
-			await fake({ cached: false, idSignature: true }).identities.verifyIdentity(identity())
-		).toBe(false);
+		// Up to 4.0.1 the first one verified owned the cache and the other was refused.
+		expect(await today.identities.verifyIdentity(today.identity)).toBe(true);
+		expect(await today.identities.verifyIdentity(earlier.identity)).toBe(true);
+		expect(await today.identities.verifyIdentity(forged.identity)).toBe(false);
 	});
 });
 

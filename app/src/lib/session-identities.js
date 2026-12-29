@@ -32,10 +32,7 @@ import { Identities } from '@orbitdb/core';
  */
 export const SIGNING_KEY_TYPE = 'Ed25519';
 const ED25519_KEY_BYTES = 64;
-import {
-	createSessionKeystore,
-	withoutStaleIdentityCache
-} from '@le-space/orbitdb-identity-provider-webauthn-did/keystore';
+import { createSessionKeystore } from '@le-space/orbitdb-identity-provider-webauthn-did/keystore';
 
 /**
  * The IndexedDB database the PR #1 build kept the signing key in:
@@ -59,7 +56,7 @@ export async function createSessionIdentities(ipfs, { did, signingKey }) {
 	const keystore = /** @type {any} */ (await createSessionKeystore());
 	// Empty, being new: no earlier key to keep (seedRestoredSigningKey's concern).
 	await keystore.addKey(did, { privateKey: signingKey });
-	return withoutStaleIdentityCache(await Identities({ ipfs, keystore }));
+	return Identities({ ipfs, keystore });
 }
 
 /**
@@ -86,21 +83,16 @@ export async function createBooksIdentities(ipfs, signer) {
 	}
 	// Typed `unknown` by the provider; it is an OrbitDB KeyStore on MemoryStorage.
 	const keystore = /** @type {any} */ (await createSessionKeystore({ signer }));
-	return withoutStaleIdentityCache(await Identities({ ipfs, keystore }));
+	return Identities({ ipfs, keystore });
 }
 
-/**
- * OrbitDB up to 4.0.1 remembers a verified identity under its `signatures.id`
- * and refuses another session of the same passkey (orbitdb/orbitdb#1258): this
- * session's identity cached, every entry an earlier session signed – from a
- * backup, or synced from an own device – is refused as "Key … is not allowed
- * to write to the log". The workaround that lived here (PR #259) is the
- * provider's since 0.11.0 (orbitdb-identity-provider-webauthn-did#90), so
- * that simple-todo and Belege stop carrying copies of it; re-exported so the
- * tests and any caller keep their import. From 4.0.2 OrbitDB keys that cache by
- * the identity's hash, so the wrapper is redundant there but harmless.
- */
-export { withoutStaleIdentityCache };
+// No wrapper around `Identities` any more: OrbitDB up to 4.0.1 remembered a
+// verified identity under its `signatures.id` and refused every other session
+// of the same passkey (orbitdb/orbitdb#1258, belege PR #259), which the
+// provider's `withoutStaleIdentityCache` worked around. Since 4.0.2 OrbitDB
+// keys that cache by the identity's hash; where it still says no, the wrapper
+// only ran the same three checks again (shape, id signature, the provider's
+// binding of the key to the DID) and came to the same answer.
 
 /**
  * Delete the keystore database an earlier build wrote, key and all.
