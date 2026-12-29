@@ -38,8 +38,9 @@ other areas – crypto wallets, travel, export, sharing, the phone – are in
   `belege/helia-blocks`, `belege/helia-data`), OrbitDB logs under `belege/orbitdb`; no keystore.
 - **Data layer** (`src/lib/store/`): sealed OrbitDB documents databases `transactions`,
   `receipts`, `partners`, `accounts`, `settings`, `matches`, `questions`, `events`, `travel`, indexed by a ULID `id`; every record has `createdAt`, `updatedAt`,
-  `deleted` (soft delete) and `author` (DID); money in integer cents. `sealed-documents.js` exists
-  because `@orbitdb/core` 4.0.0 drops the `encryption` option for documents databases.
+  `deleted` (soft delete) and `author` (DID); money in integer cents. `sealed-documents.js` keeps
+  an index of the newest version of every record (docs/performance.md); the stock documents
+  database seals as well since `@orbitdb/core` 4.0.3, but walks the log on every read.
 - **Offline unless device sync is on.** By default libp2p runs with gossipsub for OrbitDB but
   no transports, no bootstrap and no discovery (`src/lib/network.js`).
 - **Installable (PWA, issue #141).** `static/manifest.webmanifest`, icons from `static/favicon.svg`

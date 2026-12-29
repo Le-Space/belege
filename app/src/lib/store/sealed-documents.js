@@ -1,6 +1,12 @@
-// Ported from orbitdb/orbitdb @orbitdb/core 4.0.0 (src/databases/documents.js), MIT.
-// Changed: forwards `encryption` (and `onUpdate`) to `Database`, drops the
-// JSDoc examples, and keeps an index of the newest version of every key.
+// A documents database on @orbitdb/core's `Database`, first ported from
+// orbitdb/orbitdb @orbitdb/core 4.0.0 (src/databases/documents.js), MIT.
+// Changed: keeps an index of the newest version of every key, leaves out what
+// a member taken out wrote (#614), and tells what the log takes (`stats`).
+//
+// Why not the stock `Documents`: it seals as this does since @orbitdb/core
+// 4.0.3 (orbitdb/orbitdb#1257 forwards `encryption`; 4.0.0–4.0.2 wrote every
+// document in plaintext), but it has no index. `store.spec.js` reads the raw
+// blocks back to prove both seal; this copy stays for the index.
 //
 // The index (docs/performance.md): upstream's `get` walks the log back from
 // the heads until the key turns up, and `all` walks the whole log, every
@@ -18,22 +24,12 @@
 // heads), read and opened `READ_AHEAD` at a time, then ordered as the walk
 // orders them: by clock, newest first (OrbitDB's LastWriteWins). Two entries
 // with the same clock – two own devices write as the same identity – are
-// ordered by hash, so every device keeps the same version. When the set does
-// not hold every head (storage that keeps no such set), the log is walked as
-// before. With `readBlocks` (store/block-reader.js) the sealed blocks come
-// from this browser's blockstore many in one IndexedDB transaction, instead of
-// two transactions each through Helia.
-//
-// Why this copy exists: in @orbitdb/core 4.0.0 the Documents factory
-// destructures its options as `{ …, onUpdate, encrypt }` while `orbitdb.open()`
-// passes `encryption`, and `Database` reads `encryption` too. So
-//
-//   orbitdb.open(name, { type: 'documents', encryption })
-//
-// silently writes every document in plaintext — no error, no warning. KeyValue
-// and Events are not affected. `store.spec.js` reads the raw blocks back to
-// prove the payloads here are sealed; drop this file once upstream is fixed
-// and that test still passes with the stock `Documents`.
+// ordered by hash, the greater first, as OrbitDB's walk orders them since
+// 4.0.3, so every device keeps the same version. When the set does not hold
+// every head (storage that keeps no such set), the log is walked as before.
+// With `readBlocks` (store/block-reader.js) the sealed blocks come from this
+// browser's blockstore many in one IndexedDB transaction, instead of two
+// transactions each through Helia.
 
 import { ComposedStorage, Database, Entry, LevelStorage, LRUStorage } from '@orbitdb/core';
 
@@ -80,10 +76,9 @@ async function hashSetStorage({ directory, address }) {
 }
 
 /**
- * Newest first, as the log's walk yields them: the later clock, then the
- * greater clock id (`@orbitdb/core` LastWriteWins); then, where OrbitDB has no
- * order – the same clock, written as the same identity on two devices – the
- * greater hash.
+ * Newest first, as the log's walk yields them (`@orbitdb/core`
+ * LastWriteWins): the later clock, then the greater clock id, then – the same
+ * clock, written as the same identity on two devices – the greater hash.
  *
  * @param {{ hash: string, clock: { id: string, time: number } }} a
  * @param {{ hash: string, clock: { id: string, time: number } }} b
@@ -122,7 +117,7 @@ async function mapLimit(items, limit, fn) {
 export const ENVELOPE_BYTES = 350;
 
 /**
- * A documents database that honours the `encryption` option.
+ * A documents database with an index of the newest version of every key.
  *
  * @param {{ indexBy?: string, readAhead?: number, readBlocks?: import('./block-reader.js').ReadBlocks, onIndex?: (how: { from: 'hashes' | 'walk', entries: number, ms: number }) => void }} [options]
  *   `readBlocks`: read many sealed blocks of this device at once (store/block-reader.js);
@@ -133,7 +128,16 @@ const SealedDocuments =
 	async (/** @type {any} */ options) => {
 		// The log's entry hashes: the storage given (tests pass memory), or OrbitDB's default.
 		const hashSet = options.indexStorage ?? (await hashSetStorage(options));
-		const database = await Database({ ...options, indexStorage: hashSet });
+		/** @type {any} */
+		let database;
+		try {
+			database = await Database({ ...options, indexStorage: hashSet });
+		} catch (err) {
+			// Made here, so `Database` leaves it open (since 4.0.4 it closes only
+			// storages of its own, and only when its sync fails to start).
+			if (!options.indexStorage) await hashSet.close().catch(() => {});
+			throw err;
+		}
 
 		const { addOperation, log, events } = database;
 

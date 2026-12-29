@@ -6,7 +6,7 @@ settings:
 
 overrides:
   '@libp2p/gossipsub': 17.2.7
-  '@orbitdb/core': 4.0.2
+  '@orbitdb/core': 4.0.4
   react-native-webrtc: '-'
   ws@>=8.0.0 <8.23.0: ^8.23.0
 
@@ -80,7 +80,7 @@ importers:
         version: 0.14.0(@multiformats/multiaddr@13.0.3)(libp2p@3.5.3)
       '@le-space/orbitdb-identity-provider-webauthn-did':
         specifier: 0.14.0
-        version: 0.14.0(@orbitdb/core@4.0.2)
+        version: 0.14.0(@orbitdb/core@4.0.4)
       '@le-space/orbitdb-storage-bridge':
         specifier: 0.29.0
         version: 0.29.0(@storacha/client@2.1.4(encoding@0.1.13))(encoding@0.1.13)(lucide-svelte@0.577.0(svelte@5.59.2))(svelte@5.59.2)
@@ -133,8 +133,8 @@ importers:
         specifier: 2.4.0
         version: 2.4.0
       '@orbitdb/core':
-        specifier: 4.0.2
-        version: 4.0.2
+        specifier: 4.0.4
+        version: 4.0.4
       '@scure/base':
         specifier: 2.4.0
         version: 2.4.0
@@ -1119,7 +1119,7 @@ packages:
     resolution: {integrity: sha512-UE7/Yl+MNca1EZ1p0j5YTjQwMs/L4FcdQgLK3v2+CqWzs9ictDKBCG7wX2zqd9ZkPG01Ek7LJBM6JXYgo6Qy3Q==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
-      '@orbitdb/core': 4.0.2
+      '@orbitdb/core': 4.0.4
 
   '@le-space/orbitdb-storage-bridge@0.29.0':
     resolution: {integrity: sha512-cT4WdxapHBVPivqGDIk4ECtU20oOJCFTWndA9dL+JD51r9A+BLUM0H1TA/UgUZWnaBAq8MNTQMSj6K6WevShrw==}
@@ -1509,8 +1509,8 @@ packages:
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
 
-  '@orbitdb/core@4.0.2':
-    resolution: {integrity: sha512-pR6/YIV+LgeI9TCW7Kf6bvQyZjsya0M/0FqiCfaYQrKG6mla0C1IFRkOTx8zFr0ZszP92uaOYg6NrhLLZau6/g==}
+  '@orbitdb/core@4.0.4':
+    resolution: {integrity: sha512-VBaCe2VHQ0qniCzEd6PiHSy74eYWenLvVtvaQMejEnctPLPWUN3Y9mozQ9N2XGXf8o6a0w6/Ud6S/7ydJS5umA==}
     engines: {node: '>=22.0.0'}
 
   '@oxc-project/types@0.163.0':
@@ -5520,14 +5520,14 @@ snapshots:
       uint8arraylist: 3.0.2
       uint8arrays: 6.1.1
 
-  '@le-space/orbitdb-identity-provider-webauthn-did@0.14.0(@orbitdb/core@4.0.2)':
+  '@le-space/orbitdb-identity-provider-webauthn-did@0.14.0(@orbitdb/core@4.0.4)':
     dependencies:
       '@ipld/dag-cbor': 10.0.1
       '@ipld/dag-ucan': 3.4.5
       '@le-space/ucanto-principal': 9.1.2
       '@libp2p/crypto': 5.2.1
       '@libp2p/logger': 6.2.17
-      '@orbitdb/core': 4.0.2
+      '@orbitdb/core': 4.0.4
       '@simplewebauthn/browser': 13.3.0
       cbor-web: 9.0.2
       iso-base: '@le-space/iso-base@4.3.0'
@@ -5553,7 +5553,7 @@ snapshots:
       '@libp2p/logger': 6.2.17
       '@libp2p/ping': 3.1.13
       '@libp2p/tcp': 11.0.35
-      '@orbitdb/core': 4.0.2
+      '@orbitdb/core': 4.0.4
       '@scure/bip39': 1.6.0
       blockstore-level: 4.0.1
       cbor-web: 10.0.12
@@ -6447,15 +6447,14 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.3
 
-  '@orbitdb/core@4.0.2':
+  '@orbitdb/core@4.0.4':
     dependencies:
-      '@ipld/dag-cbor': 9.2.7
+      '@ipld/dag-cbor': 10.0.1
       '@libp2p/crypto': 5.2.1
       any-signal: 4.2.0
-      it-pipe: 3.0.1
       level: 10.0.0
       lru: 3.1.0
-      multiformats: 13.4.2
+      multiformats: 14.0.5
       p-queue: 10.0.0
       timeout-abort-controller: 3.0.0
       uint8arrays: 6.1.1

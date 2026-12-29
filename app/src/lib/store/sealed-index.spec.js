@@ -14,6 +14,7 @@ import {
 	IPFSAccessController,
 	Identities,
 	KeyStore,
+	LevelStorage,
 	MemoryStorage,
 	createOrbitDB
 } from '@orbitdb/core';
@@ -283,6 +284,22 @@ describe('SealedDocuments index from the hash set', () => {
 			// One hash set, the one OrbitDB's own Database makes (`<directory>/<address>/log/_index/`).
 			const found = await readdir(join(directory, address, 'log'));
 			expect(found.sort()).toEqual(['_heads', '_index']);
+		} finally {
+			await rm(directory, { recursive: true, force: true });
+		}
+	});
+
+	it('a failed open closes the hash set it made', async () => {
+		const directory = await mkdtemp(join(tmpdir(), 'belege-index-'));
+		try {
+			// No identity: the log refuses, after the hash set was opened on disk.
+			await expect(
+				SealedDocuments({ indexBy: 'id' })({ ipfs: helia, address: 'failed-open', directory })
+			).rejects.toThrow(/identity/i);
+			// Still open, LevelDB would refuse a second handle on the same path
+			// (its lock goes by the path as written, so as OrbitDB writes it).
+			const again = await LevelStorage({ path: `${directory}/failed-open/log/_index/` });
+			await again.close();
 		} finally {
 			await rm(directory, { recursive: true, force: true });
 		}
