@@ -57,6 +57,18 @@ const PUBLIC = ['/ipfs/id/', '/libp2p/circuit/relay/'];
 /** Whether a protocol is named to everybody. @param {string} protocol */
 export const isPublic = (protocol) => PUBLIC.some((p) => String(protocol).startsWith(p));
 
+/**
+ * How long an identify answer may be. libp2p reads 8 KiB and throws a longer
+ * one away, silently: the asker then knows neither the other's addresses nor
+ * its protocols, and gossipsub and Bitswap never start with it. A device with
+ * a place at two relays that each announce a dozen addresses sends more than
+ * that (each address twice: the list, and the signed record). The devices
+ * announce less now (the app's sync/announce.js); this is for the answer of a
+ * device that does not yet, and of a node with many addresses of its own.
+ */
+export const IDENTIFY_MAX_BYTES = 64 * 1024;
+const ROOMY = Object.freeze({ maxMessageSize: IDENTIFY_MAX_BYTES });
+
 const IDENTIFY = '/ipfs/id/1.0.0';
 const PUSH = '/ipfs/id/push/1.0.0';
 
@@ -120,11 +132,11 @@ export function quietComponents(
 
 /** identify, quiet about the databases. @param {Parameters<typeof identify>[0]} [init] */
 export const quietIdentify = (init) => (/** @type {any} */ components) =>
-	identify(init)(quietComponents(components));
+	identify({ ...ROOMY, ...init })(quietComponents(components));
 
 /** identify-push, quiet about the databases. @param {Parameters<typeof identifyPush>[0]} [init] */
 export const quietIdentifyPush = (init) => (/** @type {any} */ components) =>
-	identifyPush(init)(quietComponents(components));
+	identifyPush({ ...ROOMY, ...init })(quietComponents(components));
 
 /**
  * The identify services of a node behind a device gate: the public list for
@@ -154,7 +166,7 @@ export function gatedIdentify(gate) {
 		services: {
 			identify: (/** @type {any} */ c) => {
 				components = c;
-				service = identify()(
+				service = identify(ROOMY)(
 					quietComponents(c, {
 						// Not known who asks: the public list.
 						filter: () => (asking && proved(asking) ? forDevices : forAll),
@@ -185,7 +197,7 @@ export function gatedIdentify(gate) {
 			},
 			// To everybody who has not proved the passkey: the public list.
 			identifyPush: (/** @type {any} */ c) =>
-				identifyPush()(
+				identifyPush(ROOMY)(
 					quietComponents(c, {
 						filter: () => forAll,
 						connections: (connection) => !proved(connection)
@@ -194,7 +206,7 @@ export function gatedIdentify(gate) {
 			// To proven devices: the full list. It shares the push protocol with the
 			// one above, which has registered the handler for incoming pushes.
 			identifyPushDevices: (/** @type {any} */ c) =>
-				identifyPush()(
+				identifyPush(ROOMY)(
 					quietComponents(c, {
 						filter: () => forDevices,
 						connections: proved,
