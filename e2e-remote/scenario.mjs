@@ -13,6 +13,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { BelegeAgent, progress } from "./agent.mjs";
 import { madeUpStatement } from "./statement.mjs";
+import { MEANING, reached } from "./reached.mjs";
 
 const BOOKS = "Wolkenfabrik Hosting GmbH";
 const MEMBER = "Buchhaltung Test";
@@ -281,6 +282,12 @@ export async function runCollaboration({
       owner: await owner.diagnostics().catch((e) => String(e)),
       bookkeeping: await keeper.diagnostics().catch((e) => String(e)),
     };
+    // How far the two got, so the red run says where it stopped.
+    const got = reached(result.diagnostics);
+    result.reached = got.reached;
+    result.reachedLines = got.lines;
+    progress(`reached: ${got.reached} – ${MEANING[got.reached]}`);
+    for (const line of got.lines) progress(`  ${line}`);
     throw Object.assign(
       error instanceof Error ? error : new Error(result.error),
       { result },

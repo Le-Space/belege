@@ -443,6 +443,14 @@ export class BelegeAgent {
 			});
 		}
 		const log = page.getByTestId('sync-log-line');
+		// Which collections the entries were of, each way (the line's third part).
+		/** @type {{ in: Record<string, number>, out: Record<string, number> }} */
+		const collections = { in: {}, out: {} };
+		for (const line of (await log.all()).slice(0, 100)) {
+			const direction = (await line.getAttribute('data-direction')) === 'in' ? 'in' : 'out';
+			const name = ((await line.locator('span').nth(2).textContent().catch(() => '')) ?? '').trim();
+			if (name) collections[direction][name] = (collections[direction][name] ?? 0) + 1;
+		}
 		return {
 			self: PEER_ID.exec(self)?.[1] ?? (self.trim() || null),
 			reachable: (
@@ -454,7 +462,8 @@ export class BelegeAgent {
 			devices: items,
 			syncLog: {
 				in: await log.and(page.locator('[data-direction="in"]')).count(),
-				out: await log.and(page.locator('[data-direction="out"]')).count()
+				out: await log.and(page.locator('[data-direction="out"]')).count(),
+				collections
 			}
 		};
 	}

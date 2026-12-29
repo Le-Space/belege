@@ -11,6 +11,7 @@
 import { appendFile } from 'node:fs/promises';
 import { createAlephBrowser, createLocalBrowser, PLAYWRIGHT_VERSION } from './providers.mjs';
 import { runCollaboration } from './scenario.mjs';
+import { MEANING } from './reached.mjs';
 
 const appUrl = process.env.REMOTE_APP_URL || 'https://belege.le-space.de';
 const provider = process.env.REMOTE_PROVIDER || 'local';
@@ -100,8 +101,19 @@ try {
 			'**Result:** failed\n\n' +
 			`**Stage:** ${result?.stage ?? 'unknown'}\n\n` +
 			`**Reason:** ${result?.error ?? (error instanceof Error ? error.message : String(error))}\n\n` +
+			(result?.reached
+				? `**The two devices got as far as:** ${result.reached} – ${MEANING[result.reached]}\n\n` +
+					result.reachedLines.map((/** @type {string} */ line) => `- ${line}\n`).join('') +
+					'\n'
+				: '') +
 			'Screenshots, result.json and what each page showed are in the artifact.\n'
 	);
+	// On the run's page, without opening the log.
+	if (process.env.GITHUB_ACTIONS) {
+		console.log(
+			`::error title=Remote collaboration failed at "${result?.stage ?? 'unknown'}"::${result?.error ?? error}${result?.reached ? ` – the devices got as far as: ${result.reached} (${MEANING[result.reached]})` : ''}`
+		);
+	}
 	process.exitCode = 1;
 } finally {
 	await Promise.allSettled([browserA.close(), browserB.close()]);
