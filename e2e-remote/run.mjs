@@ -6,6 +6,8 @@
 //   REMOTE_PROVIDER       aleph | local (default local)
 //   REMOTE_OUTPUT_DIR     evidence (default test-results/remote-collab)
 //   REQUIRE_PUBLIC_RELAY  'true': fail when the network menu shows no public relay
+//   REMOTE_DEBUG          libp2p's log namespaces to switch on in both pages, e.g.
+//                         'libp2p:webrtc*,libp2p:dial-queue*'; kept as debug-*.log
 import { appendFile } from 'node:fs/promises';
 import { createAlephBrowser, createLocalBrowser, PLAYWRIGHT_VERSION } from './providers.mjs';
 import { runCollaboration } from './scenario.mjs';
@@ -14,6 +16,7 @@ const appUrl = process.env.REMOTE_APP_URL || 'https://belege.le-space.de';
 const provider = process.env.REMOTE_PROVIDER || 'local';
 const outputDir = process.env.REMOTE_OUTPUT_DIR || 'test-results/remote-collab';
 const requirePublicRelay = process.env.REQUIRE_PUBLIC_RELAY === 'true';
+const debug = process.env.REMOTE_DEBUG || '';
 
 const runUrl = process.env.GITHUB_RUN_ID
 	? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
@@ -66,7 +69,8 @@ try {
 		outputDir,
 		provider,
 		providerEvidence,
-		requirePublicRelay
+		requirePublicRelay,
+		debug
 	});
 	console.log(JSON.stringify(result, null, 2));
 	const relays = (/** @type {any} */ status) =>

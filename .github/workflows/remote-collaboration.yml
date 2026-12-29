@@ -61,6 +61,9 @@ jobs:
       REMOTE_PROVIDER: ${{ inputs.provider || 'aleph' }}
       REMOTE_OUTPUT_DIR: ${{ github.workspace }}/test-results/remote-collab
       REQUIRE_PUBLIC_RELAY: 'true'
+      # libp2p's own log of both pages, kept as debug-*.log in the artifact:
+      # how the two devices connected, or why they did not.
+      REMOTE_DEBUG: 'libp2p:webrtc*,libp2p:connection-manager*,libp2p:circuit-relay*,libp2p:identify*,libp2p:gossipsub*'
       # The VM's size: the deploy uses it, and the credit check prices it.
       ALEPH_VM_VCPUS: '2'
       ALEPH_VM_MEMORY_MIB: '4096'

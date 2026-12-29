@@ -21,9 +21,10 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class BelegeAgent {
 	/**
-	 * @param {{ name: string, browser: import('playwright').Browser, appUrl: string, timeout?: number }} options
+	 * @param {{ name: string, browser: import('playwright').Browser, appUrl: string, timeout?: number, debug?: string }} options
+	 *   `debug`: libp2p's log namespaces to switch on in the page (`libp2p:webrtc*,…`); what they print is kept in `debugLog`
 	 */
-	constructor({ name, browser, appUrl, timeout = DEFAULT_TIMEOUT }) {
+	constructor({ name, browser, appUrl, timeout = DEFAULT_TIMEOUT, debug = '' }) {
 		this.name = name;
 		this.browser = browser;
 		this.appUrl = appUrl;
@@ -34,6 +35,9 @@ export class BelegeAgent {
 		this.page = null;
 		/** @type {string[]} */
 		this.log = [];
+		this.debug = debug;
+		/** What libp2p's logger printed, when `debug` names namespaces. @type {string[]} */
+		this.debugLog = [];
 		/** @type {Record<string, unknown>} */
 		this.facts = {};
 		/** Unlocked as a member (the books of another), for an unlock after a reload. */
@@ -50,10 +54,60 @@ export class BelegeAgent {
 			locale: 'de-DE',
 			viewport: { width: 1280, height: 900 }
 		});
+		// libp2p's logger reads the namespaces from localStorage.debug, in a
+		// production build too: how a connection came about, or did not.
+		if (this.debug) {
+			await this.context.addInitScript((namespaces) => {
+				try {
+					localStorage.setItem('debug', namespaces);
+				} catch {
+					// No storage on this page: no log.
+				}
+				// What the browser's own WebRTC does behind libp2p: which servers it
+				// asks, which candidates it finds, how far ICE gets. libp2p logs
+				// only that a candidate failed, not why.
+				const Native = window.RTCPeerConnection;
+				if (!Native || /** @type {any} */ (window).__rtcWatched) return;
+				/** @type {any} */ (window).__rtcWatched = true;
+				let count = 0;
+				const say = (/** @type {string} */ text) => console.debug(`rtc ${text}`);
+				window.RTCPeerConnection = new Proxy(Native, {
+					construct(target, args) {
+						const pc = new target(...args);
+						const id = ++count;
+						const servers = (args[0]?.iceServers ?? []).flatMap((/** @type {any} */ s) => s.urls);
+						say(`#${id} new, ice servers: ${servers.join(' ') || 'none'}`);
+						pc.addEventListener('icecandidate', (e) =>
+							say(`#${id} candidate ${e.candidate ? e.candidate.candidate : '(end)'}`)
+						);
+						pc.addEventListener('icecandidateerror', (/** @type {any} */ e) =>
+							say(`#${id} candidate error ${e.errorCode} ${e.url} ${e.errorText}`)
+						);
+						pc.addEventListener('iceconnectionstatechange', () =>
+							say(`#${id} ice ${pc.iceConnectionState}`)
+						);
+						pc.addEventListener('connectionstatechange', () =>
+							say(`#${id} connection ${pc.connectionState}`)
+						);
+						const addIce = pc.addIceCandidate.bind(pc);
+						pc.addIceCandidate = (/** @type {any} */ candidate, ...rest) => {
+							say(`#${id} remote candidate ${candidate?.candidate ?? '(end)'}`);
+							return addIce(candidate, ...rest);
+						};
+						return pc;
+					}
+				});
+			}, this.debug);
+		}
 		this.page = await this.context.newPage();
 		this.page.on('console', (message) => {
 			const type = message.type();
 			const text = message.text();
+			if (this.debug && (type === 'debug' || type === 'log') && this.debugLog.length < 40_000) {
+				this.debugLog.push(
+					`${new Date().toISOString()} ${text.replace(/%c|color: [^ ]+|font-weight: [a-z]+/g, '').slice(0, 1500)}`
+				);
+			}
 			if (type !== 'error' && type !== 'warning' && !/relay|dial|sync|libp2p/i.test(text)) return;
 			this.log.push(`[${type}] ${text.slice(0, 500)}`);
 			if (this.log.length > 200) this.log.shift();
