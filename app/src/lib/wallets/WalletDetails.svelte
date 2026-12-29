@@ -98,7 +98,8 @@
 							<span class="basis-full text-xs text-warning" data-testid="wallet-balance-gap"
 								>{t('integrationen.wallets.balanceGap', {
 									booked: formatQuantity(String(gap.booked), account.decimals, account.asset),
-									balance
+									balance,
+									gap: formatQuantity(String(gap.gap), account.decimals, account.asset)
 								})}</span
 							>
 						{/if}

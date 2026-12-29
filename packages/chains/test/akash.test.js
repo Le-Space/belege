@@ -193,3 +193,61 @@ test("an emptied wallet: the balance the node leaves out is zero, and the statem
 		await node.close();
 	}
 });
+
+test('a top-up the chain cancelled: the statement holds the AKT that came back, and the balances add up', async () => {
+	const { bmeRecord, cosmosTx, fakeCosmosAddress, startFakeCosmos } = await import(
+		'./support/fake-cosmos.js'
+	);
+	const wallet = fakeCosmosAddress('akash cancelled top-up', 'akash');
+	const other = fakeCosmosAddress('akash someone', 'akash');
+	const pool = moduleAddress('akash', 'bme');
+	// 10 AKT come in, 3 AKT go to the burn-mint module for ACT; the module cancels and pays them back
+	// in a later block's end, which is no transaction.
+	const txs = [
+		cosmosTx({
+			seed: 'bme in',
+			height: 1100,
+			prefix: 'akash',
+			fee: { payer: other, amount: '2500uakt' },
+			transfers: [{ sender: other, recipient: wallet, amount: '10000000uakt' }]
+		}),
+		cosmosTx({
+			seed: 'bme top-up',
+			height: 1200,
+			prefix: 'akash',
+			fee: { payer: wallet, amount: '5000uakt' },
+			transfers: [{ sender: wallet, recipient: pool, amount: '3000000uakt' }]
+		})
+	];
+	const balances = { [wallet]: [{ denom: 'uakt', amount: '9995000' }] };
+	const read = async (/** @type {any[] | null} */ bmeLedger) => {
+		const node = await startFakeCosmos({ network: 'akashnet-2', txs, balances, bmeLedger });
+		try {
+			return await akash.statementAkash({
+				account: wallet,
+				from: '2026-09-01',
+				to: '2026-09-30',
+				endpoints: node.endpoints
+			});
+		} finally {
+			await node.close();
+		}
+	};
+	const withLedger = await read([
+		bmeRecord({ source: wallet, height: 1200, status: 'canceled', gave: '3000000' })
+	]);
+	assert.deepEqual(
+		withLedger.entries.map((e) => [e.kind, e.amount, e.counterpartyLabel]),
+		[
+			['transfer', '10', ''],
+			['transfer', '-3', 'Akash BME (Aufladung storniert)'],
+			['transfer', '3', 'Akash BME (Aufladung storniert)'],
+			['fee', '-0.005', 'Akash-Netzwerk (Gebühr an Validatoren)']
+		]
+	);
+	assert.deepEqual([withLedger.opening, withLedger.closing], [{ AKT: '0' }, { AKT: '9.995' }]);
+	// A node without the ledger: as the transactions tell it – the opening is off by what came back.
+	const without = await read(null);
+	assert.equal(without.entries.length, 3);
+	assert.deepEqual(without.opening, { AKT: '3' });
+});

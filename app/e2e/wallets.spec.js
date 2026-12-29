@@ -273,7 +273,7 @@ test('add two own Nym wallets, sync, see balances, explorer links and the own tr
 	);
 	await expect(walletC.getByTestId('wallet-pruned')).toContainText('kennt die Chain erst ab');
 	await expect(walletC.getByTestId('wallet-balance-gap')).toHaveText(
-		/^Gebucht 0\sNYM, Bestand 40\sNYM: Es fehlen Transaktionen/
+		/^Gebucht 0\sNYM, Bestand 40\sNYM, Differenz 40\sNYM: Es fehlen Transaktionen/
 	);
 
 	// The hint is on Home too (#152), and leads back to the wallets.

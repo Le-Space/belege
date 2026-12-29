@@ -2033,6 +2033,7 @@ export default {
 				'Aufgeladen {minted} ACT für {cost} ({perAct} je ACT) · verbraucht {used} ACT ({usedCost}) · übrig {held} ACT auf der Wallet und {escrow} ACT im Escrow ({left}).',
 			derived:
 				'Bei älteren Aufladungen steht die ACT-Menge nicht mehr auf der Chain; sie ist aus Bestand, Escrow und Verbrauch abgeleitet und nach verbrannten AKT verteilt.',
+			back: 'Zurückgetauscht in AKT: {back} ACT ({cost} zu Einstandskosten) – nicht verbraucht.',
 			booking:
 				'Ob die Aufladung als Anzahlung und erst der Verbrauch als Aufwand gebucht wird, entscheidet die Steuerberatung.',
 			none: 'Noch keine Aufladung und kein Deployment.'
@@ -7364,6 +7365,26 @@ export default {
 				'Der Knoten kennt die Chain erst ab {date}; alles davor kommt aus dem Akash-Indexer (console-api.akash.network).',
 			unknownAmounts:
 				'{count} ältere Transaktionen mit Staking-Rewards, Escrow-Rückzahlungen oder Auto-Restake: Ihre Beträge kennt der Indexer nicht, sie sind nicht gebucht. Der Bestandsabgleich zeigt die Lücke.',
+			// The same, with the kinds the bridge names (wallets/unread-kinds.js).
+			unknownAmountsOf:
+				'{count} ältere Transaktionen sind nicht gebucht, weil der Indexer ihre Beträge nicht kennt: {kinds}.',
+			unknownKind: {
+				staking: 'Staking-Rewards ({count})',
+				escrow: 'Escrow-Rückzahlungen geschlossener Deployments ({count})',
+				market: 'Zahlungen aus Leases und Geboten ({count})',
+				bme: 'Rücktausch ACT → AKT ({count})',
+				authz: 'Ausführungen in fremdem Namen (authz, {count})',
+				ibc: 'zurückgekommene IBC-Transfers ({count})'
+			},
+			gapNow: 'Gebucht {booked}, Bestand auf der Chain {balance}: Es fehlen {gap}.',
+			stateAdded: 'Aus dem Stand der Chain ergänzt, weil es dafür keine Transaktion gibt: {parts}.',
+			stateAddedPart: {
+				canceled: 'stornierte Aufladungen, deren AKT zurückkam ({count})',
+				burnt: 'AKT aus dem Rücktausch von ACT ({count})',
+				refunds: 'Escrow-Rückzahlungen geschlossener Deployments ({count})'
+			},
+			bmeFailed:
+				'Der Knoten gab das Hauptbuch des Burn-Mint-Moduls nicht heraus: Stornierte Aufladungen und der Rücktausch ACT → AKT sind deshalb nicht geprüft. Der nächste Abruf fragt wieder.',
 			indexerFailed: 'Der Akash-Indexer war nicht erreichbar; der nächste Abruf fragt ihn wieder.',
 			archiveRead:
 				'{count} ältere Transaktionen ohne Betrag im Indexer kamen aus den Blöcken deines Archivknotens.',
@@ -7374,7 +7395,7 @@ export default {
 			unbondingUnread:
 				'{count} beendete Unbondings: Der Knoten kennt den Block nicht mehr, in dem die Tokens zurückkamen – sie sind nicht gebucht. Ein Archivknoten liest sie.',
 			balanceGap:
-				'Gebucht {booked}, Bestand {balance}: Es fehlen Transaktionen – ältere, die der Knoten nicht mehr kennt, oder Tokens aus einem Unbonding, dessen Ende er nicht mehr kennt.',
+				'Gebucht {booked}, Bestand {balance}, Differenz {gap}: Es fehlen Transaktionen – ältere, die der Knoten nicht mehr kennt, oder Tokens aus einem Unbonding, dessen Ende er nicht mehr kennt.',
 			// The page in tabs, the list grouped by chain, one row per wallet (#1019).
 			tabs: {
 				label: 'Ansicht der Wallets',

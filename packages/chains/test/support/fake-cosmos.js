@@ -378,6 +378,9 @@ export function sampleNyxHistory({ filler = 110 } = {}) {
  * @param {number} [options.failFirst] this many requests answer 503 first
  * @param {(height: number) => string} [options.time]
  * @param {any[]} [options.deployments] Akash: deployments as the node lists them (akashDeployment)
+ * @param {any[] | null} [options.bmeLedger] Akash: the burn-mint module's ledger records (bmeRecord); null: a node
+ *   without that route
+ * @param {boolean} [options.bmeFilter] false: the node ignores `filters.source` and lists everyone's
  * @param {Record<number, any[]>} [options.endBlockEvents] a block's end (finalize-block) events, by height
  * @param {boolean} [options.txIndex] false: tx_search is refused, as on a node without a transaction index
  * @param {number} [options.latestHeight]
@@ -398,6 +401,8 @@ export async function startFakeCosmos({
 	failFirst = 0,
 	time = blockTime,
 	deployments = [],
+	bmeLedger = null,
+	bmeFilter = true,
 	endBlockEvents = {},
 	txIndex = true,
 	latestHeight = 99999,
@@ -439,6 +444,21 @@ export async function startFakeCosmos({
 				return reply(200, {
 					deployments: mine,
 					pagination: { next_key: null, total: String(mine.length) }
+				});
+			}
+			// Akash: the burn-mint module's ledger, an owner's requests, in pages.
+			if (req.method === 'GET' && url.pathname === '/akash/bme/v1/ledger' && bmeLedger) {
+				calls.push({ method: 'bme-ledger', params: {} });
+				const source = url.searchParams.get('filters.source');
+				const mine = bmeFilter
+					? bmeLedger.filter((/** @type {any} */ r) => r.id.source === source)
+					: bmeLedger;
+				const limit = Number(url.searchParams.get('pagination.limit') ?? 100);
+				const from = Number(url.searchParams.get('pagination.key') ?? 0);
+				const next = from + limit < mine.length ? String(from + limit) : null;
+				return reply(200, {
+					records: mine.slice(from, from + limit),
+					pagination: { next_key: next, total: String(mine.length) }
 				});
 			}
 			if (req.method !== 'POST') return reply(404, { code: 5, message: 'not found' });
@@ -629,7 +649,8 @@ export function consoleTx({ seed, height, signers, fee = 0, success = true, mess
 		MsgCreateDeployment: '/akash.deployment.v1beta3.',
 		MsgAccountDeposit: '/akash.escrow.v1.',
 		MsgMintACT: '/akash.bme.v1.',
-		MsgBurnACT: '/akash.bme.v1.'
+		MsgBurnACT: '/akash.bme.v1.',
+		MsgBurnMint: '/akash.bme.v1.'
 	});
 	return {
 		height,
@@ -656,9 +677,22 @@ export function consoleTx({ seed, height, signers, fee = 0, success = true, mess
  * One Akash deployment as the node lists it (#305): its escrow with what it
  * paid its providers, in decimal uact.
  *
- * @param {{ owner: string, dseq: string, created: number, settled: number, uact: string, state?: string }} d
+ * `escrow` instead of the ACT: the escrow's own state, e.g. one in uakt –
+ * `{ state?, transferred, funds?, deposits? }`, decimal coins.
+ *
+ * @param {{ owner: string, dseq: string, created: number, settled: number, uact?: string, state?: string,
+ *   escrow?: { state?: string, transferred: { denom: string, amount: string }[],
+ *   funds?: { denom: string, amount: string }[], deposits?: unknown[] } }} d
  */
-export function akashDeployment({ owner, dseq, created, settled, uact, state = 'closed' }) {
+export function akashDeployment({
+	owner,
+	dseq,
+	created,
+	settled,
+	uact = '0',
+	state = 'closed',
+	escrow
+}) {
 	return {
 		deployment: {
 			id: { owner, dseq },
@@ -671,12 +705,91 @@ export function akashDeployment({ owner, dseq, created, settled, uact, state = '
 			id: { scope: 'deployment', xid: `${owner}/${dseq}` },
 			state: {
 				owner,
-				state,
-				transferred: [{ denom: 'uact', amount: `${uact}.000000000000000000` }],
+				state: escrow?.state ?? state,
+				transferred: escrow?.transferred ?? [
+					{ denom: 'uact', amount: `${uact}.000000000000000000` }
+				],
 				settled_at: String(settled),
-				funds: [{ denom: 'uact', amount: '0.000000000000000000' }],
-				deposits: []
+				funds: escrow?.funds ?? [
+					{ denom: escrow?.transferred[0]?.denom ?? 'uact', amount: '0.000000000000000000' }
+				],
+				deposits: escrow?.deposits ?? []
 			}
+		}
+	};
+}
+
+/**
+ * One request to Akash's burn-mint module as the node's
+ * `/akash/bme/v1/ledger` hands it out: a top-up (uakt for uact) or a swap
+ * back (uact for uakt), executed, cancelled or still pending.
+ *
+ * @param {object} r
+ * @param {string} r.source who asked
+ * @param {number} r.height the request's block
+ * @param {number} [r.sequence]
+ * @param {string} [r.from] the denom handed in
+ * @param {string} [r.to] the denom asked for
+ * @param {'executed' | 'canceled' | 'pending'} [r.status]
+ * @param {string} r.gave units handed in
+ * @param {string} [r.got] units minted, before the spread
+ * @param {string} [r.spread] units the module kept, in the minted denom
+ * @param {string} [r.reason] why it was cancelled
+ */
+export function bmeRecord({
+	source,
+	height,
+	sequence = 1,
+	from = 'uakt',
+	to = 'uact',
+	status = 'executed',
+	gave,
+	got = '0',
+	spread = '0',
+	reason = 'minimum_mint'
+}) {
+	const id = {
+		denom: from,
+		to_denom: to,
+		source,
+		height: String(height),
+		sequence: String(sequence)
+	};
+	const request = { owner: source, to: source, coins_to_burn: { denom: from, amount: gave } };
+	if (status === 'canceled') {
+		return {
+			id,
+			status: 'ledger_record_status_canceled',
+			canceled_record: { ...request, cancel_reason: reason, denom_to_mint: to }
+		};
+	}
+	if (status === 'pending') {
+		return {
+			id,
+			status: 'ledger_record_status_pending',
+			pending_record: { ...request, denom_to_mint: to }
+		};
+	}
+	// A top-up burns AKT (kept as a remint credit) and mints ACT; a swap back
+	// burns ACT and pays AKT out of that credit.
+	const minting = from === 'uakt';
+	const priced = (/** @type {string} */ denom, /** @type {string} */ amount) => ({
+		coin: { denom, amount },
+		price: '1.000000000000000000'
+	});
+	return {
+		id,
+		status: 'ledger_record_status_executed',
+		executed_record: {
+			burned_from: source,
+			minted_to: source,
+			burner: 'bme',
+			minter: 'bme',
+			burned: minting ? null : priced(from, gave),
+			minted: minting ? priced(to, got) : null,
+			spread: { denom: to, amount: spread },
+			remint_credit_issued: minting ? null : priced(to, got),
+			remint_credit_accrued: minting ? priced(from, gave) : null
 		}
 	};
 }

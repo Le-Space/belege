@@ -42,6 +42,9 @@ export function cosmosKind(e) {
  * @param {(p: { chain: CosmosChain, account: string, from: string, fetch: typeof fetch,
  *   endpoints: Record<string, string>, result: any }) => Promise<WalletEntry[]>} [o.older]
  *   what the pruned node no longer has, from elsewhere (Akash: its Console indexer)
+ * @param {(p: { chain: CosmosChain, account: string, fetch: typeof fetch, endpoints: Record<string, string>,
+ *   result: any, entries: WalletEntry[] }) => Promise<WalletEntry[]>} [o.refine]
+ *   the entries of both, read better from elsewhere (Akash: what its burn-mint module did in a block's end)
  * @param {boolean} [o.fullNode] when the node is pruned and the period begins before its oldest
  *   block, read again from a node with the whole chain – `endpoints.fullRpc`/`fullRest`, else the
  *   chain's first alternatives (Nyx: Nodes Guru) – and fail if that one is pruned too, rather than
@@ -53,6 +56,7 @@ export function cosmosLedger({
 	networkLabel,
 	kind = cosmosKind,
 	older,
+	refine,
 	fullNode = false
 }) {
 	/**
@@ -115,8 +119,12 @@ export function cosmosLedger({
 				);
 		}
 		const before = older ? await older({ chain, account, from, fetch, endpoints, result }) : [];
+		const merged = [...before, ...result.entries];
+		const entries = refine
+			? await refine({ chain, account, fetch, endpoints, result, entries: merged })
+			: merged;
 		return {
-			all: sortEntries([...before, ...result.entries].map((e) => toLedger(e, { chain, account }))),
+			all: sortEntries(entries.map((e) => toLedger(e, { chain, account }))),
 			balances: result.balances
 		};
 	}

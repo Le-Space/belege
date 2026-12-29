@@ -242,11 +242,15 @@ function failed(message, status, body, kind = wayOutKind(status, body)) {
  * @property {number} unknownAssets denoms or tokens that are not booked
  * @property {string[]} [superseded] ids of entries an earlier reading gave and this one leaves out,
  *   because they are part of another entry now (NEAR handed to the wrap contract, wallets/wallet-sync.js)
- * @property {{ earliestHeight: number, earliestTime: string | null, pruned: boolean, start?: import('@le-space/chains/history-start').HistoryStart, completedBy?: 'indexer', unknownAmounts?: number, indexerFrom?: string | null, indexerError?: string, archiveRead?: number, archiveError?: string, unbonding?: { returned: number, pending: number, unread: number } }} history
+ * @property {{ earliestHeight: number, earliestTime: string | null, pruned: boolean, start?: import('@le-space/chains/history-start').HistoryStart, completedBy?: 'indexer', unknownAmounts?: number, indexerFrom?: string | null, indexerError?: string, archiveRead?: number, archiveError?: string, unbonding?: { returned: number, pending: number, unread: number }, unknownKinds?: Record<string, number>, bme?: { minted: number, canceled: number, pending: number, burnt: number, unmatched: number, unread: number }, bmeError?: string, escrowRefunds?: number, escrowError?: string }} history
  *   `completedBy`: a pruned node's older part came from the chain's indexer (Akash, issue #105);
  *   `unknownAmounts`: older transactions whose amount only events carry, not booked; `archiveRead`: as many read
  *   from the wallet's archive node instead (#1029), `archiveError` when it failed; `unbonding`: undelegations whose
- *   tokens came back (booked, without a hash), are still unbonding, or whose end the node could not tell
+ *   tokens came back (booked, without a hash), are still unbonding, or whose end the node could not tell;
+ *   `unknownKinds`: those transactions by the kind of amount they lack (wallets/unread-kinds.js); `bme`: what
+ *   Akash's burn-mint ledger told – top-ups executed, cancelled (their AKT paid back, booked), pending, ACT
+ *   swapped back to AKT (booked) – `bmeError` when the node did not hand it out; `escrowRefunds`: refunds of
+ *   closed deployments booked from their escrow's state
  * @property {string} addressUrl
  * @property {number} [tipHeight] Bitcoin: the chain's height when it was read (#1037)
  * @property {'alchemy' | 'blockscout'} [source] EVM: where it was read

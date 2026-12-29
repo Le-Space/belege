@@ -50,7 +50,8 @@ export {
 export { bech32Decode, bech32Encode, isCosmosAddress, moduleAddress } from './bech32.js';
 export { decodeTx, encodeTx } from './protobuf.js';
 export { createAkashConsoleClient, normalizeConsoleTx } from './akash-console.js';
-export { createAkashDeploymentsClient, decUnits } from './akash-deployments.js';
+export { createAkashDeploymentsClient, decUnits, escrowRefund } from './akash-deployments.js';
+export { applyBmeLedger, createAkashBmeClient, normalizeBmeRecord } from './akash-bme.js';
 export * as akash from './akash.js';
 export * as nyx from './nyx.js';
 export { cosmosLedger, cosmosKind } from './cosmos-ledger.js';

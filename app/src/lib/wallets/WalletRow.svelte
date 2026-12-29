@@ -13,6 +13,8 @@
 	import TakeoverForm from '#lib/takeover/TakeoverForm.svelte';
 	import { walletLedgers } from './wallet-sync.js';
 	import { walletChain } from './chains.js';
+	import { formatQuantity } from '#lib/assets/quantity.js';
+	import { stateAdded, unreadKinds } from './unread-kinds.js';
 
 	/** @type {{ wallet: import('./wallet-sync.js').Wallet, ctx: import('./wallet-groups.js').RowContext }} */
 	let { wallet, ctx } = $props();
@@ -462,8 +464,18 @@
 					</p>
 				{/if}
 				{#if result.history.unknownAmounts}
+					{@const kinds = unreadKinds(result.history)}
 					<p class="mt-1 text-sm text-warning" role="status" data-testid="wallet-unknown-amounts">
-						{t('integrationen.wallets.unknownAmounts', { count: result.history.unknownAmounts })}
+						{#if kinds.length}
+							{t('integrationen.wallets.unknownAmountsOf', {
+								count: result.history.unknownAmounts,
+								kinds: kinds
+									.map((k) => t(`integrationen.wallets.unknownKind.${k.kind}`, { count: k.count }))
+									.join(', ')
+							})}
+						{:else}
+							{t('integrationen.wallets.unknownAmounts', { count: result.history.unknownAmounts })}
+						{/if}
 						{#if result.history.archiveError}
 							{t('integrationen.wallets.archiveFailed')}
 						{:else if !result.history.archiveRead}
@@ -471,6 +483,24 @@
 						{/if}
 					</p>
 				{/if}
+			{/if}
+			{#if stateAdded(result.history)}
+				{@const added = stateAdded(result.history)}
+				<p class="mt-1 text-xs text-faint" data-testid="wallet-state-added">
+					{t('integrationen.wallets.stateAdded', {
+						parts: /** @type {const} */ (['canceled', 'burnt', 'refunds'])
+							.filter((part) => added?.[part])
+							.map((part) =>
+								t(`integrationen.wallets.stateAddedPart.${part}`, { count: added?.[part] ?? 0 })
+							)
+							.join(', ')
+					})}
+				</p>
+			{/if}
+			{#if result.history.bmeError}
+				<p class="mt-1 text-sm text-warning" role="status" data-testid="wallet-bme-failed">
+					{t('integrationen.wallets.bmeFailed')}
+				</p>
 			{/if}
 			{#if result.history.unbonding?.unread}
 				<p class="mt-1 text-sm text-warning" role="status" data-testid="wallet-unbonding-unread">
@@ -486,6 +516,19 @@
 					})}{result.history.indexerError ? ` ${t('integrationen.wallets.indexerFailed')}` : ''}
 				</p>
 			{/if}
+		</div>
+	{/if}
+	{#if accounts.some((a) => a.gap && a.gap.gap !== 0n)}
+		<div class="mx-3 mb-3 sm:ml-11">
+			{#each accounts.filter((a) => a.gap && a.gap.gap !== 0n) as { account, balance, gap } (account.id)}
+				<p class="mt-1 text-sm text-warning" role="status" data-testid="wallet-gap-now">
+					{t('integrationen.wallets.gapNow', {
+						booked: formatQuantity(String(gap?.booked ?? 0n), account.decimals, account.asset),
+						balance,
+						gap: formatQuantity(String(gap?.gap ?? 0n), account.decimals, account.asset)
+					})}
+				</p>
+			{/each}
 		</div>
 	{/if}
 </li>

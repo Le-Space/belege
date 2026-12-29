@@ -376,7 +376,71 @@ describe('actAccount', () => {
 		});
 		expect(a.derived).toBe(false);
 		expect(a.months).toEqual([
-			{ month: '2026-07', minted: '1', used: '0', balance: '1', costCents: 100, usedCents: 0 }
+			{
+				month: '2026-07',
+				minted: '1',
+				used: '0',
+				back: '0',
+				balance: '1',
+				costCents: 100,
+				usedCents: 0
+			}
+		]);
+		expect([a.back, a.backCents]).toEqual(['0', 0]);
+	});
+
+	it('ACT swapped back into AKT left the account unused; a cancelled top-up is none', () => {
+		const a = actAccount({
+			address: ADDRESS,
+			accounts,
+			transactions: [
+				mint('m1', '2026-07-01', '20000000', 1000, '10'),
+				// cancelled by the chain and paid back: a transfer out and one in, no swap
+				{ ...mint('m2', '2026-07-02', '3000000', 150), movement: 'transfer', swap: null },
+				{
+					id: 'r2',
+					accountId: 'acc',
+					source: 'akash',
+					movement: 'transfer',
+					bookedOn: '2026-07-02',
+					amountCents: 150,
+					quantity: '3000000',
+					decimals: 6
+				},
+				// 4 ACT back into AKT in August
+				{
+					id: 'b1',
+					accountId: 'acc',
+					source: 'akash',
+					movement: 'trade',
+					bookedOn: '2026-08-05',
+					amountCents: 380,
+					quantity: '8000000',
+					decimals: 6,
+					swap: {
+						via: 'Akash BME (AKT ↔ ACT)',
+						gave: [{ asset: 'ACT', amount: '4', listed: false }],
+						got: [{ asset: 'AKT', amount: '8', listed: true }]
+					}
+				}
+			],
+			deployments: [
+				deployment({
+					createdAt: '2026-07-10T00:00:00.000Z',
+					settledAt: '2026-07-20T00:00:00.000Z',
+					transferred: '5'
+				})
+			],
+			actBalance: '1',
+			untilMonth: '2026-08'
+		});
+		// 1 held + 5 used + 4 swapped back = the 10 the one real top-up gave.
+		expect([a.minted, a.used, a.held, a.back, a.derived]).toEqual(['10', '5', '1', '4', false]);
+		expect(a.topUps.map((t) => t.id)).toEqual(['m1']);
+		expect([a.costCents, a.usedCents, a.backCents, a.leftCents]).toEqual([1000, 500, 400, 100]);
+		expect(a.months.map((m) => [m.month, m.minted, m.used, m.back, m.balance])).toEqual([
+			['2026-07', '10', '5', '0', '5'],
+			['2026-08', '0', '0', '4', '1']
 		]);
 	});
 });

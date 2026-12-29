@@ -35,6 +35,10 @@ import { MONERO_ADDRESS, SAMPLE_TRANSFERS, cliExport } from '../support/monero-e
 import { statementNyx } from '../../src/nyx.js';
 import { NYX_SAMPLE, fakeNyxFetch } from '../support/fake-nyx-fetch.js';
 import { answerScenarios } from '../support/answers.js';
+import { applyBmeLedger, createAkashBmeClient } from '../../src/akash-bme.js';
+import { normalizeConsoleTx } from '../../src/akash-console.js';
+import { escrowRefund } from '../../src/akash-deployments.js';
+import { AKASH_CHAIN } from '../../src/cosmos-chains.js';
 
 /** A fetch that answers NearBlocks' two lists from the fixture, one page each. */
 /** @type {typeof fetch} */
@@ -170,8 +174,101 @@ export default async function scenario() {
 		endpoints: nyxNode.endpoints
 	});
 	const answers = await answerScenarios();
+	// Akash's burn-mint ledger from the node's state, through a fetch handed in:
+	// a cancelled top-up's AKT paid back, the AKT ACT was burnt for.
+	const akashWallet = moduleAddress('akash', 'scenario-wallet');
+	const bmeId = (
+		/** @type {string} */ denom,
+		/** @type {string} */ to,
+		/** @type {number} */ h
+	) => ({
+		denom,
+		to_denom: to,
+		source: akashWallet,
+		height: String(h),
+		sequence: '1'
+	});
+	const bmeRecords = [
+		{
+			id: bmeId('uakt', 'uact', 900),
+			status: 'ledger_record_status_canceled',
+			canceled_record: {
+				owner: akashWallet,
+				to: akashWallet,
+				coins_to_burn: { denom: 'uakt', amount: '3000000' },
+				cancel_reason: 'minimum_mint'
+			}
+		},
+		{
+			id: bmeId('uact', 'uakt', 900),
+			status: 'ledger_record_status_executed',
+			executed_record: {
+				minted_to: akashWallet,
+				burned: { coin: { denom: 'uact', amount: '4000000' } },
+				minted: null,
+				spread: { denom: 'uakt', amount: '0' },
+				remint_credit_issued: { coin: { denom: 'uakt', amount: '8000000' } }
+			}
+		}
+	];
+	const bmeClient = createAkashBmeClient({
+		fetch: async () =>
+			new Response(JSON.stringify({ records: bmeRecords, pagination: { next_key: null } }), {
+				headers: { 'content-type': 'application/json' }
+			}),
+		sleep: async () => {}
+	});
+	const topUp = normalizeConsoleTx(
+		{
+			hash: 'AB'.repeat(32),
+			height: 900,
+			datetime: '2026-09-01T10:00:00.000Z',
+			isSuccess: true,
+			signers: [akashWallet],
+			fee: 5000,
+			memo: '',
+			messages: [
+				{
+					type: '/akash.bme.v1.MsgMintACT',
+					data: {
+						owner: akashWallet,
+						to: akashWallet,
+						coins_to_burn: { denom: 'uakt', amount: '3000000' }
+					}
+				}
+			]
+		},
+		{ address: akashWallet, chain: AKASH_CHAIN }
+	);
+	const bme = applyBmeLedger({
+		entries: topUp.entries,
+		records: await bmeClient.ledger({ rest: 'https://rest.example', address: akashWallet }),
+		address: akashWallet,
+		chain: AKASH_CHAIN
+	});
 	return {
 		answers,
+		akashBme: {
+			entries: bme.entries.map((e) => `${e.type} ${e.kind} ${e.amount} ${e.asset}`),
+			stats: bme.stats,
+			refund: String(
+				escrowRefund({
+					escrow: {
+						dseq: '700',
+						state: 'closed',
+						escrowState: 'closed',
+						settledHeight: 800,
+						transferred: [{ denom: 'uakt', amount: '250000.250000000000000000' }],
+						funds: [{ denom: 'uakt', amount: '0.750000000000000000' }],
+						deposits: []
+					},
+					owner: akashWallet,
+					denom: 'uakt',
+					deposited: 5_000_000n,
+					closeHeight: 800
+				})
+			)
+		},
 		nyx: {
 			closing: nyx.closing,
 			entries: nyx.entries.map((e) => `${e.type} ${e.amount} ${e.asset} ${e.priceAs || '-'}`)

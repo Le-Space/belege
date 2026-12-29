@@ -7,6 +7,7 @@ import { memoryCollection } from '../bank/test-support.js';
 import { createBlobStore } from '../receipts/blob-store.js';
 import { createAlephStatement, findStatement } from '../aleph/aleph.js';
 import { consumptionReceipt, consumptionSources, planConsumption } from './consumption.js';
+import { akashStatementRef } from '../akash/statement.js';
 import { makeConsumption, readConsumption } from './consumption-run.js';
 import { planMonth } from './plan.js';
 
@@ -159,6 +160,42 @@ describe('which accounts get a consumption Eigenbeleg', () => {
 		});
 		expect(item.status).toBe('gap');
 		expect(item.gaps.map((a) => a.id)).toEqual([ACC]);
+	});
+
+	it('an Akash statement that names top-ups the books no longer hold has changed', () => {
+		const akash = sources.filter((x) => x.chain === 'akash');
+		const account = { id: 'akt', source: 'akash', walletAddress: 'akash1example', asset: 'AKT' };
+		const topUp = {
+			id: 'up',
+			accountId: 'akt',
+			source: 'akash',
+			bookedOn: '2026-08-04',
+			movement: 'trade',
+			amountCents: -150,
+			quantity: '-3000000',
+			decimals: 6,
+			swap: { via: 'Akash BME (AKT ↔ ACT)', got: [{ asset: 'ACT', amount: '', listed: false }] }
+		};
+		const made = {
+			id: 'st',
+			source: 'eigenbeleg',
+			sourceRef: akashStatementRef('akash1example', MONTH),
+			selfReceipt: { kind: 'akash-statement', akash: { topUpsAkt: '3' } }
+		};
+		const plan = (/** @type {any} */ tx) =>
+			planConsumption({
+				month: MONTH,
+				today: TODAY,
+				sources: akash,
+				accounts: [account],
+				transactions: [tx],
+				receipts: [made],
+				matches: [],
+				classifications: {}
+			})[0].status;
+		expect(plan(topUp)).toBe('reuse');
+		// The chain cancelled the top-up and paid it back: no swap, no top-up.
+		expect(plan({ ...topUp, movement: 'transfer', swap: null })).toBe('changed');
 	});
 
 	it('a booking with an invoice of its own keeps it', () => {

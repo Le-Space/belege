@@ -1863,6 +1863,7 @@ export default {
 				'Topped up {minted} ACT for {cost} ({perAct} per ACT) · used {used} ACT ({usedCost}) · left {held} ACT in the wallet and {escrow} ACT in escrow ({left}).',
 			derived:
 				'For older top-ups the ACT amount is no longer on chain; it is derived from balance, escrow and usage and shared by the AKT burnt.',
+			back: 'Swapped back into AKT: {back} ACT ({cost} at cost) – not used.',
 			booking:
 				'Whether the top-up is booked as a prepayment and only the usage as an expense is for the tax adviser.',
 			none: 'No top-up and no deployment yet.'
@@ -7269,6 +7270,26 @@ export default {
 				'The node only knows the chain from {date}; everything before comes from the Akash indexer (console-api.akash.network).',
 			unknownAmounts:
 				'{count} older transactions with staking rewards, escrow refunds or auto-restake: the indexer does not know their amounts, they are not booked. The balance check shows the gap.',
+			// The same, with the kinds the bridge names (wallets/unread-kinds.js).
+			unknownAmountsOf:
+				'{count} older transactions are not booked, because the indexer does not know their amounts: {kinds}.',
+			unknownKind: {
+				staking: 'staking rewards ({count})',
+				escrow: 'escrow refunds of closed deployments ({count})',
+				market: 'payments from leases and bids ({count})',
+				bme: 'ACT swapped back to AKT ({count})',
+				authz: 'executions on behalf of others (authz, {count})',
+				ibc: 'IBC transfers that came back ({count})'
+			},
+			gapNow: 'Booked {booked}, balance on the chain {balance}: {gap} are missing.',
+			stateAdded: 'Added from the chain’s state, because there is no transaction for it: {parts}.',
+			stateAddedPart: {
+				canceled: 'cancelled top-ups whose AKT came back ({count})',
+				burnt: 'AKT from ACT swapped back ({count})',
+				refunds: 'escrow refunds of closed deployments ({count})'
+			},
+			bmeFailed:
+				'The node did not hand out the burn-mint module’s ledger: cancelled top-ups and ACT swapped back to AKT are therefore not checked. The next fetch asks again.',
 			indexerFailed: 'The Akash indexer was not reachable; the next fetch asks it again.',
 			archiveRead:
 				'{count} older transactions without an amount in the indexer came from the blocks of your archive node.',
@@ -7279,7 +7300,7 @@ export default {
 			unbondingUnread:
 				'{count} finished unbondings: the node no longer knows the block in which the tokens came back – they are not booked. An archive node reads them.',
 			balanceGap:
-				'Booked {booked}, balance {balance}: transactions are missing – older ones the node no longer knows, or tokens from an unbonding whose end it no longer knows.',
+				'Booked {booked}, balance {balance}, difference {gap}: transactions are missing – older ones the node no longer knows, or tokens from an unbonding whose end it no longer knows.',
 			// The page in tabs, the list grouped by chain, one row per wallet (#1019).
 			tabs: {
 				label: 'Wallet views',

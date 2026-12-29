@@ -4,7 +4,12 @@
 // and used up by the deployments (their escrow pays the providers). What has
 // to add up, in ACT:
 //
-//   minted = held now + left in escrow + used by deployments
+//   minted = held now + left in escrow + used by deployments + swapped back
+//
+// A top-up the chain cancelled and paid back (@le-space/chains akash-bme.js)
+// is no swap in the books and so no top-up here. ACT swapped back into AKT
+// (the AKT that came in through the burn-mint module) left the account
+// without being used.
 //
 // The ACT a mint gave is known where the node still had its events; for an
 // older one (the indexer has none) it is not. Then the identity gives what
@@ -40,6 +45,7 @@ const next = (month) => {
  * @property {string} month
  * @property {string} minted ACT
  * @property {string} used ACT
+ * @property {string} back ACT swapped back into AKT in the month
  * @property {string} balance ACT after the month (held + in escrow)
  * @property {number} costCents what the month's top-ups cost
  * @property {number} usedCents its usage at cost
@@ -93,7 +99,24 @@ export function actAccount({
 		.filter((d) => d.state === 'active')
 		.reduce((n, d) => n + (micro(d.funds) > 0n ? micro(d.funds) : 0n), 0n);
 	const held = micro(actBalance);
-	const minted = held + escrow + used;
+	// ACT swapped back: the AKT legs that came in through the module, by the ACT they name.
+	const backs = transactions
+		.filter(
+			(t) =>
+				!t.deleted &&
+				own.has(t.accountId) &&
+				t.movement === 'trade' &&
+				/Akash BME/.test(String(t.swap?.via ?? '')) &&
+				Number(t.amountCents ?? 0) > 0
+		)
+		.map((t) => ({
+			date: String(t.bookedOn),
+			act: micro(
+				(t.swap?.gave ?? []).find((/** @type {any} */ g) => g.asset === 'ACT')?.amount ?? '0'
+			)
+		}));
+	const back = backs.reduce((n, b) => n + b.act, 0n);
+	const minted = held + escrow + used + back;
 
 	// What the mints without an amount gave together, shared by AKT burnt.
 	const known = topUps.reduce((n, t) => n + (t.act ?? 0n), 0n);
@@ -123,11 +146,13 @@ export function actAccount({
 			.filter((t) => t.date.startsWith(m))
 			.reduce((n, t) => n + /** @type {bigint} */ (t.act), 0n);
 		const usedIn = usageInMonth(deployments, m).reduce((n, u) => n + micro(u.inMonth), 0n);
-		balance += mintedIn - usedIn;
+		const backIn = backs.filter((b) => b.date.startsWith(m)).reduce((n, b) => n + b.act, 0n);
+		balance += mintedIn - usedIn - backIn;
 		months.push({
 			month: m,
 			minted: fromMicro(mintedIn),
 			used: fromMicro(usedIn),
+			back: fromMicro(backIn),
 			balance: fromMicro(balance),
 			costCents: topUps.filter((t) => t.date.startsWith(m)).reduce((n, t) => n + t.costCents, 0),
 			usedCents: atCost(usedIn)
@@ -146,6 +171,8 @@ export function actAccount({
 		used: fromMicro(used),
 		held: fromMicro(held),
 		escrow: fromMicro(escrow),
+		back: fromMicro(back),
+		backCents: atCost(back),
 		derived,
 		costCents,
 		usedCents: atCost(used),
