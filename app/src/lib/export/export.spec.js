@@ -983,7 +983,7 @@ describe('the ZIP', () => {
 			'2026-09-001',
 			'Eingänge',
 			'Ausgänge',
-			'Summe des Monats -430,89',
+			'Veränderung im Monat -430,89',
 			'Ersetzt nicht den Kontoauszug der Bank',
 			'Seite 1 von 1'
 		]) {

@@ -5,8 +5,9 @@
 // from the holdings settings), the same rates set by hand, asked the same
 // way (holdings/report.js closingRatesAt) – so the two documents always
 // agree. Where there is no closing rate (the network paused, no bridge, the
-// source has none) the statement says "nicht bewertet – siehe Bestandsliste",
-// never a guess.
+// source has none) the statement says that there is none, in one sentence,
+// never a guess – and never the reason, which is the app's to tell the person
+// before the file is made (`unvaluedStatements`), not a document's.
 //
 // Market value only (Nico's decision on #1220): the value to recognise and
 // the write-down stay in the Bestandsliste. The lower of cost or market is
@@ -50,9 +51,9 @@ import { withCarryingValues } from './year-carrying.js';
  * @property {number | null} cents units × rate; null when not valued
  * @property {string | null} missing why not valued: the rate source's error, `paused`,
  *   `no-bridge`, `not-asked`, `negative`
- * @property {{ bookCents: number, difference: number | null, incomplete: boolean }} [fx]
- *   a bank account in another currency (#1222): its euro book value and the exchange
- *   difference (cents − book value)
+ * @property {{ bookCents: number, difference: number | null, incomplete: boolean, opening: { units: string, bookCents: number, incomplete: boolean } }} [fx]
+ *   a bank account in another currency (#1222): its euro book value, the exchange
+ *   difference (cents − book value), and what the bookings gave at the start of the year
  */
 
 /**
@@ -132,7 +133,12 @@ export function foreignValuation(list, statement, method) {
 		rate: l.rate,
 		cents: l.value,
 		missing: l.missing,
-		fx: { bookCents: l.bookCents, difference: l.difference, incomplete: l.incomplete }
+		fx: {
+			bookCents: l.bookCents,
+			difference: l.difference,
+			incomplete: l.incomplete,
+			opening: l.before
+		}
 	};
 }
 
@@ -167,6 +173,8 @@ export function closingValuation(statement, { cutoff, rates, position, method = 
  * @property {number} gains cents
  * @property {number} losses cents, negative
  * @property {number} sum cents
+ * @property {number} proceeds the euro value of the disposals whose result is known, cents
+ * @property {number} cost what they had cost, cents: proceeds − cost = sum
  * @property {number} count disposals
  * @property {number} unknown of them, those whose result is not known
  */
@@ -297,3 +305,35 @@ async function cryptoValuations(statements, { books, settings, fetchRates }) {
 		return v ? { ...s, closingValuation: v } : s;
 	});
 }
+
+/**
+ * @typedef {object} Unvalued a statement whose closing balance has no value for want of a rate
+ * @property {string} accountId
+ * @property {string} label
+ * @property {string} asset
+ * @property {string} why the source's error, or `paused`, `no-bridge`, `not-asked`
+ */
+
+/**
+ * The statements that would be made without a value at the balance-sheet date
+ * because no closing rate was found, for the person to decide before the
+ * files are made. A closing balance of 0 needs no rate and is not among them,
+ * nor is one no rate would help (`negative`).
+ *
+ * @param {import('./statement.js').Statement[]} statements
+ * @returns {Unvalued[]}
+ */
+export const unvaluedStatements = (statements) =>
+	statements.flatMap((s) => {
+		const v = s.closingValuation;
+		return v && v.cents === null && !v.rate
+			? [
+					{
+						accountId: String(s.account.id),
+						label: s.label,
+						asset: v.asset,
+						why: v.missing ?? 'not-asked'
+					}
+				]
+			: [];
+	});

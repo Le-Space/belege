@@ -97,3 +97,98 @@ test('yearly statements of all accounts, also one without a booking in the year'
 	const bytes = await readFile(/** @type {string} */ (await pdf.path()));
 	expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
 });
+
+test('a crypto account without a closing rate: named with the reason before anything is made', async ({
+	page
+}) => {
+	await addVirtualAuthenticator(page);
+	await page.goto('/');
+	await acceptConsent(page);
+	await page.getByTestId('passkey-label').fill('E2E');
+	await page.getByRole('button', { name: 'Passkey anlegen' }).click();
+	await expect(page.getByTestId('own-did')).toBeVisible();
+
+	// Wallet A still holds something at the end of 2025, Wallet B nothing: a rate for it is not needed.
+	await page.evaluate(async () => {
+		const e2e = /** @type {any} */ (window).__belegeE2E;
+		for (const [name, address, ledgerAccount, amounts] of [
+			['Wallet A', 'f1madeupwalletaaaaaaaaaaaaaaaaaaaaaaaaaa', '1520', ['12500000000000000000']],
+			[
+				'Wallet B',
+				'f1madeupwalletbbbbbbbbbbbbbbbbbbbbbbbbbb',
+				'1521',
+				['1000000000000000000', '-1000000000000000000']
+			]
+		]) {
+			const account = await e2e.addAccount({
+				source: 'filecoin',
+				sourceAccountId: `${address}:FIL`,
+				ibanLast4: '',
+				name,
+				currency: 'EUR',
+				kind: 'wallet',
+				asset: 'FIL',
+				decimals: 18,
+				walletAddress: address,
+				ledgerAccount,
+				balance: name === 'Wallet A' ? '12.5' : '0',
+				balanceOn: '2026-01-02'
+			});
+			for (const [i, quantity] of amounts.entries())
+				await e2e.addTransaction({
+					currency: 'EUR',
+					counterpartyIban: '',
+					endToEndId: '',
+					bankCode: '',
+					accountId: account.id,
+					source: 'filecoin',
+					sourceId: `${ledgerAccount}-${i}`,
+					bookedOn: `2025-0${i + 3}-01`,
+					bookedAt: `2025-0${i + 3}-01T10:00:00Z`,
+					amountCents: i ? -400 : 5000,
+					counterparty: 'f1madeupsender',
+					purpose: 'made up',
+					movement: 'transfer',
+					asset: 'FIL',
+					quantity,
+					decimals: 18,
+					valuation: {
+						rate: '4',
+						currency: 'EUR',
+						source: 'kraken',
+						at: `2025-0${i + 3}-01T10:00:00Z`
+					},
+					rateMissing: null
+				});
+		}
+	});
+
+	await page.getByRole('navigation').getByRole('link', { name: 'Zahlungen' }).click();
+	await page.getByTestId('payments-export').click();
+	await page.getByTestId('payments-export-year').selectOption('2025');
+
+	/** @type {string[]} */
+	const made = [];
+	page.on('download', (d) => made.push(d.suggestedFilename()));
+	await page.getByTestId('payments-export-year-all').click();
+	const question = page.getByTestId('payments-export-unvalued');
+	const named = page.getByTestId('payments-export-unvalued-account');
+	await expect(named).toHaveCount(1);
+	await expect(named).toContainText('Wallet A');
+	await expect(named).toContainText('keine Bridge verbunden');
+
+	// Asked again: still no bridge, so the question stands again, and the menu with it.
+	await page.getByTestId('payments-export-again').click();
+	await expect(named).toHaveCount(1);
+	await expect(page.getByTestId('payments-export-menu')).toBeVisible();
+	expect(made).toEqual([]);
+
+	const download = page.waitForEvent('download');
+	await page.getByTestId('payments-export-anyway').click();
+	const zip = await download;
+	expect(zip.suggestedFilename()).toBe('Jahresauszuege_2025.zip');
+	const files = unzipSync(new Uint8Array(await readFile(/** @type {string} */ (await zip.path()))));
+	expect(Object.keys(files)).toHaveLength(2);
+	await expect(question).toHaveCount(0);
+	await expect(page.getByTestId('payments-export-note')).toContainText('2 Jahresauszüge');
+});

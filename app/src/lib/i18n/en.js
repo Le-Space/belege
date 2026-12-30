@@ -5438,8 +5438,17 @@ export default {
 			doneOne: 'Downloaded: {file}',
 			noneAll: 'There was no account yet in this fiscal year.',
 			noneOne: 'The account did not exist yet in this fiscal year: no yearly statement.',
-			unvalued:
-				'{count} closing balances without a closing rate: the statement says “nicht bewertet – siehe Bestandsliste” (not valued, see the holdings list). Switch the network on or connect the bridge, then make it again.'
+			unvalued: 'Nothing made yet: these accounts have no rate for the balance-sheet date.',
+			unvaluedAccount: '{account}: {asset} – {why}',
+			unvaluedWhat:
+				'Without it the statement gives the holding, but no value at the balance-sheet date. A rate by hand is entered under “Holdings list at the balance-sheet date”.',
+			again: 'Try again',
+			anyway: 'Make it anyway',
+			why: {
+				paused: 'the network is paused',
+				'no-bridge': 'no bridge connected',
+				'not-asked': 'no rate was asked for'
+			}
 		},
 		tests: {
 			title: '{count} test booking(s) in the books.',

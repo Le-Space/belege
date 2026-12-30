@@ -26,14 +26,6 @@ export const SOURCE = /** @type {Record<string, string>} */ ({
 	chain: 'Chain'
 });
 
-/** Why a closing rate is missing, where the reason is one of ours. */
-export const MISSING = /** @type {Record<string, string>} */ ({
-	paused: 'Netzwerk pausiert',
-	'no-bridge': 'keine Bridge verbunden',
-	'not-asked': 'kein Schlusskurs abgefragt',
-	negative: 'Bestand negativ'
-});
-
 /** Basis and source of a rate, once where they say the same ("von Hand"). @param {{ basis: string, source: string }} r */
 export const rateBasis = (r) => {
 	const basis = BASIS[r.basis] ?? r.basis;

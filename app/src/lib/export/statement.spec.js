@@ -326,12 +326,13 @@ describe('statement PDF', () => {
 			'Sachkonto 1340',
 			'Menge BTC',
 			'Anfangsbestand (errechnet) 0,002',
-			// Rates of two sources: a footnote number after each, named under the totals (#1220).
+			// Rates of two sources: a footnote number after each, named in the notes (#1220).
 			'02.09.2026 Kraken · Handel · Ref. R-1 0,01 60.000,00¹ 600,00 —',
 			'-0,002 60.000,00² -120,00',
 			'Endbestand (errechnet) 0,009',
-			'Veränderung im Monat 0,007 420,00',
-			'auf sechs Stellen gerundet angezeigt',
+			'Menge BTC Anfangsbestand 0,002 errechnet + Zugänge 0,010 − Abgänge 0,003 = Endbestand 0,009 errechnet',
+			'Zugänge zum Tageskurs 600,00 Abgänge zum Tageskurs 180,00',
+			'auf sechs Stellen gerundet',
 			'Kursquellen: ¹ Preis des Handels · ² Kraken.'
 		]) {
 			expect(text.replace(/\s+/g, ' ')).toContain(part);
@@ -358,8 +359,8 @@ describe('statement PDF', () => {
 		expect(ok).not.toContain('Nicht abgestimmt');
 		const open = await draw(TXS.slice(1));
 		expect(open).toContain('Endbestand (errechnet) 0,012');
-		expect(open).toContain('Nicht abgestimmt: Buchungen ergeben 0,007');
-		expect(open).toContain('Differenz 0,005');
+		expect(open).toContain('Buchungen seit Beginn ergeben 0,007');
+		expect(open).toContain('Differenz – nicht abgestimmt 0,005');
 		expect(open).toContain('oder eine Buchung wurde gelöscht');
 	});
 

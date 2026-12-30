@@ -8,7 +8,9 @@
 	// for an account without a booking in it. The statement code and the PDF
 	// are loaded on the click. A crypto account's closing balance is valued at
 	// the Bestandsliste's closing rate (#1220): the holdings settings, asked
-	// the same way, respecting the network pause.
+	// the same way, respecting the network pause. Where one has no closing rate,
+	// nothing is made yet: the menu names the accounts and why, and the person
+	// tries again or has the statements made without that value.
 	import { resolve } from '$app/paths';
 	import { app, currentStore, pairedClient } from '#lib/session.svelte.js';
 	import { t } from '#lib/i18n/index.js';
@@ -30,6 +32,13 @@
 	let busy = $state(false);
 	/** @type {string | null} */
 	let note = $state(null);
+	/**
+	 * Statements worked out but not made yet: some have no closing rate, and the person
+	 * decides (#1220). `make` writes them as they are, `again` asks the rates once more.
+	 *
+	 * @type {{ unvalued: import('#lib/export/year-valuation.js').Unvalued[], make: () => Promise<void>, again: () => void } | null}
+	 */
+	let pending = $state.raw(null);
 	/** @type {number | null} a year picked here; else the year the pages show */
 	let picked = $state(null);
 
@@ -44,11 +53,17 @@
 
 	/** @param {MouseEvent} event */
 	function outside(event) {
-		if (open && box && !box.contains(/** @type {Node} */ (event.target))) open = false;
+		// By the path of the click: a button of the question is gone from the page once it is pressed.
+		if (open && box && !event.composedPath().includes(box)) close();
 	}
 	/** @param {KeyboardEvent} event */
 	function escape(event) {
-		if (open && event.key === 'Escape') open = false;
+		if (open && event.key === 'Escape') close();
+	}
+	/** A question left open is dropped: the books may be others by the next time. */
+	function close() {
+		open = false;
+		pending = null;
 	}
 
 	const books = () => ({
@@ -116,10 +131,26 @@
 		});
 	}
 
-	/** The note on closing balances left without a value, or ''. @param {import('#lib/export/statement.js').Statement[]} statements */
-	function unvaluedNote(statements) {
-		const count = statements.filter((s) => s.closingValuation?.cents === null).length;
-		return count ? ` ${t('zahlungen.export.unvalued', { count })}` : '';
+	/**
+	 * Makes the files, or asks first where a closing balance would stay without a value for
+	 * want of a rate. A balance of 0 needs none.
+	 *
+	 * @param {import('#lib/export/statement.js').Statement[]} statements
+	 * @param {() => Promise<void>} make
+	 * @param {() => void} again
+	 */
+	async function makeOrAsk(statements, make, again) {
+		const { unvaluedStatements } = await import('#lib/export/year-valuation.js');
+		const unvalued = unvaluedStatements(statements);
+		if (unvalued.length) pending = { unvalued, make, again };
+		else await make();
+	}
+
+	/** Why there is no rate: our own reasons in words, else what the source said. @param {string} why */
+	function whyText(why) {
+		if (why === 'paused' || why === 'no-bridge' || why === 'not-asked')
+			return t(`zahlungen.export.why.${why}`);
+		return why.replace(/[.\s]+$/, '');
 	}
 
 	/** @param {Uint8Array} bytes @param {string} type @param {string} name */
@@ -133,6 +164,7 @@
 		if (busy) return;
 		busy = true;
 		note = null;
+		pending = null;
 		try {
 			await work();
 		} catch (e) {
@@ -153,11 +185,16 @@
 				return;
 			}
 			const statements = await valued(plain);
-			const { zip, fileName } = await yearStatementsZip(statements, year);
-			await save(zip, 'application/zip', fileName);
-			note =
-				t('zahlungen.export.doneAll', { count: statements.length, file: fileName }) +
-				unvaluedNote(statements);
+			const of = year;
+			await makeOrAsk(
+				statements,
+				async () => {
+					const { zip, fileName } = await yearStatementsZip(statements, of);
+					await save(zip, 'application/zip', fileName);
+					note = t('zahlungen.export.doneAll', { count: statements.length, file: fileName });
+				},
+				allAccounts
+			);
 		});
 
 	const oneAccount = () =>
@@ -171,9 +208,15 @@
 				return;
 			}
 			const [statement] = await valued([plain]);
-			const { bytes, fileName } = await yearStatementFile(statement);
-			await save(bytes, 'application/pdf', fileName);
-			note = t('zahlungen.export.doneOne', { file: fileName }) + unvaluedNote([statement]);
+			await makeOrAsk(
+				[statement],
+				async () => {
+					const { bytes, fileName } = await yearStatementFile(statement);
+					await save(bytes, 'application/pdf', fileName);
+					note = t('zahlungen.export.doneOne', { file: fileName });
+				},
+				oneAccount
+			);
 		});
 
 	const item =
@@ -189,7 +232,7 @@
 		aria-haspopup="menu"
 		aria-expanded={open}
 		title={t('zahlungen.export.title')}
-		onclick={() => (open = !open)}
+		onclick={() => (open ? close() : (open = true))}
 		data-testid="payments-export"
 		><svg
 			viewBox="0 0 16 16"
@@ -234,7 +277,10 @@
 			<select
 				class="rounded-md border px-2 py-1 text-sm"
 				value={year}
-				onchange={(e) => (picked = Number(/** @type {HTMLSelectElement} */ (e.target).value))}
+				onchange={(e) => {
+					picked = Number(/** @type {HTMLSelectElement} */ (e.target).value);
+					pending = null;
+				}}
 				data-testid="payments-export-year"
 			>
 				{#each years.includes(year) ? years : [year, ...years] as y (y)}
@@ -263,6 +309,42 @@
 			>
 		{/if}
 		<p class="px-3 pt-1 text-xs text-faint">{t('zahlungen.export.what')}</p>
+		{#if pending}
+			{@const asked = pending}
+			<div
+				class="mt-2 rounded-md border border-border px-3 py-2 text-xs text-text"
+				role="alert"
+				data-testid="payments-export-unvalued"
+			>
+				<p class="font-semibold text-heading">{t('zahlungen.export.unvalued')}</p>
+				<ul class="mt-1 max-h-40 list-disc space-y-1 overflow-y-auto pl-4">
+					{#each asked.unvalued as u (u.accountId)}
+						<li data-testid="payments-export-unvalued-account">
+							{t('zahlungen.export.unvaluedAccount', {
+								account: u.label,
+								asset: u.asset,
+								why: whyText(u.why)
+							})}
+						</li>
+					{/each}
+				</ul>
+				<p class="mt-1">{t('zahlungen.export.unvaluedWhat')}</p>
+				<div class="mt-2 flex flex-wrap gap-2">
+					<button
+						type="button"
+						class="rounded-md border border-border px-2 py-1 text-heading hover:bg-surface-2"
+						onclick={asked.again}
+						data-testid="payments-export-again">{t('zahlungen.export.again')}</button
+					>
+					<button
+						type="button"
+						class="rounded-md border border-border px-2 py-1 text-heading hover:bg-surface-2"
+						onclick={() => run(asked.make)}
+						data-testid="payments-export-anyway">{t('zahlungen.export.anyway')}</button
+					>
+				</div>
+			</div>
+		{/if}
 		{#if busy || note}
 			<p class="px-3 pt-1 text-xs text-text" role="status" data-testid="payments-export-note">
 				{busy ? t('zahlungen.export.busy') : note}
