@@ -101,14 +101,15 @@
 	}
 
 	onMount(async () => {
+		// Before anything is waited for: a year or day chosen meanwhile stays.
+		year = defaultYear();
+		date = balanceSheetDate(year, startMonth());
 		const store = currentStore();
 		if (store) {
 			stored = await getSetting(store.settings, SETTINGS_KEY);
 			// The method is the books' (Einstellungen → Buchhaltung, #1224).
 			settings = holdingsSettings(stored, app.datevSettings);
 		}
-		year = defaultYear();
-		date = balanceSheetDate(year, startMonth());
 		await compute();
 	});
 
