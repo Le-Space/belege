@@ -80,6 +80,16 @@ Der Zeitpunkt des Kurses selbst (`at`) steht neben dem der Buchung (`askedAt`): 
 
 **Bestehende Buchungen behalten ihren Tageskurs.** Ein neuer Abgleich ändert sie nicht. _Kurse neu bewerten (zur Uhrzeit)_ im Menü einer Wallet bewertet ihre Buchungen – jede Krypto-Währung mit Marktkurs, auch die noch ohne Kurs – zu ihrer Uhrzeit, wenn du es anstößt. Eine Buchung, für die es keinen Kurs nahe ihrem Zeitpunkt gibt, behält ihren Tageskurs und wird beim nächsten Mal wieder gefragt. Ein Token, den sein DEX-Pool am Block der Buchung bewertet, hat den Kurs seines Zeitpunkts schon (`precision: 'block'`). Ein von Hand eingetragener Kurs, der Preis eines Handels, ein aus einem Tausch abgeleiteter Kurs und ein Pool-Kurs bleiben immer unberührt. _Fehlende Kurse holen_ und _Kurs abrufen_ fragen ebenfalls zur Uhrzeit der Buchung.
 
+**Ein Kurs von Hand sagt, woher er stammt.** _Kurs von Hand ändern_ im Detail einer Zahlung (oder das Formular unter _Kurs fehlt_) fragt nach dem Kurs und seiner Herkunft: Börse, Kursdienst, Vertrag oder frühere Buchhaltung, Handel oder Andere – und in wenigen Worten, welche Quelle genau. Beides ist Pflicht, auch bei einem Kurs von 0. Die Art des Kurses (zum Zeitpunkt der Zahlung, Tagesbeginn, Tagesdurchschnitt, Tagesschluss) und ein https-Link sind freiwillig.
+
+- Gespeichert wird die Herkunft als `valuation.origin` (`{ from, note, kind?, link? }`, `app/src/lib/assets/rate-origin.js`) neben `source: 'manual'` und im Eintrag im _Verlauf_. Ein Abruf behält sie mit dem Kurs; ein neuer Kurs braucht eine neue Herkunft.
+- Zu sehen ist sie im Detail der Zahlung, im _Verlauf_, in den Hinweisen des Monats- und Jahresauszugs (jede Herkunft als eigene Quelle) und auf einem in Belege erstellten Eigenbeleg, dort mit Link. In der crypto-ledger-Datei steht weiter nur `manual`: Ihr Schema hat dafür kein Feld. Auch ein Eigenbeleg aus der Rechnungs-App bekommt nur `manual`.
+- **Kurse von früher**: Der Filter _Kurs ohne Herkunft_ unter Zahlungen listet sie auf; es gibt ihn nur, solange eine Buchung ohne Herkunft da ist. Die Prüfliste des Exports nennt die des Monats als Hinweis, der den Export nicht aufhält. _Herkunft ergänzen_ an der Buchung trägt sie nach, ohne Kurs oder Euro-Betrag zu ändern. Ein früherer Export gilt dadurch nicht als geändert.
+- Der Text hat höchstens 200 Zeichen und wird nur als Text angezeigt. Ein Link ohne https wird abgelehnt und weggelassen, wenn ein anderes Gerät ihn geschrieben hat.
+- **Eine ältere App-Version auf einem anderen Gerät** behält die Herkunft, wenn sie abruft oder die Zahlung bucht, zeigt sie aber nicht an. Trägst du dort einen neuen Kurs ein, ersetzt er den alten samt Herkunft; die Buchung steht dann unter _Kurs ohne Herkunft_.
+
+Ein bei einer Übernahme eingetragener Wert und ein Schlusskurs von Hand zum Stichtag haben schon eine eigene Begründung als Pflichtfeld; beides zählt als Herkunft.
+
 **Ein Verfahren durchgehend anwenden.** Werden in einem Jahr manche Buchungen mit dem Tageskurs und andere zur Uhrzeit bewertet, lassen sich die Zahlen schwer vergleichen und erklären. Kläre mit dem Steuerberater, welches gilt – für die meisten Firmen, die Krypto-Zahlungen in Rechnung stellen, der Zeitpunkt der Zahlung –, und bewerte die früheren Buchungen des Jahres genauso neu.
 
 **Welcher Kurs und welches Bewertungsverfahren gelten, entscheidet der Steuerberater.** Dazu gehören:

@@ -154,6 +154,22 @@ export default {
 		localFirst: 'Le Space Belege: die Produktseite zu dieser App'
 	},
 	assets: {
+		// Where a rate entered by hand comes from (assets/rate-origin.js).
+		origin: {
+			from: {
+				exchange: 'Börse',
+				service: 'Kursdienst',
+				contract: 'Vertrag oder frühere Buchhaltung',
+				trade: 'Handel',
+				other: 'Andere'
+			},
+			kind: {
+				moment: 'zum Zeitpunkt der Zahlung',
+				open: 'Tagesbeginn',
+				average: 'Tagesdurchschnitt',
+				close: 'Tagesschluss'
+			}
+		},
 		// How a rate's source is named in the app (assets/valuation.js).
 		sources: {
 			coingecko: 'CoinGecko',
@@ -430,7 +446,12 @@ export default {
 			rateFormat: 'Der Kurs ist eine Zahl ab 0, z. B. 0,0042 – oder 0 für einen wertlosen Token.',
 			rateAmbiguous:
 				'„{value}“ kann beides sein: ein Tausenderpunkt oder ein Dezimalpunkt aus einer englischen Quelle – ein Unterschied um das Tausendfache. Schreib den Kurs ohne Tausendertrennzeichen (58123) oder mit Dezimalkomma (58,123).',
-			rateNoQuantity: 'Diese Buchung hat keine Menge, zu der ein Kurs gehört.'
+			rateNoQuantity: 'Diese Buchung hat keine Menge, zu der ein Kurs gehört.',
+			originFrom: 'Woher ist der Kurs? Bitte auswählen.',
+			originNote: 'Bitte angeben, woher der Kurs stammt.',
+			originNoteLong: 'Die Herkunft des Kurses ist zu lang (höchstens {max} Zeichen).',
+			originLink: 'Der Link muss mit https:// beginnen und darf keine Zugangsdaten enthalten.',
+			originNotManual: 'Dieser Kurs ist nicht von Hand eingetragen.'
 		},
 		camt: {
 			notXml: 'Die Datei ist kein gültiges XML.',
@@ -4262,6 +4283,7 @@ export default {
 			'migration-link': 'Als Token-Migration verknüpft',
 			'migration-unlink': 'Token-Migration gelöst',
 			'manual-rate': 'Kurs von Hand eingetragen',
+			'manual-rate-origin': 'Herkunft eines Kurses von Hand eingetragen',
 			'swap-value-from': 'Tausch aus einer Seite bewertet',
 			'swap-receipt': 'Beleg für beide Seiten des Tauschs',
 			'swap-not': 'Kein Tausch (Vorschlag abgelehnt)',
@@ -4561,6 +4583,8 @@ export default {
 				'Dieser Monat besteht aus Beispieldaten. Das Paket heißt BEISPIEL_… und ist keine Buchhaltung.',
 			unpriced:
 				'{count} Krypto-Buchungen ohne Kurs – ohne Euro-Betrag geht nichts in den Export. Trag den Kurs an der Buchung ein.',
+			rateOrigin:
+				'{count} Krypto-Buchungen mit einem Kurs von Hand ohne Herkunft – der Export geht trotzdem. Trag an der Buchung nach, woher der Kurs stammt.',
 			notInEuros:
 				'{count} Bankbuchungen in fremder Währung ohne Euro-Wert – so geht nichts in den Export. Synchronisiere das Konto unter Integrationen → Bank noch einmal: Dann wird jede Buchung zum Kurs ihres Tages bewertet.',
 			unassignedOk: 'Jede Buchung hat ein übernommenes Konto.',
@@ -5581,6 +5605,7 @@ export default {
 		incomingToCheck: 'Eingänge mit Eigenbeleg / ohne Beleg ({count})',
 		withoutAccount: 'Ohne Konto ({count})',
 		changedFilter: 'Beim Abruf geändert ({count})',
+		rateOriginFilter: 'Kurs ohne Herkunft ({count})',
 		relatedMark: 'Gehört mit {count} anderen Buchung(en) zusammen',
 		changedBadge: 'beim Abruf geändert',
 		parties: 'Von {from} → An {to}',
@@ -6010,7 +6035,29 @@ export default {
 				noBridge: 'Ohne gekoppelte Bridge lässt sich kein Kurs abrufen – trag ihn von Hand ein.',
 				amount: 'Kurs fehlt',
 				edit: 'Kurs von Hand ändern',
-				hint: 'Wird als „von Hand eingetragen“ gekennzeichnet und bei späteren Abrufen nicht überschrieben. 0 für einen Token, den niemand mehr handelt. Woher der Kurs stammt (z. B. ein DEX-Pool oder ein Handel), gehört als Notiz zum Beleg.'
+				hint: 'Wird als „von Hand eingetragen“ gekennzeichnet und bei späteren Abrufen nicht überschrieben. 0 für einen Token, den niemand mehr handelt. Die Herkunft steht auch in Kontoauszug und Eigenbeleg.',
+				origin: {
+					from: 'Woher ist der Kurs?',
+					choose: 'Bitte wählen',
+					note: 'Quelle genau',
+					kind: 'Art des Kurses (optional)',
+					noKind: 'nicht angegeben',
+					link: 'Link (optional)',
+					manual: 'Kurs von Hand: {origin}',
+					open: 'Link',
+					missing: 'Kurs von Hand, ohne Angabe, woher er stammt.',
+					add: 'Herkunft ergänzen',
+					edit: 'Herkunft ändern',
+					save: 'Herkunft speichern',
+					cancel: 'Abbrechen',
+					example: {
+						exchange: 'z. B. Musterbörse, Paar ABC/EUR',
+						service: 'z. B. Name des Dienstes, Abruf vom …',
+						contract: 'z. B. Vertrag vom …, Jahresabschluss …',
+						trade: 'z. B. eigener Verkauf am selben Tag',
+						other: 'z. B. wird nicht mehr gehandelt'
+					}
+				}
 			},
 			migration: {
 				found:

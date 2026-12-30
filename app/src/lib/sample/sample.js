@@ -104,6 +104,7 @@ const WORDS = {
 		withdrawal: 'Auszahlung',
 		node: 'Nodebetrieb Beispiel',
 		networkFee: 'Netzwerkgebühr',
+		rateOrigin: 'Beispieldaten, erfundener Kurs',
 		hostingM: 'Hosting Paket M',
 		fileHosting: 'beispiel-wolkenfabrik-RE-1001.pdf',
 		filePower: 'beispiel-stromwerk-2026-77.pdf',
@@ -149,6 +150,7 @@ const WORDS = {
 		withdrawal: 'Withdrawal',
 		node: 'Sample Node Operations',
 		networkFee: 'Network fee',
+		rateOrigin: 'Sample data, a made-up rate',
 		hostingM: 'Hosting package M',
 		fileHosting: 'sample-wolkenfabrik-RE-1001.pdf',
 		filePower: 'sample-stromwerk-2026-77.pdf',
@@ -188,7 +190,11 @@ export function sampleBooks(today, lang = 'de') {
 			units: toUnits(eth, 18),
 			rate: { rate, source: 'manual', at: `${day(d)}T12:00:00Z` }
 		});
-		return { amountCents, crypto: { asset, quantity, decimals, valuation } };
+		const origin = /** @type {const} */ ({ from: 'other', note: w.rateOrigin });
+		return {
+			amountCents,
+			crypto: { asset, quantity, decimals, valuation: { ...valuation, origin } }
+		};
 	};
 
 	return {

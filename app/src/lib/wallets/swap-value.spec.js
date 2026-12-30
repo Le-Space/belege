@@ -17,6 +17,9 @@ import {
 	valuingLeg
 } from './swap-value.js';
 
+/** Where the made-up rates by hand come from. */
+const FROM = { from: 'other', note: 'made up for the test' };
+
 /** 0.5 XMR out, at 150 EUR/XMR from the market: 75,00 EUR. */
 const xmrOut = {
 	id: 'xmr-out',
@@ -239,7 +242,7 @@ describe('a linked swap in the books', () => {
 		const btc = await byAsset('BTC');
 		await linkSwap(store, xmr.id, btc.id);
 		await runMatching({ store });
-		await setManualRate(store, xmr.id, '145');
+		await setManualRate(store, xmr.id, '145', FROM);
 		await runMatching({ store });
 		expect(await store.transactions.get(xmr.id)).toMatchObject({
 			amountCents: -7250,

@@ -100,6 +100,7 @@ import { findDuplicates } from '../receipts/duplicates.js';
 import { payrollText } from '../matching/payroll.js';
 import { receiptDate, receiptVendor } from '../receipts/view.js';
 import { TRANSFER_ACCOUNT, isAccountNumber } from '../booking/skr03.js';
+import { lacksRateOrigin } from '../assets/rate-origin.js';
 import { hasQuantity, notInEuros, quantityText } from '../assets/valuation.js';
 import { accountLabel } from '../bank/format.js';
 import { ownTransferRule } from '../holdings/books.js';
@@ -226,12 +227,13 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  * @property {{ receiptId: string, number: string }[]} newNumbers numbers given in this export
  * @property {Rec[]} receipts the receipts that go into the ZIP (with a file, released)
  * @property {import('./statement.js').Statement[]} statements one per account with a booking in the month
- * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], notInEuros: Rec[], suspense: Rec[], openTransit: Rec[], realisedUnknown: Rec[], realisedHeld: Rec[], transferUnknown: Rec[], transferElsewhere: Rec[], tradeOpen: Rec[], transitAtValue: Rec[], loanSplitHeld: Rec[], leftOut: Rec[] }} checks
+ * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], rateOrigin: Rec[], notInEuros: Rec[], suspense: Rec[], openTransit: Rec[], realisedUnknown: Rec[], realisedHeld: Rec[], transferUnknown: Rec[], transferElsewhere: Rec[], tradeOpen: Rec[], transitAtValue: Rec[], loanSplitHeld: Rec[], leftOut: Rec[] }} checks
  *   leftOut: crypto bookings up to this month that the holdings cannot count: the acquisition
  *   costs, results and holdings of their asset are computed without them;
  *   loanSplitHeld: loan payments marked as paying both the loan back and interest (#1258) while no
  *   account of accrued interest is saved – exported as one line on the loan account;
  *   unpriced: crypto bookings whose rate is missing – no euro amount to export (#162);
+ *   rateOrigin: crypto bookings at a rate by hand that does not say where it is from – a hint, no blocker;
  *   notInEuros: bank bookings kept in another currency without a euro value (#1239): a line needs
  *   euros, so nothing is exported until a new sync has valued them;
  *   unlinkedReceipts: the month's receipts linked to no payment – not in this ZIP;
@@ -1221,6 +1223,7 @@ export function planMonth({
 		noBankAccount: bookings.filter((t) => !accountOf(t)),
 		missingReceipt: bookings.filter((t) => !isTxCovered(/** @type {any} */ (t), classifications)),
 		unpriced: bookings.filter((t) => Boolean(t.rateMissing)),
+		rateOrigin: bookings.filter(lacksRateOrigin),
 		notInEuros: bookings.filter((t) => notInEuros(t)),
 		unlinkedReceipts: monthReceipts.filter(
 			(r) =>

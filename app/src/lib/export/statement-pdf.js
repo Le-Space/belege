@@ -27,8 +27,9 @@
 import { rgb } from 'pdf-lib';
 
 import { formatDate } from '../bank/format.js';
-import { DOCUMENT_LOCALE } from '../i18n/index.js';
+import { DOCUMENT_LOCALE, tDocument } from '../i18n/index.js';
 import { formatQuantity } from '../assets/quantity.js';
+import { rateOriginOf, rateOriginText } from '../assets/rate-origin.js';
 import { formatRateRounded } from '../assets/valuation.js';
 import { monthPeriod } from './statement.js';
 import { BALANCE_SOURCE, closingPart, euroText as euros } from './statement-closing.js';
@@ -68,6 +69,18 @@ const superscript = (n) =>
 		.join('');
 
 /**
+ * A rate's source as the legend tells them apart: a rate by hand together
+ * with where it comes from, so each origin is a source of its own.
+ *
+ * @param {Record<string, any> | null | undefined} valuation
+ */
+export function rateSource(valuation) {
+	const source = String(valuation?.source ?? '');
+	const origin = rateOriginOf(valuation);
+	return origin ? `${SOURCE_NAME.manual}: ${rateOriginText(origin, tDocument)}` : source;
+}
+
+/**
  * The sources of a statement's rates, in the order they first stand, each
  * with its footnote number – none when all rates are of one source, which
  * the legend then names once.
@@ -80,7 +93,7 @@ export function rateSources(lines) {
 	const sources = [];
 	for (const l of lines) {
 		// An own transfer at cost shows no rate (#1234).
-		const source = l.valuation?.rate && !l.atCost ? String(l.valuation.source ?? '') : '';
+		const source = l.valuation?.rate && !l.atCost ? rateSource(l.valuation) : '';
 		if (source && !sources.includes(source)) sources.push(source);
 	}
 	const several = sources.length > 1;
@@ -276,7 +289,7 @@ export async function statementPdf(statement, { created }) {
 		l.atCost
 			? 'AK'
 			: l.valuation?.rate
-				? `${formatRateRounded(String(l.valuation.rate), DOCUMENT_LOCALE)}${mark(String(l.valuation.source ?? ''))}`
+				? `${formatRateRounded(String(l.valuation.rate), DOCUMENT_LOCALE)}${mark(rateSource(l.valuation))}`
 				: '';
 
 	/** The closing part (statement-closing.js): each block kept together on a page. */
@@ -359,6 +372,8 @@ export async function statementPdf(statement, { created }) {
 			if (y - (lines.length - 1) * lead < MARGIN + 24) newPage(false);
 			regular.draw(page, `${i + 1}.`, { x: MARGIN, y, size: CLOSING.note });
 			for (const line of lines) {
+				// A note longer than a page: the rates' sources name every origin by hand.
+				if (y < MARGIN + 24) newPage(false);
 				regular.draw(page, line, { x: MARGIN + 16, y, size: CLOSING.note });
 				y -= lead;
 			}

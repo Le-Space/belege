@@ -4,6 +4,7 @@
 
 import { formatDate, formatMoney } from '../bank/format.js';
 import { t } from '../i18n/index.js';
+import { rateOriginOf, rateOriginText } from '../assets/rate-origin.js';
 import { receiptVendor } from '../receipts/view.js';
 import { attemptReasonText, integer, seconds } from '../receipts/how.js';
 import { isWalletSource } from '../wallets/chains.js';
@@ -242,14 +243,20 @@ export function describeEvent(e, { receipts = [], transactions = [] } = {}) {
 			};
 		}
 		case 'decision': {
+			// Where a rate by hand comes from, as it was entered then (assets/rate-origin.js).
+			const origin =
+				e.action === 'manual-rate' ? rateOriginOf({ source: 'manual', origin: e.origin }) : null;
 			const title =
 				e.action === 'answer'
 					? t('verlauf.decision.answer', { choice: t(`rueckfragen.answer.${e.choice}`) })
-					: t(`verlauf.decision.${e.action}`, { number: e.number ?? '', month: e.month ?? '' });
+					: e.action === 'manual-rate' && e.originOnly
+						? t('verlauf.decision.manual-rate-origin')
+						: t(`verlauf.decision.${e.action}`, { number: e.number ?? '', month: e.month ?? '' });
 			const parts = [
 				receipt ? vendor : null,
 				tx ? `${tx.counterparty || '—'} · ${formatDate(tx.bookedOn)}` : null,
-				typeof e.score === 'number' ? t('explain.points', { score: e.score }) : null
+				typeof e.score === 'number' ? t('explain.points', { score: e.score }) : null,
+				origin ? rateOriginText(origin) : null
 			].filter(Boolean);
 			return { ...base, title, text: parts.join(' · ') };
 		}

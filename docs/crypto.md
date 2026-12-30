@@ -54,6 +54,16 @@ The price's own moment (`at`) is kept beside the booking's (`askedAt`): where th
 
 **Existing bookings keep their day's rate.** A new sync does not change them. _Kurse neu bewerten (zur Uhrzeit)_ in a wallet's menu values its bookings – every crypto asset with a market rate, also those still without a rate – at their moment when you ask for it; a booking that finds no price near its moment keeps its day's rate and is asked again next time. A token priced by its DEX pool at the booking's block has its moment's price already (`precision: 'block'`). A rate entered by hand, a trade's own price, a swap's and a pool's are never touched. _Fehlende Kurse holen_ and _Kurs abrufen_ ask at the booking's moment too.
 
+**A rate entered by hand says where it is from.** _Kurs von Hand ändern_ in a payment's detail (or the form under _Kurs fehlt_) asks for the rate and its origin: an exchange's price, a rate service, a contract or earlier bookkeeping, a trade, or other – and in a few words which one. Both are required, for a rate of 0 too. The kind of rate (at the time of the payment, first of the day, daily average, close) and an https link are optional.
+
+- It is kept as `valuation.origin` (`{ from, note, kind?, link? }`, `app/src/lib/assets/rate-origin.js`) beside `source: 'manual'`, and in the _Verlauf_ entry. A sync keeps it with the rate; a new rate needs a new origin.
+- It is shown in the payment's detail, in the _Verlauf_, in the notes of the account's statement, monthly and yearly (each origin a source of its own) and on an Eigenbeleg made in Belege, there with the link. The crypto-ledger file keeps saying `manual` only: its schema has no field for it. An Eigenbeleg made by the invoicing app is sent `manual` only as well.
+- **Rates from before**: the filter _Kurs ohne Herkunft_ on Zahlungen, there only while a booking lacks one, lists them, and the export's check list names the month's as a hint that does not hold up the export. _Herkunft ergänzen_ on the booking adds it without touching the rate or the euro amount, so an earlier export does not count as changed.
+- The text is limited to 200 characters and only ever rendered as text; a link that is not https is refused, and left out when another device wrote it.
+- **An older app version on another device** keeps the origin when it syncs or books the payment, and does not show it. Entering a new rate there replaces the rate together with its origin; the booking then shows up under _Kurs ohne Herkunft_.
+
+A value typed at a take-over and a closing rate typed for the balance-sheet date have a required reason of their own; both count as said.
+
 **Use one method consistently.** Valuing some bookings at their day's rate and others at their moment within one year makes the figures hard to compare and to explain. Decide with the tax adviser which applies – for most companies that invoice crypto payments, the time of payment – and revalue the year's earlier bookings the same way.
 
 **Which rate and which valuation method apply is the tax adviser's call.** This includes the accounts for crypto holdings, gains and losses on exchange rates, FIFO or average cost (_Einstellungen → Buchhaltung (DATEV)_, FIFO unless chosen, #1224), and valuation at the end of the year. Belege records the rate and its source on every booking, so a different decision can be applied later.

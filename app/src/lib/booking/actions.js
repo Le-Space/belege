@@ -17,6 +17,7 @@ import { cleanDatevSettings } from './settings.js';
 import { isAccountNumber } from './skr03.js';
 import { intlLocale, t } from '../i18n/index.js';
 import { separators } from '../assets/quantity.js';
+import { parseRateOrigin } from '../assets/rate-origin.js';
 
 /** @typedef {import('../matching/engine.js').MatchingStore} MatchingStore */
 
@@ -195,11 +196,13 @@ export function parseRateInput(text, locale = intlLocale()) {
  * "Kurs von Hand" (issue #162): the euro rate of one unit, for a crypto
  * booking whose rate no source knew (or a person corrects). The euro amount
  * follows from the quantity; the rate says it came by hand, and a later sync
- * leaves it as it is (bank/import.js).
+ * leaves it as it is (bank/import.js). Where the rate comes from is required
+ * and kept beside it (assets/rate-origin.js) – for a rate of 0 too.
  *
  * @param {{ transactions: import('../store/repository.js').Collection, events: import('../store/repository.js').Collection }} store
  * @param {string} transactionId
  * @param {string} rate EUR per whole unit, as typed (parseRateInput)
+ * @param {unknown} from where it comes from, as typed: `{ from, note, kind?, link? }` (parseRateOrigin)
  * @param {() => Date} [now]
  * @param {string} [locale] the UI's, as parseRateInput reads it
  */
@@ -207,12 +210,14 @@ export async function setManualRate(
 	store,
 	transactionId,
 	rate,
+	from,
 	now = () => new Date(),
 	locale = intlLocale()
 ) {
 	const tx = await store.transactions.get(transactionId);
 	if (!tx) throw new Error(`No transaction ${transactionId}`);
 	const clean = parseRateInput(rate, locale);
+	const origin = parseRateOrigin(from);
 	if (!/^-?\d+$/.test(String(tx.quantity ?? '')) || !Number.isInteger(tx.decimals)) {
 		throw new Error(t('messages.booking.rateNoQuantity'));
 	}
@@ -220,13 +225,41 @@ export async function setManualRate(
 	await store.transactions.put({
 		...tx,
 		amountCents,
-		valuation: { rate: clean, currency: 'EUR', source: 'manual', at: now().toISOString() },
+		valuation: { rate: clean, currency: 'EUR', source: 'manual', at: now().toISOString(), origin },
 		rateMissing: null
 	});
 	await recordEvent(store.events, 'decision', {
 		action: 'manual-rate',
 		transactionId,
-		rate: clean
+		rate: clean,
+		origin
+	});
+}
+
+/**
+ * Where a rate entered by hand comes from, added later or corrected: the
+ * rate, the moment it was entered and the euro amount stay as they are, so an
+ * export made before does not count as changed (export/record.js).
+ *
+ * The event is a `manual-rate` too, with `originOnly`: an app version that
+ * does not know the difference still has a title for it.
+ *
+ * @param {{ transactions: import('../store/repository.js').Collection, events: import('../store/repository.js').Collection }} store
+ * @param {string} transactionId
+ * @param {unknown} from as typed (parseRateOrigin)
+ */
+export async function setRateOrigin(store, transactionId, from) {
+	const tx = await store.transactions.get(transactionId);
+	if (!tx) throw new Error(`No transaction ${transactionId}`);
+	if (tx.valuation?.source !== 'manual') throw new Error(t('messages.booking.originNotManual'));
+	const origin = parseRateOrigin(from);
+	await store.transactions.put({ ...tx, valuation: { ...tx.valuation, origin } });
+	await recordEvent(store.events, 'decision', {
+		action: 'manual-rate',
+		transactionId,
+		rate: String(tx.valuation.rate),
+		origin,
+		originOnly: true
 	});
 }
 
