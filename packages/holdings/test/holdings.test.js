@@ -148,7 +148,7 @@ test('what does not add up is reported', () => {
 	});
 	const codes = h.warnings.map((w) => `${w.code}:${w.asset ?? ''}:${w.account ?? ''}`).sort();
 	assert.deepEqual(codes, [
-		'invalid::',
+		'invalid:FIL:Wallet A',
 		'negative:FIL:Wallet A',
 		'negative:USDC:Wallet A',
 		'unpaired-in:USDC:Wallet B'

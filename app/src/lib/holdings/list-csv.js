@@ -98,7 +98,9 @@ export function holdingsCsv(list) {
 			zuschreibung_eur: l.change !== null && l.change > 0 ? euroText(l.change) : '',
 			abgleich_quelle: l.check?.source ?? '',
 			abgleich_zeitpunkt: l.check?.at ?? '',
-			abgleich_differenz: l.check ? quantityText(l.check.difference, l.decimals) : '',
+			abgleich_differenz: l.check
+				? quantityText(l.check.difference, l.check.decimals ?? l.decimals)
+				: '',
 			art: 'krypto',
 			buchwert_eur: '',
 			kursdifferenz_eur: '',

@@ -8,6 +8,8 @@
 
 import { accountLabel } from '../bank/format.js';
 import { ledgerOf } from '../booking/settings.js';
+import { formatQuantity } from '../assets/quantity.js';
+import { DOCUMENT_LOCALE } from '../i18n/index.js';
 
 /** @typedef {Record<string, any>} Rec */
 
@@ -61,7 +63,8 @@ import { ledgerOf } from '../booking/settings.js';
  * @property {string[]} earlier the earlier dates write-downs were carried through
  * @property {Record<string, string>} rateErrors the earlier dates' missing rates
  * @property {import('@le-space/holdings/balance-check').BalanceCheck[]} differences checks that do not add up
- * @property {Array<Record<string, any>>} warnings what the computation reports
+ * @property {(Record<string, any> & { label: string, quantity: string })[]} warnings what the
+ *   computation reports, each with its account's `label` and, where it has units, its `quantity`
  * @property {(import('./report.js').Absent & { label: string })[]} absent crypto accounts the
  *   list does not have although nothing establishes that they did not exist yet at the date
  *   (first-seen.js): what they held then, if anything, is missing here
@@ -224,7 +227,20 @@ export function holdingsList(report) {
 		earlier: report.earlier,
 		rateErrors: report.rateErrors,
 		differences: lines.map((l) => l.check).filter((c) => c !== null && !c.ok),
-		warnings: v.warnings,
+		warnings: v.warnings.map((w) => {
+			const x = /** @type {Rec} */ (w);
+			const a = x.account ? report.accounts.get(x.account) : null;
+			return {
+				...x,
+				label: a ? accountLabel(a) : String(x.account ?? ''),
+				quantity:
+					x.units !== undefined && Number.isInteger(x.decimals)
+						? formatQuantity(String(x.units).replace('-', ''), x.decimals, x.asset, {
+								locale: DOCUMENT_LOCALE
+							})
+						: ''
+			};
+		}),
 		absent: (report.absent ?? [])
 			.map((a) => ({ ...a, label: accountLabel(report.accounts.get(a.account) ?? {}) }))
 			.sort((x, y) => x.label.localeCompare(y.label) || x.asset.localeCompare(y.asset)),

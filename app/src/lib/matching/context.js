@@ -6,6 +6,7 @@
 // counterparty IBAN is hashed and looked up among the CAMT keys, and four
 // digits count only together with the counter-booking on that account.
 
+import { quantitiesOf } from '../assets/quantity.js';
 import { ibanKey } from '../bank/fingerprint.js';
 import { refundIndex } from './refunds.js';
 import { isVendorPayment, isVendorReceipt } from './vendor-account.js';
@@ -319,8 +320,10 @@ export async function buildMatchingContext({
 			if (o.source === t.source || o.asset !== t.asset || o.accountId === t.accountId) return false;
 			const oq = BigInt(o.quantity);
 			if (incoming ? oq >= 0n : oq <= 0n || !isInternal(o)) return false;
-			const sent = incoming ? -oq : -q;
-			const received = incoming ? q : oq;
+			// Two chains may keep one asset with different decimals.
+			const [mine, theirs] = quantitiesOf(t, o);
+			const sent = incoming ? theirs : mine;
+			const received = incoming ? mine : theirs;
 			const d = dayNumber(o.bookedOn);
 			if (d === null) return false;
 			const late = incoming ? day - d : d - day;

@@ -14,6 +14,7 @@
 
 import { cutoffAt, localDay } from './cutoff.js';
 import { checkBalances } from './balance-check.js';
+import { isDecimals, scaleUnits } from './scale.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UNITS = /^-?\d+$/;
@@ -34,7 +35,8 @@ export const MAX_DAYS = 3660;
  * @typedef {object} DailySeries
  * @property {string} account
  * @property {string} asset
- * @property {number | null} decimals
+ * @property {number | null} decimals of every quantity of the series: the largest among the
+ *   account's movements and the one it is listed with
  * @property {string | null} first the day of the first booking; null: none
  * @property {string | null} start the day the account first appeared, where that is established; null: unknown
  * @property {DailyBalance[]} days
@@ -149,7 +151,7 @@ export function dailyBalances({
 			e = {
 				account,
 				asset,
-				decimals: Number.isInteger(decimals) ? Number(decimals) : null,
+				decimals: isDecimals(decimals) ? decimals : null,
 				first: null,
 				start: null,
 				opening: 0n,
@@ -158,23 +160,36 @@ export function dailyBalances({
 				checks: days.map(() => [])
 			};
 			per.set(key, e);
-		} else if (e.decimals === null && Number.isInteger(decimals)) e.decimals = Number(decimals);
+		} else if (isDecimals(decimals) && (e.decimals === null || decimals > e.decimals))
+			e.decimals = decimals;
 		return e;
 	};
+	/** A movement counts when it has a whole number of units and a day. */
+	const dayOf = (/** @type {import('./holdings.js').Movement} */ m) =>
+		UNITS.test(String(m.units)) ? firstDay(m, o, cutoffOf) : null;
 
 	for (const a of accounts) {
 		const e = entry(String(a.account), String(a.asset), a.decimals);
 		if (a.start) e.start = firstDay(a.start, o, cutoffOf);
 	}
 
+	// The scale of each series first, then the sums on it.
+	/** @type {[import('./holdings.js').Movement, string][]} */
+	const counted = [];
 	for (const m of movements) {
-		if (!UNITS.test(String(m.units))) continue;
-		const day = firstDay(m, o, cutoffOf);
+		const day = dayOf(m);
 		if (!day) continue;
+		counted.push([m, day]);
+		entry(String(m.account), String(m.asset), m.decimals);
+	}
+	for (const [m, day] of counted) {
 		const e = entry(String(m.account), String(m.asset), m.decimals);
 		if (e.first === null || day < e.first) e.first = day;
 		if (day > to) continue;
-		const units = BigInt(m.units);
+		const units =
+			e.decimals !== null && isDecimals(m.decimals)
+				? scaleUnits(m.units, m.decimals, e.decimals)
+				: BigInt(m.units);
 		if (day < from) {
 			e.opening += units;
 			continue;

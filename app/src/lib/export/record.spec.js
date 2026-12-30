@@ -128,7 +128,7 @@ describe('what an export contained is kept with its event', () => {
 		const [event] = await store.events.list();
 		expect(event).toMatchObject({ kind: 'export', month: '2026-03', at: EXPORTED.toISOString() });
 		const { record } = event;
-		expect(record.v).toBe(1);
+		expect(record.v).toBe(2);
 		expect(record.shape).toMatchObject({ scope: 'all', method: 'fifo', realised: '2660/2150' });
 		expect(record.lines).toEqual([
 			{

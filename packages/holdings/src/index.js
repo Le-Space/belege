@@ -8,6 +8,7 @@
 export { cutoffAt, countsBy, localDay, isTimeZone, earlierDates } from './cutoff.js';
 export { holdingsAt, allocate } from './holdings.js';
 export { valueHoldings, marketCents, METHODS } from './value.js';
+export { scaleUnits, commonDecimals, onOneScale, MAX_DECIMALS } from './scale.js';
 export { checkBalances } from './balance-check.js';
 export {
 	dailyBalances,

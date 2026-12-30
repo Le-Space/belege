@@ -6,7 +6,7 @@
 
 import { formatMoney } from '../bank/format.js';
 import { DOCUMENT_LOCALE } from '../i18n/index.js';
-import { formatQuantity } from '../assets/quantity.js';
+import { formatQuantity, quantitiesOf } from '../assets/quantity.js';
 import { walletChain } from '../wallets/chains.js';
 import { transferCandidates } from './view.js';
 
@@ -40,10 +40,8 @@ export function transferFields(b) {
 
 /** How far apart two bookings are, 0 = the same amount: by quantity for one asset, else in euros. */
 function gap(/** @type {Record<string, any>} */ tx, /** @type {Record<string, any>} */ o) {
-	const abs = (/** @type {bigint} */ n) => (n < 0n ? -n : n);
 	if (tx.asset && o.asset === tx.asset && /^-?\d+$/.test(String(tx.quantity ?? ''))) {
-		const a = abs(BigInt(tx.quantity));
-		const b = /^-?\d+$/.test(String(o.quantity ?? '')) ? abs(BigInt(o.quantity)) : 0n;
+		const [a, b] = quantitiesOf(tx, o);
 		return a ? Number(((a > b ? a - b : b - a) * 10000n) / a) / 10000 : 1;
 	}
 	const a = Math.abs(Number(tx.amountCents ?? 0));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	apiService,
+	chainHoldings,
 	groupWallets,
 	rememberTab,
 	rememberedTab,
@@ -138,5 +139,24 @@ describe('the remembered tab', () => {
 			}
 		};
 		expect(rememberedTab(broken)).toBe('wallets');
+	});
+});
+
+describe('chainHoldings', () => {
+	const a = (/** @type {Record<string, any>} */ o) => ({ source: 'near', asset: 'XYZ', ...o });
+
+	it('adds up decimal balances, also with different decimals', () => {
+		expect(
+			chainHoldings(
+				[
+					a({ balance: '1.5', decimals: 8 }),
+					a({ balance: '60', decimals: 10 }),
+					a({ balance: '7', decimals: 8, source: 'base' }),
+					a({ balance: null, decimals: 8 }),
+					a({ asset: 'ABC', balance: '0.0', decimals: 6 })
+				],
+				'near'
+			)
+		).toEqual([{ asset: 'XYZ', units: '615000000000', decimals: 10 }]);
 	});
 });

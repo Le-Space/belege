@@ -28,11 +28,19 @@
 
 import { bookingLine } from './datev.js';
 import { beforeTakeover } from '../takeover/rule.js';
+import { hasQuantity } from '../assets/valuation.js';
+import { isCryptoAccount } from '../holdings/books.js';
 import { encodeWindows1252 } from './cp1252.js';
 
 /** @typedef {Record<string, any>} Rec */
 
-export const RECORD_VERSION = 1;
+/**
+ * 1: until the holdings left bookings out where an exchange and a wallet keep one asset with
+ *    different numbers of decimals: which side counted hung on the order of the list;
+ * 2: every booking counts, whatever its decimals.
+ * The fields are the same; a comparison with a record of 1 names the reason (`decimals`).
+ */
+export const RECORD_VERSION = 2;
 
 /**
  * @typedef {'booking' | 'result' | 'yearEnd'} LineKind a booking's line, a crypto
@@ -315,7 +323,7 @@ export const COMPARED = /** @type {const} */ ([
 ]);
 
 /**
- * @typedef {'method' | 'earlier' | 'rate' | 'valuation' | 'loan' | 'settings' | 'accounts' | 'bookingAdded' | 'bookingDeleted' | 'transferCost' | 'transferSide' | 'takeover'} Reason
+ * @typedef {'method' | 'earlier' | 'rate' | 'valuation' | 'loan' | 'settings' | 'accounts' | 'bookingAdded' | 'bookingDeleted' | 'transferCost' | 'transferSide' | 'takeover' | 'decimals'} Reason
  *   method: the cost method changed; earlier: a booking with an earlier date came into the books
  *   after the export; rate: the booking's rate changed; valuation: rates or holdings behind a
  *   result or a year-end line changed; loan: a loan's movements, rate or day count changed, so the
@@ -325,7 +333,9 @@ export const COMPARED = /** @type {const} */ ([
  *   acquisition cost of its units (#1234) – also the reason its other side's line is gone, where
  *   the two sides now carry the same amount and are one line; transferSide: the line is gone
  *   because its booking is now contained in the line of its other side; takeover: the line is
- *   gone because its booking lies before the take-over of its account (takeover/rule.js)
+ *   gone because its booking lies before the take-over of its account (takeover/rule.js);
+ *   decimals: exported while the holdings left out bookings of this asset, whose accounts keep it
+ *   with different numbers of decimals (`RECORD_VERSION`): cost and result are now of all of them
  */
 
 /**
@@ -395,6 +405,26 @@ export function compareWithRecord({
 	const accountsChanged = ['realised', 'valuation', 'fx', 'transit', 'suspense'].some((f) =>
 		settings.includes(/** @type {any} */ (f))
 	);
+	// Assets whose accounts keep them with different numbers of decimals, by the bookings the
+	// export knew: a record of version 1 left one side of them out of cost and result.
+	/** @type {Map<string, Set<number>>} */
+	const decimalsOf = new Map();
+	if (Number(record.v ?? 1) < 2) {
+		const crypto = new Set(accounts.filter(isCryptoAccount).map((a) => a.id));
+		for (const t of transactions) {
+			if (t.deleted || after_(t) || !crypto.has(t.accountId) || !hasQuantity(t)) continue;
+			if (!Number.isInteger(t.decimals)) continue;
+			const asset = String(t.asset);
+			decimalsOf.set(asset, (decimalsOf.get(asset) ?? new Set()).add(t.decimals));
+		}
+	}
+	const mixed = new Set([...decimalsOf].filter(([, d]) => d.size > 1).map(([asset]) => asset));
+	/** Whether that is why a line of this booking differs. @param {RecordedLine} l */
+	const byDecimals = (l) => {
+		if (l.kind === 'yearEnd') return mixed.size > 0 && !/^ye:(fx|loan):/.test(l.id);
+		const t = live(l.tx);
+		return Boolean(t) && !after_(/** @type {Rec} */ (t)) && mixed.has(String(t?.asset));
+	};
 	// The line that now contains a booking as the other side of its transfer.
 	/** @type {Map<string, RecordedLine>} */
 	const containedIn = new Map();
@@ -414,6 +444,8 @@ export function compareWithRecord({
 			if (onlyAccounts) return 'accounts';
 			// The year's interest on a loan (#1258) has nothing to do with rates of exchange.
 			if (l.id.startsWith('ye:loan:')) return 'loan';
+			if (old && now && methodChanged) return 'method';
+			if (byDecimals(l)) return 'decimals';
 			if (methodChanged) return 'method';
 			if (earliestLate !== null && earliestLate <= l.date) return 'earlier';
 			return 'valuation';
@@ -421,6 +453,7 @@ export function compareWithRecord({
 		if (!old) {
 			const t = live(l.tx);
 			if (t && after_(t)) return 'bookingAdded';
+			if (now?.cost && byDecimals(l)) return 'decimals';
 			return settings.length ? 'settings' : null;
 		}
 		if (!now) {
@@ -429,14 +462,16 @@ export function compareWithRecord({
 			if (gone && isBefore(gone)) return 'takeover';
 			// Its other side's line holds it now: at cost both sides carry the same amount (#1234).
 			const holder = l.tx ? containedIn.get(l.tx) : undefined;
+			if (holder?.cost && byDecimals(l)) return 'decimals';
 			if (holder) return holder.cost && !l.cost ? 'transferCost' : 'transferSide';
 			return settings.length ? 'settings' : null;
 		}
 		// An own crypto transfer at cost (#1234): exported at its day's value before, or its cost
 		// moved for what moves any cost – the method, a booking found later, the holdings before it.
-		if (now.cost && !old.cost) return 'transferCost';
+		if (now.cost && !old.cost) return byDecimals(l) ? 'decimals' : 'transferCost';
 		if (now.cost && fields.includes('amountCents')) {
 			if (methodChanged) return 'method';
+			if (byDecimals(l)) return 'decimals';
 			if (earliestLate !== null && earliestLate <= l.date) return 'earlier';
 			return 'valuation';
 		}

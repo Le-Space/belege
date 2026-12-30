@@ -59,8 +59,8 @@ function checkColumns(checks, decimals) {
 		sorted.map(f).join(' | ');
 	return [
 		join((c) => c.source),
-		join((c) => quantityText(c.reported, decimals)),
-		join((c) => quantityText(c.difference, decimals)),
+		join((c) => quantityText(c.reported, c.decimals ?? decimals)),
+		join((c) => quantityText(c.difference, c.decimals ?? decimals)),
 		inert(join((c) => c.reason ?? ''))
 	];
 }

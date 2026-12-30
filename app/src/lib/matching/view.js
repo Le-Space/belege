@@ -10,6 +10,7 @@ import { partnerOfTx } from './partners.js';
 import { isOwnName } from './classify.js';
 import { MIRROR_DAYS, normalizeTxRef } from './context.js';
 import { findDuplicates } from '../receipts/duplicates.js';
+import { quantitiesOf } from '../assets/quantity.js';
 import { assetOf } from '../assets/registry.js';
 import { displayPurpose, txDirection } from '../bank/format.js';
 import { walletChain } from '../wallets/chains.js';
@@ -745,9 +746,7 @@ export function transferCandidates(
 	/** @param {Record<string, any>} o */
 	const gap = (o) => {
 		if (tx.asset && o.asset === tx.asset && /^-?\d+$/.test(String(tx.quantity ?? ''))) {
-			const a = BigInt(tx.quantity) < 0n ? -BigInt(tx.quantity) : BigInt(tx.quantity);
-			const raw = /^-?\d+$/.test(String(o.quantity ?? '')) ? BigInt(o.quantity) : 0n;
-			const b = raw < 0n ? -raw : raw;
+			const [a, b] = quantitiesOf(tx, o);
 			return a ? Number(((a > b ? a - b : b - a) * 10000n) / a) / 10000 : 1;
 		}
 		const a = Math.abs(Number(tx.amountCents ?? 0));
