@@ -534,7 +534,7 @@ Ein Krypto-Konto zeigt zusätzlich die Menge und den Kurs jeder Buchung. Hinter 
 - **H** = Preis des Handels
 - **DEX** = Preis eines DEX-Pools (Uniswap) im Block der Buchung
 - **MIG** = Wert der alten Token, die für eine Migration verbrannt wurden
-- **M** = von Hand eingetragen; woher der Kurs stammt, nennt die Legende ([crypto.de.md](crypto.de.md))
+- **M** = von Hand eingetragen; woher der Kurs stammt, steht in den Hinweisen des Auszugs ([crypto.de.md](crypto.de.md))
 
 ### Anfangs- und Endbestand
 
