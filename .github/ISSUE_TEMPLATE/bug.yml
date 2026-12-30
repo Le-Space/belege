@@ -1,0 +1,69 @@
+name: Bug
+description: Something in Belege does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Before you type: this issue is public. No real data, please.**
+
+        Do not paste or attach real bookings, receipts, mails or bank statements, IBANs or their last digits, amounts, dates, customer or invoice numbers, names of companies or people, wallet addresses, logs, or screenshots that show any of it. Describe the pattern with made-up examples instead: _Wolkenfabrik Hosting GmbH_, _Konto A → Konto B_, _−12,34 €_, _DE00 0000 …_.
+
+        **A security issue does not belong here.** Report it privately: [SECURITY.md](https://github.com/Le-Space/belege/blob/main/SECURITY.md).
+
+        English is preferred; German is fine too.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+      placeholder: A transfer between two of our accounts is shown as a payment without a receipt. I expected it to be recognised as a transfer.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to see it
+      description: The steps, with made-up data. Best is a way to see it in the app's own sample data ("Look around first") or with `pnpm demo`.
+      placeholder: |
+        1. Open the sample data
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: It is at the foot of the app.
+      placeholder: v0.00.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Browser and system
+      placeholder: Chrome 1xx on macOS; installed as an app or in a tab
+    validations:
+      required: true
+  - type: dropdown
+    id: bridge
+    attributes:
+      label: Is the bridge involved?
+      options:
+        - No, or I use none
+        - Yes, on my own computer
+        - Yes, a hosted bridge
+        - I do not know
+    validations:
+      required: true
+  - type: textarea
+    id: message
+    attributes:
+      label: Error message
+      description: Only the message itself, retyped or checked line by line. No whole log and no network trace – they carry real data.
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Checked
+      options:
+        - label: Everything above is made up or says nothing about real bookings, receipts, accounts or people.
+          required: true
