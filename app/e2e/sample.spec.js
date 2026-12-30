@@ -41,6 +41,22 @@ test('look around with sample data, marked everywhere, never mixed, removed with
 	await tab('Belege').click();
 	await expect(banner).toBeVisible();
 
+	// A receipt has a file to look at, and every area something to show.
+	await page.getByTestId('receipt').filter({ hasText: 'Wolkenfabrik' }).first().click();
+	await expect(page.locator('canvas').first()).toBeVisible();
+	const errors = /** @type {string[]} */ ([]);
+	page.on('pageerror', (e) => errors.push(e.message));
+	await page.getByTestId('tab-reisen').click();
+	const month = page.getByTestId('reisen-month').locator('select');
+	await month.last().selectOption(String(before.getFullYear()));
+	await month.first().selectOption({ index: before.getMonth() });
+	await expect(page.getByText('Musterstadt').first()).toBeVisible();
+	await tab('Zahlungen').click();
+	await page.getByTestId('payments-loans').click();
+	await expect(page.getByText('Erika Mustermann').first()).toBeVisible();
+	await expect(page.getByText('9.000,00').first()).toBeVisible();
+	expect(errors).toEqual([]);
+
 	// A month of sample data alone can be tried; beside a real booking it is refused.
 	await tab('Export').click();
 	await page.getByTestId('export-month-select').selectOption(MONTH);
@@ -67,6 +83,10 @@ test('look around with sample data, marked everywhere, never mixed, removed with
 	await page.getByTestId('filter-all').click();
 	await expect(page.getByTestId('transaction')).toHaveCount(1);
 	await expect(page.getByTestId('transaction')).toContainText('Echte Buchung Test');
+	await page.getByTestId('payments-loans').click();
+	await expect(page.getByText('Erika Mustermann')).toHaveCount(0);
 	await tab('Belege').click();
 	await expect(page.getByTestId('receipt')).toHaveCount(0);
+	// Without a trip or a traveller the tab is gone again.
+	await expect(page.getByTestId('tab-reisen')).toHaveCount(0);
 });

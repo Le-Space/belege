@@ -106,6 +106,11 @@ export const travellersOf = (travel) =>
 				String(a.name ?? '').localeCompare(String(b.name ?? ''))
 		);
 
+/** Sample data (sample/sample.js) stays marked when it is edited, so it can be removed. @param {Rec} next @param {Rec} before */
+function keepSampleMark(next, before) {
+	if (before.sample === true) next.sample = true;
+}
+
 /**
  * Add or change a traveller. There is one owner: another is refused.
  *
@@ -117,6 +122,7 @@ export async function saveTraveller(store, input) {
 	if (input?.id) {
 		const before = await store.travel.get(input.id);
 		if (!before || before.kind !== 'traveller') throw new Error(`No traveller with id ${input.id}`);
+		keepSampleMark(traveller, before);
 	}
 	if (traveller.role === 'owner') {
 		const owners = await store.travel.list({
@@ -258,11 +264,12 @@ export function cleanTrip(input) {
  * @param {Rec} input
  */
 export async function saveTrip(store, input) {
+	const { trip, problems } = cleanTrip(input);
 	if (input?.id) {
 		const before = await store.travel.get(input.id);
 		if (!before || before.kind !== 'trip') throw new Error(`No trip with id ${input.id}`);
+		keepSampleMark(trip, before);
 	}
-	const { trip, problems } = cleanTrip(input);
 	return { trip: await store.travel.put(trip), problems };
 }
 

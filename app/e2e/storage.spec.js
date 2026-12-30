@@ -37,9 +37,9 @@ test('what the books take, and a reset that leaves nothing behind', async ({ pag
 	const row = (/** @type {string} */ name) =>
 		card.locator(`[data-testid="storage-database"][data-name="${name}"] td`);
 	await expect(card.getByTestId('storage-database')).toHaveCount(9);
-	// Twelve sample bookings; each was written more than once (import, then the mark).
-	await expect(row('transactions').nth(0)).toHaveText('12');
-	expect(Number(await row('transactions').nth(1).textContent())).toBeGreaterThan(12);
+	// Eighteen sample bookings; each was written more than once (import, then the mark).
+	await expect(row('transactions').nth(0)).toHaveText('18');
+	expect(Number(await row('transactions').nth(1).textContent())).toBeGreaterThan(18);
 	await expect(card.getByTestId('storage-databases-size')).not.toHaveText(/^0\s/);
 	await expect(card.getByTestId('storage-total')).toBeVisible();
 	expect((await held(page)).databases.some((n) => n.includes('belege'))).toBe(true);
