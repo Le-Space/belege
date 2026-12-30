@@ -1,0 +1,38 @@
+name: Idea
+description: Something Belege could do, or do better
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Before you type: this issue is public. No real data, please.**
+
+        Do not paste or attach real bookings, receipts, mails or bank statements, IBANs or their last digits, amounts, dates, customer or invoice numbers, names of companies or people, wallet addresses, logs, or screenshots that show any of it. Describe the pattern with made-up examples instead: _Wolkenfabrik Hosting GmbH_, _Konto A → Konto B_, _−12,34 €_, _DE00 0000 …_.
+
+        **A weakness in Belege is not an idea for here.** Report it privately: [SECURITY.md](https://github.com/Le-Space/belege/blob/main/SECURITY.md).
+
+        English is preferred; German is fine too.
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do, and what is in the way?
+      description: The need rather than the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should Belege do?
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you manage today?
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Checked
+      options:
+        - label: Everything above is made up or says nothing about real bookings, receipts, accounts or people.
+          required: true
