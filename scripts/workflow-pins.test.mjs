@@ -101,6 +101,11 @@ test('the deploy tool comes from its own lockfile, pinned to one version', () =>
 	assert.match(pkg.dependencies['@le-space/node'], /^\d+\.\d+\.\d+$/);
 	const lock = readFileSync(join(root, 'deploy/pnpm-lock.yaml'), 'utf8');
 	assert.ok(lock.includes(`'@le-space/node@${pkg.dependencies['@le-space/node']}`));
+	// As in the workspace (pnpm-workspace.yaml): @libp2p/webrtc needs
+	// react-native-webrtc only under React Native, and its peer would put
+	// react-native, Babel and Metro into the job that holds the key.
+	assert.equal(pkg.pnpm?.overrides?.['react-native-webrtc'], '-');
+	assert.doesNotMatch(lock, /^ {2}'?(react-native|metro|@babel\/core)[\w-]*@\d/m);
 	// The job that holds the key installs it frozen, apart from the workspace, without scripts.
 	const installs = deploy.match(
 		/working-directory: deploy\n\s+run: pnpm install --frozen-lockfile --ignore-workspace --ignore-scripts/g
