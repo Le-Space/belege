@@ -1629,6 +1629,9 @@ export async function cancelOwnJoin() {
 	app.sync.ownJoin = null;
 }
 
+/** Set while an E2E test holds the reads of the settings. @type {(() => void) | null} */
+let releaseHeldSettings = null;
+
 /**
  * An E2E-only hook: tests add records through the real store, the way the
  * bank import does. Only in an E2E build (AGENTS.md), not in `vite dev`.
@@ -1657,6 +1660,33 @@ function installE2EHooks() {
 				peerKey: hex(secrets.peerKey)
 			};
 		},
+		/** A setting as a page would have saved it. */
+		putSetting: async (/** @type {string} */ key, /** @type {unknown} */ value) => {
+			if (session?.store) await setSetting(session.store.settings, key, value);
+		},
+		/**
+		 * Every read of the settings waits from now on, as on a busy device, until
+		 * `releaseSettings()`: what a page does before they arrive can be tested
+		 * without a race (e2e/date-defaults.spec.js).
+		 */
+		holdSettings: () => {
+			const settings = session?.store.settings;
+			if (!settings || releaseHeldSettings) return;
+			const list = settings.list;
+			/** @type {Promise<void>} */
+			const gate = new Promise((open) => {
+				releaseHeldSettings = () => {
+					settings.list = list;
+					releaseHeldSettings = null;
+					open();
+				};
+			});
+			settings.list = async (filter) => {
+				await gate;
+				return list(filter);
+			};
+		},
+		releaseSettings: () => releaseHeldSettings?.(),
 		addTransaction: (/** @type {Record<string, any>} */ tx) => session?.store.transactions.put(tx),
 		/** A booking changed in place, e.g. valued again at another rate; the app reads it again. */
 		updateTransaction: async (

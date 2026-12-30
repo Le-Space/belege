@@ -103,6 +103,9 @@
 	}
 
 	onMount(async () => {
+		// Before anything is waited for: a year or day chosen meanwhile stays.
+		year = defaultYear();
+		date = balanceSheetDate(year, startMonth());
 		const store = currentStore();
 		if (store) {
 			stored = await getSetting(store.settings, SETTINGS_KEY);
@@ -110,9 +113,6 @@
 			settings = holdingsSettings(stored, app.datevSettings);
 		}
 		ready = true;
-		// A year or a date chosen while the settings were read stays; computed again with them.
-		if (!year) year = defaultYear();
-		if (!date) date = balanceSheetDate(year, startMonth());
 		await compute();
 	});
 

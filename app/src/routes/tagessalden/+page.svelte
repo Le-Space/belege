@@ -37,7 +37,11 @@
 	let timeZone = $state('Europe/Berlin');
 	/** @type {import('#lib/holdings/daily.js').DailySettings} */
 	let settings = $state(dailySettings(null));
-	let date = $state('');
+	/** Yesterday in the books' time zone: the day shown until another is chosen. */
+	const yesterday = () => addDays(localDay(Date.now(), timeZone), -1);
+	let date = $state(yesterday());
+	/** The person changed the day, also by clearing it: no default replaces it any more. */
+	let dateChosen = false;
 	let month = $state('');
 	/** @type {string | null} */
 	let openAccount = $state(null);
@@ -110,8 +114,8 @@
 			timeZone = holdingsSettings(await getSetting(store.settings, SETTINGS_KEY)).timeZone;
 			settings = dailySettings(await getSetting(store.settings, DAILY_KEY));
 		}
-		// A date typed while the settings were read stays.
-		if (!date) date = addDays(localDay(Date.now(), timeZone), -1);
+		// The field was there while the settings were read: a day chosen meanwhile stays.
+		if (!dateChosen) date = yesterday();
 		ready = true;
 	});
 
@@ -356,6 +360,7 @@
 				class="mt-1 block {input}"
 				max={today}
 				bind:value={date}
+				oninput={() => (dateChosen = true)}
 				data-testid="daily-date-input"
 			/>
 		</label>
