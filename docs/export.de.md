@@ -140,7 +140,7 @@ Die Export-Seite zeigt, was noch fehlt. **Exportiert wird erst, wenn alles hier 
 - Jedes Bankkonto mit Buchungen im Monat hat sein Sachkonto.
 - Jede Krypto-Buchung hat einen Kurs. Ohne Kurs gibt es keinen Euro-Betrag (#162).
 - Jede Buchung gehört zu einem Bankkonto in deinen Büchern.
-- Im Monat stehen keine Beispieldaten neben echten Buchungen.
+- In den Büchern stehen keine Beispieldaten neben den echten Buchungen des Monats, auch nicht in einem anderen Monat.
 
 Auch Gebühren und Umbuchungen brauchen ein übernommenes Konto. Ihr Vorschlag kommt zwar automatisch, du bestätigst ihn aber trotzdem. Das geht für alle mit einem Klick: _Konten aus Umbuchung, Bankgebühr und Reisekostenabrechnung übernehmen_. Der Knopf übernimmt 1360 für Umbuchungen, 4970 für Bankgebühren und die Konten aus Reisekostenabrechnungen.
 
