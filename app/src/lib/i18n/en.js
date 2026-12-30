@@ -4467,7 +4467,7 @@ export default {
 			tests:
 				'Export test bookings too ({count}) – the package is then called TEST_…, for trying the export, not for the books.',
 			sampleMixed:
-				'This month has sample data beside real bookings – no export like this. Remove the sample data at the top.',
+				'The books have sample data beside real bookings – no export like this. Remove the sample data at the top.',
 			sampleAll:
 				'This month consists of sample data. The package is named BEISPIEL_… and is no bookkeeping.',
 			unpriced:
