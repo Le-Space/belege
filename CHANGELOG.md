@@ -6,6 +6,11 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A Bitcoin wallet that gives every invoice an address of its own can be read past 20 unused addresses.** Belege stopped looking after 20 receive addresses in a row that were never used – right for a wallet app, but 20 invoices in a row paid by bank transfer hid every later Bitcoin payment, without a message. `pnpm setup:bitcoin` now asks for this look-ahead: 20 stays the default, up to 200 can be set, for the receive addresses only. Enter keeps the stored key, so it can be run again only for this; the wallet and its account stay the same, and the next sync books what was missed. More addresses are more requests to the API you use: with 100 a sync takes roughly three minutes at a public one. The consent screen names the higher number.
+- **A Bitcoin sync waits when the public API limits requests.** mempool.space may do so after a few dozen; the bridge gave up after about three seconds and the whole sync failed. It now waits 15, 30 and 60 seconds before it says so, as Eigenbeleg's reader already did.
+
 ## [0.83.2] – 2026-12-30
 
 ### Fixed

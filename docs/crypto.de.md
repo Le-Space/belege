@@ -596,7 +596,7 @@ Belege nimmt:
 
 **Der Schlüssel bleibt in der Bridge.**
 
-- `pnpm setup:bitcoin` legt ihn in den Schlüsselbund bzw. die Windows-Anmeldeinformationsverwaltung (Konto `bitcoin`, JSON `{ key, type }`). `BITCOIN_XPUB` aus der `.env` wird einmal angeboten.
+- `pnpm setup:bitcoin` legt ihn in den Schlüsselbund bzw. die Windows-Anmeldeinformationsverwaltung (Konto `bitcoin`, JSON `{ key, type }`, dazu `lookAhead`, wenn es nicht 20 ist). `BITCOIN_XPUB` aus der `.env` wird einmal angeboten.
 - Die App kennt die Wallet nur über einen Fingerabdruck des Schlüssels (`btc-` + 8 Hex-Zeichen). Du übernimmst ihn unter _Integrationen → Eigene Wallets → Bitcoin → Schlüssel aus der Bridge übernehmen_.
 - Bei jedem Abruf prüft die Bridge den Fingerabdruck. So bucht ein ausgetauschter Schlüssel nicht auf das alte Konto (`WALLET_KEY_CHANGED`).
 
@@ -607,6 +607,16 @@ Belege nimmt:
 - oder eine eigene.
 
 Diese API sieht all diese Adressen von derselben IP. Sie kann daraus schließen, dass sie zusammengehören. Der Einwilligungsbildschirm nennt das unter _Blockchain-Abfrage_. Eine eigene Esplora vermeidet es.
+
+**Vorausschau:** Die 20 (BIP44) passt für eine Wallet-App. Ein Dienst, der jeder Rechnung eine eigene Adresse gibt, lässt längere Lücken. Nach 20 Rechnungen in Folge, die niemand in Bitcoin bezahlt hat, endet die Suche vor der nächsten Adresse. Dann fehlen diese Zahlung und alle späteren, ohne Meldung.
+
+- Für so eine Wallet nimmt `pnpm setup:bitcoin` eine höhere Zahl, 20 bis 200. Enter behält den hinterlegten Schlüssel, du kannst den Befehl also nur dafür noch einmal ausführen.
+- Die Zahl gilt für die Empfangsadressen. Beim Wechselgeld bleibt es bei 20.
+- Wallet und Konto bleiben dieselben. Der nächste Abruf bucht nach, was gefehlt hat, denn jeder Abruf liest die ganze Geschichte.
+- Jede Adresse ist bei jedem Abruf eine Anfrage, bei einer öffentlichen API etwa eine Sekunde. Mit 100 sind es mindestens 120 Anfragen, grob drei Minuten.
+- Werden einmal mehr Rechnungen in Folge nicht in Bitcoin bezahlt, als die Zahl erlaubt, stell sie höher.
+
+**Eine öffentliche API begrenzt Anfragen.** Lehnt sie ab, nachdem sie schon geantwortet hat (429, 5xx, keine Antwort), wartet die Bridge 15, 30 und dann 60 Sekunden. Erst danach gibt sie mit `WALLET_RATE_LIMIT` auf (`packages/chains/src/esplora.js`). Auf die Zahl der Transaktionen des Absenders und die Blockhöhe wartet sie nicht: Ein Abruf kommt ohne sie aus.
 
 **Buchungen:** aus Sicht der ganzen Wallet (alle ihre Adressen zusammen), nur bestätigte Transaktionen.
 

@@ -4,15 +4,21 @@
 // at setup: `p2wpkh` (bc1q…) or `p2pkh` (1…).
 //
 // The key never leaves the bridge: `pnpm setup:bitcoin` puts it into the
-// macOS keychain (account `bitcoin`, JSON `{ key, type }`), and the app knows
+// macOS keychain (account `bitcoin`, JSON `{ key, type }`, with `lookAhead`
+// where the person set one), and the app knows
 // the wallet only by a fingerprint (`btc-` + 8 hex of the key's SHA-256),
 // which the bridge checks on every sync, so a replaced key does not book onto
 // the old account.
 //
 // Addresses are derived here (the key is the account; /0/i receive, /1/i
-// change) until 20 in a row have never been used (BIP44 gap limit). Each used
-// address is asked of an Esplora API (mempool.space by default, or the
-// person's own):
+// change) until 20 in a row have never been used (BIP44 gap limit). A wallet
+// that gives every invoice an address of its own leaves longer gaps – 20
+// invoices in a row paid by bank transfer – and would lose sight of every
+// later payment; for it the person sets a higher look-ahead at setup, for the
+// receive addresses only: change is sent to one address after the other.
+// Each address is asked of an Esplora API (mempool.space by default, or the
+// person's own), which limits how fast one may ask; the reader waits then
+// (esplora.js):
 //   GET /address/<a>                   chain_stats: used? balance
 //   GET /address/<a>/txs/chain[/<last>] its confirmed transactions, 25 a page
 // That API sees every address asked and this Mac's IP, so it can tell they
@@ -42,6 +48,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { ripemd160 } from '@noble/hashes/legacy.js';
 import { toHex, utf8 } from '@le-space/ledger/bytes';
 
+import { patientGetter } from './esplora.js';
 import { txUrl } from './explorer.js';
 import { createJsonFetcher, WalletError } from './http.js';
 import { unitsToDecimal } from './cosmos.js';
@@ -57,7 +64,14 @@ const VERSIONS = /** @type {const} */ ({
 const TYPE_OF = /** @type {const} */ ({ ypub: 'p2sh-p2wpkh', zpub: 'p2wpkh' });
 export const ADDRESS_TYPES = /** @type {const} */ (['p2wpkh', 'p2sh-p2wpkh', 'p2pkh']);
 const base58check = createBase58check(sha256);
-const GAP_LIMIT = 20;
+/** BIP44: a wallet's addresses end after this many in a row never used. */
+export const GAP_LIMIT = 20;
+/**
+ * The highest look-ahead a person may set. Every address is a request of about
+ * a second at a public Esplora, on every sync: 200 are some five minutes, and
+ * an own device that syncs through the bridge waits ten.
+ */
+export const MAX_LOOK_AHEAD = 200;
 /** Outputs (and input addresses) listed by name in `utxo`; the rest only counted and summed. */
 const UTXO_LISTED = 12;
 const MAX_ADDRESSES = 2000;
@@ -115,8 +129,15 @@ export function parseExtendedKey(text, type) {
 	return { account, type: /** @type {'p2wpkh' | 'p2sh-p2wpkh' | 'p2pkh'} */ (chosen) };
 }
 
+/** Whether a number can be a wallet's look-ahead. @param {unknown} n @returns {n is number} */
+export const isLookAhead = (n) =>
+	Number.isInteger(n) && Number(n) >= GAP_LIMIT && Number(n) <= MAX_LOOK_AHEAD;
+
 /**
- * The keychain's entry: JSON `{ key, type }`, or a bare zpub/ypub.
+ * The keychain's entry: JSON `{ key, type, lookAhead? }`, or a bare zpub/ypub.
+ * `lookAhead` is how many receive addresses in a row may be unused before the
+ * search ends; without one, the usual 20. One that cannot be is refused: with
+ * 20 in its place, payments would go missing without a word.
  *
  * @param {string} stored
  */
@@ -128,7 +149,16 @@ export function parseStoredKey(stored) {
 		value = { key: stored };
 	}
 	const key = String(value?.key ?? '').trim();
-	return { key, ...parseExtendedKey(key, value?.type || undefined) };
+	const parsed = parseExtendedKey(key, value?.type || undefined);
+	const lookAhead = value?.lookAhead ?? GAP_LIMIT;
+	if (!isLookAhead(lookAhead)) {
+		throw new WalletError(
+			`the Bitcoin key's look-ahead must be a whole number from ${GAP_LIMIT} to ${MAX_LOOK_AHEAD}: run \`pnpm setup:bitcoin\``,
+			'WALLET_ADDRESS',
+			400
+		);
+	}
+	return { key, ...parsed, lookAhead };
 }
 
 /**
@@ -351,7 +381,7 @@ export function normalizeBitcoin(txs, own, chain) {
 /**
  * @param {object} options
  * @param {typeof fetch} options.fetch
- * @param {() => Promise<string | null>} options.getZpub the keychain's zpub, or null
+ * @param {() => Promise<string | null>} options.getZpub the keychain's entry (parseStoredKey), or null
  * @param {number} [options.timeoutMs]
  * @param {(ms: number) => Promise<void>} [options.sleep]
  * @param {number} [options.pauseMs] between requests, to stay under a public API's limit
@@ -363,12 +393,13 @@ export function createBitcoinClient({
 	sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 	pauseMs = 250
 }) {
-	const getJson = createJsonFetcher({ fetch: f, timeoutMs, sleep });
-	/** @param {string} url */
-	const get = async (url) => {
+	/** @param {(url: string) => Promise<any>} getter @returns {(url: string) => Promise<any>} */
+	const paced = (getter) => async (url) => {
 		if (pauseMs) await sleep(pauseMs);
-		return getJson(url);
+		return getter(url);
 	};
+	// For what a sync can do without (a sender's count, the tip): asked, but not waited for.
+	const getOptional = paced(createJsonFetcher({ fetch: f, timeoutMs, sleep }));
 
 	async function key() {
 		const stored = await getZpub().catch(() => null);
@@ -399,7 +430,7 @@ export function createBitcoinClient({
 		 *   `address` is the fingerprint the app knows the wallet by
 		 */
 		async history({ chain, address, endpoints }) {
-			const { key: text, account, type } = await key();
+			const { key: text, account, type, lookAhead } = await key();
 			if (address !== keyFingerprint(text)) {
 				throw new WalletError(
 					'the Bitcoin key in the keychain is not the one this wallet was added with',
@@ -408,13 +439,16 @@ export function createBitcoinClient({
 				);
 			}
 
+			const get = paced(patientGetter(endpoints.api, { fetch: f, timeoutMs, sleep }));
+
 			/** @type {Map<string, { funded: bigint, spent: bigint, txs: number }>} */
 			const used = new Map();
 			/** @type {Set<string>} */
 			const own = new Set();
 			for (const branch of /** @type {const} */ ([0, 1])) {
+				const limit = branch === 0 ? lookAhead : GAP_LIMIT;
 				let unused = 0;
-				for (let i = 0; unused < GAP_LIMIT; i++) {
+				for (let i = 0; unused < limit; i++) {
 					if (own.size >= MAX_ADDRESSES) {
 						throw new WalletError('more than 2000 addresses in use', 'WALLET_TOO_LARGE', 413);
 					}
@@ -469,14 +503,14 @@ export function createBitcoinClient({
 				const sender = e.utxo.inputs.find((i) => i.address)?.address;
 				if (!sender) continue;
 				if (!busy.has(sender)) {
-					const info = await get(`${endpoints.api}/address/${sender}`).catch(() => null);
+					const info = await getOptional(`${endpoints.api}/address/${sender}`).catch(() => null);
 					const n = Number(info?.chain_stats?.tx_count);
 					busy.set(sender, Number.isFinite(n) && n > 0 ? txMagnitude(n) : null);
 				}
 				const n = busy.get(sender);
 				if (n) e.utxo.senderTxs = n;
 			}
-			const tip = Number(await get(`${endpoints.api}/blocks/tip/height`).catch(() => NaN));
+			const tip = Number(await getOptional(`${endpoints.api}/blocks/tip/height`).catch(() => NaN));
 			return {
 				entries,
 				balances: [
