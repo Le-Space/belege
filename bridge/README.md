@@ -148,7 +148,10 @@ addressed to the accounting alias, and sends only redacted text to the LLM.
     hidden prompt, and for an xpub which kind of address the wallet shows. It can show every
     address and payment but spend nothing. The key goes into the keychain (account `bitcoin`;
     `BITCOIN_XPUB` from `.env` is offered); the app knows the wallet by the fingerprint this
-    prints (`btc-` and eight hex digits).
+    prints (`btc-` and eight hex digits). It also asks for the look-ahead: 20 unused receive
+    addresses in a row end the search, which fits a wallet app; a service that gives every invoice
+    an address of its own needs more (up to 200). Run it again to change that: Enter keeps the key
+    ([docs/crypto.md](../docs/crypto.md#bitcoin)).
 17. **CoinGecko** (optional, for the daily rates): `pnpm setup:coingecko` asks for a CoinGecko demo
     key in a hidden prompt (`COINGECKO_API_KEY` from `.env` is offered) and stores it in the
     keychain (account `coingecko`). Without it CoinGecko answers fewer requests. The bridge sends it

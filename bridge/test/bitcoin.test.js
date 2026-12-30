@@ -66,6 +66,14 @@ describe('keys and addresses', () => {
 	test('the keychain entry: JSON with the type, or a bare zpub; the fingerprint hides the key', () => {
 		assert.equal(parseStoredKey(JSON.stringify({ key: XPUB44, type: 'p2pkh' })).type, 'p2pkh');
 		assert.equal(parseStoredKey(ZPUB).type, 'p2wpkh');
+		assert.equal(parseStoredKey(ZPUB).lookAhead, 20);
+		assert.equal(parseStoredKey(JSON.stringify({ key: ZPUB, lookAhead: 100 })).lookAhead, 100);
+		for (const lookAhead of [19, 201, 20.5, '100', -1]) {
+			assert.throws(
+				() => parseStoredKey(JSON.stringify({ key: ZPUB, lookAhead })),
+				/look-ahead must be a whole number from 20 to 200/
+			);
+		}
 		assert.match(keyFingerprint(ZPUB), /^btc-[0-9a-f]{8}$/);
 		assert.notEqual(keyFingerprint(ZPUB), keyFingerprint(YPUB));
 	});
@@ -130,8 +138,8 @@ const TXS = [
 	)
 ];
 
-/** @param {string[]} [asked] */
-function fakeEsplora(asked = []) {
+/** @param {string[]} [asked] @param {typeof TXS} [txs] */
+function fakeEsplora(asked = [], txs = TXS) {
 	/** @type {typeof fetch} */
 	return async (input) => {
 		const url = new URL(String(input));
@@ -143,7 +151,7 @@ function fakeEsplora(asked = []) {
 		const touches = (/** @type {any} */ t) =>
 			t.vin.some((/** @type {any} */ i) => i.prevout.scriptpubkey_address === a) ||
 			t.vout.some((/** @type {any} */ o) => o.scriptpubkey_address === a);
-		const mine = TXS.filter(touches);
+		const mine = txs.filter(touches);
 		if (!m[2]) {
 			const conf = mine.filter((t) => t.status.confirmed);
 			const funded = conf.flatMap((t) => t.vout).filter((o) => o.scriptpubkey_address === a);
@@ -269,6 +277,98 @@ describe('a wallet’s history', () => {
 		assert.equal(received?.utxo?.senderTxs, 10, 'X has 31 confirmed: floored to 10');
 	});
 
+	// A wallet that gives every invoice an address of its own: 20 invoices in a
+	// row were paid by bank transfer, the next one in Bitcoin.
+	describe('a payment behind 20 unused addresses', () => {
+		const paid = [tx(hex(1), 100, [[X, 60_000]], [[addr(0, 20), 50_000]], 10_000)];
+		/** @param {Record<string, unknown>} entry the keychain's @param {string[]} asked */
+		const read = (entry, asked) =>
+			createWalletService({
+				fetch: fakeEsplora(asked, paid),
+				allowLoopback: true,
+				getZpub: async () => JSON.stringify({ key: ZPUB, type: 'p2wpkh', ...entry }),
+				bitcoinPauseMs: 0
+			}).sync({
+				chain: 'bitcoin',
+				address: keyFingerprint(ZPUB),
+				endpoints: { api: 'http://127.0.0.1:1/api' }
+			});
+
+		test('is found with a higher look-ahead, which counts for the receive addresses only', async () => {
+			/** @type {string[]} */ const asked = [];
+			const result = await read({ lookAhead: 100 }, asked);
+			assert.deepEqual(
+				result.entries.map((e) => [e.type, e.amount]),
+				[['received', '0.0005']]
+			);
+			assert.deepEqual(result.balances, [{ asset: 'BTC', amount: '0.0005', decimals: 8 }]);
+			// receive 0–20 and 100 unused behind it; change: 20 unused, as ever
+			assert.deepEqual(result.addresses, { used: 1, derived: 21 + 100 + 20 });
+			assert.ok(asked.includes(`/api/address/${addr(0, 120)}`));
+			assert.ok(!asked.includes(`/api/address/${addr(1, 20)}`));
+		});
+
+		test('is not looked for without one: 20 stays the default (BIP44)', async () => {
+			/** @type {string[]} */ const asked = [];
+			const result = await read({}, asked);
+			assert.deepEqual(result.entries, []);
+			assert.deepEqual(result.addresses, { used: 0, derived: 40 });
+			assert.ok(asked.includes(`/api/address/${addr(0, 19)}`));
+			assert.ok(!asked.includes(`/api/address/${addr(0, 20)}`));
+		});
+	});
+
+	/** Refuses with 429 the requests whose number (from 0) `when` takes. @param {(n: number) => boolean} when */
+	const limited = (when) => {
+		const api = fakeEsplora();
+		let n = 0;
+		/** @type {typeof fetch} */
+		return async (input, init) =>
+			when(n++) ? new Response('Too many requests', { status: 429 }) : api(input, init);
+	};
+	/** @param {typeof fetch} fetch @param {number[]} waits */
+	const syncWith = (fetch, waits) =>
+		createWalletService({
+			fetch,
+			allowLoopback: true,
+			getZpub: async () => ZPUB,
+			bitcoinPauseMs: 0,
+			sleep: async (ms) => void waits.push(ms)
+		}).sync({
+			chain: 'bitcoin',
+			address: keyFingerprint(ZPUB),
+			endpoints: { api: 'http://127.0.0.1:1/api' }
+		});
+
+	test('an API that limits requests is waited for: the sync reads to the end', async () => {
+		/** @type {number[]} */ const waits = [];
+		// Three refusals are what a request is tried for by itself; four need the long pause.
+		const result = await syncWith(
+			limited((n) => n >= 16 && n < 20),
+			waits
+		);
+		assert.deepEqual(result.addresses, { used: 5, derived: 24 + 21 });
+		assert.equal(result.transactions, 4 + 30);
+		assert.ok(waits.includes(15_000));
+	});
+
+	test('an API that keeps refusing says that it limits requests', async () => {
+		/** @type {number[]} */ const waits = [];
+		await assert.rejects(
+			syncWith(
+				limited((n) => n >= 16),
+				waits
+			),
+			(e) =>
+				/** @type {any} */ (e).code === 'WALLET_RATE_LIMIT' &&
+				/try again in a few minutes/.test(/** @type {any} */ (e).message)
+		);
+		assert.deepEqual(
+			waits.filter((ms) => ms >= 15_000),
+			[15_000, 30_000, 60_000]
+		);
+	});
+
 	test('a replaced key or none: refused, not booked onto the old account', async () => {
 		const wallets = createWalletService({
 			fetch: fakeEsplora(),
@@ -327,5 +427,43 @@ describe('setup:bitcoin', () => {
 			null
 		);
 		await assert.rejects(empty.read());
+	});
+
+	test('the look-ahead is asked, kept with the key, and changed without typing the key again', async () => {
+		const keychain = memoryKeychain(null, 'bitcoin');
+		const stored = async () => JSON.parse(await keychain.read());
+		const first = io(['100'], [ZPUB]);
+		const fingerprint = await runBitcoinSetup({ io: first.io, keychain });
+		assert.deepEqual(await stored(), { key: ZPUB, type: 'p2wpkh', lookAhead: 100 });
+		assert.ok(first.out.some((l) => /after 100 unused receive addresses/.test(l)));
+
+		// Enter twice keeps both, and so does the same key typed again.
+		await runBitcoinSetup({ io: io([], []).io, keychain });
+		assert.deepEqual(await stored(), { key: ZPUB, type: 'p2wpkh', lookAhead: 100 });
+		await runBitcoinSetup({ io: io([], [ZPUB]).io, keychain });
+		assert.equal((await stored()).lookAhead, 100);
+
+		// Another number for the stored key: the wallet stays the one the app knows.
+		assert.equal(await runBitcoinSetup({ io: io(['50']).io, keychain }), fingerprint);
+		assert.equal((await stored()).lookAhead, 50);
+		// Back to 20 is the entry as it always was.
+		await runBitcoinSetup({ io: io(['20']).io, keychain });
+		assert.deepEqual(await stored(), { key: ZPUB, type: 'p2wpkh' });
+
+		// Another key starts at 20 again.
+		await runBitcoinSetup({ io: io(['100']).io, keychain });
+		await runBitcoinSetup({ io: io([], [YPUB]).io, keychain });
+		assert.deepEqual(await stored(), { key: YPUB, type: 'p2sh-p2wpkh' });
+	});
+
+	test('a look-ahead that cannot be is asked again, and after three nothing is changed', async () => {
+		const keychain = memoryKeychain(JSON.stringify({ key: ZPUB, type: 'p2wpkh' }), 'bitcoin');
+		const again = io(['5', '1000', '60']);
+		await runBitcoinSetup({ io: again.io, keychain });
+		assert.equal(JSON.parse(await keychain.read()).lookAhead, 60);
+		const none = io(['many', '0', '201', '100']);
+		assert.equal(await runBitcoinSetup({ io: none.io, keychain }), null);
+		assert.ok(none.out.includes('Nothing changed.'));
+		assert.equal(JSON.parse(await keychain.read()).lookAhead, 60);
 	});
 });

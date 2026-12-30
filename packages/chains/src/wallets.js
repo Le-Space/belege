@@ -32,7 +32,7 @@ import { FROM_THE_START, startUnknown } from './history-start.js';
  * @param {boolean} [options.allowLoopback] endpoints on http://127.0.0.1 (tests only)
  * @param {number} [options.timeoutMs]
  * @param {(ms: number) => Promise<void>} [options.sleep]
- * @param {() => Promise<string | null>} [options.getZpub] the Bitcoin key (the bridge: from its keychain)
+ * @param {() => Promise<string | null>} [options.getZpub] the Bitcoin key's entry, with its look-ahead (`parseStoredKey`; the bridge: from its keychain)
  * @param {number} [options.bitcoinPauseMs] between Esplora requests (tests: 0)
  * @param {() => Promise<string | null>} [options.alchemyKey] the Alchemy API key, or null
  * @param {(network: string) => string} [options.alchemyBaseUrl] tests: a fake Alchemy
