@@ -1,6 +1,6 @@
 // Sample books in and out of the open books (issue #200, step 3), with the
 // matching run over them so questions and links are there to look at.
-import { currentStore, runMatchingNow } from '#lib/session.svelte.js';
+import { currentBlobs, currentStore, runMatchingNow } from '#lib/session.svelte.js';
 import { addSample, removeSample } from './sample.js';
 import { currentLocale } from '#lib/i18n/index.js';
 
@@ -13,7 +13,7 @@ const today = () => {
 export async function loadSampleData() {
 	const store = currentStore();
 	if (!store) return;
-	await addSample(store, today(), currentLocale());
+	await addSample(store, today(), currentLocale(), currentBlobs());
 	await runMatchingNow();
 }
 

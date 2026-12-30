@@ -1203,9 +1203,11 @@ export function planMonth({
 		const of = duplicates.get(r.id)?.of;
 		return Boolean(of && activeLinked.has(of));
 	};
-	const samples = bookings.filter((t) => t.sample === true).length;
+	// Sample data anywhere in the books, not only in this month: a purchase, a loan or a
+	// closing rate of the sample reaches later months' results and the year-end lines.
+	const samples = live.some((t) => t.sample === true);
 	/** @type {'none' | 'all' | 'mixed'} */
-	const sample = samples === 0 ? 'none' : samples === bookings.length ? 'all' : 'mixed';
+	const sample = !samples ? 'none' : bookings.every((t) => t.sample === true) ? 'all' : 'mixed';
 	const usedBanks = [...new Set(bookings.map((t) => t.accountId).filter(Boolean))];
 	const checks = {
 		loanSplitHeld,
