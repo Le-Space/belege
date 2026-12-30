@@ -1211,6 +1211,33 @@ export default {
 			notHere:
 				'This browser holds no vault for these words; the network is paused, Aleph was not asked.'
 		},
+		visitor: {
+			title: 'Payments and receipts, ready for your bookkeeping',
+			lead: 'Le Space Belege matches your bank and crypto payments with their receipts and shows you what is still missing.',
+			facts: {
+				result: {
+					name: 'What you get',
+					text: 'a DATEV package every month, one ZIP file with the booking batch and the receipts.'
+				},
+				who: {
+					name: 'Who it is for',
+					text: 'self-employed people and small businesses that keep books in Germany.'
+				},
+				where: {
+					name: 'Where your data is',
+					text: 'encrypted in this browser. Le Space runs no server that holds your books.'
+				},
+				cost: {
+					name: 'What it costs',
+					text: 'The app is free of charge and free software. You pay only for services you choose to add, such as a backup on Aleph Cloud.'
+				}
+			},
+			more: 'More about Le Space Belege',
+			start: 'Get started',
+			pictureAlt:
+				'A payment in Le Space Belege, with the receipt matched to it and the reasons for the match',
+			pictureCaption: 'A payment with its receipt. Everything in the picture is made up.'
+		},
 		title: 'Unlock your books',
 		intro:
 			'Your bookkeeping data stays on this device and is encrypted with a key from your passkey. Without the passkey nobody can read it – not even us.',

@@ -1244,6 +1244,34 @@ export default {
 			notHere:
 				'Zu diesen Wörtern liegt in diesem Browser kein Tresor; das Netz ist pausiert, Aleph wurde nicht gefragt.'
 		},
+		// A browser without books (#lib/visitor): what Belege is, before the passkey.
+		visitor: {
+			title: 'Zahlungen und Belege, fertig für die Buchhaltung',
+			lead: 'Le Space Belege ordnet deinen Bank- und Kryptozahlungen die passenden Belege zu und zeigt dir, was noch fehlt.',
+			facts: {
+				result: {
+					name: 'Was herauskommt',
+					text: 'jeden Monat ein DATEV-Paket, eine ZIP-Datei mit Buchungsstapel und Belegen.'
+				},
+				who: {
+					name: 'Für wen',
+					text: 'Selbstständige und kleine Unternehmen, die in Deutschland Bücher führen.'
+				},
+				where: {
+					name: 'Wo deine Daten liegen',
+					text: 'verschlüsselt in diesem Browser. Le Space betreibt keinen Server, der deine Bücher hält.'
+				},
+				cost: {
+					name: 'Was es kostet',
+					text: 'Die App ist kostenlos und freie Software. Kosten entstehen nur für Dienste, die du dazu wählst, etwa ein Backup bei Aleph Cloud.'
+				}
+			},
+			more: 'Mehr über Le Space Belege',
+			start: 'Loslegen',
+			pictureAlt:
+				'Eine Zahlung in Le Space Belege, darunter der zugeordnete Beleg und die Gründe für die Zuordnung',
+			pictureCaption: 'Eine Zahlung mit ihrem Beleg. Alle Angaben im Bild sind erfunden.'
+		},
 		title: 'Deine Bücher aufschließen',
 		intro:
 			'Deine Buchhaltungsdaten bleiben auf diesem Gerät und werden mit einem Schlüssel aus deinem Passkey verschlüsselt. Ohne den Passkey kann niemand sie lesen – auch wir nicht.',
