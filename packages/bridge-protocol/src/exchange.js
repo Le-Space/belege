@@ -10,7 +10,7 @@
 //
 // No routing: nothing is provided or looked up, the blocks come from the
 // peer that answered (AGENTS.md: no DHT, no provide calls). Both sides run it
-// on limited (relayed) connections, as the books' Bitswap between devices does.
+// on limited (relayed) connections; the books' Bitswap between devices does not.
 //
 // Who may speak the protocol is the node's device gate's business: on the
 // bridge, a proved device of the books; on a device, the peer the books name
@@ -106,9 +106,10 @@ export async function createBlockExchange({
 	// - @helia/bitswap 4 handles the protocols it is given but sends every
 	//   message to '/ipfs/bitswap/1.2.0' (network.js `sendMessage`): here it
 	//   sends to this protocol instead, so nothing ever reaches the books' Bitswap;
-	// - its topology does not ask to hear of limited (relayed) connections, so
-	//   through a relay it never learns of the peer: here it does, and its
-	//   streams may run on them.
+	// - its topology does not ask to hear of limited (relayed) connections
+	//   (4.0.6, which this uses; later 4.0.x releases do when told to run on
+	//   them), so through a relay it never learns of the peer: here it does,
+	//   and its streams may run on them.
 	const view = new Proxy(libp2p, {
 		get(target, prop) {
 			if (prop === 'dialProtocol') {

@@ -40,9 +40,10 @@ export const isVerdict = (error) =>
 
 /**
  * An exchange that could not have worked and will not until something else
- * changes: OrbitDB's dial is refused on a relay's limited connection (the
- * direct connection that follows brings its own exchange, sync/device-sync.js),
- * and a peer without this database has nothing to exchange.
+ * changes: up to `@orbitdb/core` 4.0.2 OrbitDB's dial was refused on a relay's
+ * limited connection (the direct connection that follows brings its own
+ * exchange, sync/device-sync.js), and a peer without this database has
+ * nothing to exchange.
  *
  * @param {any} error
  */

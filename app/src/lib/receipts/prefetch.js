@@ -14,8 +14,8 @@
 // and never while the network is paused or device sync is off: the caller
 // says so through `canFetch`. What comes is sealed, and stays sealed.
 //
-// The books' Bitswap does not run over relayed (limited) connections, as
-// OrbitDB's head exchange does not: files, like records, move between devices
+// The books' Bitswap does not run over relayed (limited) connections
+// (`@helia/bitswap` 4.0.6, no option set): files move between devices
 // connected directly. A public relay would carry every file otherwise, and may
 // cut a circuit long before a 1 MiB block is through. The caller tries every
 // missing file again when a device turns direct (`retryAll`).

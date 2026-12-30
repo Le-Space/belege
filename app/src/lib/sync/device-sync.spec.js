@@ -942,7 +942,7 @@ describe('the relay closes its circuit beside a direct connection (#393)', () =>
 	it('exchanges heads when a connection without limits opens, not for the limited circuit', async () => {
 		const { node, sync, phone, turn, resyncs } = await twoDevices();
 		const before = resyncs();
-		// OrbitDB's heads dial is refused on a limited connection: nothing to gain yet.
+		// The books leave a limited connection alone (their own rule, not OrbitDB's since 4.0.3).
 		node.connect(phone, 'circuit', BOTH());
 		await wait(turn);
 		expect(resyncs()).toBe(before);

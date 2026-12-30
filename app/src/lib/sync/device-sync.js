@@ -25,9 +25,13 @@
 // writes itself back. Removing ends the syncing, not the access: whoever
 // holds the passkey can open the books.
 //
-// OrbitDB 4.0.0 exchanges heads once per peer, when gossipsub says it
-// subscribed, and never again; over a relayed (limited) connection that dial
-// is refused and swallowed. So once a device is connected directly, every
+// OrbitDB exchanges heads once per peer, when gossipsub says it subscribed,
+// and never again. Up to 4.0.2 that dial was refused and swallowed on a
+// relayed (limited) connection; since 4.0.3 OrbitDB allows it there (not
+// measured in the books since). What the heads point to and a device lacks –
+// earlier entries, a writer's identity it has not seen – comes as blocks over
+// the books' Bitswap, which runs on direct connections only
+// (receipts/prefetch.js). So once a device is connected directly, every
 // database's sync is restarted once (bounded, debounced) – the exchange then
 // runs over the direct connection.
 //
@@ -872,12 +876,13 @@ export async function startDeviceSync({
 		report();
 	}
 
-	// A device connected over a connection OrbitDB may use: run every
-	// database's heads exchange once more, now that it can go through (see
-	// above). A relay's limited circuit is not one – libp2p 3 marks it with
-	// `limits` (`limited` is gone) –, so the exchange waits for the connection
-	// that follows it, instead of being spent on the circuit a second after it
-	// opened.
+	// A device connected over a connection without limits: run every
+	// database's heads exchange once more, now that the blocks behind the
+	// heads can come too (see above). A relay's limited circuit is not one –
+	// libp2p 3 marks it with `limits` (`limited` is gone) –, so the exchange
+	// waits for the connection that follows it, instead of being spent on the
+	// circuit a second after it opened. That is the books' own rule: OrbitDB
+	// itself has allowed its dial on a limited circuit since 4.0.3.
 	libp2p.addEventListener('connection:open', (/** @type {any} */ e) => {
 		const peerId = e.detail.remotePeer.toString();
 		report();
