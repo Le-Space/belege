@@ -7,6 +7,7 @@ settings:
 overrides:
   '@libp2p/gossipsub': 17.2.7
   '@orbitdb/core': 4.0.4
+  minimist@<0.2.4: ^1.2.8
   react-native-webrtc: '-'
   ws@>=8.0.0 <8.23.0: ^8.23.0
 
@@ -3586,9 +3587,6 @@ packages:
 
   minimatch@3.1.5:
     resolution: {integrity: sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w==}
-
-  minimist@0.0.10:
-    resolution: {integrity: sha512-iotkTvxc+TwOm5Ieim8VnSNvCDjCK9S8G3scJ50ZthspSxa7jx50jkhYduuAtAjvfDUwSgOwf8+If99AlOEhyw==}
 
   minimist@1.2.8:
     resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
@@ -8933,9 +8931,6 @@ snapshots:
     dependencies:
       brace-expansion: 1.1.21
 
-  minimist@0.0.10:
-    optional: true
-
   minimist@1.2.8: {}
 
   mkdirp-classic@0.5.3: {}
@@ -9102,7 +9097,7 @@ snapshots:
 
   optimist@0.6.1:
     dependencies:
-      minimist: 0.0.10
+      minimist: 1.2.8
       wordwrap: 0.0.3
     optional: true
 
