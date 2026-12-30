@@ -23,6 +23,7 @@ import { planMonth } from './plan.js';
 import { compareWithRecord, recordLines } from './record.js';
 import { statementPdf } from './statement-pdf.js';
 import { statementsOfYear } from './year-statements.js';
+import { carryingValue } from './year-carrying.js';
 import { withClosingValuations, withRealisedResults } from './year-valuation.js';
 
 /** @typedef {Record<string, any>} Rec */
@@ -426,4 +427,86 @@ describe('a month exported before', () => {
 		);
 		expect(JSON.stringify(compare(booksOf(), 2).differences)).not.toContain('"decimals"');
 	});
+});
+
+describe('an exchange account emptied in the year: two deposits, two sales', () => {
+	// 100 bought at 6,00 in the wallet, sent in two halves and sold for 250,00 and 200,00:
+	// at cost 600,00, a loss of 150,00.
+	const emptied = (/** @type {boolean} */ reversed) => {
+		const base = booksOf();
+		const [buy, , out, arrival, sale] = base.transactions;
+		const x = (/** @type {string} */ amount) => ({ quantity: units(amount, 10) });
+		const w = (/** @type {string} */ amount) => ({ quantity: units(amount, 8) });
+		const day = (/** @type {string} */ d, /** @type {string} */ h) => ({
+			bookedOn: d,
+			bookedAt: `${d}T${h}:00:00Z`
+		});
+		const transactions = /** @type {any[]} */ ([
+			{ ...buy, amountCents: 60000 },
+			{ ...out, id: 'o1', ...w('-50'), amountCents: -26000, ...day('2026-03-10', '10') },
+			{ ...arrival, id: 'i1', ...x('50'), amountCents: 26500, ...day('2026-03-10', '11') },
+			{ ...out, id: 'o2', ...w('-50'), amountCents: -24000, ...day('2026-05-10', '10') },
+			{ ...arrival, id: 'i2', ...x('50'), amountCents: 23500, ...day('2026-05-10', '11') },
+			{ ...sale, id: 's1', ...x('-50'), amountCents: -25000, ...day('2026-04-02', '12') },
+			{ ...sale, id: 's2', ...x('-50'), amountCents: -20000, ...day('2026-06-02', '12') }
+		]);
+		const { 't-out': o, 't-in': i } = base.classifications;
+		return {
+			...base,
+			transactions: reversed ? transactions.reverse() : transactions,
+			accounts: base.accounts.map((a) => ({
+				...a,
+				monthBalances: { ...a.monthBalances, '2026-12': { closing: '0', source: 'history' } }
+			})),
+			classifications: {
+				o1: { ...o, counterBookingId: 'i1' },
+				i1: { ...i, counterBookingId: 'o1' },
+				o2: { ...o, counterBookingId: 'i2' },
+				i2: { ...i, counterBookingId: 'o2' }
+			}
+		};
+	};
+	const pdf = async (/** @type {any} */ s) => {
+		const bytes = await statementPdf(s, { created: new Date('2027-01-05T12:00:00Z') });
+		const { text } = await extractText(await getDocumentProxy(bytes), { mergePages: true });
+		return text.replace(/\s+/g, ' ');
+	};
+	const HOWS = CASES.map(({ method, scope, reversed }) => ({ method, scope, reversed }));
+
+	it.each(HOWS)('$method, $scope, reversed $reversed: nothing left but the result', async (c) => {
+		const s = (await yearOf(emptied(c.reversed), c)).find((x) => x.account.id === 'acc-x');
+		expect(s.carrying.parts).toMatchObject({ transfersIn: 60000, disposals: 60000 });
+		expect(s.carrying.closing.cost).toBe(0);
+		expect(s.carrying.reason).toBeNull();
+		expect(s.realised).toMatchObject({ count: 2, unknown: 0, sum: -15000 });
+		// Transfers in at cost less the sales at their value leaves the loss, the other way round.
+		expect(s.totals).toMatchObject({ quantity: '0', netCents: 15000 });
+		expect(await pdf(s)).toContain('Realisiertes Ergebnis aus Abgängen');
+	});
+
+	it.each(HOWS)(
+		'$method, $scope, reversed $reversed: movements the holdings lack are no reconciliation',
+		async (c) => {
+			const books = emptied(c.reversed);
+			const known = {
+				...books,
+				transactions: books.transactions.filter((t) => t.accountId !== 'acc-x')
+			};
+			const report = await holdingsReport({
+				books: known,
+				settings: settingsOf(c),
+				date: '2026-12-31',
+				fetchRates
+			});
+			const s = (await yearOf(books, c)).find((x) => x.account.id === 'acc-x');
+			const carrying = carryingValue(s, { report, movements: movementsOf(known) });
+			// Opening 0, closing 0 and no part between them: that adds up, and says nothing.
+			expect(carrying?.parts).toMatchObject({ additions: 0, transfersIn: 0, disposals: 0 });
+			expect(carrying?.reason).toBe('left-out');
+			const text = await pdf({ ...s, carrying, realised: { ...s.realised, count: 0, sum: 0 } });
+			expect(text).toContain('Keine Überleitung in Euro');
+			expect(text).toContain('nicht erklärt');
+			expect(text).not.toContain('Menge 0 = realisiertes Ergebnis');
+		}
+	);
 });

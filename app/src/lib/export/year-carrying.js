@@ -35,7 +35,8 @@ import { listNumber, listPositions } from '../holdings/list.js';
  * @typedef {'opening-units' | 'closing-units' | 'negative' | 'left-out' | 'cost-missing' | 'no-rate' | 'shared-pool' | 'difference'} NoReconciliation
  *   why the euro reconciliation is left out: `opening-units` / `closing-units` the source's
  *   balance is not the one the bookings lead to; `negative` more went out than the bookings
- *   brought in; `left-out` a booking the holdings cannot count; `cost-missing` an addition without a euro value; `no-rate` no closing rate, so
+ *   brought in; `left-out` a booking the holdings cannot count, or a line of the
+ *   statement they do not contain; `cost-missing` an addition without a euro value; `no-rate` no closing rate, so
  *   no closing carrying value; `shared-pool` the cost is kept per asset across accounts;
  *   `difference` the parts do not add up
  */
@@ -149,11 +150,34 @@ export function carryingValue(statement, { report, movements }) {
 		);
 
 	/** A booking the holdings left out: what the account carries is not all it moved. */
-	const leftOut = holdings.warnings.some(
-		(w) =>
-			w.code === 'invalid' &&
-			(scope === 'asset' ? !w.asset || w.asset === asset : !w.account || w.account === id)
-	);
+	const invalid = holdings.warnings.filter((w) => w.code === 'invalid');
+	/**
+	 * What the holdings have of the account, by booking: what went out and every transfer from
+	 * their own result, an acquisition from the movements they counted. A line that moved
+	 * something and is in none of them is missing from the parts, also where 0 = 0 adds up.
+	 */
+	const uncounted = new Set(invalid.map((w) => w.id));
+	const contained = new Set([
+		...holdings.disposals.filter(mine).map((d) => d.id),
+		...holdings.transfers.filter(mine).map((t) => t.id),
+		...movements
+			.filter(
+				(x) =>
+					mine(x) &&
+					!x.transfer &&
+					!x.units.startsWith('-') &&
+					!uncounted.has(x.id) &&
+					countsBy(x, cutoff)
+			)
+			.map((x) => x.id)
+	]);
+	const leftOut =
+		invalid.some((w) =>
+			scope === 'asset' ? !w.asset || w.asset === asset : !w.account || w.account === id
+		) ||
+		statement.lines.some(
+			(l) => l.quantity !== null && !/^-?0+$/.test(l.quantity) && !contained.has(String(l.tx.id))
+		);
 
 	const openingCost = before?.[m].cost ?? 0;
 	const openingValue = before ? before[m].value : 0;

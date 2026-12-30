@@ -550,9 +550,11 @@ export async function statementPdf(statement, { created }) {
 				? `${realised.count ? 'Nicht enthalten' : 'Realisiertes Ergebnis: keines ermittelt'}: ${tradeOpen} ${tradeOpen === 1 ? 'Abgang aus einem Handel, dessen' : 'Abgänge aus Handeln, deren'} Gegenseite nicht in den Büchern ist – als Umbuchung zu Anschaffungskosten ausgebucht, kein Ergebnis. Das andere Konto der Börse in die Bücher nehmen, dann rechnet Belege das Ergebnis.`
 				: '',
 			empty && fromNothing && statement.totals.netCents !== 0
-				? realised && realised.count
-					? 'Rest der Euro-Beträge bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Zeile „Realisiertes Ergebnis“.'
-					: 'Rest der Euro-Beträge bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Bestandsliste.'
+				? statement.carrying?.reason === 'left-out'
+					? 'Rest der Euro-Beträge bei Menge 0: nicht erklärt, weil mindestens eine Buchung in den Beständen nicht mitgezählt ist.'
+					: realised && realised.count
+						? 'Rest der Euro-Beträge bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Zeile „Realisiertes Ergebnis“.'
+						: 'Rest der Euro-Beträge bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Bestandsliste.'
 				: '',
 			!empty && closingUnits !== null && statement.closingValuation?.fx
 				? 'Keine Bewertung des Bestands: den Wert zum Stichtag und die Kursdifferenz nennt die Zeile „Wert zum Stichtag“ oben.'
@@ -629,7 +631,7 @@ export async function statementPdf(statement, { created }) {
 			'closing-units': `der Endbestand der Quelle ist nicht der, zu dem die Buchungen führen (${units(c.closing.booked, c.closing.decimals)}); die Bestandsliste führt den der Buchungen`,
 			negative: 'laut Buchungen ging mehr ab, als zuging – eine Buchung fehlt oder ist falsch',
 			'left-out':
-				'eine Buchung ohne gültige Menge oder gültigen Wert ist nicht mitgezählt – sie steht in den Hinweisen der Bestandsliste',
+				'mindestens eine Buchung ist in den Beständen nicht mitgezählt, Anschaffungskosten und Ergebnisse sind ohne sie gerechnet – siehe Hinweise der Bestandsliste',
 			'cost-missing':
 				'ein Zugang hat keinen Euro-Wert (Kurs fehlt) und steht mit 0,00 EUR in den Anschaffungskosten; seine Abgänge zählen als „nicht bekannt“',
 			'no-rate': `ohne Schlusskurs zum Stichtag steht der Buchwert des Endbestands nicht fest; Anschaffungskosten ${euros(c.closing.cost)} EUR`,
