@@ -52,7 +52,7 @@ The long answer is the [threat model](docs/threat-model.md) ([Deutsch](docs/thre
 - **Relays are servers.** Le Space runs public ones; they forward sealed data and can be replaced by your bridge's relay or left out by QR.
 - **Backup and the hosted bridge use Aleph Cloud**, a network of independent operators – by choice, paid in its credits.
 - **Banks, mail providers and exchanges are what they are.** Enable Banking is a service in between; Hibiscus is the way without one.
-- **Status.** The hosted bridge in a confidential VM is new and still changing. A security audit is planned in the open ([#209](https://github.com/Le-Space/belege/issues/209)); what was hardened is in the changelog. Weaknesses go to [SECURITY.md](SECURITY.md), not into an issue.
+- **Status.** The hosted bridge in a confidential VM is new and still changing. The project audits its own security in the open: what was checked, what is fixed and what is still open is in [docs/security-audit.md](docs/security-audit.md). No external audit has taken place. Weaknesses go to [SECURITY.md](SECURITY.md), not into an issue.
 
 ## Is this really the published app?
 
