@@ -243,7 +243,7 @@ Realised results, closing rates and the carried write-down are derived from the 
 - A month exported before this record existed is listed without lines; comparing starts with its next export. The separate file of the year-end lines from the Bestände page is not recorded – the month's export is.
 - The header's _Festschreibung_ flag stays 0: Belege hands over bookings that are not locked; locking happens in DATEV.
 
-**Not built, and what it would need – a hard lock (Festschreibung) with correction lines:** (1) a lock per exported month that the person sets, and from then on the month's lines are read from the record, not derived again; (2) for a difference, a correction as lines of its own – a reversal (_Generalumkehr_) and a new line, or a difference line – in the stack of the current period, which needs the posting text of the old line kept and a rule the tax adviser confirms; (3) the Bestandsliste frozen with its rates, sources and carried write-down once its lines are exported, later dates reading the carry from there; (4) a change of the cost method only at the start of a fiscal year, with a transition line; (5) a rule for bookings that arrive in a locked period. Code: `app/src/lib/export/record.js`.
+**Not built, and what it would need – a hard lock (Festschreibung) with correction lines:** (1) a lock per exported month that the person sets, and from then on the month's lines are read from the record, not derived again; (2) for a difference, a correction as lines of its own – a reversal (_Generalumkehr_) and a new line, or a difference line – in the stack of the current period, which needs the posting text of the old line kept and a rule the tax adviser confirms; (3) the Bestandsliste frozen with its rates, sources and carried write-down once its lines are exported, later dates reading the carry from there; (4) a change of the cost method only at the start of a fiscal year, with a transition line; (5) a rule for bookings that arrive in a locked period. Code: `app/src/lib/export/record.js`. What this means for the GoBD: [gobd.md](gobd.md).
 
 ## Open items (#934)
 
@@ -353,6 +353,7 @@ Below the DATEV export, _Kryptobewegungen_ downloads every booking of your walle
 
 ## To check with the tax adviser
 
+- The **procedure documentation** and what the GoBD ask of your books: [gobd.md](gobd.md), with a [template](procedure-documentation.md).
 - Whether, and up to which amount, Eigenbelege are accepted for payments without a receipt (blockchain fees, lease payments).
 - The **accounts**: the catalogue is a starting point (e.g. 4964 is "Aufwendungen für die zeitlich befristete Überlassung von Rechten (Lizenzen, Konzessionen)" – right for software subscriptions?).
 - The **BU keys**, above all **§13b**: 94 is the usual key for a service from abroad at 19 %; others (e.g. for goods from the EU) exist. Which Automatikkonten your chart has (8400 and 8300 are treated as such: no key).

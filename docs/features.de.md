@@ -117,6 +117,7 @@ Was Le Space Belege heute kann, nach Themen geordnet. Eine kürzere Fassung dies
   Ausländische Steuer, §13b, noch nicht bezahlte Rechnungen und Rechnungen, deren Steuer die App nicht geliefert hat, stehen gesondert. Als Kleinunternehmer (§19 UStG) siehst du stattdessen den Umsatz gegen die Grenzen.
 
 - **Jeden Monat ein ZIP:** ein DATEV-Buchungsstapel (EXTF) für deine Buchhaltung, die Belege als PDF und ein Auszug je Konto. Siehe [export.de.md](export.de.md).
+- **Die GoBD:** was Belege dafür tut und was nicht, mit einer Vorlage für die Verfahrensdokumentation. Siehe [gobd.de.md](gobd.de.md).
 
 ## Reisekosten
 

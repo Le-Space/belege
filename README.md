@@ -160,6 +160,8 @@ The app is in [`app/`](app/README.md), the bridge in [`bridge/`](bridge/README.m
 - [Reading receipts with Ollama, on your own computer](docs/ollama.md) ([Deutsch](docs/ollama.de.md))
 - [Bank accounts: statement files, Hibiscus, Enable Banking](docs/banking.md) ([Deutsch](docs/banking.de.md))
 - [Accounts and DATEV export](docs/export.md) ([Deutsch](docs/export.de.md))
+- [The GoBD: what they ask, what Belege does and does not do, what stays with you](docs/gobd.md) ([Deutsch](docs/gobd.de.md))
+- [Template: procedure documentation (Verfahrensdokumentation) for a small business](docs/procedure-documentation.md) ([Deutsch](docs/procedure-documentation.de.md))
 - [Crypto](docs/crypto.md) ([Deutsch](docs/crypto.de.md))
 - [Private outlays](docs/outlays.md) ([Deutsch](docs/outlays.de.md))
 - [Travel expenses](docs/travel.md) ([Deutsch](docs/travel.de.md))

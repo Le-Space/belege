@@ -31,7 +31,7 @@ Steps 1–3 are built and measured ([resilience-report.md](resilience-report.md)
 | **Backup**            | A sealed CAR of every block, kept on Aleph Cloud, paid in credits. An empty device restores it with a passkey or the recovery words.                                                                                                                                                                       | [backup.md](backup.md)                                                                    | [@le-space/orbitdb-storage-bridge](https://github.com/NiKrause/orbitdb-storage-bridge)                                 |
 | **The app itself**    | Delivered from belege.le-space.de and from IPFS by CID, installable, the shell offline.                                                                                                                                                                                                                    | [deploy.md](deploy.md)                                                                    | –                                                                                                                      |
 
-What this protects against, and what it cannot: [threat-model.md](threat-model.md).
+What this protects against, and what it cannot: [threat-model.md](threat-model.md). What it means for keeping books in Germany: [gobd.md](gobd.md).
 
 ## What is measured
 
