@@ -46,6 +46,7 @@
 	import { realisedResults } from '#lib/holdings/realised.js';
 	import { booksZone, inBooksDays } from '#lib/holdings/books-day.js';
 	import { transferCosts } from '#lib/holdings/transfers.js';
+	import { leftOutOfHoldings } from '#lib/holdings/books.js';
 	import { yearEndAccounts } from '#lib/holdings/year-end-accounts.js';
 	import { loanAccounts } from '#lib/loans/accounts.js';
 	import { loanOpeningsShape } from '#lib/loans/lenders.js';
@@ -150,6 +151,14 @@
 				scope: holdingsSettings(app.holdingsSettings).scope
 			}
 		)
+	);
+	/** Crypto bookings the holdings cannot count: costs and results are computed without them. */
+	let leftOut = $derived(
+		leftOutOfHoldings({
+			transactions: app.transactions,
+			accounts: app.accounts,
+			classifications: app.classifications
+		})
 	);
 	/** Test bookings into the package too (sample/test-bookings.js) – off unless asked for. */
 	let includeTests = $state(false);
@@ -271,6 +280,7 @@
 					// The day of a chain or exchange movement, where the Bestandsliste cuts (#1236).
 					timeZone: booksZone(app.holdingsSettings),
 					transfers,
+					leftOut,
 					loanInterestAccount: loanSaved?.accrued ?? ''
 				})
 			: null
@@ -1179,6 +1189,19 @@
 					'warning',
 					t('export.check.invoicePending', { count: plan.invoiceChecks.invoicePending.length }),
 					plan.invoiceChecks.invoicePending.map((tx) => ({
+						id: tx.id,
+						text: txText(tx),
+						href: txLink(tx.id)
+					}))
+				)}
+			{/if}
+			{#if plan.checks.leftOut.length}
+				<!-- Crypto bookings the holdings leave out: every cost of their asset lacks them. -->
+				{@render item(
+					'holdings-left-out',
+					'warning',
+					t('export.check.leftOut', { count: plan.checks.leftOut.length }),
+					plan.checks.leftOut.map((tx) => ({
 						id: tx.id,
 						text: txText(tx),
 						href: txLink(tx.id)

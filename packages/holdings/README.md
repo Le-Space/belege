@@ -24,9 +24,11 @@ It prepares figures from the books. Which method counts, and which rate, is for 
   transfer: false }                  // true: an own transfer between two accounts
 ```
 
+- `decimals` may differ between the accounts of one asset (an exchange keeps 10 where the chain has 8 or 18). Everything is computed on one scale, the largest number of decimals among the asset's movements, with integers and without rounding: **no movement is left out for its decimals**, whatever the order of the list. A row and a disposal are given in their own account's decimals, a pool and a transfer in the asset's; `decimals` beside each `units` says which. To compare two of them use `onOneScale(a, b)` or `scaleUnits(units, from, to)` (`@le-space/holdings/scale`), which are exact or throw.
+- The only movement left out is one that cannot be counted at all (no whole number of `units`, no date, a value that is no number): it is reported as `invalid`, with its `id`, account and asset.
 - What comes in is an acquisition at its booked value: a purchase, the incoming side of a swap, a reward.
 - What goes out is a disposal: a payment, a swap's outgoing side, a network fee.
-- An **own transfer moves cost**: the sending side's lots travel to the receiving side, whatever value the receiving booking carries. The sides are paired by asset in time order. A send not received by the date is reported (`unpaired-out`) and is in no pool; a receipt without a send (`unpaired-in`) comes in at its booked value.
+- An **own transfer moves cost**: the sending side's lots travel to the receiving side, whatever value the receiving booking carries. The sides are paired by asset in time order. A send not received by the date is reported (`unpaired-out`) and is in no pool – also the last digits an exchange does not book, exactly (`units` and `decimals` on the warning) –; a receipt without a send (`unpaired-in`) comes in at its booked value.
 - More going out than came in is reported (`negative`): a booking is missing or wrong. Nothing is made up for it.
 - An acquisition the books hold without a euro value (`costMissing: true`, a rate not found) comes in at nothing and is reported (`cost-missing`); the disposals that take its units have no known result.
 
@@ -61,7 +63,7 @@ A write-down goes with its units. Hand `holdingsAt` the earlier date's `carry` a
 
 ## Checked against a reported balance
 
-`checkBalances({ movements, balances })`, each balance `{ account, asset, units, at, source, ref? }` as a chain, an explorer or an exchange reports it at an instant: the bookings are summed up to that same instant and the difference given (`reported`, `booked`, `difference`, `ok`). A balance a little after the balance-sheet date (the end of a UTC month, today) checks the books as well; a difference means a booking is missing or wrong before it.
+`checkBalances({ movements, balances })`, each balance `{ account, asset, units, decimals?, at, source, ref? }` as a chain, an explorer or an exchange reports it at an instant: the bookings are summed up to that same instant and the difference given (`reported`, `booked`, `difference`, `ok`; `decimals` is the scale of the three). A balance a little after the balance-sheet date (the end of a UTC month, today) checks the books as well; a difference means a booking is missing or wrong before it.
 
 ## Every day
 

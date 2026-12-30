@@ -39,8 +39,7 @@ const WARNING = /** @type {Record<string, string>} */ ({
 	'unpaired-out': 'Umbuchung versandt, bis zum Stichtag nicht empfangen',
 	'unpaired-in': 'Umbuchung empfangen ohne Versand – zum gebuchten Wert als Zugang gezählt',
 	'cost-missing': 'Zugang ohne Euro-Wert – mit 0 € Anschaffungskosten gezählt',
-	invalid: 'Buchung ohne gültige Menge übergangen',
-	decimals: 'Buchungen mit unterschiedlichen Nachkommastellen übergangen',
+	invalid: 'eine Buchung ohne gültige Menge oder gültigen Wert ist nicht mitgezählt',
 	'no-rate': 'kein Kurs',
 	'bad-rate': 'Kurs ungültig',
 	'carry-mismatch': 'Abschreibungen des Vorjahrs passen nicht zur Bewertungseinheit'
@@ -354,14 +353,14 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 		line('Abgleich und Hinweise', bold, 10);
 		for (const d of list.differences) {
 			const l = list.lines.find((x) => x.accountId === d.account && x.asset === d.asset);
+			const q = (/** @type {string} */ u) => qty(u, d.decimals ?? l?.decimals ?? 0, d.asset);
 			line(
-				`${l?.account ?? d.account}: Buchungen ${qty(d.booked, l?.decimals ?? 0, d.asset)}, Saldo laut ${SOURCE[d.source] ?? d.source} am ${local(d.at)} ${qty(d.reported, l?.decimals ?? 0, d.asset)} – Differenz ${qty(d.difference, l?.decimals ?? 0, d.asset)}: eine Buchung fehlt oder ist falsch.`
+				`${l?.account ?? d.account}: Buchungen ${q(d.booked)}, Saldo laut ${SOURCE[d.source] ?? d.source} am ${local(d.at)} ${q(d.reported)} – Differenz ${q(d.difference)}: eine Buchung fehlt oder ist falsch.`
 			);
 		}
 		for (const w of list.warnings) {
-			const l = list.lines.find((x) => x.accountId === /** @type {any} */ (w).account);
 			line(
-				`${[l?.account, /** @type {any} */ (w).asset].filter(Boolean).join(' ')}: ${WARNING[w.code] ?? w.code}`
+				`${[w.label, w.quantity || w.asset].filter(Boolean).join(' ')}: ${WARNING[w.code] ?? w.code}`
 			);
 		}
 		// Not in the list, and not known to be new at the date (first-seen.js).

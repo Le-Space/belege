@@ -184,7 +184,7 @@
 	let manualUnits = $derived.by(() => {
 		if (!detail) return null;
 		try {
-			return toUnits(manualBalance.trim().replace(',', '.'), detail.decimals);
+			return toUnits(manualBalance.trim().replace(',', '.'), detail.accountDecimals);
 		} catch {
 			return null;
 		}
@@ -272,7 +272,7 @@
 		c.ok
 			? t('tagessalden.check.ok', { source: sourceName(c.source) })
 			: t('tagessalden.check.off', {
-					difference: qty(c.difference, decimals, asset),
+					difference: qty(c.difference, c.decimals ?? decimals, asset),
 					source: sourceName(c.source)
 				});
 	/** @param {import('#lib/holdings/daily.js').WithoutLine} w */
@@ -659,7 +659,7 @@
 					{#each manualHere as [d, m] (d)}
 						<li class="flex flex-wrap items-center gap-2" data-testid="daily-manual-item">
 							<span class="text-heading"
-								>{dayText(d)}: {qty(m.units, detail.decimals, detail.asset)}</span
+								>{dayText(d)}: {qty(m.units, detail.accountDecimals, detail.asset)}</span
 							>
 							<span class="text-faint">{m.reason}</span>
 							<button
@@ -712,7 +712,7 @@
 			</div>
 			{#if manualBalance.trim() && manualUnits === null}
 				<p class="mt-1 text-xs text-danger">
-					{t('tagessalden.manual.invalid', { decimals: detail.decimals })}
+					{t('tagessalden.manual.invalid', { decimals: detail.accountDecimals })}
 				</p>
 			{/if}
 		</div>

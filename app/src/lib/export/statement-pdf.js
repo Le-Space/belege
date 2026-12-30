@@ -574,8 +574,8 @@ export async function statementPdf(statement, { created }) {
 		const c = carrying;
 		const by = costBy(c.method);
 		const day = (/** @type {string} */ iso) => formatDate(iso, DOCUMENT_LOCALE);
-		const units = (/** @type {string} */ u) =>
-			formatQuantity(u, decimals, asset, { locale: DOCUMENT_LOCALE });
+		const units = (/** @type {string} */ u, d = decimals) =>
+			formatQuantity(u, d, asset, { locale: DOCUMENT_LOCALE });
 		const p = c.parts;
 		if (!c.reason) {
 			newPageIfNeeded(10);
@@ -619,15 +619,17 @@ export async function statementPdf(statement, { created }) {
 		}
 		const openingText =
 			c.opening.cents === null
-				? `Anfangsbestand: Anschaffungskosten nicht bekannt. Die Quelle meldet ${units(String(statement.balances?.opening.units ?? '0'))}, die Buchungen ergeben zum ${day(c.previousDate)} ${units(c.opening.booked)} – der Bestand ist älter als die Buchungen, oder eine Bewegung fehlt. Für die Einheiten ohne Buchung ist kein Wert angesetzt, weder 0 noch ein Tageskurs. Realisierte Ergebnisse rechnen allein mit den gebuchten Zugängen in ihrer Reihenfolge; was darüber hinaus abging, zählt als „nicht bekannt“.${c.opening.cost ? ` Anschaffungskosten der gebuchten Einheiten nach ${by}: ${euros(c.opening.cost)} EUR.` : ''}`
+				? `Anfangsbestand: Anschaffungskosten nicht bekannt. Die Quelle meldet ${units(String(statement.balances?.opening.units ?? '0'))}, die Buchungen ergeben zum ${day(c.previousDate)} ${units(c.opening.booked, c.opening.decimals)} – der Bestand ist älter als die Buchungen, oder eine Bewegung fehlt. Für die Einheiten ohne Buchung ist kein Wert angesetzt, weder 0 noch ein Tageskurs. Realisierte Ergebnisse rechnen allein mit den gebuchten Zugängen in ihrer Reihenfolge; was darüber hinaus abging, zählt als „nicht bekannt“.${c.opening.cost ? ` Anschaffungskosten der gebuchten Einheiten nach ${by}: ${euros(c.opening.cost)} EUR.` : ''}`
 				: BigInt(c.opening.booked) === 0n
 					? `Anfangsbestand: zum ${day(c.previousDate)} nichts gehalten, Buchwert 0,00 EUR.`
 					: `Anfangsbestand zum Buchwert: Anschaffungskosten der am ${day(c.previousDate)} gehaltenen Einheiten nach ${by}${c.opening.writeDown ? ` (${euros(c.opening.cost)} EUR) abzüglich der bis dahin gebuchten Abschreibung (${euros(c.opening.writeDown)} EUR)` : ''}, wie die Bestandsliste ${c.previousList ?? ''} sie führt${c.opening.unvalued ? ' – dort ohne Schlusskurs nicht bewertet, daher die Anschaffungskosten' : ''}. Kein Marktkurs: ein Anfangsbestand wird nicht neu bewertet.`;
 		/** @type {Record<string, string>} */
 		const WHY = {
 			'opening-units': 'die Anschaffungskosten des Anfangsbestands sind nicht bekannt',
-			'closing-units': `der Endbestand der Quelle ist nicht der, zu dem die Buchungen führen (${units(c.closing.booked)}); die Bestandsliste führt den der Buchungen`,
+			'closing-units': `der Endbestand der Quelle ist nicht der, zu dem die Buchungen führen (${units(c.closing.booked, c.closing.decimals)}); die Bestandsliste führt den der Buchungen`,
 			negative: 'laut Buchungen ging mehr ab, als zuging – eine Buchung fehlt oder ist falsch',
+			'left-out':
+				'eine Buchung ohne gültige Menge oder gültigen Wert ist nicht mitgezählt – sie steht in den Hinweisen der Bestandsliste',
 			'cost-missing':
 				'ein Zugang hat keinen Euro-Wert (Kurs fehlt) und steht mit 0,00 EUR in den Anschaffungskosten; seine Abgänge zählen als „nicht bekannt“',
 			'no-rate': `ohne Schlusskurs zum Stichtag steht der Buchwert des Endbestands nicht fest; Anschaffungskosten ${euros(c.closing.cost)} EUR`,

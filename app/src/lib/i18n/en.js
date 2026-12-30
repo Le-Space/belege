@@ -4462,12 +4462,14 @@ export default {
 				'{count} payments of this month belong to invoices of an earlier month: their invoice booking is in that month’s export. If it went out before the payment was linked and its account confirmed, export it again.',
 			invoicePending:
 				'{count} invoices of this month are paid later, but the payment has no confirmed account yet: their invoice booking is missing from this stack until it has one.',
+			leftOut:
+				'{count} crypto bookings up to this month without a valid quantity or value are not counted in the holdings: acquisition costs and results of their asset are computed without them. Open the booking and correct it.',
 			realisedHeld:
 				'{count} crypto disposals with an exchange gain or loss: their booking waits until its accounts have been saved once.',
 			realisedUnknown:
 				'{count} crypto disposals without a known acquisition cost (something came in without a rate, or more went out than was booked): their exchange gain or loss is not booked. Belege does not guess a cost – add the missing rate or check the bookings.',
 			transferUnknown:
-				'{count} own crypto transfers without a known acquisition cost (something came in without a rate, or more went out than was booked): they are not in the booking batch. An own transfer is booked at the acquisition cost of the units it moves, not at the day’s value, and Belege does not guess a cost – add the missing rate or check the bookings, then export the month again.',
+				'{count} own crypto transfers without a known acquisition cost (something came in without a rate, more went out than was booked, or the counter-booking does not count as a transfer in the holdings): they are not in the booking batch. An own transfer is booked at the acquisition cost of the units it moves, not at the day’s value, and Belege does not guess a cost – add the missing rate or check the bookings, then export the month again.',
 			transferElsewhere:
 				'{count} own transfers with one side confirmed on another account than Geldtransit ({account}): a crypto transfer stands there at the acquisition cost of the units it moves, not at the day’s value, and the other side stays open on Geldtransit. If it is a transfer, set the account to Geldtransit; if it is none, undo the link between the two bookings.',
 			tradeOpen:
@@ -4527,7 +4529,9 @@ export default {
 					'The booking lies before the take-over of its account and is no longer in the books.',
 				transferCost:
 					'An own crypto transfer is booked at the acquisition cost of its units, no longer at the day’s value; both sides carry the same amount.',
-				transferSide: 'The booking is now contained in the line of its counter-booking.'
+				transferSide: 'The booking is now contained in the line of its counter-booking.',
+				decimals:
+					'The exchange and the wallet keep this asset with different numbers of decimals. Earlier versions therefore left out some of the bookings; now all of them count, and acquisition costs and results change.'
 			},
 			settings: 'Settings changed since the export: {list}.',
 			setting: {
@@ -5268,12 +5272,13 @@ export default {
 			'{what}: no rate at the earlier balance-sheet date ({error}); a write-down of then is missing.',
 		warning: {
 			negative: '{account}: more {asset} went out than came in – a booking is missing.',
-			'unpaired-out': '{account}: own transfer of {asset} sent but not received by the date.',
+			'unpaired-out': '{account}: {quantity} sent as an own transfer but not received by the date.',
 			'unpaired-in':
-				'{account}: own transfer of {asset} received without a send – counted as an acquisition at its booked value.',
+				'{account}: {quantity} received as an own transfer without a send – counted as an acquisition at its booked value.',
 			'cost-missing': '{account}: {asset} came in without a euro value – counted at 0 € cost.',
-			invalid: 'A booking without a valid quantity was skipped.',
-			decimals: '{asset}: bookings with different decimals were skipped.',
+			invalid:
+				'{account}: a booking in {asset} without a valid quantity or value is not counted – holding, acquisition cost and results are computed without it.',
+			open: 'Open the booking',
 			'no-rate': '{asset}: no rate.',
 			'bad-rate': '{asset}: invalid rate.',
 			'carry-mismatch': "The earlier year's write-downs do not fit the unit of valuation."

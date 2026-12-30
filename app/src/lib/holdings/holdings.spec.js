@@ -76,6 +76,7 @@ describe('the books as movements', () => {
 			{
 				account: 'acc-wallet-a-fil',
 				asset: 'FIL',
+				decimals: 18,
 				units: FIL('7.5'),
 				at: '2026-12-31T23:59:59.999Z',
 				source: 'history'
@@ -83,6 +84,7 @@ describe('the books as movements', () => {
 			{
 				account: 'acc-wallet-a-fil',
 				asset: 'FIL',
+				decimals: 18,
 				units: FIL('7.5'),
 				at: '2027-01-15T23:59:59.999Z',
 				source: 'sync'
@@ -90,6 +92,7 @@ describe('the books as movements', () => {
 			{
 				account: 'acc-wallet-b-fil',
 				asset: 'FIL',
+				decimals: 18,
 				units: FIL('5.5'),
 				at: '2026-12-31T23:59:59.999Z',
 				source: 'explorer'

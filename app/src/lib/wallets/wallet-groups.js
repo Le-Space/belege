@@ -3,7 +3,8 @@
 // balance rounded for the row and the name of the service an endpoint is.
 // Layout only: nothing here reads, writes or books anything.
 
-import { fromUnits, groupDigits, separators } from '../assets/quantity.js';
+import { onOneScale } from '@le-space/holdings/scale';
+import { fromUnits, groupDigits, separators, toUnits } from '../assets/quantity.js';
 import { intlLocale, t } from '../i18n/index.js';
 
 /**
@@ -142,6 +143,33 @@ export function roundedQuantity(units, decimals, symbol = '', { locale = intlLoc
 	const f = text.slice(text.length - shown).replace(/0+$/, '');
 	const sign = negative && (i !== '0' || f) ? '-' : '';
 	return `${sign}${groupDigits(i, locale)}${f ? `${sep.decimal}${f}` : ''}${tail}`;
+}
+
+/**
+ * What a chain's wallets hold per asset: the accounts' balances (decimal
+ * strings, as the source gave them) added up on one scale. An account without
+ * a readable balance adds nothing; an asset that comes to 0 is left out.
+ *
+ * @param {Record<string, any>[]} accounts the wallets' asset accounts
+ * @param {string} chain
+ * @returns {{ asset: string, units: string, decimals: number }[]}
+ */
+export function chainHoldings(accounts, chain) {
+	/** @type {Map<string, { asset: string, units: string, decimals: number }>} */
+	const held = new Map();
+	for (const a of accounts) {
+		if (a.source !== chain || typeof a.balance !== 'string') continue;
+		if (!Number.isInteger(a.decimals) || !/^-?\d+(\.\d+)?$/.test(a.balance)) continue;
+		const own = { units: String(toUnits(a.balance, a.decimals)), decimals: a.decimals };
+		const sum = held.get(a.asset) ?? { units: '0', decimals: a.decimals };
+		const [x, y] = onOneScale(sum, own);
+		held.set(a.asset, {
+			asset: a.asset,
+			units: (x + y).toString(),
+			decimals: Math.max(sum.decimals, own.decimals)
+		});
+	}
+	return [...held.values()].filter((h) => h.units !== '0');
 }
 
 /**

@@ -30,6 +30,7 @@
 // This prepares the figures from the books. It is not tax advice.
 
 import { allocate } from './holdings.js';
+import { scaleUnits } from './scale.js';
 
 /** The two methods, in the order they are shown. */
 export const METHODS = Object.freeze(/** @type {const} */ (['fifo', 'average']));
@@ -118,7 +119,7 @@ export const METHODS = Object.freeze(/** @type {const} */ (['fifo', 'average']))
  * @typedef {object} Carry what the next balance-sheet date needs from this one
  * @property {string} date
  * @property {'asset' | 'wallet'} scope
- * @property {Record<string, { units: string, writeDown: { fifo: number, average: number } }>} pools
+ * @property {Record<string, { units: string, decimals?: number, writeDown: { fifo: number, average: number } }>} pools
  */
 
 /**
@@ -258,13 +259,19 @@ export function valueHoldings({ holdings, rates, method = 'average', previous })
 		const units = BigInt(p.units);
 		const market = rate && units >= 0n ? marketCents(units, p.decimals, rate.rate) : null;
 		const before = previous?.pools[p.key];
+		// The earlier date's units may have been on another scale (movements read since).
+		const scaleBefore = before?.decimals ?? p.decimals;
 		const carriedOf = (/** @type {'fifo' | 'average'} */ m) =>
 			previous && p.carried
 				? p.carried[m]
 				: before && /^\d+$/.test(before.units)
 					? Math.min(
 							p.cost[m],
-							share(before.writeDown[m], BigInt(p.fromPrevious[m]), BigInt(before.units))
+							share(
+								before.writeDown[m],
+								BigInt(p.fromPrevious[m]) * 10n ** BigInt(Math.max(scaleBefore - p.decimals, 0)),
+								scaleUnits(before.units, scaleBefore, Math.max(scaleBefore, p.decimals))
+							)
 						)
 					: 0;
 		const fifo = figures(p.cost.fifo, market, carriedOf('fifo'));
@@ -280,11 +287,16 @@ export function valueHoldings({ holdings, rates, method = 'average', previous })
 		});
 		carry[p.key] = {
 			units: units > 0n ? p.units : '0',
+			decimals: p.decimals,
 			writeDown: { fifo: fifo.writeDown ?? 0, average: average.writeDown ?? 0 }
 		};
 
 		const members = holdings.rows.filter((r) => r.pool === p.key);
-		const weights = members.map((r) => (BigInt(r.units) > 0n ? BigInt(r.units) : 0n));
+		// Rows are in their accounts' own decimals: weighed on the pool's.
+		const weights = members.map((r) => {
+			const u = scaleUnits(r.units, r.decimals, p.decimals);
+			return u > 0n ? u : 0n;
+		});
 		/** @param {Figures} f @param {'fifo' | 'average'} m */
 		const split = (f, m) => {
 			const part = (/** @type {number | null} */ n) =>

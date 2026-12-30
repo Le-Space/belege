@@ -7,12 +7,14 @@
 // difference means a booking is missing or wrong – before that instant.
 
 import { countsBy } from './cutoff.js';
+import { commonDecimals, isDecimals, scaleUnits } from './scale.js';
 
 /**
  * @typedef {object} ReportedBalance
  * @property {string} account
  * @property {string} asset
  * @property {string} units the smallest unit
+ * @property {number} [decimals] of `units`; without, those of the account's movements
  * @property {string} at the instant it is for, ISO 8601 (the block's time, the end of a month)
  * @property {string} source who reports it: `explorer`, `history`, `kraken`, `chain`, …
  * @property {string} [ref] what exactly (a block height)
@@ -27,6 +29,8 @@ import { countsBy } from './cutoff.js';
  * @property {string} source
  * @property {string} [ref]
  * @property {string} [reason]
+ * @property {number} [decimals] of the three quantities: the largest among the balance's and the
+ *   movements'; left out when none is known
  * @property {string} reported
  * @property {string} booked what the bookings give at `at`
  * @property {string} difference reported − booked
@@ -46,13 +50,18 @@ export function checkBalances({ movements, balances }) {
 		const ms = Date.parse(b.at);
 		if (!/^-?\d+$/.test(String(b.units)) || !Number.isFinite(ms)) continue;
 		const at = { date: new Date(ms).toISOString().slice(0, 10), ms };
+		const mine = movements.filter(
+			(m) => m.account === b.account && m.asset === b.asset && /^-?\d+$/.test(String(m.units))
+		);
+		const decimals = commonDecimals([b.decimals, ...mine.map((m) => m.decimals)]);
+		const scaled = (/** @type {{ units: string, decimals?: number }} */ x) =>
+			decimals !== undefined && isDecimals(x.decimals)
+				? scaleUnits(x.units, x.decimals, decimals)
+				: BigInt(x.units);
 		let booked = 0n;
-		for (const m of movements) {
-			if (m.account !== b.account || m.asset !== b.asset || !/^-?\d+$/.test(String(m.units)))
-				continue;
-			if (countsBy(m, /** @type {any} */ (at))) booked += BigInt(m.units);
-		}
-		const difference = BigInt(b.units) - booked;
+		for (const m of mine) if (countsBy(m, /** @type {any} */ (at))) booked += scaled(m);
+		const reported = scaled(b);
+		const difference = reported - booked;
 		out.push({
 			account: b.account,
 			asset: b.asset,
@@ -60,7 +69,8 @@ export function checkBalances({ movements, balances }) {
 			source: b.source,
 			...(b.ref ? { ref: b.ref } : {}),
 			...(b.reason ? { reason: String(b.reason) } : {}),
-			reported: String(BigInt(b.units)),
+			...(decimals !== undefined ? { decimals } : {}),
+			reported: reported.toString(),
 			booked: booked.toString(),
 			difference: difference.toString(),
 			ok: difference === 0n
