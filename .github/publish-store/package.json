@@ -5,7 +5,7 @@
 	"type": "module",
 	"license": "AGPL-3.0-or-later",
 	"dependencies": {
-		"ethers": "6.13.4",
+		"ethers": "6.18.0",
 		"ipfs-unixfs-importer": "17.1.1"
 	}
 }
