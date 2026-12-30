@@ -62,7 +62,8 @@ export async function loadIntegrationFacts({ recheck = false } = {}) {
 	kept.invoiceApp = Boolean(inv);
 	// No token yet: read it again. On a device that reaches the bridge through
 	// another one, it comes with the books by sync, possibly after the first read.
-	if (recheck || !bridge.loaded || !bridgePaired()) await loadBridge();
+	// The demo has no bridge, and its page may ask none (demo/guard.js).
+	if (!app.demo && (recheck || !bridge.loaded || !bridgePaired())) await loadBridge();
 	await loadLlmAttested();
 }
 

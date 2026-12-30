@@ -39,6 +39,10 @@
 	import { pendingInvite, takeLinkedInvite } from '#lib/sync/qr-link-url.js';
 	import { resetPending, wipeBrowser } from '#lib/storage/reset.js';
 	import { consent } from '#lib/consent.js';
+	import DemoBanner from '#lib/demo/DemoBanner.svelte';
+	import DemoShut from '#lib/demo/DemoShut.svelte';
+	import DemoStart from '#lib/demo/DemoStart.svelte';
+	import { shutInDemo } from '#lib/demo/pages.js';
 	import { recordConsent } from '#lib/acknowledgments.svelte.js';
 
 	// The language before the first word is drawn (i18n/, #192).
@@ -178,9 +182,10 @@
 				</div>
 			</div>
 			<div class="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-2">
-				<LocalOnlyBadge />
-				{#if ready}<BackupBadge /><KeepScreenToggle />{/if}
-				{#if ready && app.did}
+				{#if !app.demo}<LocalOnlyBadge />{/if}
+				{#if ready && !app.demo}<BackupBadge />{/if}
+				{#if ready}<KeepScreenToggle />{/if}
+				{#if ready && app.did && !app.demo}
 					<span
 						class="max-w-full truncate rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-xs text-text"
 						title={`${t('header.did')}: ${app.did}`}
@@ -192,7 +197,8 @@
 			<div
 				class="col-start-2 row-start-1 flex flex-wrap items-center justify-end gap-1 sm:flex-nowrap sm:gap-2"
 			>
-				{#if ready}<HistoryLink /><SettingsLink />{/if}
+				{#if ready}<HistoryLink />{/if}
+				{#if ready && !app.demo}<SettingsLink />{/if}
 				<PageQr />
 				<LanguageSwitch />
 				<ThemeToggle />
@@ -217,26 +223,36 @@
 
 		{#if !ready}
 			<main>
-				<PasskeyOnboarding />
+				{#if app.demo}<DemoStart />{:else}<PasskeyOnboarding />{/if}
 			</main>
 		{:else}
-			<SampleBanner />
-			<HostedAutoStopWarning />
-			<WordsOffer />
-			<OtherBooksOffer banner />
-			<VaultHandoverDialog />
+			{#if app.demo}
+				<DemoBanner />
+			{:else}
+				<SampleBanner />
+				<HostedAutoStopWarning />
+				<WordsOffer />
+				<OtherBooksOffer banner />
+				<VaultHandoverDialog />
+			{/if}
 			<!-- Uploading from every page (#308): right in the tab row; on a phone a "+" above the tab bar. -->
 			<div class="relative">
 				<SectionTabs />
-				<div class="absolute top-0 right-0 sm:top-1.5">
-					<UploadPanel />
-				</div>
+				{#if !app.demo}
+					<div class="absolute top-0 right-0 sm:top-1.5">
+						<UploadPanel />
+					</div>
+				{/if}
 			</div>
 			<main>
 				{#if !['/integrationen', '/einstellungen', '/reisen'].some( (p) => page.url.pathname.startsWith(p) )}
 					<YearSwitch />
 				{/if}
-				{@render children()}
+				{#if app.demo && shutInDemo(page.url.pathname)}
+					<DemoShut />
+				{:else}
+					{@render children()}
+				{/if}
 			</main>
 		{/if}
 

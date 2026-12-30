@@ -237,14 +237,16 @@
 	}
 </script>
 
-<CloudBanner />
+{#if !app.demo}<CloudBanner />{/if}
 
 <h1 class="text-2xl font-bold text-heading">{greeting}!</h1>
 <p class="mt-1 text-sm text-faint">{t('home.intro')}</p>
 
-<SetupChecklist />
+{#if !app.demo}
+	<SetupChecklist />
 
-<SafetyCard />
+	<SafetyCard />
+{/if}
 
 {#each RESUME_KINDS as kind (kind)}
 	{@const ids = kind === 'extract' ? leftToRead : leftToSuggest}

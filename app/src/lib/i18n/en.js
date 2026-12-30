@@ -251,6 +251,22 @@ export default {
 		remove: 'Remove sample data',
 		removing: 'Removing …'
 	},
+	demo: {
+		open: 'Look around with sample data',
+		openHint: 'No passkey needed. Everything is made up and gone once you leave the demo.',
+		opening: 'Opening the demo …',
+		failed: 'The demo could not be opened. Reload the page to go on with a passkey.',
+		reload: 'Reload',
+		title: 'Demo.',
+		what: 'Everything here is made up. Nothing is stored or sent, and it is all gone when you leave or reload.',
+		leave: 'Leave the demo',
+		refused:
+			'The demo takes no files. You can upload receipts of your own once you have started with a passkey.',
+		shut: {
+			title: 'Not part of the demo',
+			text: 'Bank, bridge, devices, backup, keys and settings are there once you start books of your own with a passkey.'
+		}
+	},
 	setup: {
 		title: 'Setup',
 		intro: 'Step by step to the first month in the export. Belege sees for itself what is done.',

@@ -102,6 +102,14 @@ export const app = $state({
 	 * @type {{ slots: { kid: string, label: string, addedAt: string, mine: boolean }[], indexOn: boolean, answered: boolean, words: { addedAt: string } | null, lost: string[] }}
 	 */
 	vault: { slots: [], indexOn: false, answered: false, words: null, lost: [] },
+	/**
+	 * The demo without a passkey (demo/): sample books in memory only, on a page
+	 * that keeps nothing (demo/guard.js) until it is reloaded.
+	 * @type {'' | 'opening' | 'open' | 'failed'}
+	 */
+	demo: '',
+	/** A file was offered to the demo, which takes none. */
+	demoRefused: false,
 	/** Books just made: recovery words are offered once (keys/WordsOffer.svelte). */
 	offerWords: false,
 	/**
@@ -799,6 +807,8 @@ async function unlockWith(
 async function run(getCredential, nothingFound, flow, { recovered } = {}) {
 	// Never on an origin other CIDs share (shared-origin.js); the screen offers no button there.
 	if (sharedOrigin()) return;
+	// Never on a page of the demo: its storage forgets, a vault written there would be lost.
+	if (app.demo) return;
 	app.status = 'starting';
 	app.error = null;
 	/** @type {ReturnType<typeof import('./unlock-progress.js').createUnlockProgress> | null} */
@@ -868,6 +878,56 @@ async function run(getCredential, nothingFound, flow, { recovered } = {}) {
 	} finally {
 		letSleep();
 		letQuiet();
+	}
+}
+
+/**
+ * The demo without a passkey (demo/): sample books under random keys, in
+ * memory only. From the guard on this page is the demo's until it is reloaded;
+ * nothing of it goes into real books, and none can be opened beside it.
+ */
+export async function openDemo() {
+	if (session || app.demo || app.status === 'starting' || sharedOrigin()) return;
+	app.status = 'starting';
+	app.demo = 'opening';
+	app.error = null;
+	let guarded = false;
+	try {
+		// Every part first: one that does not arrive leaves the page as it was.
+		const [{ guardDemoPage }, { startDemoSession }, { loadSampleData }] = await Promise.all([
+			import('./demo/guard.js'),
+			import('./demo/session.js'),
+			import('./sample/actions.js')
+		]);
+		guarded = true;
+		guardDemoPage({ onRefused: () => (app.demoRefused = true) });
+		({ session } = await startDemoSession());
+		app.did = session.did;
+		// The settings are shut in the demo: with a suspense account the export can be
+		// tried without giving every booking its account first.
+		await setSetting(session.store.settings, 'datev', { suspenseAccount: '1590' });
+		await loadSampleData();
+		for (const name of /** @type {const} */ ([
+			'transactions',
+			'receipts',
+			'partners',
+			'accounts',
+			'matches',
+			'questions',
+			'events',
+			'settings',
+			'travel'
+		])) {
+			session.store[name].onChange(scheduleRefresh);
+		}
+		installE2EHooks();
+		app.demo = 'open';
+		app.status = 'ready';
+	} catch (error) {
+		console.error('demo failed:', error);
+		app.demo = guarded ? 'failed' : '';
+		app.status = 'error';
+		app.error = error instanceof Error ? error.message : String(error);
 	}
 }
 
