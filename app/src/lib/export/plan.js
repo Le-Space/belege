@@ -176,7 +176,7 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  * What an own crypto transfer is booked at (#1234): its cost, signed from its
  * account's view – or, where the cost is not known, the side that says why.
  *
- * @typedef {{ cents: number, cost: import('../holdings/transfers.js').TransferCost } | { unknown: import('../holdings/transfers.js').TransferCost }} TransferAmount
+ * @typedef {{ cents: number, cost: import('../holdings/transfers.js').TransferCost } | { unknown: { id: string, unknown: import('../holdings/transfers.js').TransferCost['unknown'] | 'not-in-holdings' } }} TransferAmount
  */
 
 /**
@@ -227,7 +227,9 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  * @property {{ receiptId: string, number: string }[]} newNumbers numbers given in this export
  * @property {Rec[]} receipts the receipts that go into the ZIP (with a file, released)
  * @property {import('./statement.js').Statement[]} statements one per account with a booking in the month
- * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], rateOrigin: Rec[], notInEuros: Rec[], suspense: Rec[], openTransit: Rec[], realisedUnknown: Rec[], realisedHeld: Rec[], transferUnknown: Rec[], transferElsewhere: Rec[], tradeOpen: Rec[], transitAtValue: Rec[], loanSplitHeld: Rec[] }} checks
+ * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], rateOrigin: Rec[], notInEuros: Rec[], suspense: Rec[], openTransit: Rec[], realisedUnknown: Rec[], realisedHeld: Rec[], transferUnknown: Rec[], transferElsewhere: Rec[], tradeOpen: Rec[], transitAtValue: Rec[], loanSplitHeld: Rec[], leftOut: Rec[] }} checks
+ *   leftOut: crypto bookings up to this month that the holdings cannot count: the acquisition
+ *   costs, results and holdings of their asset are computed without them;
  *   loanSplitHeld: loan payments marked as paying both the loan back and interest (#1258) while no
  *   account of accrued interest is saved – exported as one line on the loan account;
  *   unpriced: crypto bookings whose rate is missing – no euro amount to export (#162);
@@ -239,7 +241,8 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  *   as unlinked, to be sorted out as duplicates;
  *   suspense: bookings that go onto the suspense account (#323) – no blocker, to be re-booked;
  *   openTransit: own transfers whose other side is not in the books – Geldtransit stays open by their amount;
- *   transferUnknown: own crypto transfers whose acquisition cost is not known (#1234) – held back, not
+ *   transferUnknown: own crypto transfers whose acquisition cost is not known (#1234), or whose
+ *   other side in the same asset the holdings do not count as a transfer – held back, not
  *   in the stack, no blocker;
  *   transferElsewhere: own transfers with a side confirmed on another account than Geldtransit
  *   (#1256) – a crypto side is booked at cost against that account, the other side stays open on
@@ -354,7 +357,10 @@ export function transferCounterpart(
  * into it. Null where the day's value stays: a booking the holdings do not
  * know as a transfer, or one whose other side is no movement of the same
  * asset – a trade's leg against euros or another asset, a bank. Where its
- * cost, or its other side's, is not known: `unknown`, never a guess.
+ * cost, or its other side's, is not known: `unknown`, never a guess – also
+ * where its other side is in the same asset and the holdings do not know it as
+ * a transfer (`not-in-holdings`): the cost that left one side then arrived
+ * nowhere, and the day's value would hide it.
  *
  * @param {Rec} tx a booking the holdings count as an own transfer
  * @param {Rec | null} found its other side in the books (`transferCounterpart`)
@@ -365,6 +371,8 @@ export function transferAmount(tx, found, transfers) {
 	const c = transfers?.get(String(tx.id));
 	if (!c || !transfers) return null;
 	const o = found ? transfers.get(String(found.id)) : null;
+	if (found && !o && hasQuantity(found) && found.asset === c.asset)
+		return { unknown: { id: String(found.id), unknown: 'not-in-holdings' } };
 	if (found && (!o || o.asset !== c.asset)) return null;
 	if (c.unknown) return { unknown: c };
 	if (o?.unknown) return { unknown: o };
@@ -671,6 +679,8 @@ export function realisedLines(lines, realised) {
  *   cost every own crypto transfer moves (holdings/transfers.js `transferCosts`, over all the
  *   books): such a transfer is booked at it (#1234). Null (the default) knows no cost: every
  *   booking at its day's value
+ * @param {Rec[]} [params.leftOut] the crypto bookings the holdings leave out (holdings/books.js
+ *   `leftOutOfHoldings`, over all the books): listed up to this month, whose costs they would change
  * @returns {MonthPlan}
  */
 export function planMonth({
@@ -690,7 +700,8 @@ export function planMonth({
 	realised = null,
 	timeZone,
 	transfers = null,
-	loanInterestAccount = ''
+	loanInterestAccount = '',
+	leftOut = []
 }) {
 	// What moved before an account was taken over is no booking of the company's
 	// (takeover/rule.js): out of the lines, the statements and the check list.
@@ -788,11 +799,17 @@ export function planMonth({
 			counterparts.set(id, transferCounterpart(tx, live, classifications, transit, accounts));
 		return /** @type {Rec | null} */ (counterparts.get(id));
 	};
+	const rule = ownTransferRule({ transactions: live, accounts, classifications });
 	// Whatever the holdings count as an own transfer is booked at cost – also one confirmed on
 	// another account than Geldtransit (#1256): `transfers` holds exactly those bookings.
 	/** @param {Rec} tx @param {Rec | null} found */
-	const atCostOf = (tx, found) =>
-		transfers?.has(String(tx.id)) ? transferAmount(tx, found, transfers) : null;
+	const atCostOf = (tx, found) => {
+		if (transfers?.has(String(tx.id))) return transferAmount(tx, found, transfers);
+		// By the rule it moves cost, and the holdings do not have it: held back, not at its day's value.
+		if (transfers && rule(tx)?.cost && !/^-?0+$/.test(String(tx.quantity)))
+			return { unknown: { id: String(tx.id), unknown: /** @type {const} */ ('not-in-holdings') } };
+		return null;
+	};
 	/** @type {Map<string, TransferAmount>} */
 	const transferAmounts = new Map();
 	for (const tx of ofMonth) {
@@ -805,10 +822,14 @@ export function planMonth({
 		const a = transferAmounts.get(String(tx.id)) ?? atCostOf(tx, found);
 		return a && 'cents' in a ? a.cents : Number(tx.amountCents ?? 0);
 	};
+	/** Its cost is not known: it is held back. @param {Rec} tx */
+	const heldBack = (tx) => {
+		const a = transferAmounts.get(String(tx.id));
+		return Boolean(a && 'unknown' in a);
+	};
 	// What the statements say beside the amount (#1256): the contra account, an own transfer's
 	// other account, and why a line stands as it does. From the books alone, not from the
 	// export's options, so the statement of the ZIP and the one of Zahlungen are the same.
-	const rule = ownTransferRule({ transactions: live, accounts, classifications });
 	/** @param {unknown} id */
 	const otherAccount = (id) => {
 		const a = id ? accounts.find((x) => x.id === id && !x.deleted) : null;
@@ -941,7 +962,12 @@ export function planMonth({
 		// different amounts – fewer units arrived than were sent – go each
 		// against 1360.
 		const other =
-			found && !partnerElsewhere && !crossMonth && amountOf(found, tx) === -amountCents
+			found &&
+			!partnerElsewhere &&
+			!crossMonth &&
+			// A side held back is in no line, also not in its other side's.
+			!heldBack(found) &&
+			amountOf(found, tx) === -amountCents
 				? found
 				: null;
 		const otherLedger = other ? ledgerOf(accountOf(other)) : null;
@@ -1183,6 +1209,10 @@ export function planMonth({
 	const usedBanks = [...new Set(bookings.map((t) => t.accountId).filter(Boolean))];
 	const checks = {
 		loanSplitHeld,
+		leftOut:
+			scope === 'bank'
+				? []
+				: leftOut.filter((t) => String(t.bookedOn ?? '').slice(0, 7) <= month).sort(byDate),
 		unassigned: bookings.filter((t) => !isBookingConfirmed(t)),
 		noLedger: usedBanks
 			.map((id) => accounts.find((a) => a.id === id) ?? null)

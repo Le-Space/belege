@@ -6,6 +6,8 @@ A backup holds everything Belege keeps in this browser: the databases of the boo
 
 The same file can also go onto your own disk, free: downloaded, or written into a folder by itself ([Free backup](#free-backup-a-file-or-a-folder)).
 
+A backup is no archive: it has no retention period, and it can be deleted. What that means for keeping books is in [gobd.md](gobd.md#a-backup-is-no-archive).
+
 ## Without a backup, nothing can be restored
 
 Belege is not a cloud app. The books live in this browser and on your own devices; Le Space has no copy and cannot restore anything. A lost device or cleared site data takes the books along, unless there is a backup or a second own device.

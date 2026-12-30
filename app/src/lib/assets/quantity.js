@@ -8,6 +8,7 @@
 // Rates are decimal strings too (`"60123.45"`); valueCents multiplies both as
 // integers and rounds once, half away from zero, to whole cents.
 
+import { onOneScale } from '@le-space/holdings/scale';
 import { intlLocale } from '../i18n/index.js';
 
 const DECIMAL = /^[+-]?\d+(?:\.\d+)?$/;
@@ -46,6 +47,23 @@ export function fromUnits(units, decimals) {
 	const int = digits.slice(0, digits.length - decimals);
 	const frac = digits.slice(digits.length - decimals).replace(/0+$/, '');
 	return `${negative ? '-' : ''}${int}${frac ? `.${frac}` : ''}`;
+}
+
+/**
+ * How much two bookings of one asset moved, without their signs, on one scale:
+ * an exchange and a wallet, or two chains, may keep it with different numbers
+ * of decimals. 0 for a booking without a whole number of units.
+ *
+ * @param {Record<string, any>} a
+ * @param {Record<string, any>} b
+ * @returns {[bigint, bigint]}
+ */
+export function quantitiesOf(a, b) {
+	const side = (/** @type {Record<string, any>} */ tx) => ({
+		units: UNITS.test(String(tx.quantity ?? '')) ? String(tx.quantity).replace('-', '') : '0',
+		decimals: tx.decimals
+	});
+	return onOneScale(side(a), side(b));
 }
 
 /** @type {Map<string, { group: string, decimal: string }>} */

@@ -31,7 +31,7 @@ Stufe 1–3 sind gebaut und gemessen ([resilience.de.md](resilience.de.md)). Stu
 | **Backup**                  | Ein versiegeltes CAR aller Blöcke, aufbewahrt bei Aleph Cloud, bezahlt in Credits. Ein leeres Gerät stellt es mit einem Passkey oder den Wiederherstellungswörtern wieder her.                                                                                                                                                    | [backup.de.md](backup.de.md)                                                                    | [@le-space/orbitdb-storage-bridge](https://github.com/NiKrause/orbitdb-storage-bridge)                                 |
 | **Die App selbst**          | Ausgeliefert von belege.le-space.de und per CID von IPFS, installierbar, die App-Hülle offline.                                                                                                                                                                                                                                   | [deploy.md](deploy.md)                                                                          | –                                                                                                                      |
 
-Wogegen das schützt und wogegen nicht: [threat-model.de.md](threat-model.de.md).
+Wogegen das schützt und wogegen nicht: [threat-model.de.md](threat-model.de.md). Was das für die Buchführung in Deutschland heißt: [gobd.de.md](gobd.de.md).
 
 ## Was gemessen ist
 

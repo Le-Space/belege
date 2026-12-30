@@ -112,7 +112,11 @@ export function reportedDaily(accounts, settings, timeZone) {
 	/** @type {import('@le-space/holdings/balance-check').ReportedBalance[]} */
 	const out = [];
 	for (const a of accounts.filter(isCryptoAccount)) {
-		const base = { account: String(a.id), asset: String(a.asset) };
+		const base = {
+			account: String(a.id),
+			asset: String(a.asset),
+			decimals: Number(a.decimals)
+		};
 		for (const [month, known] of Object.entries(monthBalancesInBooks(a))) {
 			if (!/^\d{4}-\d{2}$/.test(month) || !UNITS.test(String(known?.closing ?? ''))) continue;
 			out.push({
@@ -363,7 +367,8 @@ export function dayRateNeeds(view, accounts, fetched) {
  * @property {string} accountId
  * @property {string} account
  * @property {string} asset
- * @property {number} decimals
+ * @property {number} decimals of every quantity of the view
+ * @property {number} accountDecimals the account's own: what a balance typed by hand is kept in
  * @property {string | null} first
  * @property {string} from
  * @property {string} to
@@ -420,7 +425,7 @@ export function accountView({
 		),
 		fetched: fetched ?? new Map()
 	});
-	const decimals = Number(a.decimals);
+	const decimals = s.decimals ?? Number(a.decimals);
 	const days = s.days.map((d) => {
 		const rate = d.units === null || BigInt(d.units) === 0n ? null : source.rate(key, d.date);
 		return {
@@ -445,6 +450,7 @@ export function accountView({
 		account: accountLabel(a ?? {}),
 		asset: String(a.asset),
 		decimals,
+		accountDecimals: Number(a.decimals),
 		first: s.first,
 		from,
 		to,

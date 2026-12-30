@@ -12,7 +12,7 @@ How Belege gets its keys, what is stored where, and what happens when a passkey 
 - **Write down recovery words.** 24 words on paper, offered right after the books are made and under _Einstellungen → Schlüssel_. When every passkey is gone, they open the books on an empty device, making a new passkey on the way.
 - **No passkey and no words, no books.** With a single passkey that is not synced and no words, its loss means that neither the books nor any backup can be opened again, though the backup itself is still kept on Aleph. The keys page says so while that is the case.
 
-Books have to be kept for years (in Germany 8 years for receipts and 10 for books, § 147 AO): write down recovery words or add a second passkey, and back up regularly.
+Books have to be kept for years (in Germany 8 years for receipts and 10 for books, § 147 AO; see [gobd.md](gobd.md)): write down recovery words or add a second passkey, and back up regularly.
 
 ## The vault
 

@@ -24,7 +24,7 @@
 //
 // This prepares the figures from the books. It is not tax advice.
 
-import { countsBy, cutoffAt, earlierDates, holdingsAt } from '@le-space/holdings';
+import { countsBy, cutoffAt, earlierDates, holdingsAt, onOneScale } from '@le-space/holdings';
 import { holdingsReport } from '../holdings/report.js';
 import { isCryptoAccount, movementsOf } from '../holdings/books.js';
 import { listNumber, listPositions } from '../holdings/list.js';
@@ -32,10 +32,11 @@ import { listNumber, listPositions } from '../holdings/list.js';
 /** @typedef {Record<string, any>} Rec */
 
 /**
- * @typedef {'opening-units' | 'closing-units' | 'negative' | 'cost-missing' | 'no-rate' | 'shared-pool' | 'difference'} NoReconciliation
+ * @typedef {'opening-units' | 'closing-units' | 'negative' | 'left-out' | 'cost-missing' | 'no-rate' | 'shared-pool' | 'difference'} NoReconciliation
  *   why the euro reconciliation is left out: `opening-units` / `closing-units` the source's
  *   balance is not the one the bookings lead to; `negative` more went out than the bookings
- *   brought in; `cost-missing` an addition without a euro value; `no-rate` no closing rate, so
+ *   brought in; `left-out` a booking the holdings cannot count, or a line of the
+ *   statement they do not contain; `cost-missing` an addition without a euro value; `no-rate` no closing rate, so
  *   no closing carrying value; `shared-pool` the cost is kept per asset across accounts;
  *   `difference` the parts do not add up
  */
@@ -55,11 +56,13 @@ import { listNumber, listPositions } from '../holdings/list.js';
  * @property {number} opening.writeDown what was written down on them at the earlier date
  * @property {boolean} opening.unvalued the earlier date has no closing rate: at cost
  * @property {string} opening.booked the units the bookings give at the earlier date
+ * @property {number} opening.decimals of `booked`
  * @property {boolean} opening.costMissing an addition by then came in without a euro value
  * @property {object} closing
  * @property {number | null} closing.cents the Bestandsliste's value; null when not known
  * @property {number} closing.cost
  * @property {string} closing.booked the units the bookings give at the date
+ * @property {number} closing.decimals of `booked`
  * @property {object} parts the year's movements on the account, in cents, all ≥ 0 but the last two
  * @property {number} parts.additions what came in other than by an own transfer, at cost
  * @property {number} parts.transfersIn own transfers received, at cost
@@ -125,9 +128,18 @@ export function carryingValue(statement, { report, movements }) {
 	const reported = /** @type {{ opening: { units: string }, closing: { units: string } }} */ (
 		statement.balances
 	);
+	// The statement counts in the account's decimals, a row says its own: compared on one scale.
+	const own = Number(statement.account.decimals);
+	const same = (/** @type {string} */ units, /** @type {typeof now} */ row) => {
+		const [a, b] = onOneScale(
+			{ units, decimals: own },
+			{ units: row?.units ?? '0', decimals: row?.decimals ?? own }
+		);
+		return a === b;
+	};
 	const agrees = {
-		opening: BigInt(reported.opening.units) === BigInt(booked.opening),
-		closing: BigInt(reported.closing.units) === BigInt(booked.closing)
+		opening: same(reported.opening.units, before),
+		closing: same(reported.closing.units, now)
 	};
 	const negative = BigInt(booked.opening) < 0n || BigInt(booked.closing) < 0n;
 	/** An addition without a euro value in the pool the account's cost is kept in. */
@@ -135,6 +147,36 @@ export function carryingValue(statement, { report, movements }) {
 		(warnings ?? []).some(
 			(w) =>
 				w.code === 'cost-missing' && w.asset === asset && (scope === 'asset' || w.account === id)
+		);
+
+	/** A booking the holdings left out: what the account carries is not all it moved. */
+	const invalid = holdings.warnings.filter((w) => w.code === 'invalid');
+	/**
+	 * What the holdings have of the account, by booking: what went out and every transfer from
+	 * their own result, an acquisition from the movements they counted. A line that moved
+	 * something and is in none of them is missing from the parts, also where 0 = 0 adds up.
+	 */
+	const uncounted = new Set(invalid.map((w) => w.id));
+	const contained = new Set([
+		...holdings.disposals.filter(mine).map((d) => d.id),
+		...holdings.transfers.filter(mine).map((t) => t.id),
+		...movements
+			.filter(
+				(x) =>
+					mine(x) &&
+					!x.transfer &&
+					!x.units.startsWith('-') &&
+					!uncounted.has(x.id) &&
+					countsBy(x, cutoff)
+			)
+			.map((x) => x.id)
+	]);
+	const leftOut =
+		invalid.some((w) =>
+			scope === 'asset' ? !w.asset || w.asset === asset : !w.account || w.account === id
+		) ||
+		statement.lines.some(
+			(l) => l.quantity !== null && !/^-?0+$/.test(l.quantity) && !contained.has(String(l.tx.id))
 		);
 
 	const openingCost = before?.[m].cost ?? 0;
@@ -145,13 +187,15 @@ export function carryingValue(statement, { report, movements }) {
 		writeDown: openingValue === null ? 0 : openingCost - openingValue,
 		unvalued: Boolean(before) && openingValue === null,
 		booked: booked.opening,
+		decimals: before?.decimals ?? own,
 		costMissing: missingIn(previous?.warnings)
 	};
 	const closingValue = now ? now[m].value : 0;
 	const closing = {
 		cents: agrees.closing && !negative ? closingValue : null,
 		cost: now?.[m].cost ?? 0,
-		booked: booked.closing
+		booked: booked.closing,
+		decimals: now?.decimals ?? own
 	};
 
 	const disposals = holdings.disposals.filter((d) => mine(d) && inYear(d));
@@ -162,7 +206,12 @@ export function carryingValue(statement, { report, movements }) {
 		additions: sum(
 			movements
 				.filter(
-					(x) => mine(x) && !x.transfer && BigInt(x.units) > 0n && countsBy(x, cutoff) && inYear(x)
+					(x) =>
+						mine(x) &&
+						!x.transfer &&
+						/^\d*[1-9]\d*$/.test(x.units) &&
+						countsBy(x, cutoff) &&
+						inYear(x)
 				)
 				.map((x) => Math.abs(Math.round(Number(x.costCents ?? 0))))
 		),
@@ -195,15 +244,17 @@ export function carryingValue(statement, { report, movements }) {
 			? 'closing-units'
 			: negative
 				? 'negative'
-				: opening.costMissing || missingIn(valuation.warnings)
-					? 'cost-missing'
-					: closing.cents === null || parts.change === null
-						? 'no-rate'
-						: adds
-							? null
-							: scope === 'asset'
-								? 'shared-pool'
-								: 'difference';
+				: leftOut
+					? 'left-out'
+					: opening.costMissing || missingIn(valuation.warnings)
+						? 'cost-missing'
+						: closing.cents === null || parts.change === null
+							? 'no-rate'
+							: adds
+								? null
+								: scope === 'asset'
+									? 'shared-pool'
+									: 'difference';
 
 	return {
 		method: m,

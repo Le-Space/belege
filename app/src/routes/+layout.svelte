@@ -57,6 +57,12 @@
 		if (ready && $consentAccepted && app.did) recordConsent().catch(() => {});
 	});
 
+	// The books start at the top: on a phone the passkey's button lies below the
+	// introduction, and the page would stay scrolled to where it was.
+	$effect(() => {
+		if (ready && !location.hash) scrollTo(0, 0);
+	});
+
 	// A factory reset asked for before the reload (storage/reset.js): nothing of
 	// the app is drawn or opened until this page has wiped the browser.
 	const resetting = resetPending();

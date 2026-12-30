@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ASSETS, assetOf, isCrypto } from './registry.js';
-import { formatQuantity, fromUnits, toUnits, valueCents } from './quantity.js';
+import { formatQuantity, fromUnits, quantitiesOf, toUnits, valueCents } from './quantity.js';
 import {
 	formatRate,
 	quantityText,
@@ -154,5 +154,15 @@ describe('valuation', () => {
 		expect(rateInputPlaceholder('2.345', 'en-GB')).toBe('2.345');
 		expect(rateInputPlaceholder(undefined, 'de-DE')).toBe('');
 		expect(rateInputPlaceholder('', 'de-DE')).toBe('');
+	});
+});
+
+describe('two quantities of one asset', () => {
+	it('are compared on one scale, whatever decimals each booking has', () => {
+		const wallet = { asset: 'FIL', decimals: 8, quantity: '-150000000' };
+		const [a, b] = quantitiesOf(wallet, { asset: 'FIL', decimals: 10, quantity: '15000000000' });
+		expect(a).toBe(b);
+		const [c, d] = quantitiesOf(wallet, { asset: 'FIL', decimals: 10, quantity: '15000000001' });
+		expect(d - c).toBe(1n);
 	});
 });

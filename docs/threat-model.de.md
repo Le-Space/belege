@@ -25,6 +25,7 @@ Belege hält die Bücher eines Unternehmens im Browser. Sie sind mit Schlüsseln
 
   Lass deshalb nur Menschen herein, denen du auch den Ordner mit den Belegen geben würdest.
 
+- **Änderungen durch den Inhaber.** Belege sperrt keinen Monat, und die Zeiten kommen von der Uhr des Geräts. Was das für die Buchführung heißt, steht in [gobd.de.md](gobd.de.md).
 - **Der Verlust aller Passkeys.** Leg unter _Einstellungen → Schlüssel_ einen zweiten Passkey an, oder schreib dir dort die Wiederherstellungswörter auf Papier auf ([keys.de.md](keys.de.md)).
 
 ## Was du tun kannst

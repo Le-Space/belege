@@ -34,6 +34,20 @@ export default async function scenario() {
 		cutoff: cutoffAt({ date: '2025-12-31' })
 	});
 	const utc = holdingsAt({ movements, cutoff: cutoffAt({ date: '2025-12-31', timeZone: 'UTC' }) });
+	// The exchange keeps the wallet's asset with 10 decimals, not 18: moved there, sold there.
+	const exchange = [
+		{ transfer: true, units: '50000000000', costCents: 3100, at: '2025-04-01T10:03:00Z' },
+		{ units: '-20000000000', costCents: 1500, at: '2025-05-01T10:00:00Z' }
+	].map((m, i) => ({ id: `x${i}`, account: 'Exchange C', asset: 'FIL', decimals: 10, ...m }));
+	const apart = [...movements.slice(0, 3), ...exchange];
+	const mixed = [apart, [...apart].reverse()].map((list) => {
+		const h = holdingsAt({ movements: list, cutoff: cutoffAt({ date: '2025-12-31' }) });
+		return [
+			h.warnings.length,
+			h.rows.map((r) => [r.account, r.units, r.decimals, r.cost.fifo]),
+			h.disposals.map((d) => [d.units, d.result.fifo, d.result.average])
+		];
+	});
 	const daily = dailyBalances({ movements, from: '2025-12-30', to: '2026-01-01' });
 	const on = balancesOn({ movements, date: '2025-05-01' });
 	// The same day, with a first appearance established: after it, and before it.
@@ -46,6 +60,7 @@ export default async function scenario() {
 		]
 	});
 	return {
+		mixed,
 		daily: daily.series.map((s) => [s.account, s.asset, s.days.map((d) => d.units)]),
 		without: on.without.map((w) => [w.account, w.asset, w.reason]),
 		known: known.without.map((w) => [w.account, w.asset, w.reason, w.start]),

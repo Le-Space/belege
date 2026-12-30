@@ -54,7 +54,7 @@
 	} from './matching/partners.js';
 	import AddressKind from './matching/AddressKind.svelte';
 	import UtxoFlow from './wallets/UtxoFlow.svelte';
-	import { formatQuantity } from './assets/quantity.js';
+	import { formatQuantity, quantitiesOf } from './assets/quantity.js';
 	import NextAction from './NextAction.svelte';
 	import { confirmationsOf, payoutSignals, utxoFlow } from './wallets/payout-wallet.js';
 	import { groupIban, ownIbanSuggestionFor, ownIbanSuggestions } from './matching/own-iban.js';
@@ -343,14 +343,13 @@
 	// An own account that got (or sent) about the same quantity of the same asset that day.
 	let whereCandidate = $derived.by(() => {
 		if (!whereOpen || !tx || !/^-?\d+$/.test(String(tx.quantity ?? ''))) return null;
-		const abs = (/** @type {bigint} */ v) => (v < 0n ? -v : v);
-		const mine = abs(BigInt(tx.quantity));
 		return (
 			transferCandidates(tx, app.transactions, { days: 1, limit: 5 }).find((o) => {
 				if (o.asset !== tx?.asset || !/^-?\d+$/.test(String(o.quantity ?? ''))) return false;
-				const theirs = abs(BigInt(o.quantity));
+				const [mine, theirs] = quantitiesOf(/** @type {Record<string, any>} */ (tx), o);
+				const gap = mine > theirs ? mine - theirs : theirs - mine;
 				// Within 3 %: an exchange may keep a fee of its own.
-				return mine > 0n && abs(mine - theirs) * 100n <= mine * 3n;
+				return mine > 0n && gap * 100n <= mine * 3n;
 			}) ?? null
 		);
 	});

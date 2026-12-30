@@ -28,6 +28,16 @@ test('holdings, both methods and a write-up are the same in Chromium and in Node
 		['out', true, 2000, 2500],
 		['in', true, 2000, 2500]
 	]);
+	// one asset with 18 and with 10 decimals, in either order of the list: nothing left out
+	const both = [
+		0,
+		[
+			['Exchange C', '30000000000', 10, 1533],
+			['Wallet A', '15000000000000000000', 18, 7667]
+		],
+		[['20000000000', 700, 500]]
+	];
+	assert.deepEqual(r.mixed, [both, both]);
 	// 23:30 UTC on 31 Dec counts on 1 Jan in Berlin
 	assert.deepEqual(r.daily, [
 		['Wallet A', 'FIL', Array(3).fill('15000000000000000000')],

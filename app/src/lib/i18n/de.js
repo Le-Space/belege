@@ -1265,6 +1265,34 @@ export default {
 			notHere:
 				'Zu diesen Wörtern liegt in diesem Browser kein Tresor; das Netz ist pausiert, Aleph wurde nicht gefragt.'
 		},
+		// A browser without books (#lib/visitor): what Belege is, before the passkey.
+		visitor: {
+			title: 'Zahlungen und Belege, fertig für die Buchhaltung',
+			lead: 'Le Space Belege ordnet deinen Bank- und Kryptozahlungen die passenden Belege zu und zeigt dir, was noch fehlt.',
+			facts: {
+				result: {
+					name: 'Was herauskommt',
+					text: 'jeden Monat ein DATEV-Paket, eine ZIP-Datei mit Buchungsstapel und Belegen.'
+				},
+				who: {
+					name: 'Für wen',
+					text: 'Selbstständige und kleine Unternehmen, die in Deutschland Bücher führen.'
+				},
+				where: {
+					name: 'Wo deine Daten liegen',
+					text: 'verschlüsselt in diesem Browser. Le Space betreibt keinen Server, der deine Bücher hält.'
+				},
+				cost: {
+					name: 'Was es kostet',
+					text: 'Die App ist kostenlos und freie Software. Kosten entstehen nur für Dienste, die du dazu wählst, etwa ein Backup bei Aleph Cloud.'
+				}
+			},
+			more: 'Mehr über Le Space Belege',
+			start: 'Loslegen',
+			pictureAlt:
+				'Eine Zahlung in Le Space Belege, darunter der zugeordnete Beleg und die Gründe für die Zuordnung',
+			pictureCaption: 'Eine Zahlung mit ihrem Beleg. Alle Angaben im Bild sind erfunden.'
+		},
 		title: 'Deine Bücher aufschließen',
 		intro:
 			'Deine Buchhaltungsdaten bleiben auf diesem Gerät und werden mit einem Schlüssel aus deinem Passkey verschlüsselt. Ohne den Passkey kann niemand sie lesen – auch wir nicht.',
@@ -4557,12 +4585,14 @@ export default {
 				'{count} Zahlungen dieses Monats gehören zu Rechnungen eines früheren Monats: deren Rechnungsbuchung steht im Export jenes Monats. Ging er hinaus, bevor die Zahlung verbunden und ihr Konto übernommen war, exportiere ihn noch einmal.',
 			invoicePending:
 				'{count} Rechnungen dieses Monats werden später bezahlt, die Zahlung hat aber noch kein übernommenes Konto: ihre Rechnungsbuchung fehlt in diesem Stapel, bis es übernommen ist.',
+			leftOut:
+				'{count} Krypto-Buchungen bis zu diesem Monat ohne gültige Menge oder gültigen Wert zählen in den Beständen nicht mit: Anschaffungskosten und Ergebnisse dieses Assets sind ohne sie gerechnet. Öffne die Buchung und berichtige sie.',
 			realisedHeld:
 				'{count} Krypto-Abgänge mit Kursgewinn oder -verlust: ihre Buchung wartet, bis die Konten dafür einmal gespeichert sind.',
 			realisedUnknown:
 				'{count} Krypto-Abgänge ohne bekannte Anschaffungskosten (ein Eingang ohne Kurs, oder mehr abgegangen als gebucht war): für sie fehlt die Buchung des Kursgewinns oder -verlusts. Belege rät keine Kosten – trag den fehlenden Kurs nach oder prüfe die Buchungen.',
 			transferUnknown:
-				'{count} eigene Krypto-Umbuchungen ohne bekannte Anschaffungskosten (ein Eingang ohne Kurs, oder mehr abgegangen als gebucht war): sie stehen nicht im Buchungsstapel. Eine Umbuchung wird zu den Anschaffungskosten der bewegten Einheiten gebucht, nicht zum Tageswert, und Belege rät keine Kosten – trag den fehlenden Kurs nach oder prüfe die Buchungen, dann exportiere den Monat erneut.',
+				'{count} eigene Krypto-Umbuchungen ohne bekannte Anschaffungskosten (ein Eingang ohne Kurs, mehr abgegangen als gebucht war, oder eine Gegenbuchung, die in den Beständen nicht als Umbuchung zählt): sie stehen nicht im Buchungsstapel. Eine Umbuchung wird zu den Anschaffungskosten der bewegten Einheiten gebucht, nicht zum Tageswert, und Belege rät keine Kosten – trag den fehlenden Kurs nach oder prüfe die Buchungen, dann exportiere den Monat erneut.',
 			transferElsewhere:
 				'{count} eigene Umbuchungen, bei denen eine Seite auf ein anderes Konto als Geldtransit ({account}) bestätigt ist: Eine Krypto-Umbuchung steht dort zu den Anschaffungskosten der bewegten Einheiten, nicht zum Tageswert, und die andere Seite bleibt auf Geldtransit offen. Ist es eine Umbuchung, stell das Konto auf Geldtransit; ist es keine, heb die Verbindung der beiden Buchungen auf.',
 			tradeOpen:
@@ -4622,7 +4652,9 @@ export default {
 					'Die Buchung liegt vor der Übernahme ihres Kontos und ist nicht mehr in den Büchern.',
 				transferCost:
 					'Eine eigene Krypto-Umbuchung wird zu den Anschaffungskosten ihrer Einheiten gebucht, nicht mehr zum Tageswert; beide Seiten tragen denselben Betrag.',
-				transferSide: 'Die Buchung ist jetzt in der Zeile ihrer Gegenbuchung enthalten.'
+				transferSide: 'Die Buchung ist jetzt in der Zeile ihrer Gegenbuchung enthalten.',
+				decimals:
+					'Börse und Wallet führen dieses Asset mit unterschiedlich vielen Nachkommastellen. Frühere Versionen haben deshalb einen Teil der Buchungen nicht mitgerechnet; jetzt zählen alle, und Anschaffungskosten und Ergebnisse ändern sich.'
 			},
 			settings: 'Seit dem Export geänderte Einstellungen: {list}.',
 			setting: {
@@ -5369,13 +5401,14 @@ export default {
 		warning: {
 			negative: '{account}: mehr {asset} abgegangen als zugegangen – eine Buchung fehlt.',
 			'unpaired-out':
-				'{account}: Umbuchung in {asset} versandt, aber bis zum Stichtag nicht empfangen.',
+				'{account}: {quantity} als Umbuchung versandt, aber bis zum Stichtag nicht empfangen.',
 			'unpaired-in':
-				'{account}: Umbuchung in {asset} empfangen ohne Versand – zum gebuchten Wert als Zugang gezählt.',
+				'{account}: {quantity} als Umbuchung empfangen ohne Versand – zum gebuchten Wert als Zugang gezählt.',
 			'cost-missing':
 				'{account}: Zugang in {asset} ohne Euro-Wert – mit 0 € Anschaffungskosten gezählt.',
-			invalid: 'Eine Buchung ohne gültige Menge wurde übergangen.',
-			decimals: '{asset}: Buchungen mit unterschiedlichen Nachkommastellen wurden übergangen.',
+			invalid:
+				'{account}: Eine Buchung in {asset} ohne gültige Menge oder gültigen Wert ist nicht mitgezählt – Bestand, Anschaffungskosten und Ergebnisse rechnen ohne sie.',
+			open: 'Buchung öffnen',
 			'no-rate': '{asset}: kein Kurs.',
 			'bad-rate': '{asset}: Kurs ungültig.',
 			'carry-mismatch': 'Die Abschreibungen des Vorjahrs passen nicht zur Bewertungseinheit.'

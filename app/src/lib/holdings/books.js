@@ -16,6 +16,7 @@
 // That rule is `ownTransferRule`, the one the export plan and the statements
 // ask too (#1256).
 
+import { cutoffAt, holdingsAt } from '@le-space/holdings';
 import { hasQuantity } from '../assets/valuation.js';
 import { lastDay } from '../export/statement.js';
 import { toUnits } from '../assets/quantity.js';
@@ -25,6 +26,9 @@ import { beforeTakeover, monthBalancesInBooks } from '../takeover/rule.js';
 
 /** Kinds that are no holding at all. */
 const NOT_HELD = new Set(['token-spam']);
+
+/** Far enough ahead that every booking counts. */
+const ALL = cutoffAt({ date: '2999-12-31' });
 
 /** @param {Rec} a */
 export const isCryptoAccount = (a) =>
@@ -101,21 +105,36 @@ export function movementsOf({ transactions, accounts, classifications }) {
 		const kind = classifications[tx.id]?.kind ?? null;
 		if (kind && NOT_HELD.has(kind)) continue;
 		const at = typeof tx.bookedAt === 'string' && tx.bookedAt.includes('T') ? tx.bookedAt : null;
-		if (!at && !/^\d{4}-\d{2}-\d{2}$/.test(String(tx.bookedOn ?? ''))) continue;
 		out.push({
 			id: String(tx.id),
 			account: String(tx.accountId),
 			asset: String(tx.asset),
-			decimals: Number(tx.decimals),
+			// Not said is not 0: such a booking, and one without a day, is `invalid` and named.
+			decimals: Number.isInteger(tx.decimals) ? tx.decimals : NaN,
 			units: String(tx.quantity),
 			costCents: Math.abs(Number(tx.amountCents ?? 0)),
-			...(at ? { at } : { day: String(tx.bookedOn) }),
+			...(at ? { at } : { day: String(tx.bookedOn ?? '') }),
 			...(movesCost(tx) ? { transfer: true } : {}),
 			// No euro value: what came in has no known cost, what went out no known proceeds (#1224).
 			...(tx.rateMissing ? { costMissing: true } : {})
 		});
 	}
 	return out;
+}
+
+/**
+ * The crypto bookings the holdings cannot count – no whole number of units, or no value that is a
+ * number – and so leave out: named by the holdings themselves (`invalid`), never decided here. A
+ * booking is not left out for its decimals: an exchange and a wallet may keep one asset with
+ * different ones (@le-space/holdings, scale.js).
+ *
+ * @param {{ transactions: Rec[], accounts: Rec[], classifications: Record<string, any> }} books
+ * @returns {Rec[]}
+ */
+export function leftOutOfHoldings(books) {
+	const { warnings } = holdingsAt({ movements: movementsOf(books), cutoff: ALL });
+	const ids = new Set(warnings.filter((w) => w.code === 'invalid').map((w) => w.id));
+	return ids.size ? books.transactions.filter((tx) => ids.has(String(tx.id))) : [];
 }
 
 /** `2026-12` → the last millisecond of that month, UTC. @param {string} month */
@@ -145,6 +164,7 @@ export function reportedBalances(accounts, cutoff) {
 				account: String(a.id),
 				asset: String(a.asset),
 				units: String(known.closing),
+				decimals: Number(a.decimals),
 				at: monthEnd(month),
 				source: ['explorer', 'history'].includes(known.source) ? known.source : 'kraken'
 			});
@@ -158,6 +178,7 @@ export function reportedBalances(accounts, cutoff) {
 				account: String(a.id),
 				asset: String(a.asset),
 				units: String(toUnits(a.balance, Number(a.decimals))),
+				decimals: Number(a.decimals),
 				at: `${a.balanceOn}T23:59:59.999Z`,
 				source: 'sync'
 			});

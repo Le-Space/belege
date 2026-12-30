@@ -333,12 +333,16 @@
 	/** @param {Record<string, any>} w */
 	const warningText = (w) => {
 		const key = `bestaende.warning.${w.code}`;
-		const text = t(key, { asset: w.asset ?? '', account: accountName(w.account) });
+		const text = t(key, {
+			asset: w.asset ?? '',
+			account: w.label,
+			quantity:
+				w.units !== undefined && Number.isInteger(w.decimals)
+					? qty(String(w.units).replace('-', ''), w.decimals, w.asset)
+					: (w.asset ?? '')
+		});
 		return text === key ? w.code : text;
 	};
-	/** @param {string | undefined} id */
-	const accountName = (id) =>
-		id ? (list?.lines.find((l) => l.accountId === id)?.account ?? id) : '';
 
 	const card = 'rounded-lg border border-border bg-surface px-5 py-4 shadow-sm';
 	const button =
@@ -575,7 +579,7 @@
 					<li data-testid="holdings-difference">
 						{t('bestaende.difference', {
 							account: line?.account ?? d.account,
-							difference: qty(d.difference, line?.decimals ?? 0, d.asset),
+							difference: qty(d.difference, d.decimals ?? line?.decimals ?? 0, d.asset),
 							source: sourceName(d.source),
 							at: when(d.at)
 						})}
@@ -590,7 +594,14 @@
 					<li>{t('bestaende.missingEarlierRate', { what: key, error })}</li>
 				{/each}
 				{#each list.warnings as w, i (i)}
-					<li data-testid="holdings-warning">{warningText(w)}</li>
+					<li data-testid="holdings-warning" data-code={w.code}>
+						{warningText(w)}
+						{#if w.code === 'invalid' && w.id}
+							<a class="underline" href={`${resolve('/zahlungen')}?tx=${encodeURIComponent(w.id)}`}
+								>{t('bestaende.warning.open')}</a
+							>
+						{/if}
+					</li>
 				{/each}
 				{#each list.absent as a (a.account + a.asset)}
 					<li data-testid="holdings-absent" data-reason={a.reason}>

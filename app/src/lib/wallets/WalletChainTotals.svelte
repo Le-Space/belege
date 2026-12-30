@@ -1,5 +1,4 @@
 <script>
-	import { SvelteMap } from 'svelte/reactivity';
 	// The "Übersicht" tab under the chart (#1019): per chain, how many wallets,
 	// what they hold per asset (the accounts' balances added up, rounded as in
 	// the list) and what the chain was worth on the last day with a rate, as
@@ -7,7 +6,7 @@
 	import { formatMoney } from '#lib/bank/format.js';
 	import { t } from '#lib/i18n/index.js';
 	import { walletChain } from './chains.js';
-	import { roundedQuantity } from './wallet-groups.js';
+	import { chainHoldings, roundedQuantity } from './wallet-groups.js';
 
 	/**
 	 * @type {{
@@ -23,31 +22,15 @@
 		const chains = [...new Set(wallets.map((w) => w.chain))];
 		return chains
 			.map((chain) => {
-				/** @type {SvelteMap<string, { units: bigint, decimals: number, asset: string }>} */
-				const held = new SvelteMap();
-				for (const a of accounts) {
-					if (a.source !== chain || typeof a.balance !== 'string') continue;
-					if (!Number.isInteger(a.decimals)) continue;
-					const key = `${a.asset}|${a.decimals}`;
-					let units = 0n;
-					try {
-						units = BigInt(a.balance);
-					} catch {
-						continue;
-					}
-					const h = held.get(key) ?? { units: 0n, decimals: a.decimals, asset: a.asset };
-					h.units += units;
-					held.set(key, h);
-				}
 				return {
 					chain,
 					name: walletChain(chain)?.name ?? chain,
 					count: wallets.filter((w) => w.chain === chain).length,
 					color: summary.get(chain)?.color ?? 'other',
 					value: summary.get(chain)?.value ?? null,
-					holdings: [...held.values()]
-						.filter((h) => h.units !== 0n)
-						.map((h) => roundedQuantity(h.units.toString(), h.decimals, h.asset))
+					holdings: chainHoldings(accounts, chain).map((h) =>
+						roundedQuantity(h.units, h.decimals, h.asset)
+					)
 				};
 			})
 			.sort(
