@@ -12,7 +12,7 @@ Diese Seite erklärt, woher Belege seine Schlüssel bekommt, was wo liegt und wa
 - **Schreib dir die Wiederherstellungswörter auf.** Das sind 24 Wörter auf Papier. Belege bietet sie gleich nach dem Anlegen der Bücher an, und später unter _Einstellungen → Schlüssel_. Sind alle Passkeys weg, öffnen die Wörter die Bücher auf einem leeren Gerät. Dabei legst du einen neuen Passkey an.
 - **Ohne Passkey und ohne Wörter sind die Bücher verloren.** Hast du nur einen Passkey, der nicht synchronisiert ist, und keine Wörter, dann gilt: Geht er verloren, lassen sich weder die Bücher noch ein Backup öffnen. Das Backup liegt dann zwar weiter bei Aleph, aber niemand kann es lesen. Die Seite „Schlüssel“ weist darauf hin, solange das so ist.
 
-Bücher muss man lange aufbewahren: Belege 8 Jahre, Bücher 10 Jahre (§ 147 AO). Schreib also die Wiederherstellungswörter auf oder leg einen zweiten Passkey an, und mach regelmäßig ein Backup.
+Bücher muss man lange aufbewahren: Belege 8 Jahre, Bücher 10 Jahre (§ 147 AO, siehe [gobd.de.md](gobd.de.md)). Schreib also die Wiederherstellungswörter auf oder leg einen zweiten Passkey an, und mach regelmäßig ein Backup.
 
 ## Der Tresor
 

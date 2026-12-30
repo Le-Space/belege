@@ -368,7 +368,7 @@ Realisierte Ergebnisse, Stichtagskurse und der Vortrag der Abschreibung werden b
 - Ein Monat, der vor diesem Protokoll exportiert wurde, steht ohne Zeilen in der Liste; verglichen wird ab seinem nächsten Export. Die eigene Datei der Stichtagsbuchungen von der Seite „Bestände“ wird nicht festgehalten – der Monatsexport schon.
 - Das Kennzeichen _Festschreibung_ in der Kopfzeile bleibt 0: Belege übergibt nicht festgeschriebene Buchungen; festgeschrieben wird in DATEV.
 
-**Nicht gebaut, und was es bräuchte – eine harte Sperre (Festschreibung) mit Korrekturzeilen:** (1) eine Sperre je exportiertem Monat, die die Person setzt; von da an werden die Zeilen des Monats aus dem Protokoll gelesen, nicht neu abgeleitet; (2) für eine Abweichung eine Korrektur als eigene Zeilen – Storno (_Generalumkehr_) und neue Zeile oder eine Differenzzeile – im Stapel der laufenden Periode; dafür müsste der Buchungstext der alten Zeile mit festgehalten werden, und die Regel bestätigt die Steuerberatung; (3) die Bestandsliste mit Kursen, Quellen und Vortrag eingefroren, sobald ihre Zeilen exportiert sind; spätere Stichtage lesen den Vortrag von dort; (4) ein Wechsel der Bewertungsmethode nur zum Beginn eines Geschäftsjahres, mit Überleitungszeile; (5) eine Regel für Buchungen, die in einer gesperrten Periode ankommen. Code: `app/src/lib/export/record.js`.
+**Nicht gebaut, und was es bräuchte – eine harte Sperre (Festschreibung) mit Korrekturzeilen:** (1) eine Sperre je exportiertem Monat, die die Person setzt; von da an werden die Zeilen des Monats aus dem Protokoll gelesen, nicht neu abgeleitet; (2) für eine Abweichung eine Korrektur als eigene Zeilen – Storno (_Generalumkehr_) und neue Zeile oder eine Differenzzeile – im Stapel der laufenden Periode; dafür müsste der Buchungstext der alten Zeile mit festgehalten werden, und die Regel bestätigt die Steuerberatung; (3) die Bestandsliste mit Kursen, Quellen und Vortrag eingefroren, sobald ihre Zeilen exportiert sind; spätere Stichtage lesen den Vortrag von dort; (4) ein Wechsel der Bewertungsmethode nur zum Beginn eines Geschäftsjahres, mit Überleitungszeile; (5) eine Regel für Buchungen, die in einer gesperrten Periode ankommen. Code: `app/src/lib/export/record.js`. Was das für die GoBD heißt: [gobd.de.md](gobd.de.md).
 
 ## Offene Posten (#934)
 
@@ -616,6 +616,7 @@ Code: `app/src/lib/export/crypto-ledger.js`, `crypto-ledger-import.js`.
 
 ## Mit der Steuerberatung klären
 
+- **Die Verfahrensdokumentation** und was die GoBD von deinen Büchern verlangen: [gobd.de.md](gobd.de.md), mit einer [Vorlage](procedure-documentation.de.md).
 - **Eigenbelege:** Werden sie für Zahlungen ohne Beleg anerkannt, etwa Blockchain-Gebühren oder Lease-Zahlungen? Und bis zu welchem Betrag?
 - **Die Konten:** Der Katalog ist nur ein Ausgangspunkt. Ein Beispiel: 4964 heißt „Aufwendungen für die zeitlich befristete Überlassung von Rechten (Lizenzen, Konzessionen)“. Passt das für Software-Abos?
 - **Die BU-Schlüssel, vor allem §13b:** 94 ist der übliche Schlüssel für eine Leistung aus dem Ausland zu 19 %. Es gibt andere, etwa für Waren aus der EU.

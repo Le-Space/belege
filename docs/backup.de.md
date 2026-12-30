@@ -6,6 +6,8 @@ Ein Backup enthält alles, was Belege in diesem Browser hält: die Datenbanken d
 
 Dieselbe Datei kann auch kostenlos auf deine eigene Festplatte: heruntergeladen oder von selbst in einen Ordner geschrieben ([Kostenloses Backup](#kostenloses-backup-als-datei-oder-in-einen-ordner)).
 
+Ein Backup ist kein Archiv: Es kennt keine Aufbewahrungsfrist und lässt sich löschen. Was das für die Aufbewahrung heißt, steht in [gobd.de.md](gobd.de.md#ein-backup-ist-kein-archiv).
+
 ## Ohne Backup lässt sich nichts wiederherstellen
 
 Belege ist keine Cloud-App. Die Bücher liegen in diesem Browser und auf deinen eigenen Geräten. Le Space hat keine Kopie und kann nichts wiederherstellen. Ein verlorenes Gerät oder gelöschte Websitedaten nehmen die Bücher mit, wenn es kein Backup und kein zweites eigenes Gerät gibt.
