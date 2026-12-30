@@ -41,6 +41,7 @@ import { isLoopback, isPrivate } from '@libp2p/utils';
 import { noise } from '@chainsafe/libp2p-noise';
 import { yamux } from '@chainsafe/libp2p-yamux';
 import { NODE_INFO, gatedIdentify } from './quiet-identify.js';
+import { announcedAddrs } from './announce.js';
 import { gossipsub } from '@libp2p/gossipsub';
 import { webSockets } from '@libp2p/websockets';
 import { webRTC, webRTCDirect } from '@libp2p/webrtc';
@@ -256,7 +257,10 @@ export function syncLibp2pConfig({ privateKey, relays, gate, mode = 'public' }) 
 	return {
 		privateKey,
 		addresses: {
-			listen: qr ? [] : [...relays.map((relay) => `${relay}/p2p-circuit`), '/webrtc']
+			listen: qr ? [] : [...relays.map((relay) => `${relay}/p2p-circuit`), '/webrtc'],
+			// One address per relay and kind, not one per address the relay has:
+			// too many, and identify's answer is thrown away (announce.js).
+			announceFilter: (/** @type {any[]} */ addrs) => announcedAddrs(addrs, relays)
 		},
 		transports: qr
 			? // The codes' connections, and the bridge's own node on this machine

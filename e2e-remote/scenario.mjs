@@ -13,6 +13,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { BelegeAgent, progress } from "./agent.mjs";
 import { madeUpStatement } from "./statement.mjs";
+import { MEANING, reached } from "./reached.mjs";
 
 const BOOKS = "Wolkenfabrik Hosting GmbH";
 const MEMBER = "Buchhaltung Test";
@@ -27,7 +28,8 @@ const FINGERPRINT = /[0-9A-F]{4}(?:-[0-9A-F]{4}){3}/;
  *   provider?: string,
  *   providerEvidence?: Record<string, unknown>,
  *   requirePublicRelay?: boolean,
- *   replicationTimeout?: number
+ *   replicationTimeout?: number,
+ *   debug?: string
  * }} options
  */
 export async function runCollaboration({
@@ -39,17 +41,20 @@ export async function runCollaboration({
   providerEvidence = {},
   requirePublicRelay = false,
   replicationTimeout = 180_000,
+  debug = "",
 }) {
   const runId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const owner = new BelegeAgent({
     name: "owner (runner)",
     browser: browserA,
     appUrl,
+    debug,
   });
   const keeper = new BelegeAgent({
     name: `bookkeeping (${provider})`,
     browser: browserB,
     appUrl,
+    debug,
   });
   const fromOwner = {
     counterparty: "Wolkenfabrik Hosting GmbH",
@@ -277,6 +282,12 @@ export async function runCollaboration({
       owner: await owner.diagnostics().catch((e) => String(e)),
       bookkeeping: await keeper.diagnostics().catch((e) => String(e)),
     };
+    // How far the two got, so the red run says where it stopped.
+    const got = reached(result.diagnostics);
+    result.reached = got.reached;
+    result.reachedLines = got.lines;
+    progress(`reached: ${got.reached} – ${MEANING[got.reached]}`);
+    for (const line of got.lines) progress(`  ${line}`);
     throw Object.assign(
       error instanceof Error ? error : new Error(result.error),
       { result },
@@ -287,6 +298,15 @@ export async function runCollaboration({
       `${outputDir}/result.json`,
       `${JSON.stringify(result, null, 2)}\n`,
     );
+    if (debug) {
+      await Promise.allSettled([
+        writeFile(`${outputDir}/debug-owner.log`, `${owner.debugLog.join("\n")}\n`),
+        writeFile(
+          `${outputDir}/debug-bookkeeping.log`,
+          `${keeper.debugLog.join("\n")}\n`,
+        ),
+      ]);
+    }
     await Promise.allSettled([owner.close(), keeper.close()]);
   }
 }
