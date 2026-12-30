@@ -34,6 +34,10 @@ const START_SOURCE = /** @type {Record<string, string>} */ ({
 	manual: 'eigene Angabe'
 });
 
+// Why there is none – the network, the bridge – is the app's to say, on the page the list is
+// made from; the document says what is.
+const NO_RATE = 'zum Stichtag liegt kein Kurs vor';
+
 const WARNING = /** @type {Record<string, string>} */ ({
 	negative: 'mehr abgegangen als zugegangen – eine Buchung fehlt',
 	'unpaired-out': 'Umbuchung versandt, bis zum Stichtag nicht empfangen',
@@ -320,7 +324,7 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 		);
 		for (const l of fx) {
 			if (l.rate) line(`Nr. ${l.position}: ${rateDetail(l.rate, local).join(' · ')}`);
-			else if (l.missing) line(`Nr. ${l.position}: ${l.currency}: kein Kurs (${l.missing})`);
+			else if (l.missing) line(`Nr. ${l.position}: ${l.currency}: ${NO_RATE}.`);
 			if (l.check && !l.check.ok)
 				line(
 					`Nr. ${l.position}: Buchungen ${qty(l.check.booked, l.decimals, l.currency)}, Saldo laut Bank am ${local(l.check.at).slice(0, 10)} ${qty(l.check.reported, l.decimals, l.currency)} – Differenz ${qty(l.check.difference, l.decimals, l.currency)}: eine Buchung fehlt oder ist falsch.`
@@ -334,17 +338,14 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 	for (const a of list.assets) {
 		const r = a.rate;
 		if (!r) {
-			const missing = list.missingRates.find((m) => m.asset === a.asset);
-			line(`${a.asset}: kein Kurs${missing ? ` (${missing.error})` : ''}`);
+			line(`${a.asset}: ${NO_RATE}.`);
 			continue;
 		}
 		const detail = rateDetail(r, local);
 		line(detail.join(' · '));
 	}
-	for (const [what, error] of Object.entries(list.rateErrors))
-		line(
-			`${what}: kein Kurs zum früheren Stichtag (${error}); eine Abschreibung von damals fehlt.`
-		);
+	for (const what of Object.keys(list.rateErrors))
+		line(`${what}: kein Kurs zum früheren Stichtag; eine Abschreibung von damals fehlt.`);
 
 	// Differences and notes.
 	const absent = list.absent ?? [];

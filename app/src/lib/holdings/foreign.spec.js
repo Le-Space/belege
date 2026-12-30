@@ -453,9 +453,10 @@ describe('the Bestandsliste and the yearly statement name the same figures', () 
 		expect(statements.find((x) => x.account.id === 'eur')?.closingValuation).toBeUndefined();
 		const pdf = await statementPdf(s, { created: new Date('2027-01-05T10:00:00Z') });
 		const st = (await extractText(await getDocumentProxy(pdf), { mergePages: true })).text;
-		expect(st).toContain('Wert zum Stichtag');
-		expect(st).toContain('Devisenkassamittelkurs nach § 256a HGB');
-		expect(st).toContain('Kursverlust');
+		const flat = st.replace(/\s+/g, ' ');
+		expect(flat).toContain('= Wert in Euro 1.350,00 EUR − Endbestand zum Buchwert 1.416,00 EUR');
+		expect(flat).toContain('= Kursverlust, nicht realisiert -66,00 EUR');
+		expect(flat).toContain('Devisenkassamittelkurs nach § 256a HGB');
 		expect(st).toContain('BL-2026-12-31, Zeile 2');
 	});
 });

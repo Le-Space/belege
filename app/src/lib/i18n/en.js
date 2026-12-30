@@ -267,6 +267,22 @@ export default {
 		remove: 'Remove sample data',
 		removing: 'Removing …'
 	},
+	demo: {
+		open: 'Look around with sample data',
+		openHint: 'No passkey needed. Everything is made up and gone once you leave the demo.',
+		opening: 'Opening the demo …',
+		failed: 'The demo could not be opened. Reload the page to go on with a passkey.',
+		reload: 'Reload',
+		title: 'Demo.',
+		what: 'Everything here is made up. Nothing is stored or sent, and it is all gone when you leave or reload.',
+		leave: 'Leave the demo',
+		refused:
+			'The demo takes no files. You can upload receipts of your own once you have started with a passkey.',
+		shut: {
+			title: 'Not part of the demo',
+			text: 'Bank, bridge, devices, backup, keys and settings are there once you start books of your own with a passkey.'
+		}
+	},
 	setup: {
 		title: 'Setup',
 		intro: 'Step by step to the first month in the export. Belege sees for itself what is done.',
@@ -5462,8 +5478,17 @@ export default {
 			doneOne: 'Downloaded: {file}',
 			noneAll: 'There was no account yet in this fiscal year.',
 			noneOne: 'The account did not exist yet in this fiscal year: no yearly statement.',
-			unvalued:
-				'{count} closing balances without a closing rate: the statement says “nicht bewertet – siehe Bestandsliste” (not valued, see the holdings list). Switch the network on or connect the bridge, then make it again.'
+			unvalued: 'Nothing made yet: these accounts have no rate for the balance-sheet date.',
+			unvaluedAccount: '{account}: {asset} – {why}',
+			unvaluedWhat:
+				'Without it the statement gives the holding, but no value at the balance-sheet date. A rate by hand is entered under “Holdings list at the balance-sheet date”.',
+			again: 'Try again',
+			anyway: 'Make it anyway',
+			why: {
+				paused: 'the network is paused',
+				'no-bridge': 'no bridge connected',
+				'not-asked': 'no rate was asked for'
+			}
 		},
 		tests: {
 			title: '{count} test booking(s) in the books.',

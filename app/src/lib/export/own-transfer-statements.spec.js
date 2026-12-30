@@ -356,7 +356,8 @@ describe('both sides confirmed on Geldtransit, linked (what #1234 built)', () =>
 		expect(text).toContain('Umbuchung an');
 		expect(text).toContain('Konto A');
 		const ex = await pdfText(of(year(books), 'acc-ex'));
-		expect(ex).toContain('Realisiertes Ergebnis aus Abgängen');
+		expect(ex).toContain('Realisiertes Ergebnis (FIFO)');
+		expect(ex).toContain('= Gewinn 70,24');
 		expect(ex).toContain('Handel');
 	});
 });
@@ -506,7 +507,8 @@ describe('two sides on Geldtransit that were never linked', () => {
 	it('the PDF says it on the line and has the result', async () => {
 		const text = await pdfText(of(year(books), 'acc-wallet'));
 		expect(text).toContain('nicht als eigene Umbuchung erkannt');
-		expect(text).toContain('Realisiertes Ergebnis aus Abgängen');
+		expect(text).toContain('Realisiertes Ergebnis (FIFO)');
+		expect(text).toContain('= Gewinn 20,24');
 	});
 });
 
@@ -538,7 +540,8 @@ describe('a trade leg whose other side is not in the books', () => {
 
 	it('the year’s PDF has the result line all the same, and says what is missing', async () => {
 		const text = await pdfText(of(year(books), 'acc-ex'));
-		expect(text).toContain('Realisiertes Ergebnis aus Abgängen');
+		expect(text).toContain('Realisiertes Ergebnis (FIFO)');
+		expect(text).toContain('Ergebnis: nicht ermittelt');
 		expect(text).toContain('Gegenseite nicht in den Büchern');
 		expect(text).toContain('kein Ergebnis');
 	});
@@ -552,7 +555,7 @@ describe('a booking without a confirmed account', () => {
 		expect(line(wallet, 't-out').contra).toEqual({ account: '1360', proposed: true });
 		const text = await pdfText(wallet);
 		expect(text).toContain('1360*');
-		expect(text).toContain('* Vorschlag');
+		expect(text).toContain('* Gegenkonto vorgeschlagen');
 	});
 });
 

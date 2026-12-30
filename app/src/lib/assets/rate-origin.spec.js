@@ -311,4 +311,37 @@ describe('where it shows', () => {
 		// A word wider than the page is broken, not run off it.
 		expect(flat).toContain('W'.repeat(NOTE_MAX));
 	});
+
+	it('the statement: more origins than a page holds go on over the next', async () => {
+		const many = Array.from({ length: 60 }, (_, i) =>
+			paid(
+				{ id: `tx-${i}` },
+				{ origin: { from: 'other', note: `Beispielquelle ${i} ${'wort '.repeat(36)}`.trim() } }
+			)
+		);
+		const statement = accountStatement(
+			/** @type {any} */ ({
+				month: '2026-03',
+				accountId: 'acc-a',
+				transactions: many,
+				accounts: [ACCOUNT],
+				classifications: {},
+				receipts: [],
+				matches: []
+			})
+		);
+		if (!statement) throw new Error('no statement');
+		const bytes = await statementPdf(statement, { created: new Date(0) });
+		const pdf = await getDocumentProxy(new Uint8Array(bytes));
+		let text = '';
+		for (let n = 1; n <= pdf.numPages; n++) {
+			const { items } = await (await pdf.getPage(n)).getTextContent();
+			for (const item of /** @type {any[]} */ (items)) {
+				if (!item.str?.trim()) continue;
+				expect(item.transform[5]).toBeGreaterThan(20);
+				text += item.str;
+			}
+		}
+		expect(text.replace(/\s/g, '')).toContain('Beispielquelle59wort');
+	});
 });

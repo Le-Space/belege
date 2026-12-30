@@ -300,7 +300,7 @@ describe('on the PDF (#1220)', () => {
 		return text.replace(/\s+/g, ' ');
 	};
 
-	it('the value under the closing balance, with the rate, its source and the moment', async () => {
+	it('the value at the date: the closing balance × the rate, its source and the moment', async () => {
 		const valued = await withClosingValuations(yearOf(), {
 			books,
 			settings,
@@ -308,55 +308,47 @@ describe('on the PDF (#1220)', () => {
 		});
 		const fil = await text(byId(valued, 'fil'));
 		for (const part of [
-			'Wert zum Stichtag 31.12.2026 4,5 4,12346 18,56',
-			'Bewertung zum Stichtag 31.12.2026, 23:59:59 (Europe/Berlin) = 2026-12-31 22:59:59 UTC',
-			'4,5 FIL × 4,1234567891 EUR = 18,56 EUR (Marktwert)',
-			'Marktkurs · Quelle Kraken',
-			'Paar FILEUR',
-			'Anzusetzender Wert und Abschreibung: Bestandsliste BL-2026-12-31, Zeile 2.',
-			'Anschaffungskosten der Bestandsliste: gleitender Durchschnitt.',
-			// The euro sum is no value at the date, and says so.
-			// The totals line is the year's change, no balance (#1255) …
-			'Veränderung im Jahr 4,5 18,00',
-			// … and its euro sum is no value at the date, and says so.
-			'Betrag EUR der Veränderung: Summe der Euro-Beträge der Buchungen zu ihren Tageskursen (kein Stichtagswert).',
-			'Keine Bewertung des Bestands: den Wert zum Stichtag nennt die Zeile „Wert zum Stichtag“ oben'
+			'Wert am 31.12.2026 Endbestand 4,5 FIL × Schlusskurs 4,1234567891 EUR Kraken',
+			'= Marktwert 18,56 EUR',
+			'Schlusskurs: Kraken, Paar FILEUR, für 31.12.2026, 23:45:00 (Europe/Berlin).',
+			// The value to recognise is the list's: the statement says where it stands, no figure.
+			'Anzusetzender Wert: Bestandsliste BL-2026-12-31, Zeile 2',
+			// The method of the cost.
+			'Buchwert (gleitender Durchschnitt)',
+			// The bookings' euro amounts stand by kind, and are no value at the date.
+			'Euro-Beträge der Buchungen EUR Zugänge zum Tageskurs 18,00 Wert am'
 		])
 			expect(fil).toContain(part);
-		// No write-down or value to recognise on the statement: those are the list's.
 		expect(fil).not.toContain('Niederstwert');
 		expect(fil).not.toContain('Summe des Jahres');
-		// The totals are below it, unchanged; the value is no part of them.
 		expect(fil).not.toContain('Saldo');
-		expect(fil.indexOf('Wert zum Stichtag')).toBeLessThan(fil.indexOf('Veränderung im Jahr'));
 
 		const eth = await text(byId(valued, 'eth'));
 		expect(eth).toContain('von Hand');
-		expect(eth).toContain('Begründung: made-up figure for the test');
+		expect(eth).toContain('Begründung: made-up figure for the test.');
 		const usdc = await text(byId(valued, 'usdc'));
-		expect(usdc).toContain('1 USD (EZB) · Quelle EZB');
+		expect(usdc).toContain('Schlusskurs: 1 USD je Einheit, umgerechnet zum EZB-Referenzkurs vom');
 
-		expect(await text(byId(valued, 'bank'))).not.toContain('Wert zum Stichtag');
+		expect(await text(byId(valued, 'bank'))).not.toContain('Wert am 31.12.2026');
 	});
 
-	it('without a closing rate: "nicht bewertet – siehe Bestandsliste" and why', async () => {
+	it('without a closing rate: one neutral sentence, and nothing about the network', async () => {
 		const paused = await withClosingValuations(yearOf(), {
 			books,
 			settings,
 			fetchRates: fetcher({ client: client(), paused: true })
 		});
 		const fil = await text(byId(paused, 'fil'));
-		expect(fil).toContain('Wert zum Stichtag 31.12.2026 4,5 nicht bewertet');
-		expect(fil).toContain(
-			'nicht bewertet – siehe Bestandsliste BL-2026-12-31, Zeile 2. Kein Schlusskurs: Netzwerk pausiert.'
-		);
+		expect(fil).toContain('Endbestand 4,5 FIL Marktwert: nicht ermittelt');
+		expect(fil).toContain('Zum 31.12.2026 liegt kein Schlusskurs vor.');
+		expect(fil).toContain('Anzusetzender Wert: Bestandsliste BL-2026-12-31, Zeile 2');
+		expect(fil).not.toMatch(/Netzwerk|pausiert|Bridge/);
 	});
 
-	it('quantity 0 with a euro remainder: the realised result, see the Bestandsliste', async () => {
+	it('quantity 0: the euro amounts by kind, no remainder that reads like a balance or a result', async () => {
 		const s = byId(yearOf(), 'fil');
 		const sold = {
 			...s,
-			// From nothing to nothing: only then is the rest of the euro amounts the realised result (#1255).
 			balances: {
 				...s.balances,
 				opening: { ...s.balances.opening, units: '0' },
@@ -364,13 +356,9 @@ describe('on the PDF (#1220)', () => {
 			},
 			totals: { ...s.totals, netCents: -150 }
 		};
-		expect(await text(sold)).toContain(
-			'Rest der Euro-Beträge bei Menge 0 = realisiertes Ergebnis aus Abgängen (Kursgewinn/-verlust), siehe Bestandsliste.'
-		);
-		const even = { ...sold, totals: { ...sold.totals, netCents: 0 } };
-		expect(await text(even)).not.toContain('Rest der Euro-Beträge');
-		// With a holding at the start the euro amounts also hold what it cost: no such claim.
-		const held = { ...sold, balances: { ...sold.balances, opening: s.balances.opening } };
-		expect(await text(held)).not.toContain('Rest der Euro-Beträge');
+		const flat = await text(sold);
+		expect(flat).toContain('Euro-Beträge der Buchungen EUR Zugänge zum Tageskurs 18,00 Hinweise');
+		expect(flat).not.toContain('1,50');
+		expect(flat).not.toContain('Rest der Euro-Beträge');
 	});
 });

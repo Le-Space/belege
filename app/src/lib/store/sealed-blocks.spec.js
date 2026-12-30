@@ -193,8 +193,10 @@ describe('where a database is opened', () => {
 				.map((s) => s.file)
 				.sort()
 		).toEqual(KNOWN);
-		// … and OrbitDB itself is made in one place.
+		// … and OrbitDB itself is made in two: for real books, and for the demo's,
+		// which opens them through the store and no other way.
 		expect(sources.filter((s) => /\bcreateOrbitDB\s*\(/.test(s.text)).map((s) => s.file)).toEqual([
+			'demo/session.js',
 			'node.js'
 		]);
 	});

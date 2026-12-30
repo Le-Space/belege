@@ -6,6 +6,19 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.83.2] – 2026-12-30
+
+### Fixed
+
+- **An exchange and a wallet that keep one asset with different numbers of decimals now both count** (#1306). One side was left out of acquisition cost, realised results, own transfers, the Bestandsliste and the yearly statements; an own transfer between the two was then exported at the day's value instead of acquisition cost. Months already exported may show differences on the export page, with this as the reason. No export already made is changed: a new export is the whole batch, so delete the old one in DATEV first, or settle the correction with the tax adviser if it is locked.
+- **A crypto booking that cannot be counted is named** (#1306) on the Bestände page, in its PDF and in the export's check list. An own transfer whose other side the holdings do not know is held back and listed, and a yearly statement with bookings missing from the holdings no longer shows its carrying values as reconciled.
+- **The quantities per chain in the wallet overview are right again** (#1306).
+- **`@le-space/holdings` 0.2.0** (#1306): one scale per asset, `./scale`; the warning code `decimals` is gone.
+
+### Changed
+
+- **A first visit reads what Belege is before the passkey** (#1304): what it does, for whom, where the data is and what it costs. Whoever has a passkey sees the unlock button first, as before.
+
 ## [0.83.1] – 2026-12-30
 
 ### Fixed

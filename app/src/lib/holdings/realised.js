@@ -86,15 +86,22 @@ export function realisedResults(books, { method, scope = 'asset', timeZone }) {
 export function realisedSum(results, { from, to, accountId }) {
 	let gains = 0;
 	let losses = 0;
+	let proceeds = 0;
+	let cost = 0;
 	let count = 0;
 	let unknown = 0;
 	for (const r of results.values()) {
 		if (r.day < from || r.day > to) continue;
 		if (accountId !== undefined && r.accountId !== accountId) continue;
 		count++;
-		if (r.result === null) unknown++;
-		else if (r.result > 0) gains += r.result;
+		if (r.result === null) {
+			unknown++;
+			continue;
+		}
+		proceeds += r.proceeds;
+		cost += r.cost;
+		if (r.result > 0) gains += r.result;
 		else losses += r.result;
 	}
-	return { gains, losses, sum: gains + losses, count, unknown };
+	return { gains, losses, sum: gains + losses, proceeds, cost, count, unknown };
 }

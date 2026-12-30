@@ -387,6 +387,8 @@ describe('on the yearly statement', () => {
 			gains: 400,
 			losses: -400,
 			sum: 0,
+			proceeds: 4000,
+			cost: 4000,
 			count: 2,
 			unknown: 0
 		});
@@ -398,7 +400,7 @@ describe('on the yearly statement', () => {
 		).toMatchObject({ sum: 400, count: 1 });
 	});
 
-	it('the PDF shows the result row and says the method is for the tax adviser', async () => {
+	it('the PDF shows the value of the disposals less their cost, the method named', async () => {
 		const [ex] = withRealisedResults(statements(), {
 			books,
 			settings: { method: 'fifo', scope: 'asset' }
@@ -408,9 +410,9 @@ describe('on the yearly statement', () => {
 		const pdf = await getDocumentProxy(bytes);
 		const { text } = await extractText(pdf, { mergePages: true });
 		const flat = String(text).replace(/\s+/g, ' ');
-		expect(flat).toContain('Realisiertes Ergebnis aus Abgängen (FIFO) 0,00');
-		expect(flat).toContain('Kursgewinne 4,00 EUR, Kursverluste -4,00 EUR');
-		expect(flat).toContain('Methode und Konten mit der Steuerberatung abzustimmen');
+		expect(flat).toContain(
+			'Realisiertes Ergebnis (FIFO) EUR Wert der Abgänge 40,00 2 Abgänge, zum Tageskurs − Anschaffungskosten der Abgänge 40,00 = Ergebnis 0,00'
+		);
 	});
 });
 
