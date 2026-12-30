@@ -264,6 +264,24 @@ export default {
 		remove: 'Beispieldaten entfernen',
 		removing: 'Entferne …'
 	},
+	// The demo without a passkey (demo/): sample books in memory only.
+	demo: {
+		open: 'Mit Beispieldaten ansehen',
+		openHint: 'Ohne Passkey. Alles ist erfunden und verschwindet, sobald du die Demo verlässt.',
+		opening: 'Die Demo öffnet sich …',
+		failed:
+			'Die Demo ließ sich nicht öffnen. Lade die Seite neu, dann geht es mit dem Passkey weiter.',
+		reload: 'Neu laden',
+		title: 'Demo.',
+		what: 'Alles hier ist erfunden. Nichts wird gespeichert oder gesendet, und beim Verlassen oder Neuladen ist alles weg.',
+		leave: 'Demo verlassen',
+		refused:
+			'Die Demo nimmt keine Dateien an. Eigene Belege lädst du hoch, wenn du mit einem Passkey angefangen hast.',
+		shut: {
+			title: 'In der Demo nicht dabei',
+			text: 'Bank, Bridge, Geräte, Backup, Schlüssel und Einstellungen gibt es, sobald du mit einem Passkey eigene Bücher anlegst.'
+		}
+	},
 	// The setup checklist on Home (issue #200).
 	setup: {
 		title: 'Einrichtung',

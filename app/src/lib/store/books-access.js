@@ -20,15 +20,20 @@ import { OrbitDBAccessController, useAccessController } from '@orbitdb/core';
 
 /** @type {{ data: any, replication: any } | null} the open books' sealing */
 let sealing = null;
+/** @type {(() => Promise<Record<string, any>>) | null} other storages for the lists than OrbitDB's, on disk */
+let storages = null;
 
 /**
  * The sealing the controller's own database is opened with, for as long as
  * the books are open (node.js); null when they close.
  *
  * @param {{ data: any, replication: any } | null} encryption from `sealedEncryption`
+ * @param {() => Promise<Record<string, any>>} [listStorages] fresh storages for each list:
+ *   books that keep nothing on disk (demo/session.js); OrbitDB's own when absent
  */
-export function sealAccessLists(encryption) {
+export function sealAccessLists(encryption, listStorages) {
 	sealing = encryption;
+	storages = listStorages ?? null;
 }
 
 /** A member taken out (#614): `removed:<write identity>` → the hashes of what they wrote before. */
@@ -55,6 +60,7 @@ const SealedOrbitDBAccessController = ({ write } = {}) => {
 	return async (params) => {
 		if (!sealing) throw new Error('The books are not open: no access list is opened unsealed.');
 		const encryption = sealing;
+		const own = storages;
 		/** @type {any} the list's own database, as the controller opened it */
 		let list = null;
 		const controller = await inner({
@@ -62,7 +68,11 @@ const SealedOrbitDBAccessController = ({ write } = {}) => {
 			orbitdb: {
 				...params.orbitdb,
 				open: async (/** @type {string} */ address, /** @type {any} */ options = {}) =>
-					(list = await params.orbitdb.open(address, { ...options, encryption }))
+					(list = await params.orbitdb.open(address, {
+						...options,
+						...(own ? await own() : {}),
+						encryption
+					}))
 			}
 		});
 

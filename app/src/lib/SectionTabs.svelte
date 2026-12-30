@@ -16,6 +16,7 @@
 	import { walletRun } from './wallets/sync-run.svelte.js';
 	import { percentOf } from './wallets/sync-turn.js';
 	import { app } from './session.svelte.js';
+	import { shutInDemo } from './demo/pages.js';
 	import { travelNav } from './travel/proposals.js';
 
 	const ALL = /** @type {const} */ ([
@@ -28,7 +29,16 @@
 	]);
 	// Reisen only for who travels: a trip, a traveller or a proposal (travelNav).
 	let travel = $derived(travelNav(app));
-	let TABS = $derived(ALL.filter((tab) => tab.icon !== 'reisen' || travel.show));
+	let TABS = $derived(
+		ALL.filter(
+			(tab) => (tab.icon !== 'reisen' || travel.show) && !(app.demo && shutInDemo(tab.href))
+		)
+	);
+	const COLUMNS = /** @type {Record<number, string>} */ ({
+		4: 'grid-cols-4',
+		5: 'grid-cols-5',
+		6: 'grid-cols-6'
+	});
 </script>
 
 <nav
@@ -36,11 +46,7 @@
 	data-testid="section-tabs"
 	class="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] sm:static sm:z-auto sm:mb-6 sm:border-t-0 sm:border-b sm:bg-transparent sm:pb-0"
 >
-	<ul
-		class="mx-auto grid max-w-5xl {TABS.length === 6
-			? 'grid-cols-6'
-			: 'grid-cols-5'} sm:flex sm:gap-1"
-	>
+	<ul class="mx-auto grid max-w-5xl {COLUMNS[TABS.length]} sm:flex sm:gap-1">
 		{#each TABS as tab (tab.href)}
 			{@const active =
 				tab.href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(tab.href)}
