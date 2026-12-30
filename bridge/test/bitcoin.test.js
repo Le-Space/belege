@@ -130,8 +130,8 @@ const TXS = [
 	)
 ];
 
-/** @param {string[]} [asked] */
-function fakeEsplora(asked = []) {
+/** @param {string[]} [asked] @param {typeof TXS} [txs] */
+function fakeEsplora(asked = [], txs = TXS) {
 	/** @type {typeof fetch} */
 	return async (input) => {
 		const url = new URL(String(input));
@@ -143,7 +143,7 @@ function fakeEsplora(asked = []) {
 		const touches = (/** @type {any} */ t) =>
 			t.vin.some((/** @type {any} */ i) => i.prevout.scriptpubkey_address === a) ||
 			t.vout.some((/** @type {any} */ o) => o.scriptpubkey_address === a);
-		const mine = TXS.filter(touches);
+		const mine = txs.filter(touches);
 		if (!m[2]) {
 			const conf = mine.filter((t) => t.status.confirmed);
 			const funded = conf.flatMap((t) => t.vout).filter((o) => o.scriptpubkey_address === a);
@@ -267,6 +267,29 @@ describe('a wallet’s history', () => {
 		assert.equal(result.tipHeight, 1000);
 		const received = result.entries.find((e) => e.id === `${hex(1)}:value`);
 		assert.equal(received?.utxo?.senderTxs, 10, 'X has 31 confirmed: floored to 10');
+	});
+
+	// A wallet that gives every invoice an address of its own: 20 invoices in a
+	// row were paid by bank transfer, the next one in Bitcoin.
+	test('a payment behind 20 unused addresses is found', async () => {
+		/** @type {string[]} */ const asked = [];
+		const wallets = createWalletService({
+			fetch: fakeEsplora(asked, [tx(hex(1), 100, [[X, 60_000]], [[addr(0, 20), 50_000]], 10_000)]),
+			allowLoopback: true,
+			getZpub: async () => JSON.stringify({ key: ZPUB, type: 'p2wpkh' }),
+			bitcoinPauseMs: 0
+		});
+		const result = await wallets.sync({
+			chain: 'bitcoin',
+			address: keyFingerprint(ZPUB),
+			endpoints: { api: 'http://127.0.0.1:1/api' }
+		});
+		assert.ok(asked.includes(`/api/address/${addr(0, 19)}`), 'the 20th address is asked');
+		assert.ok(asked.includes(`/api/address/${addr(0, 20)}`), 'the 21st address is asked');
+		assert.deepEqual(
+			result.entries.map((e) => [e.type, e.amount]),
+			[['received', '0.0005']]
+		);
 	});
 
 	test('a replaced key or none: refused, not booked onto the old account', async () => {
