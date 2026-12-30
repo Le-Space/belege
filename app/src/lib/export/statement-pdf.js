@@ -27,8 +27,9 @@
 import { PDFDocument, rgb } from 'pdf-lib';
 
 import { formatDate } from '../bank/format.js';
-import { DOCUMENT_LOCALE } from '../i18n/index.js';
+import { DOCUMENT_LOCALE, tDocument } from '../i18n/index.js';
 import { formatQuantity } from '../assets/quantity.js';
+import { rateOriginOf, rateOriginText } from '../assets/rate-origin.js';
 import { formatRate, formatRateRounded } from '../assets/valuation.js';
 import { MISSING, localTime, rateDetail } from '../holdings/rate-text.js';
 import { methodName } from '../holdings/list-csv.js';
@@ -66,6 +67,18 @@ const superscript = (n) =>
 		.join('');
 
 /**
+ * A rate's source as the legend tells them apart: a rate by hand together
+ * with where it comes from, so each origin is a source of its own.
+ *
+ * @param {Record<string, any> | null | undefined} valuation
+ */
+export function rateSource(valuation) {
+	const source = String(valuation?.source ?? '');
+	const origin = rateOriginOf(valuation);
+	return origin ? `${SOURCE_NAME.manual}: ${rateOriginText(origin, tDocument)}` : source;
+}
+
+/**
  * The sources of a statement's rates, in the order they first stand, each
  * with its footnote number – none when all rates are of one source, which
  * the legend then names once.
@@ -78,7 +91,7 @@ export function rateSources(lines) {
 	const sources = [];
 	for (const l of lines) {
 		// An own transfer at cost shows no rate (#1234).
-		const source = l.valuation?.rate && !l.atCost ? String(l.valuation.source ?? '') : '';
+		const source = l.valuation?.rate && !l.atCost ? rateSource(l.valuation) : '';
 		if (source && !sources.includes(source)) sources.push(source);
 	}
 	const several = sources.length > 1;
@@ -288,7 +301,7 @@ export async function statementPdf(statement, { created }) {
 		l.atCost
 			? 'AK'
 			: l.valuation?.rate
-				? `${formatRateRounded(String(l.valuation.rate), DOCUMENT_LOCALE)}${mark(String(l.valuation.source ?? ''))}`
+				? `${formatRateRounded(String(l.valuation.rate), DOCUMENT_LOCALE)}${mark(rateSource(l.valuation))}`
 				: '';
 
 	/**
@@ -301,7 +314,21 @@ export async function statementPdf(statement, { created }) {
 		const width = A4[0] - 2 * MARGIN - indent;
 		/** @type {string[]} */
 		const wrapped = [''];
-		for (const w of pdfText(text).split(' ')) {
+		// A word wider than the line – a person's text may hold one – is broken.
+		const words = pdfText(text)
+			.split(' ')
+			.flatMap((w) => {
+				const parts = [];
+				let rest = w;
+				while (rest.length > 1 && font.width(rest, size) > width) {
+					let n = rest.length - 1;
+					while (n > 1 && font.width(rest.slice(0, n), size) > width) n--;
+					parts.push(rest.slice(0, n));
+					rest = rest.slice(n);
+				}
+				return [...parts, rest];
+			});
+		for (const w of words) {
 			const next = wrapped[wrapped.length - 1] ? `${wrapped[wrapped.length - 1]} ${w}` : w;
 			if (font.width(next, size) > width) wrapped.push(w);
 			else wrapped[wrapped.length - 1] = next;

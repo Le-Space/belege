@@ -22,6 +22,7 @@
 import { intlLocale, t } from '../i18n/index.js';
 import { formatDate } from '../bank/format.js';
 import { assetOf } from './registry.js';
+import { rateOriginOf, rateOriginText } from './rate-origin.js';
 import { formatQuantity, groupDigits, separators, valueCents } from './quantity.js';
 
 /**
@@ -69,6 +70,7 @@ import { formatQuantity, groupDigits, separators, valueCents } from './quantity.
  * @property {string} [askedAt] see Rate
  * @property {string} [pair] see Rate
  * @property {Via} [via] see Rate
+ * @property {import('./rate-origin.js').RateOrigin} [origin] `manual`: where the person has the rate from
  */
 
 /** Sources whose rate is a market price of a day or of a moment (not a trade, a pool, a hand). */
@@ -359,11 +361,13 @@ export function valuationText(tx, { short = false } = {}) {
 			}
 		);
 	}
+	// By hand: where the person has it from, in the full line; the short one stays short.
+	const origin = short ? null : rateOriginOf(v);
 	const when = at ? `${formatDate(`${at[1]}-${at[2]}-${at[3]}`)} ${at[4]}:${at[5]} UTC` : '';
 	return t('assets.valuationLine', {
 		rate: short ? formatRateShort(v.rate) : formatRate(v.rate),
 		asset: String(tx.asset ?? ''),
-		source: `${source}${poolText(v.ref)}`,
+		source: `${source}${poolText(v.ref)}${origin ? ` (${rateOriginText(origin)})` : ''}`,
 		when: when ? `, ${when}` : ''
 	});
 }

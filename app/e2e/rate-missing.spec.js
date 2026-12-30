@@ -49,6 +49,8 @@ test('a booking without a rate: shown, the rate entered by hand, the amount foll
 	await expect(detail.getByTestId('tx-rate-fetch')).toBeDisabled();
 	await expect(detail.getByTestId('tx-rate-no-bridge')).toContainText('trag ihn von Hand ein');
 	await detail.getByTestId('tx-rate-input').fill('1,5');
+	await detail.getByTestId('rate-origin-from').selectOption('other');
+	await detail.getByTestId('rate-origin-note').fill('Beispielkurs');
 	await detail.getByTestId('tx-rate-save').click();
 	await expect(detail.getByTestId('tx-rate-missing')).toHaveCount(0);
 	await expect(detail).toContainText(/210,00\sEUR/);

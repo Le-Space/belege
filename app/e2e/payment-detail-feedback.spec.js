@@ -51,6 +51,8 @@ test('the status line of a payment: an error in view, a decision at once', async
 	// What is no rate: refused, and the reason stays in view at the panel's foot.
 	await row('Beispiel Token-Projekt').click();
 	await detail.getByTestId('tx-rate-input').fill('kein Kurs');
+	await detail.getByTestId('rate-origin-from').selectOption('other');
+	await detail.getByTestId('rate-origin-note').fill('Beispielkurs');
 	await detail.getByTestId('tx-rate-save').click();
 	const status = detail.getByTestId('tx-detail-status');
 	await expect(status.getByTestId('tx-detail-error')).not.toBeEmpty();

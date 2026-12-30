@@ -145,6 +145,22 @@ export default {
 		localFirst: 'Le Space Belege: the product page for this app'
 	},
 	assets: {
+		// Where a rate entered by hand comes from (assets/rate-origin.js).
+		origin: {
+			from: {
+				exchange: 'Exchange',
+				service: 'Rate service',
+				contract: 'Contract or earlier bookkeeping',
+				trade: 'Trade',
+				other: 'Other'
+			},
+			kind: {
+				moment: 'at the time of the payment',
+				open: 'first of the day',
+				average: 'daily average',
+				close: 'close of the day'
+			}
+		},
 		sources: {
 			coingecko: 'CoinGecko',
 			kraken: 'Kraken',
@@ -393,7 +409,12 @@ export default {
 			rateFormat: 'The rate is a number from 0, e.g. 0.0042 – or 0 for a worthless token.',
 			rateAmbiguous:
 				'“{value}” can be read both ways: a thousands comma or a decimal comma from a German source – a factor of 1000 apart. Write the rate without a thousands separator (58123) or with a decimal point (58.123).',
-			rateNoQuantity: 'This booking has no quantity that a rate belongs to.'
+			rateNoQuantity: 'This booking has no quantity that a rate belongs to.',
+			originFrom: 'Where is the rate from? Please choose.',
+			originNote: 'Please say where the rate comes from.',
+			originNoteLong: 'The origin of the rate is too long (at most {max} characters).',
+			originLink: 'The link must start with https:// and hold no user name or password.',
+			originNotManual: 'This rate was not entered by hand.'
 		},
 		camt: {
 			notXml: 'The file is not valid XML.',
@@ -4150,6 +4171,7 @@ export default {
 			'migration-link': 'Linked as token migration',
 			'migration-unlink': 'Token migration removed',
 			'manual-rate': 'Rate entered by hand',
+			'manual-rate-origin': 'Origin of a rate by hand entered',
 			'swap-value-from': 'Swap valued from one side',
 			'swap-receipt': 'Receipt for both sides of the swap',
 			'swap-not': 'No swap (suggestion declined)',
@@ -4445,6 +4467,8 @@ export default {
 				'This month consists of sample data. The package is named BEISPIEL_… and is no bookkeeping.',
 			unpriced:
 				'{count} crypto bookings without a rate – without a euro amount nothing goes into the export. Enter the rate on the booking.',
+			rateOrigin:
+				'{count} crypto bookings at a rate by hand without its origin – the export works all the same. Add on the booking where the rate comes from.',
 			notInEuros:
 				"{count} bank bookings in another currency without a euro value – nothing goes into the export like this. Synchronise the account again under Integrations → Bank: each booking is then valued at its day's rate.",
 			unassignedOk: 'Every booking has a confirmed account.',
@@ -5441,6 +5465,7 @@ export default {
 		incomingToCheck: 'Incoming with Eigenbeleg / without receipt ({count})',
 		withoutAccount: 'Without account ({count})',
 		changedFilter: 'Changed on fetch ({count})',
+		rateOriginFilter: 'Rate without origin ({count})',
 		relatedMark: 'Belongs together with {count} other booking(s)',
 		changedBadge: 'changed on fetch',
 		parties: 'From {from} → To {to}',
@@ -5871,7 +5896,29 @@ export default {
 				noBridge: 'Without a paired bridge no rate can be fetched – enter it by hand.',
 				amount: 'Rate missing',
 				edit: 'Change rate by hand',
-				hint: 'Marked as “entered by hand” and not overwritten by later fetches. 0 for a token nobody trades any more. Where the rate comes from (e.g. a DEX pool or a trade) belongs on the receipt as a note.'
+				hint: 'Marked as “entered by hand” and not overwritten by later fetches. 0 for a token nobody trades any more. The origin is also printed on the statement and the Eigenbeleg.',
+				origin: {
+					from: 'Where is the rate from?',
+					choose: 'Please choose',
+					note: 'Which source exactly',
+					kind: 'Kind of rate (optional)',
+					noKind: 'not stated',
+					link: 'Link (optional)',
+					manual: 'Rate by hand: {origin}',
+					open: 'Link',
+					missing: 'Rate by hand, without saying where it comes from.',
+					add: 'Add the origin',
+					edit: 'Change the origin',
+					save: 'Save the origin',
+					cancel: 'Cancel',
+					example: {
+						exchange: 'e.g. Sample Exchange, pair ABC/EUR',
+						service: "e.g. the service's name, read on …",
+						contract: 'e.g. contract of …, annual accounts …',
+						trade: 'e.g. own sale on the same day',
+						other: 'e.g. no longer traded'
+					}
+				}
 			},
 			migration: {
 				found:

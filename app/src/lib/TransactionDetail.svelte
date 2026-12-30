@@ -10,7 +10,7 @@
 	// the counterparty, else "Neues Portal aufzeichnen" for it). A fetched
 	// invoice that fits this booking is offered for it, as the person's decision.
 	import { resolve } from '$app/paths';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import ReceiptPreview from './ReceiptPreview.svelte';
 	import ReceiptPeek from './ReceiptPeek.svelte';
 	import { canPeek, createPeek, peekHandlers } from './receipts/peek.js';
@@ -77,7 +77,14 @@
 		txDirection
 	} from './bank/format.js';
 	import { tradeArrow, tradeSides, tradeSideWhat } from './exchanges/trades.js';
-	import { acknowledgeImportChange, confirmBooking, setManualRate } from './booking/actions.js';
+	import {
+		acknowledgeImportChange,
+		confirmBooking,
+		setManualRate,
+		setRateOrigin
+	} from './booking/actions.js';
+	import RateOriginFields from './assets/RateOriginFields.svelte';
+	import { lacksRateOrigin, rateOriginOf, rateOriginText } from './assets/rate-origin.js';
 	import { canRetryRate, retryMissingRates } from './wallets/rate-retry.js';
 	import { isBookingConfirmed } from './booking/suggest.js';
 	import { costMethodOf, holdingsSettings } from './holdings/settings.js';
@@ -1244,17 +1251,59 @@
 		});
 	let rateOpen = $state(false);
 	let rateText = $state('');
+	// Where a rate by hand comes from (assets/rate-origin.js): typed with the
+	// rate, or – `originOpen` – on its own for a rate that stands already.
+	const noOrigin = () => ({ from: '', note: '', kind: '', link: '' });
+	let originDraft = $state(noOrigin());
+	let originOpen = $state(false);
+	let rateOrigin = $derived(rateOriginOf(tx?.valuation));
+	let originReady = $derived(Boolean(originDraft.from && originDraft.note.trim()));
+	/** What the books name already as the same kind of source, newest first. */
+	let knownOrigins = $derived.by(() => {
+		if (!originDraft.from) return [];
+		const notes = app.transactions
+			.map((x) => rateOriginOf(x.valuation))
+			.filter((o) => o?.from === originDraft.from)
+			.map((o) => /** @type {import('./assets/rate-origin.js').RateOrigin} */ (o).note);
+		return [...new Set(notes)].slice(0, 10);
+	});
+	function closeRate() {
+		rateOpen = false;
+		originOpen = false;
+		rateText = '';
+		originDraft = noOrigin();
+	}
+	// Another payment in the same panel: nothing typed for the last one stays.
+	$effect(() => {
+		void txId;
+		untrack(closeRate);
+	});
+	function openRate() {
+		closeRate();
+		rateOpen = true;
+	}
+	function openOrigin() {
+		closeRate();
+		originDraft = { ...noOrigin(), ...(rateOrigin ?? {}) };
+		originOpen = true;
+	}
 	const saveRate = () =>
 		act(async () => {
+			const store = /** @type {any} */ (currentStore());
 			await setManualRate(
-				/** @type {any} */ (currentStore()),
+				store,
 				txId,
 				rateText,
+				$state.snapshot(originDraft),
 				undefined,
 				intlLocale()
 			);
-			rateOpen = false;
-			rateText = '';
+			closeRate();
+		});
+	const saveOrigin = () =>
+		act(async () => {
+			await setRateOrigin(/** @type {any} */ (currentStore()), txId, $state.snapshot(originDraft));
+			closeRate();
 		});
 	/**
 	 * What "Kurs abrufen" found: null before (and while it asks), 'fetched', or
@@ -3209,16 +3258,59 @@
 					</p>
 				{/if}
 				<!-- A fake token has no rate to find, nor one to enter. A rate just found says so. -->
-				{#if (tx.rateMissing && classification?.kind !== 'token-spam') || (showDetails && tx.quantity) || rateFetch === 'fetched'}
+				{#if (tx.rateMissing && classification?.kind !== 'token-spam') || (showDetails && tx.quantity) || tx.valuation?.source === 'manual' || rateFetch === 'fetched'}
 					<div class="mt-2 text-sm" data-testid="tx-rate">
 						{#if tx.rateMissing && classification?.kind !== 'token-spam'}
 							<p class="text-warning" data-testid="tx-rate-missing">
 								{t('zahlungen.detail.rate.missing', { reason: tx.rateMissing.reason ?? '' })}
 							</p>
 						{/if}
-						{#if rateOpen || (tx.rateMissing && classification?.kind !== 'token-spam')}
+						{#if rateOrigin && !originOpen && !tx.rateMissing}
+							<p class="break-words text-text" data-testid="tx-rate-origin">
+								{t('zahlungen.detail.rate.origin.manual', {
+									origin: rateOriginText(rateOrigin)
+								})}{#if rateOrigin.link}&nbsp;· <a
+										href={rateOrigin.link}
+										target="_blank"
+										rel="noopener noreferrer"
+										class="underline"
+										title={rateOrigin.link}
+										data-testid="tx-rate-origin-link"
+										>{t('zahlungen.detail.rate.origin.open')}&nbsp;↗</a
+									>{/if}
+							</p>
+						{:else if lacksRateOrigin(tx) && !originOpen}
+							<p class="text-text" data-testid="tx-rate-origin-missing">
+								{t('zahlungen.detail.rate.origin.missing')}
+							</p>
+						{/if}
+						{#if originOpen}
+							<!-- Only where it comes from: the rate and the amount stay. -->
 							<form
-								class="mt-1 flex flex-wrap items-end gap-2"
+								class="mt-1 flex flex-col gap-2"
+								onsubmit={(e) => {
+									e.preventDefault();
+									saveOrigin();
+								}}
+								data-testid="tx-rate-origin-form"
+							>
+								<RateOriginFields bind:value={originDraft} known={knownOrigins} />
+								<div class="flex flex-wrap gap-2">
+									<button
+										type="submit"
+										class={button}
+										disabled={busy || !originReady}
+										data-testid="tx-rate-origin-save"
+										>{t('zahlungen.detail.rate.origin.save')}</button
+									>
+									<button type="button" class={button} disabled={busy} onclick={closeRate}
+										>{t('zahlungen.detail.rate.origin.cancel')}</button
+									>
+								</div>
+							</form>
+						{:else if rateOpen || (tx.rateMissing && classification?.kind !== 'token-spam')}
+							<form
+								class="mt-1 flex flex-col gap-2"
 								onsubmit={(e) => {
 									e.preventDefault();
 									saveRate();
@@ -3234,25 +3326,28 @@
 										data-testid="tx-rate-input"
 									/></label
 								>
-								<button
-									type="submit"
-									class={button}
-									disabled={busy || !rateText.trim()}
-									data-testid="tx-rate-save">{t('zahlungen.detail.rate.save')}</button
-								>
-								{#if canRetryRate(tx) && classification?.kind !== 'token-spam'}
+								<RateOriginFields bind:value={originDraft} known={knownOrigins} />
+								<div class="flex flex-wrap gap-2">
 									<button
-										type="button"
+										type="submit"
 										class={button}
-										disabled={busy || !client}
-										title={client ? undefined : t('zahlungen.detail.rate.noBridge')}
-										onclick={fetchRate}
-										data-testid="tx-rate-fetch"
-										>{rateFetching
-											? t('zahlungen.detail.rate.fetching')
-											: t('zahlungen.detail.rate.fetch')}</button
+										disabled={busy || !rateText.trim() || !originReady}
+										data-testid="tx-rate-save">{t('zahlungen.detail.rate.save')}</button
 									>
-								{/if}
+									{#if canRetryRate(tx) && classification?.kind !== 'token-spam'}
+										<button
+											type="button"
+											class={button}
+											disabled={busy || !client}
+											title={client ? undefined : t('zahlungen.detail.rate.noBridge')}
+											onclick={fetchRate}
+											data-testid="tx-rate-fetch"
+											>{rateFetching
+												? t('zahlungen.detail.rate.fetching')
+												: t('zahlungen.detail.rate.fetch')}</button
+										>
+									{/if}
+								</div>
 							</form>
 							{#if !client && canRetryRate(tx) && classification?.kind !== 'token-spam'}
 								<p class="mt-1 text-xs text-text" data-testid="tx-rate-no-bridge">
@@ -3261,12 +3356,27 @@
 							{/if}
 							<p class="mt-1 text-xs text-faint">{t('zahlungen.detail.rate.hint')}</p>
 						{:else}
-							<button
-								type="button"
-								class="text-xs text-text underline"
-								onclick={() => (rateOpen = true)}
-								data-testid="tx-rate-edit">{t('zahlungen.detail.rate.edit')}</button
-							>
+							<div class="flex flex-wrap gap-x-4 gap-y-1">
+								{#if tx.valuation?.source === 'manual'}
+									<button
+										type="button"
+										class="text-xs text-text underline"
+										onclick={openOrigin}
+										data-testid="tx-rate-origin-edit"
+										>{rateOrigin
+											? t('zahlungen.detail.rate.origin.edit')
+											: t('zahlungen.detail.rate.origin.add')}</button
+									>
+								{/if}
+								{#if showDetails && tx.quantity}
+									<button
+										type="button"
+										class="text-xs text-text underline"
+										onclick={openRate}
+										data-testid="tx-rate-edit">{t('zahlungen.detail.rate.edit')}</button
+									>
+								{/if}
+							</div>
 						{/if}
 						<!-- Outside the form: once a rate came the form goes, and "Kurs gefunden" stays. -->
 						{#if rateFetch === 'fetched'}

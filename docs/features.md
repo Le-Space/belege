@@ -71,7 +71,7 @@ What Le Space Belege does today, by category. The app shows the same list, short
   - CoinGecko, Kraken or the ECB (for the ruble, the Bank of Russia; for the tenge, the National Bank of Kazakhstan; else a cross rate through the ruble);
   - a DEX pool at the booking's block (Uniswap V2, V3 and V4, against ETH or USDC);
   - the trade's other side, or the burned old tokens of a migration;
-  - by hand.
+  - by hand, with where the rate is from.
 - **Recognised:** DEX swaps, swaps across chains, token migrations and dust, with lookalike senders named.
 - **Aleph Cloud credits** as a monthly statement per account. See [crypto.md](crypto.md).
 - **Filecoin Pay** (storage in Filecoin Onchain Cloud) as a monthly usage statement per wallet: what the payment contract settled with which provider out of the wallet's balance. See [crypto.md](crypto.md).

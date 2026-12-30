@@ -1,5 +1,6 @@
 <script>
 	import { loanAccounts } from '#lib/loans/accounts.js';
+	import { lacksRateOrigin } from '#lib/assets/rate-origin.js';
 	import { quantityText } from '#lib/assets/valuation.js';
 	import { onMount } from 'svelte';
 	import FirstSyncHint from '#lib/sync/FirstSyncHint.svelte';
@@ -236,6 +237,13 @@
 	);
 	// Changed in what they are on a re-import, not yet looked at (bank/import.js).
 	let changed = $derived(searched.filter((tx) => tx.importChange));
+	// At a rate by hand that does not say where it is from (assets/rate-origin.js).
+	// Each fee of a group on its own: the origin is entered on the booking.
+	let withoutRateOrigin = $derived(
+		searched
+			.flatMap((tx) => (isFeeGroup(tx) ? /** @type {any} */ (tx).fees : [tx]))
+			.filter((/** @type {Tx} */ tx) => lacksRateOrigin(tx))
+	);
 	let filtered = $derived(
 		receiptFilter === 'ohne'
 			? withoutReceipt
@@ -245,7 +253,9 @@
 					? changed
 					: receiptFilter === 'eingaenge'
 						? incomingOpen
-						: searched
+						: receiptFilter === 'kursherkunft'
+							? withoutRateOrigin
+							: searched
 	);
 	// Coverage per month counts all bookings of the search, not only the filtered ones.
 	let coverageByMonth = $derived(
@@ -590,6 +600,18 @@
 					onclick={() => (receiptFilter = 'geaendert')}
 					data-testid="filter-changed"
 					>{t('zahlungen.changedFilter', { count: changed.length })}</button
+				>
+			{/if}
+			{#if withoutRateOrigin.length || receiptFilter === 'kursherkunft'}
+				<button
+					type="button"
+					class="rounded px-3 py-1 {receiptFilter === 'kursherkunft'
+						? 'bg-cyan-800 text-white dark:bg-cyan dark:text-bg'
+						: 'text-text hover:text-heading'}"
+					aria-pressed={receiptFilter === 'kursherkunft'}
+					onclick={() => (receiptFilter = 'kursherkunft')}
+					data-testid="filter-rate-origin"
+					>{t('zahlungen.rateOriginFilter', { count: withoutRateOrigin.length })}</button
 				>
 			{/if}
 		</div>

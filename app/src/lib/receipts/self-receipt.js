@@ -23,11 +23,12 @@
 
 import { recordEvent } from '../activity/events.js';
 import { accountLabel, displayPurpose, formatMoney } from '../bank/format.js';
-import { DOCUMENT_LOCALE, t } from '../i18n/index.js';
+import { DOCUMENT_LOCALE, t, tDocument } from '../i18n/index.js';
 import { addressBook, walletParties } from '../bank/payee.js';
 import { formatQuantity } from '../assets/quantity.js';
 import { walletChain } from '../wallets/chains.js';
 import { swapText } from '../wallets/wallet-sync.js';
+import { rateOriginOf, rateOriginText } from '../assets/rate-origin.js';
 import { hasQuantity, SOURCE_NAMES } from '../assets/valuation.js';
 import { confirmMatch } from '../matching/actions.js';
 import { isActive, syncLinks } from '../matching/engine.js';
@@ -235,6 +236,7 @@ export function eigenbelegDocument({
 	replaces = ''
 }) {
 	const v = tx.valuation;
+	const origin = rateOriginOf(v);
 	return {
 		number,
 		issuer,
@@ -254,9 +256,11 @@ export function eigenbelegDocument({
 						decimals: Number(tx.decimals),
 						rate: String(v.rate),
 						// As it is printed: CoinGecko, EZB-Referenzkurs, …
-						source: Object.hasOwn(SOURCE_NAMES, String(v.source))
-							? /** @type {Record<string, string>} */ (SOURCE_NAMES)[String(v.source)]
-							: String(v.source ?? ''),
+						source: `${
+							Object.hasOwn(SOURCE_NAMES, String(v.source))
+								? /** @type {Record<string, string>} */ (SOURCE_NAMES)[String(v.source)]
+								: String(v.source ?? '')
+						}${origin ? ` (${rateOriginText(origin, tDocument)}${origin.link ? ` · ${origin.link}` : ''})` : ''}`,
 						at: String(v.at ?? '')
 					}
 				: null,

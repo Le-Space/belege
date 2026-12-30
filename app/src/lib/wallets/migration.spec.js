@@ -11,6 +11,9 @@ import { migrationCandidates } from '../matching/view.js';
 import { isDust } from '../matching/dust.js';
 import { setManualRate } from '../booking/actions.js';
 
+/** Where the made-up rates by hand come from. */
+const FROM = { from: 'other', note: 'made up for the test' };
+
 const ME = `0x${'a1'.repeat(20)}`;
 const PROJECT = `0x${'c3'.repeat(20)}`;
 const ZERO = `0x${'0'.repeat(40)}`;
@@ -204,9 +207,9 @@ describe('a rate by hand, and a later sync', () => {
 		});
 		const [stored] = await store.transactions.list();
 		expect(stored.rateMissing).toEqual({ reason: 'no rate found for NEW' });
-		await expect(setManualRate(store, stored.id, 'abc')).rejects.toThrow('Zahl ab 0');
-		await expect(setManualRate(store, stored.id, '-1')).rejects.toThrow('Zahl ab 0');
-		await setManualRate(store, stored.id, '1,5');
+		await expect(setManualRate(store, stored.id, 'abc', FROM)).rejects.toThrow('Zahl ab 0');
+		await expect(setManualRate(store, stored.id, '-1', FROM)).rejects.toThrow('Zahl ab 0');
+		await setManualRate(store, stored.id, '1,5', FROM);
 		const manual = await store.transactions.get(stored.id);
 		expect(manual).toMatchObject({
 			amountCents: 21000,
@@ -255,7 +258,7 @@ describe('a worthless token', () => {
 			decimals: 18,
 			rateMissing: { reason: 'no rate found for OLD' }
 		});
-		await setManualRate(store, tx.id, '0');
+		await setManualRate(store, tx.id, '0', FROM);
 		expect(await store.transactions.get(tx.id)).toMatchObject({
 			amountCents: 0,
 			rateMissing: null,

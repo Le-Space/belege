@@ -79,7 +79,8 @@ summaries and to explain a line, the stack for the import.
 **Statements** (`Kontoauszuege/KA-….pdf`): opening balance, every booking,
 closing balance per account and month; a crypto account also shows quantity,
 rate and the rate's source (K = Kraken, CG = CoinGecko, EZB = ECB, DEX, H =
-trade price, M = by hand, MIG = migration). *abgestimmt* means the closing
+trade price, M = by hand – the legend names where that rate is from, or it
+is not known –, MIG = migration). *abgestimmt* means the closing
 balance was checked against the source; *errechnet* means it was worked back
 and is right only if every movement is booked; *Nicht abgestimmt* names a
 difference the person should look at.

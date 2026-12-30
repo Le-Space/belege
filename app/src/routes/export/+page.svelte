@@ -1088,6 +1088,15 @@
 					plan.checks.unpriced.map((tx) => ({ id: tx.id, text: txText(tx), href: txLink(tx.id) }))
 				)}
 			{/if}
+			{#if plan.checks.rateOrigin.length}
+				<!-- A rate by hand without its origin: named, never in the way of the export. -->
+				{@render item(
+					'rate-origin',
+					'warning',
+					t('export.check.rateOrigin', { count: plan.checks.rateOrigin.length }),
+					plan.checks.rateOrigin.map((tx) => ({ id: tx.id, text: txText(tx), href: txLink(tx.id) }))
+				)}
+			{/if}
 			{#if plan.checks.notInEuros.length}
 				{@render item(
 					'not-in-euros',

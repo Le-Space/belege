@@ -95,7 +95,7 @@ Was Le Space Belege heute kann, nach Themen geordnet. Eine kürzere Fassung dies
   - CoinGecko, Kraken oder EZB (für den Rubel die Bank of Russia, für den Tenge die Nationalbank Kasachstans, sonst ein Kreuzkurs über den Rubel);
   - ein DEX-Pool im Block der Buchung (Uniswap V2, V3 und V4, gegen ETH oder USDC);
   - die andere Seite eines Handels oder die verbrannten alten Token einer Migration;
-  - von Hand.
+  - von Hand, mit Angabe, woher der Kurs stammt.
 - **Erkannt werden** DEX-Swaps, Swaps über Chains, Token-Migrationen und Staub. Absender mit ähnlich aussehender Adresse benennt Belege.
 - **Aleph-Cloud-Guthaben** als Monatsauszug je Konto. Siehe [crypto.de.md](crypto.de.md).
 - **Filecoin Pay** (Speicher in der Filecoin Onchain Cloud) als monatlicher Verbrauchsnachweis je Wallet: was der Zahlungsvertrag aus dem Guthaben der Wallet an welchen Anbieter abgerechnet hat. Siehe [crypto.de.md](crypto.de.md).
