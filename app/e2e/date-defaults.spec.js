@@ -1,9 +1,9 @@
-// A page's default day must not replace a day the person has chosen: the
-// settings the default waits for can arrive later than the first input. The
+// A page's default day must not replace what the person did with the field
+// before the settings were read (a day typed then: date-kept.spec.js). The
 // reads of the settings are held here (`holdSettings`, an E2E hook), so the
-// input always comes first – no race and no waiting for a time. Tagessalden:
-// a day typed, a day cleared on purpose, and the default – yesterday in the
-// books' time zone – while the field is left alone. Bestände: a day typed.
+// input always comes first – no race and no waiting for a time. A field
+// cleared on purpose stays empty on Tagessalden and Bestände; left alone,
+// Tagessalden shows yesterday in the books' time zone.
 import { test, expect } from '@playwright/test';
 import { addVirtualAuthenticator } from './webauthn.js';
 import { acceptConsent } from './consent.js';
@@ -48,19 +48,6 @@ function yesterdayIn(timeZone) {
 	return new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 }
 
-test('Tagessalden: a day typed before the settings are read stays', async ({ page }) => {
-	await openBooks(page);
-	await hold(page);
-	await page.getByTestId('payments-export-daily').click();
-	const input = page.getByTestId('daily-date-input');
-	await input.fill('2025-02-15');
-	await expect(page.getByTestId('daily-day-end')).toHaveCount(0);
-	await release(page);
-	// The day's view is there once the settings are read: for the day typed.
-	await expect(page.getByTestId('daily-day-end')).toContainText('2025-02-15T22:59:59.999Z');
-	await expect(input).toHaveValue('2025-02-15');
-});
-
 test('Tagessalden: a field cleared before the settings are read stays empty', async ({ page }) => {
 	await openBooks(page);
 	await hold(page);
@@ -104,13 +91,19 @@ test('Tagessalden: left alone, the day is yesterday in the books’ time zone', 
 	);
 });
 
-test('Bestände: a day typed before the settings are read stays', async ({ page }) => {
+test('Bestände: a field cleared before the settings are read stays empty', async ({ page }) => {
 	await openBooks(page);
 	await hold(page);
 	await page.getByTestId('payments-export-holdings').click();
 	const input = page.getByTestId('holdings-date-input');
 	await input.fill('2025-06-30');
+	await input.fill('');
 	await release(page);
+	// The button is on once the settings are read.
+	await expect(page.getByTestId('holdings-settings-open')).toBeEnabled();
+	await expect(input).toHaveValue('');
+	// A day typed now is computed.
+	await input.fill('2025-06-30');
+	await input.blur();
 	await expect(page.getByTestId('holdings-cutoff')).toContainText('2025-06-30T21:59:59Z');
-	await expect(input).toHaveValue('2025-06-30');
 });

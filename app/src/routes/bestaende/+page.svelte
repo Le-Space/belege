@@ -45,6 +45,8 @@
 	/** @type {import('#lib/holdings/settings.js').HoldingsSettings} */
 	let draft = $state(holdingsSettings(null));
 	let settingsOpen = $state(false);
+	/** The stored settings are read: before, the form would show – and save – the defaults. */
+	let ready = $state(false);
 	/** @type {unknown} the holdings settings as stored, for a method chosen here before (#1224) */
 	let stored = null;
 	let year = $state(0);
@@ -110,6 +112,7 @@
 			// The method is the books' (Einstellungen → Buchhaltung, #1224).
 			settings = holdingsSettings(stored, app.datevSettings);
 		}
+		ready = true;
 		await compute();
 	});
 
@@ -388,8 +391,12 @@
 			data-testid="holdings-compute"
 			>{busy ? t('bestaende.computing') : t('bestaende.compute')}</button
 		>
-		<button type="button" class={button} onclick={openSettings} data-testid="holdings-settings-open"
-			>{t('bestaende.settings.open')}</button
+		<button
+			type="button"
+			class={button}
+			onclick={openSettings}
+			disabled={!ready}
+			data-testid="holdings-settings-open">{t('bestaende.settings.open')}</button
 		>
 	</div>
 	{#if list}
