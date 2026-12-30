@@ -170,31 +170,24 @@ describe('the carrying value of a crypto account’s year (#1255)', () => {
 		});
 	}
 
-	it('on the PDF: the change of the year, opening + change = closing, the book values and the reconciliation', async () => {
+	it('on the PDF: the quantity, the book value and the realised result, each as a sum', async () => {
 		const flat = await text(
 			await statementOf(books, holdingsSettings({ method: 'fifo', scope: 'wallet' }))
 		);
 		for (const part of [
 			'Anfangsbestand (laut Wallet) 6 Buchwert 540,00',
 			'Endbestand (laut Wallet, abgestimmt) 0,01 Buchwert 1,00',
-			'Veränderung im Jahr -5,99 -550,00',
-			'Veränderung im Jahr: Zugänge abzüglich Abgänge, kein Bestand',
-			'Anfangsbestand 6 XMR + Veränderung -5,99 XMR = Endbestand 0,01 XMR.',
-			'Überleitung Buchwert (FIFO)',
-			'Anfangsbestand zum Buchwert 540,00',
-			'+ Zugänge zu Anschaffungskosten 400,00',
-			'− Abgänge zu Anschaffungskosten 999,00',
-			'+ Aufgelöste Abschreibung des Vorjahres 60,00',
-			'= Endbestand zum Buchwert 1,00',
-			'Anschaffungskosten der am 31.12.2025 gehaltenen Einheiten nach FIFO (600,00 EUR) abzüglich der bis dahin gebuchten Abschreibung (60,00 EUR), wie die Bestandsliste BL-2025-12-31 sie führt.',
-			'Kein Marktkurs: ein Anfangsbestand wird nicht neu bewertet.',
-			'Endbestand zum Buchwert = anzusetzender Wert der Bestandsliste BL-2026-12-31, Zeile 1.'
+			'Menge XMR Anfangsbestand 6,00 laut Wallet + Zugänge 4,00 − Abgänge 9,99 = Endbestand 0,01 laut Wallet, abgestimmt',
+			'Buchwert (FIFO) EUR Anfangsbestand zum Buchwert 540,00',
+			'+ Zugänge zu Anschaffungskosten 400,00 − Abgänge zu Anschaffungskosten 999,00 + Abschreibung, mit Abgängen aufgelöst 60,00 = Endbestand zum Buchwert 1,00',
+			'Wert der Abgänge 950,00 1 Abgang, zum Tageskurs − Anschaffungskosten der Abgänge 999,00 = Verlust -49,00',
+			'Anschaffungskosten 600,00 EUR abzüglich 60,00 EUR Abschreibung früherer Jahre (Bestandsliste BL-2025-12-31).',
+			'Anzusetzender Wert: Bestandsliste BL-2026-12-31, Zeile 1'
 		])
 			expect(flat).toContain(part);
-		// Nothing reads like a balance below nothing.
+		// Nothing reads like a balance below nothing, and no total mixes cost and day's rates.
 		expect(flat).not.toContain('Saldo');
-		// The euro amounts are no realised result here: the year started with a holding.
-		expect(flat).not.toContain('Rest der Euro-Beträge');
+		expect(flat).not.toContain('-550,00');
 	});
 
 	it('a holding older than the bookings: the opening says its cost is not known, and no cost is assumed', async () => {
@@ -207,23 +200,28 @@ describe('the carrying value of a crypto account’s year (#1255)', () => {
 		const flat = await text(s);
 		for (const part of [
 			'Anfangsbestand (laut Wallet) 6 nicht bekannt',
-			'Anfangsbestand: Anschaffungskosten nicht bekannt. Die Quelle meldet 6 XMR, die Buchungen ergeben zum 31.12.2025 0 XMR',
-			'kein Wert angesetzt, weder 0 noch ein Tageskurs',
-			'Keine Überleitung in Euro: die Anschaffungskosten des Anfangsbestands sind nicht bekannt.'
+			'Endbestand (laut Wallet, abgestimmt) 0,01 nicht bekannt',
+			'Überleitung in Euro: nicht möglich',
+			'Buchwert nicht bekannt: Am 31.12.2025 waren es 6 XMR, die Buchungen ergeben 0 XMR. Die Anschaffungskosten der übrigen Einheiten sind nicht belegt.',
+			'Ergebnis: nicht ermittelt'
 		])
 			expect(flat).toContain(part);
-		expect(flat).not.toContain('Überleitung Buchwert');
+		expect(flat).not.toContain('Endbestand zum Buchwert');
 	});
 
-	it('without rates: the opening at cost, said so, and no reconciliation', async () => {
+	it('without rates: the opening at cost, said so, and the way to the closing balance at cost', async () => {
 		const settings = holdingsSettings({ method: 'fifo', scope: 'wallet' });
 		const s = await statementOf(books, settings, { rates: paused });
 		expect(s.carrying.opening).toMatchObject({ cents: 60000, unvalued: true, writeDown: 0 });
 		expect(s.carrying).toMatchObject({ reason: 'no-rate', closing: { cents: null, cost: 100 } });
 		const flat = await text(s);
 		expect(flat).toContain('Anfangsbestand (laut Wallet) 6 Buchwert 600,00');
-		expect(flat).toContain('dort ohne Schlusskurs nicht bewertet, daher die Anschaffungskosten');
-		expect(flat).toContain('Keine Überleitung in Euro: ohne Schlusskurs zum Stichtag');
+		expect(flat).toContain('Endbestand (laut Wallet, abgestimmt) 0,01 AK 1,00');
+		expect(flat).toContain(
+			'Zum 31.12.2025 liegt kein Schlusskurs vor; er steht zu Anschaffungskosten.'
+		);
+		expect(flat).toContain('= Endbestand zu Anschaffungskosten 1,00');
+		expect(flat).toContain('Ab- oder Zuschreibung zum Stichtag: nicht ermittelt');
 		// A source that cannot be asked at all leaves the same.
 		const failing = await statementOf(books, settings, {
 			rates: async () => {
@@ -233,7 +231,7 @@ describe('the carrying value of a crypto account’s year (#1255)', () => {
 		expect(failing.carrying).toMatchObject({ reason: 'no-rate', opening: { cents: 60000 } });
 	});
 
-	it('cost kept per asset across accounts: the account’s share is the list’s, and no reconciliation is invented', async () => {
+	it('cost kept per asset across accounts: the account’s share is the list’s, and the shift between the accounts a line of its own', async () => {
 		// Wallet A bought first and cheaper; wallet B sells – by FIFO across both, A's lot goes.
 		const b = wallet('b', {
 			monthBalances: {
@@ -277,10 +275,15 @@ describe('the carrying value of a crypto account’s year (#1255)', () => {
 		const s = await statementOf(shared, settings, { id: 'b' });
 		const before = await listLine(shared, settings, '2025-12-31', 'b');
 		expect(s.carrying.opening.cents).toBe(before?.value);
-		expect(s.carrying.reason).toBe('shared-pool');
-		expect(await text(s)).toContain(
-			'Keine Überleitung in Euro: die Anschaffungskosten werden je Asset über alle Konten geführt'
-		);
+		expect(s.carrying.reason).toBeNull();
+		// Each carried half of the 130,00. B's sale took the oldest lot, 50,00; what is left, the
+		// lot of 80,00, is A's alone: 15,00 of B's share went over.
+		expect(s.carrying.parts).toMatchObject({ disposals: 5000, shift: -1500 });
+		const other = await statementOf(shared, settings, { id: 'a' });
+		expect(other.carrying.parts.shift).toBe(1500);
+		const flat = await text(s);
+		expect(flat).toContain('− Verschiebung zwischen den Konten 15,00');
+		expect(flat).toContain('je Asset über alle Konten geführt');
 	});
 
 	it('a month’s statement of a crypto account names the change too, and gets no book value', async () => {
@@ -293,7 +296,8 @@ describe('the carrying value of a crypto account’s year (#1255)', () => {
 			receiptNumbers: new Map()
 		});
 		const flat = await text(month);
-		expect(flat).toContain('Veränderung im Monat -9,99 -950,00');
+		expect(flat).toContain('= Veränderung im Monat -9,99');
+		expect(flat).toContain('Abgänge zum Tageskurs 950,00');
 		expect(flat).not.toContain('Buchwert');
 	});
 });

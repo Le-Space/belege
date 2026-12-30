@@ -172,6 +172,8 @@ export function foreignCheck(account, transactions, cutoff) {
  * @property {ClosingRate | null} rate
  * @property {number | null} value units × rate, cents; null when not valued
  * @property {number} bookCents the euro book value
+ * @property {{ units: string, bookCents: number, incomplete: boolean }} before the balance and
+ *   the book value the bookings gave at the last balance-sheet date
  * @property {number | null} difference value − book value: > 0 a gain, < 0 a loss
  * @property {number | null} previous the difference at the last balance-sheet date; null
  *   when it could not be valued
@@ -221,7 +223,9 @@ export function foreignCurrencies(accounts) {
  * @param {ClosingRate | { error: string } | undefined} r
  */
 function valueOf(b, r) {
-	if (BigInt(b.units) === 0n && !r) return { rate: null, value: 0, missing: null };
+	// Nothing held is worth nothing: no rate is needed, and one not found is no gap.
+	if (BigInt(b.units) === 0n && (!r || 'error' in r))
+		return { rate: null, value: 0, missing: null };
 	if (!r) return { rate: null, value: null, missing: 'not-asked' };
 	if ('error' in r) return { rate: null, value: null, missing: String(r.error || 'not-asked') };
 	return { rate: r, value: marketCents(BigInt(b.units), b.decimals, r.rate), missing: null };
@@ -284,6 +288,11 @@ export async function foreignList({ books, settings, date, fetchRates, offset = 
 			rate: now.rate,
 			value: now.value,
 			bookCents: b.bookCents,
+			before: {
+				units: e.units,
+				bookCents: e.bookCents,
+				incomplete: e.rateMissing > 0 || e.unquantified > 0
+			},
 			difference,
 			previous,
 			change: difference === null || previous === null ? null : difference - previous,

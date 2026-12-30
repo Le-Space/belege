@@ -5537,8 +5537,17 @@ export default {
 			doneOne: 'Heruntergeladen: {file}',
 			noneAll: 'In diesem Geschäftsjahr gab es noch kein Konto.',
 			noneOne: 'Das Konto bestand in diesem Geschäftsjahr noch nicht: kein Jahresauszug.',
-			unvalued:
-				'{count} Endbestände ohne Schlusskurs: im Auszug „nicht bewertet – siehe Bestandsliste“. Netz einschalten oder Bridge verbinden, dann erneut erstellen.'
+			unvalued: 'Noch nichts erstellt: Für diese Konten fehlt der Kurs zum Stichtag.',
+			unvaluedAccount: '{account}: {asset} – {why}',
+			unvaluedWhat:
+				'Ohne ihn nennt der Auszug den Bestand, aber keinen Wert zum Stichtag. Einen Kurs von Hand trägst du unter „Bestandsliste zum Stichtag“ ein.',
+			again: 'Noch einmal versuchen',
+			anyway: 'Trotzdem erstellen',
+			why: {
+				paused: 'das Netzwerk ist pausiert',
+				'no-bridge': 'keine Bridge verbunden',
+				'not-asked': 'kein Kurs abgefragt'
+			}
 		},
 		tests: {
 			title: '{count} Testbuchung(en) in den Büchern.',

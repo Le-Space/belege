@@ -481,7 +481,7 @@ describe('an exchange account emptied in the year: two deposits, two sales', () 
 		expect(s.realised).toMatchObject({ count: 2, unknown: 0, sum: -15000 });
 		// Transfers in at cost less the sales at their value leaves the loss, the other way round.
 		expect(s.totals).toMatchObject({ quantity: '0', netCents: 15000 });
-		expect(await pdf(s)).toContain('Realisiertes Ergebnis aus Abgängen');
+		expect(await pdf(s)).toContain('= Verlust -150,00');
 	});
 
 	it.each(HOWS)(
@@ -504,9 +504,9 @@ describe('an exchange account emptied in the year: two deposits, two sales', () 
 			expect(carrying?.parts).toMatchObject({ additions: 0, transfersIn: 0, disposals: 0 });
 			expect(carrying?.reason).toBe('left-out');
 			const text = await pdf({ ...s, carrying, realised: { ...s.realised, count: 0, sum: 0 } });
-			expect(text).toContain('Keine Überleitung in Euro');
-			expect(text).toContain('nicht erklärt');
-			expect(text).not.toContain('Menge 0 = realisiertes Ergebnis');
+			expect(text).toContain('Überleitung in Euro: nicht möglich');
+			expect(text).toContain('in den Beständen nicht mitgezählt');
+			expect(text).not.toContain('Endbestand zum Buchwert');
 		}
 	);
 });

@@ -300,9 +300,52 @@ export function lineHint({ out, info, costUnknown }) {
 	return parts.join(' · ');
 }
 
-/** @param {Rec} tx */
-function lineText(tx) {
-	const parts = [String(tx.counterparty ?? '').trim(), displayPurpose(tx.purpose)].filter(Boolean);
+/** An exchange's trade: Kraken calls an instant purchase, sale or conversion `spend` and `receive`. */
+const TRADE = /^(trade|spend|receive)(\/|$)/;
+
+/**
+ * What a trade did to this account's asset (_Verkauf gegen EUR_, on the euro
+ * account _Kauf von BTC_), in place of the label the sync stored: that one
+ * is the same for both sides of a trade and in both directions (_Kauf_,
+ * _Handel_). Read from the booking's direction and from the other side, by
+ * the trade's reference; the stored booking stays as it is. Without the
+ * other side in the books it says what came in or went out, and no more.
+ *
+ * @param {Rec} tx
+ * @param {Rec[]} sides the bookings with the same reference
+ */
+function tradeText(tx, sides) {
+	const purpose = displayPurpose(tx.purpose);
+	if (!TRADE.test(String(tx.exchangeType ?? ''))) return purpose;
+	if (/^Gebühr (Kauf|Handel)(?= · |$)/.test(purpose))
+		return purpose.replace(/^Gebühr (Kauf|Handel)/, 'Gebühr Handel');
+	if (!/^(Kauf|Handel)(?= · |$)/.test(purpose)) return purpose;
+	const assetOf = (/** @type {Rec} */ t) => (hasQuantity(t) ? String(t.asset) : 'EUR');
+	const out = (/** @type {Rec} */ t) =>
+		hasQuantity(t) ? String(t.quantity).startsWith('-') : Number(t.amountCents ?? 0) < 0;
+	const mine = assetOf(tx);
+	const other = sides.find(
+		(t) =>
+			t.id !== tx.id &&
+			t.accountId !== tx.accountId &&
+			!String(t.sourceId ?? '').endsWith(':fee') &&
+			assetOf(t) !== mine &&
+			out(t) !== out(tx)
+	);
+	const its = other ? assetOf(other) : '';
+	const what = !its
+		? `Handel, ${out(tx) ? 'Abgang' : 'Zugang'}`
+		: mine === 'EUR'
+			? `${out(tx) ? 'Kauf' : 'Verkauf'} von ${its}`
+			: its === 'EUR'
+				? `${out(tx) ? 'Verkauf' : 'Kauf'} gegen EUR`
+				: `Tausch ${out(tx) ? 'in' : 'aus'} ${its}`;
+	return purpose.replace(/^(Kauf|Handel)/, what);
+}
+
+/** @param {Rec} tx @param {Rec[]} sides */
+function lineText(tx, sides) {
+	const parts = [String(tx.counterparty ?? '').trim(), tradeText(tx, sides)].filter(Boolean);
 	return [...new Set(parts)].join(' · ');
 }
 
@@ -343,6 +386,12 @@ export function buildStatement({
 			a.bookedOn === b.bookedOn ? (a.id < b.id ? -1 : 1) : a.bookedOn < b.bookedOn ? -1 : 1
 		);
 
+	/** @type {Map<string, Rec[]>} an exchange's bookings by reference: the two sides of a trade */
+	const byRef = new Map();
+	for (const tx of transactions)
+		if (!tx.deleted && tx.txRef && TRADE.test(String(tx.exchangeType ?? '')))
+			byRef.set(String(tx.txRef), [...(byRef.get(String(tx.txRef)) ?? []), tx]);
+
 	/** @type {StatementLine[]} */
 	const lines = inMonth.map((tx) => {
 		const cover = coverageBadge(/** @type {any} */ (tx), classifications);
@@ -362,7 +411,7 @@ export function buildStatement({
 		return {
 			tx,
 			date: String(tx.bookedOn),
-			text: lineText(tx),
+			text: lineText(tx, byRef.get(String(tx.txRef)) ?? []),
 			amountCents: booked && 'cents' in booked ? booked.cents : dayCents,
 			...(booked && 'cents' in booked ? { atCost: { method: booked.cost.method, dayCents } } : {}),
 			...(booked && 'unknown' in booked ? { costUnknown: true } : {}),
