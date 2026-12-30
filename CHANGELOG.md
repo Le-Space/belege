@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.83.2] – 2026-12-30
+
 ### Fixed
 
 - **An exchange and a wallet that keep one asset with different numbers of decimals now both count** (#1306). One side was left out of acquisition cost, realised results, own transfers, the Bestandsliste and the yearly statements; an own transfer between the two was then exported at the day's value instead of acquisition cost. Months already exported may show differences on the export page, with this as the reason. No export already made is changed: a new export is the whole batch, so delete the old one in DATEV first, or settle the correction with the tax adviser if it is locked.
