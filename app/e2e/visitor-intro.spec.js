@@ -88,6 +88,18 @@ for (const words of LANGUAGES) {
 	});
 }
 
+test('on a phone the books open at the top, not where the passkey button was', async ({ page }) => {
+	await page.setViewportSize(SCREENS.phone);
+	await addVirtualAuthenticator(page);
+	await page.goto('/');
+	await acceptConsent(page);
+	await page.getByTestId('passkey-create').scrollIntoViewIfNeeded();
+	expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+	await page.getByTestId('passkey-create').click();
+	await expect(page.getByTestId('own-did')).toBeInViewport();
+	expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
 test('with books in this browser the unlock button comes first, and no introduction', async ({
 	page
 }) => {
