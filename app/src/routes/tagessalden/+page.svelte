@@ -110,7 +110,8 @@
 			timeZone = holdingsSettings(await getSetting(store.settings, SETTINGS_KEY)).timeZone;
 			settings = dailySettings(await getSetting(store.settings, DAILY_KEY));
 		}
-		date = addDays(localDay(Date.now(), timeZone), -1);
+		// A date typed while the settings were read stays.
+		if (!date) date = addDays(localDay(Date.now(), timeZone), -1);
 		ready = true;
 	});
 
