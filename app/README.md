@@ -62,8 +62,10 @@ other areas – crypto wallets, travel, export, sharing, the phone – are in
   its connection gater refuses it, and the removed device switches its own sync off once it learns
   (switched on there again later, the newer switch wins). It ends syncing, not access: whoever holds
   the passkey can open the books. Once a device is
-  connected directly, every database's sync restarts once, because OrbitDB 4.0.0 exchanges heads
-  only once and not over a relayed connection. Nothing is redacted between own devices.
+  connected directly, every database's sync restarts once, because OrbitDB exchanges heads only
+  once per peer, and the blocks behind them come over the books' Bitswap, which runs on direct
+  connections only (OrbitDB itself has allowed a relayed connection since 4.0.3). Nothing is
+  redacted between own devices.
 - **The desktop's bridge for own devices** (`src/lib/sync/remote-bridge.js`, issue #142): with
   "Bridge dieses Rechners für eigene Geräte freigeben" (a flag in that browser, from the next unlock),
   the device-sync node offers the UCEP extension `belege-bridge`. Its one command `request` forwards a
