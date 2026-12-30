@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.83.1] – 2026-12-30
+
 ### Fixed
 
 - **An Akash wallet's bookings meet its balance again: a cancelled top-up comes back, and ACT swapped back books its AKT** (#1289). A top-up (AKT for ACT) or a swap back has two steps: the transaction hands the coins to the burn-mint module, and a later block's end mints the other coin – or cancels the request and pays the coins back. That second step is no transaction, so no source of transactions has it: a cancelled top-up was booked as AKT spent on a swap, the AKT that came back and the AKT paid out for ACT never were, and the wallet's bookings missed its balance by about their sum. The module's own ledger is now read from the node's state on every Akash sync (the REST endpoint a wallet already asks; no new host). An executed top-up is the swap with the ACT it gave; a cancelled one is a transfer to the module and a transfer back; a booking an earlier sync made as a swap becomes a transfer in place. What a closed deployment's escrow paid back in AKT is derived from the escrow's state, only where the state leaves no doubt. The wallet card says how large the gap is, which kinds of transactions are still unread and what the state added; a node without the ledger is named. In the ACT account, ACT swapped back counts as left unused and a cancelled top-up is none; a monthly statement made with other top-ups is reported as changed at the export.
