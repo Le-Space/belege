@@ -1,0 +1,79 @@
+{
+	"name": "@le-space/pay",
+	"version": "0.1.0",
+	"description": "Taking a payment: an amount in the asset the payer chose at a rate with a validity (rounded up, no floats), payment links, an address per order and the check of a transaction on Bitcoin and Doichain, BOLT11 invoices, the dollar tokens per network; and, for Node, the server's part of x402 on NEAR, Base, Ethereum, Filecoin, Hedera and Lightning. Browser and Node; fetch, clock, endpoints and keys handed in.",
+	"license": "AGPL-3.0-or-later",
+	"type": "module",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Le-Space/belege.git",
+		"directory": "packages/pay"
+	},
+	"homepage": "https://github.com/Le-Space/belege/tree/main/packages/pay#readme",
+	"sideEffects": false,
+	"exports": {
+		".": "./src/index.js",
+		"./quote": "./src/quote.js",
+		"./btc-quote": "./src/btc-quote.js",
+		"./networks": "./src/networks.js",
+		"./electrum": "./src/electrum.js",
+		"./lightning": "./src/lightning/index.js",
+		"./stablecoins": "./src/stablecoins.js",
+		"./redact": "./src/redact.js",
+		"./x402": "./src/x402/index.js",
+		"./testing": "./test/support/index.js"
+	},
+	"files": [
+		"src",
+		"test/support"
+	],
+	"engines": {
+		"node": ">=22"
+	},
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	},
+	"scripts": {
+		"test": "node --test --test-reporter=spec \"test/*.test.js\" \"test/x402/*.test.js\"",
+		"lint": "prettier --check src test"
+	},
+	"dependencies": {
+		"@noble/curves": "2.4.0",
+		"@noble/hashes": "2.4.0",
+		"@scure/base": "2.4.0",
+		"@scure/bip32": "2.4.0",
+		"@scure/btc-signer": "2.4.1"
+	},
+	"peerDependencies": {
+		"@x402/core": "^2.33.0",
+		"@x402/evm": "^2.33.0",
+		"@x402/near": "^2.33.0",
+		"viem": "^2.48.11"
+	},
+	"peerDependenciesMeta": {
+		"@x402/core": {
+			"optional": true
+		},
+		"@x402/evm": {
+			"optional": true
+		},
+		"@x402/hedera": {
+			"optional": true
+		},
+		"@x402/near": {
+			"optional": true
+		},
+		"viem": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"@le-space/browser-test": "workspace:*",
+		"@x402/core": "2.33.0",
+		"@x402/evm": "2.33.0",
+		"@x402/near": "2.33.0",
+		"prettier": "3.6.2",
+		"viem": "2.57.16"
+	}
+}
