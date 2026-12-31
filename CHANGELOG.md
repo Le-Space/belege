@@ -6,10 +6,22 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Look around with sample data, without a passkey** (#1308). The introduction on the first screen opens temporary books with the sample data: look at payments and receipts, answer questions, link a receipt, export a sample month. The key is random and in memory only, nothing is written to the browser's storage, connections to other hosts and to the bridge are refused, and leaving reloads the page. Integrations and settings are shut and files are not taken.
+- **A rate entered by hand says where it is from** (#1305). A new rate by hand needs an origin: a quick choice (exchange, rate service, contract or earlier bookkeeping, trade, other) and a few words, with an https link if you like. For rates from before, the filter _Kurs ohne Herkunft_ under Zahlungen lists the bookings, and _Herkunft ergänzen_ adds the origin; rate, date and euro amount stay, and an export already made does not count as changed. The origin is shown in the payment's detail, the Verlauf, the account statement and the Eigenbeleg. A missing one is a hint in the export's check list and holds nothing up.
+- **The sample data shows holdings that add up, a loan, a trip and receipts with a file** (#1311). Removing it takes all of it out again, and what you made from it.
+
+### Changed
+
+- **The closing part of the monthly and yearly statements is a few small sums that add up** (#1310): quantity, book value, realised result and the value at the balance-sheet date, each with its signs in front, and numbered notes at a readable size. A trade says what happened to the account's asset (_Verkauf gegen EUR_) instead of always _Kauf_; stored bookings are unchanged. If a closing rate is missing, the export menu names the accounts and the reason before anything is made. Statements are PDF/A-2b now. No booking amount and no DATEV line changes.
+- **A month with a real booking is not exported while sample data is anywhere in the books** (#1311). Until now only sample data in the same month held it up.
+
 ### Fixed
 
 - **A Bitcoin wallet that gives every invoice an address of its own can be read past 20 unused addresses.** Belege stopped looking after 20 receive addresses in a row that were never used – right for a wallet app, but 20 invoices in a row paid by bank transfer hid every later Bitcoin payment, without a message. `pnpm setup:bitcoin` now asks for this look-ahead: 20 stays the default, up to 200 can be set, for the receive addresses only. Enter keeps the stored key, so it can be run again only for this; the wallet and its account stay the same, and the next sync books what was missed. More addresses are more requests to the API you use: with 100 a sync takes roughly three minutes at a public one. The consent screen names the higher number.
 - **A Bitcoin sync waits when the public API limits requests.** mempool.space may do so after a few dozen; the bridge gave up after about three seconds and the whole sync failed. It now waits 15, 30 and 60 seconds before it says so, as Eigenbeleg's reader already did.
+- **A date typed while _Tagessalden_ or _Krypto-Bestände_ opens is kept** (#1312, #1313), and a field cleared on purpose stays empty. The page used to put its own date over it once its settings were read, and showed figures for another day than the one entered.
 
 ## [0.83.2] – 2026-12-30
 
