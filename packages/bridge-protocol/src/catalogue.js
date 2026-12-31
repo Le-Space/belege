@@ -942,7 +942,12 @@ export const COMMANDS = [
 		via: 'both',
 		request: {
 			type: 'object',
-			properties: { chain: { type: 'string', pattern: '^[a-z0-9-]{2,30}$' } },
+			properties: {
+				chain: { type: 'string', pattern: '^[a-z0-9-]{2,30}$' },
+				// Bitcoin: the wallet's own account key `{ key, type?, lookAhead? }`, in the
+				// body only, never kept. An answer read with it says `keyFrom: 'request'`.
+				accountKey: { type: 'object' }
+			},
 			required: ['chain']
 		},
 		response: answerWith(['chain', 'entries', 'balances']),

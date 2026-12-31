@@ -3,12 +3,14 @@
 // wallets hand out for either kind, so with an xpub the address type is said
 // at setup: `p2wpkh` (bc1q…) or `p2pkh` (1…).
 //
-// The key never leaves the bridge: `pnpm setup:bitcoin` puts it into the
-// macOS keychain (account `bitcoin`, JSON `{ key, type }`, with `lookAhead`
-// where the person set one), and the app knows
-// the wallet only by a fingerprint (`btc-` + 8 hex of the key's SHA-256),
-// which the bridge checks on every sync, so a replaced key does not book onto
-// the old account.
+// The key comes with the read (`accountKey`: Belege's app keeps one per wallet
+// in the owner's sealed settings and names it in the request's body), or it is
+// the one entry `getZpub` hands out: `pnpm setup:bitcoin` puts it into the
+// bridge's keychain (account `bitcoin`, JSON `{ key, type }`, with `lookAhead`
+// where the person set one). Either way the wallet is named by a fingerprint
+// (`btc-` + 8 hex of the key's SHA-256), checked on every read, so another key
+// does not book onto its account. A key that came with a read is used for that
+// read only and is in no message, no result and no log.
 //
 // Addresses are derived here (the key is the account; /0/i receive, /1/i
 // change) until 20 in a row have never been used (BIP44 gap limit). A wallet
@@ -159,6 +161,93 @@ export function parseStoredKey(stored) {
 		);
 	}
 	return { key, ...parsed, lookAhead };
+}
+
+/** An extended private key of any prefix, wherever it stands in the text. */
+const PRIVATE_KEY = /(?:^|[^A-Za-z0-9])[xyztuv]prv/i;
+/** A single private key: WIF, or 32 bytes in hex. */
+const LONE_PRIVATE_KEY = /^(?:[5KL][1-9A-HJ-NP-Za-km-z]{50,51}|(?:0x)?[0-9a-fA-F]{64})$/;
+
+/**
+ * What is wrong with a text typed as an account key, in one word a form can
+ * explain – never the text itself:
+ *   private    an extended private key (xprv, yprv, zprv …) or a lone one
+ *   seed       words, as a seed phrase is written (numbered or not)
+ *   format     no xpub, ypub or zpub
+ *   checksum   one with a typing or copying mistake
+ *   type       an xpub without its address type, or a type the key is not
+ *
+ * @param {unknown} text
+ * @param {string} [type] required for an xpub
+ * @returns {'private' | 'seed' | 'format' | 'checksum' | 'type' | null} null: it can be used
+ */
+export function accountKeyProblem(text, type) {
+	const key = String(text ?? '').trim();
+	if (PRIVATE_KEY.test(key) || LONE_PRIVATE_KEY.test(key)) return 'private';
+	// "1. word", "1) word" and "1 word" count as the word.
+	const words = key
+		.split(/[\s,;]+/)
+		.map((w) => w.replace(/^\(?\d{1,2}[.:)-]*/, ''))
+		.filter(Boolean);
+	if (words.length >= 3 && words.every((w) => /^\p{L}[\p{L}\p{M}]*$/u.test(w))) return 'seed';
+	// Twelve words pasted from lines into a one-line field run together.
+	if (/^[\p{Ll}\p{M}]{36,}$/u.test(key)) return 'seed';
+	const prefix = /** @type {keyof typeof VERSIONS} */ (key.slice(0, 4));
+	if (!Object.hasOwn(VERSIONS, prefix) || /\s/.test(key)) return 'format';
+	const implied = prefix === 'xpub' ? null : TYPE_OF[prefix];
+	try {
+		parseExtendedKey(key, implied ?? 'p2wpkh');
+	} catch {
+		return 'checksum';
+	}
+	const chosen = type || implied;
+	if (!chosen || !ADDRESS_TYPES.includes(/** @type {any} */ (chosen))) return 'type';
+	return implied && chosen !== implied ? 'type' : null;
+}
+
+/**
+ * The fingerprints one account key can go by: wallets write the same key as
+ * xpub, ypub or zpub, and each text has a fingerprint of its own. Two wallets
+ * that share one here are one wallet.
+ *
+ * @param {string} text a key `parseExtendedKey` takes
+ * @returns {string[]}
+ */
+export function accountKeyFingerprints(text) {
+	const bytes = base58check.decode(text.trim());
+	return Object.values(VERSIONS).map(({ public: version }) => {
+		const same = Uint8Array.from(bytes);
+		new DataView(same.buffer).setUint32(0, version);
+		return keyFingerprint(base58check.encode(same));
+	});
+}
+
+/**
+ * The key a read brings along, checked like anything a caller sends. What is
+ * wrong is said without a word of what was sent.
+ *
+ * @param {unknown} given `{ key, type?, lookAhead? }`
+ */
+export function parseAccountKey(given) {
+	const refuse = (/** @type {string} */ why) =>
+		new WalletError(`the account key sent with the request ${why}`, 'WALLET_KEY_INVALID', 400);
+	const value = /** @type {any} */ (given);
+	if (!value || typeof value !== 'object' || Array.isArray(value) || typeof value.key !== 'string')
+		throw refuse('must be an object with a key');
+	// An extended key is 111 characters; anything much longer is none.
+	if (value.key.length > 200) throw refuse('is too long');
+	if (value.type !== undefined && typeof value.type !== 'string')
+		throw refuse('has no valid address type');
+	const key = value.key.trim();
+	const problem = accountKeyProblem(key, value.type);
+	if (problem === 'private' || problem === 'seed')
+		throw refuse('is a private key or a seed phrase; only a public key is taken');
+	if (problem === 'type') throw refuse('has no valid address type');
+	if (problem) throw refuse('is not a valid xpub, ypub or zpub');
+	const lookAhead = value.lookAhead ?? GAP_LIMIT;
+	if (!isLookAhead(lookAhead))
+		throw refuse(`needs a look-ahead from ${GAP_LIMIT} to ${MAX_LOOK_AHEAD}`);
+	return { key, ...parseExtendedKey(key, value.type), lookAhead };
 }
 
 /**
@@ -426,12 +515,28 @@ export function createBitcoinClient({
 		},
 
 		/**
-		 * @param {{ chain: import('./registry.js').BitcoinChain, address: string, endpoints: { api: string } }} params
-		 *   `address` is the fingerprint the app knows the wallet by
+		 * @param {{ chain: import('./registry.js').BitcoinChain, address: string, endpoints: { api: string }, accountKey?: unknown }} params
+		 *   `address` is the fingerprint the app knows the wallet by; `accountKey` the
+		 *   wallet's own key `{ key, type?, lookAhead? }`, read instead of `getZpub`'s
+		 *   and kept nowhere. `keyFrom` in the answer says which of the two was read:
+		 *   a bridge from before this one leaves the parameter out and says nothing.
 		 */
-		async history({ chain, address, endpoints }) {
-			const { key: text, account, type, lookAhead } = await key();
+		async history({ chain, address, endpoints, accountKey }) {
+			const sent = accountKey !== undefined && accountKey !== null;
+			const {
+				key: text,
+				account,
+				type,
+				lookAhead
+			} = sent ? parseAccountKey(accountKey) : await key();
 			if (address !== keyFingerprint(text)) {
+				if (sent) {
+					throw new WalletError(
+						'the account key sent with the request is not this wallet’s',
+						'WALLET_KEY_MISMATCH',
+						409
+					);
+				}
 				throw new WalletError(
 					'the Bitcoin key in the keychain is not the one this wallet was added with',
 					'WALLET_KEY_CHANGED',
@@ -530,6 +635,7 @@ export function createBitcoinClient({
 				},
 				addresses: { used: used.size, derived: own.size },
 				...(Number.isInteger(tip) && tip > 0 ? { tipHeight: tip } : {}),
+				keyFrom: /** @type {'request' | 'keychain'} */ (sent ? 'request' : 'keychain'),
 				addressUrl: ''
 			};
 		}

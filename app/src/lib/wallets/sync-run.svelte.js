@@ -5,7 +5,7 @@
 
 import { updateAlerts } from '#lib/integrations/alerts.js';
 import { bridgeClient } from '#lib/integrations/bridge-state.svelte.js';
-import { currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
 import { t } from '#lib/i18n/index.js';
 import { notifyInBackground } from '#lib/notify.js';
 import { syncInTurn } from './sync-turn.js';
@@ -33,8 +33,22 @@ export const walletRun = $state({
 	summary: null
 });
 
-/** A wallet synced by its address (not Monero, whose history is a file). @param {Wallet} wallet */
-export const syncable = (wallet) => !importedChain(walletChain(wallet.chain));
+/**
+ * A Bitcoin wallet whose account key only the owner's device opens, on a
+ * member's device: it is read there, not here.
+ *
+ * @param {Wallet} wallet
+ */
+export const ownerReads = (wallet) => Boolean(app.member) && wallet.keyIn === 'books';
+
+/**
+ * A wallet synced by its address (not Monero, whose history is a file) that
+ * this device can read.
+ *
+ * @param {Wallet} wallet
+ */
+export const syncable = (wallet) =>
+	!importedChain(walletChain(wallet.chain)) && !ownerReads(wallet);
 
 /** The label a wallet goes by in the progress. @param {Wallet} wallet */
 const labelOf = (wallet) => wallet.name || walletChain(wallet.chain)?.name || wallet.chain;

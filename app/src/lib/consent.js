@@ -176,7 +176,11 @@ export const CONSENT_STORAGE_KEY = 'belege.consent';
 // 68: the invoicing app may be asked for an invoice afterwards (#1179): the
 //     paying side's name as typed, the line text, amount, day and way of
 //     payment, for crypto chain, quantity, rate and hash, and the booking's id.
-export const CONSENT_VERSION = '68';
+// 69: a Bitcoin wallet's account key may be entered in the app (#1203): it is
+//     kept in the owner's sealed settings and goes to the bridge with every
+//     sync; several wallets are read from one IP address, so the operator of
+//     the node may link them.
+export const CONSENT_VERSION = '69';
 
 /** @typedef {Pick<Storage, 'getItem' | 'setItem'>} FlagStorage */
 

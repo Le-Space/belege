@@ -8,7 +8,8 @@
 // before it is written:
 //
 //   owner   from the books' root R, which no member bundle carries: the
-//           hosted bridge's accounts and node keys, the books' NEAR key
+//           hosted bridge's accounts and node keys, the books' NEAR key, the
+//           Bitcoin wallets' account keys
 //   backup  from the backup key: the owner, and a member who backs up – the
 //           Aleph key the books' backups are signed with
 //   bridge  from the bridge key's base: the owner, and a member allowed the
@@ -73,6 +74,8 @@ export const RESTRICTED_SETTINGS = new Map([
 	['bridge/hosted-near', { tier: 'owner', clear: without('peerKey') }],
 	// The books' NEAR account key.
 	['bridge/near-key', { tier: 'owner' }],
+	// The Bitcoin wallets' account keys (wallets/bitcoin-keys.js): each shows a whole wallet.
+	['wallets/bitcoin-keys', { tier: 'owner' }],
 	// The Aleph key the books' backups are signed with.
 	['backup/aleph-key', { tier: 'backup' }],
 	// The pairing: the bridge's peer and its key's generation in the clear, its HTTP token not.

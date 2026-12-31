@@ -1,6 +1,6 @@
 <script>
 	// "+ Wallet hinzufügen" on Integrationen → Eigene Wallets: chain, address
-	// (read only, never a key), name, ledger account and cost centre, the
+	// (read only; Bitcoin by its account key, bitcoin-keys.js), name, ledger account and cost centre, the
 	// endpoints it will be read from. Moved out of WalletsCard (#1019) as it was.
 	import WayOut from '#lib/help/WayOut.svelte';
 	import { app, currentStore } from '#lib/session.svelte.js';
@@ -11,6 +11,8 @@
 	import { suggestWalletLedger, walletLedgerCandidates } from '#lib/booking/ledger-match.js';
 	import { endpointLabel } from './wallet-groups.js';
 	import WalletMetaFields from './WalletMetaFields.svelte';
+	import BitcoinLookAhead from './BitcoinLookAhead.svelte';
+	import { LOOK_AHEAD } from './bitcoin-keys.js';
 
 	/**
 	 * @type {{
@@ -92,9 +94,25 @@
 	/** @type {string | null} */
 	let bitcoinNote = $state(null);
 
-	/** Bitcoin: the key is in the bridge; the app takes only its fingerprint. */
-	async function takeBitcoinKey() {
+	// Bitcoin: the account key as typed, in memory until it is added or refused.
+	let accountKey = $state('');
+	let addressType = $state('');
+	let lookAhead = $state(String(LOOK_AHEAD.usual));
+	const isXpub = $derived(accountKey.trim().startsWith('xpub'));
+	/** A typed key is what is added; the bridge's only where none is typed. */
+	const typedKey = $derived(localChain?.kind === 'bitcoin' && Boolean(accountKey.trim()));
+
+	function clearKey() {
+		accountKey = '';
+		addressType = '';
+		lookAhead = String(LOOK_AHEAD.usual);
 		bitcoinNote = null;
+	}
+
+	/** Bitcoin: the key stays in the bridge; the app takes only its fingerprint. */
+	async function takeBitcoinKey() {
+		clearKey();
+		addError = null;
 		try {
 			const { configured, fingerprint } = await client.bitcoinKey();
 			if (configured && fingerprint) address = fingerprint;
@@ -110,7 +128,7 @@
 		const store = currentStore();
 		if (!store || !localChain) return;
 		addError = null;
-		if (!looksLikeAddress(localChain, address)) {
+		if (!typedKey && !looksLikeAddress(localChain, address)) {
 			addError = t('integrationen.wallets.badAddress', { chain: localChain.name });
 			return;
 		}
@@ -118,7 +136,9 @@
 		try {
 			await addWallet(store.settings, {
 				chain: chainId,
-				address,
+				...(typedKey
+					? { accountKey: { key: accountKey, type: isXpub ? addressType : undefined, lookAhead } }
+					: { address }),
 				endpoints: custom,
 				name: newName,
 				// The number is the chain's own asset's; every other asset gets its own.
@@ -128,6 +148,7 @@
 			await onadded();
 			open = false;
 			address = '';
+			clearKey();
 			custom = {};
 			newName = '';
 			newLedger = '';
@@ -135,6 +156,9 @@
 			newCostCentre = '';
 		} catch (e) {
 			addError = e instanceof Error ? e.message : String(e);
+			// A seed phrase or a private key does not stay on the screen.
+			if (['WALLET_KEY_SEED', 'WALLET_KEY_PRIVATE'].includes(/** @type {any} */ (e)?.code))
+				accountKey = '';
 		} finally {
 			adding = false;
 		}
@@ -152,7 +176,10 @@
 		<select
 			class="rounded-md border border-border bg-surface px-2 py-1 text-heading"
 			bind:value={chainId}
-			onchange={() => (custom = {})}
+			onchange={() => {
+				custom = {};
+				clearKey();
+			}}
 			data-testid="wallet-chain"
 		>
 			{#each chainsByName(intlLocale()) as c (c.id)}
@@ -162,7 +189,47 @@
 	</label>
 	{#if localChain?.kind === 'bitcoin'}
 		<div class="flex flex-col gap-1" data-testid="wallet-bitcoin-key">
-			<p class="text-xs text-faint">{t('integrationen.wallets.bitcoinHint')}</p>
+			{#if app.member}
+				<p class="text-xs text-text" data-testid="wallet-bitcoin-owner">
+					{t('messages.wallets.bitcoin.ownerChanges')}
+				</p>
+			{:else}
+				<label class="flex flex-col gap-1">
+					{t('integrationen.wallets.bitcoin.key')}
+					<input
+						class="rounded-md border border-border bg-surface px-2 py-1 font-mono text-heading"
+						bind:value={accountKey}
+						oninput={() => {
+							address = '';
+							addError = null;
+						}}
+						autocomplete="off"
+						autocapitalize="off"
+						spellcheck="false"
+						placeholder="zpub… · ypub… · xpub…"
+						data-testid="wallet-bitcoin-input"
+					/>
+				</label>
+				<p class="text-xs text-faint">{t('integrationen.wallets.bitcoin.keyHint')}</p>
+				{#if isXpub}
+					<label class="flex flex-col gap-1">
+						{t('integrationen.wallets.bitcoin.type')}
+						<select
+							class="self-start rounded-md border border-border bg-surface px-2 py-1 text-heading"
+							bind:value={addressType}
+							data-testid="wallet-bitcoin-type"
+						>
+							<option value="">{t('integrationen.wallets.bitcoin.typeChoose')}</option>
+							<option value="p2wpkh">bc1q… (Native SegWit)</option>
+							<option value="p2pkh">1… (Legacy)</option>
+						</select>
+					</label>
+				{/if}
+				{#if typedKey}
+					<BitcoinLookAhead bind:value={lookAhead} id="wallet-new" />
+				{/if}
+			{/if}
+			<p class="mt-2 text-xs text-faint">{t('integrationen.wallets.bitcoinHint')}</p>
 			<div class="flex flex-wrap items-center gap-2">
 				<button
 					type="button"
@@ -290,7 +357,7 @@
 	<button
 		type="submit"
 		class="self-start rounded-md border border-border px-4 py-1.5 font-medium text-heading hover:bg-surface-2 disabled:opacity-50"
-		disabled={adding || !address.trim()}
+		disabled={adding || !(typedKey || address.trim())}
 		data-testid="wallet-add-button">{t('integrationen.wallets.add')}</button
 	>
 	{#if wallets.length}

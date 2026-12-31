@@ -17,7 +17,9 @@ const WORDS = /** @type {Record<string, string>} */ ({
 	WALLET_TOO_LARGE: 'tooLarge',
 	WALLET_TIMEOUT: 'timeout',
 	WALLET_UNREACHABLE: 'unreachable',
-	WALLET_NOTHING_READ: 'nothingRead'
+	WALLET_NOTHING_READ: 'nothingRead',
+	WALLET_KEY_MISMATCH: 'keyMismatch',
+	WALLET_KEY_INVALID: 'keyInvalid'
 });
 
 /** What came in place of JSON → its words. */
