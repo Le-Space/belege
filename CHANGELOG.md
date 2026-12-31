@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **The built-in fallback relays are the ones running now.** The two relays the app falls back on when Aleph cannot be asked were removed on 30 December. Without an answer from Aleph, Belege then had no relay at all; with one, every connection attempt also tried two dead addresses. The list now names the two running relays, on two different nodes.
+
 ## [0.84.0] – 2026-12-31
 
 ### Added

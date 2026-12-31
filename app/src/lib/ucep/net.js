@@ -91,9 +91,9 @@ export function twoN6Host(instanceHash) {
 }
 
 /**
- * The relays as they were registered on 2026-12-26, for when Aleph cannot be
- * asked, and after those it finds: awake-expire-guitar-stumble
- * (orbitdb-relay 0.12.5) and venture-bleak-artwork-spoon (0.12.4), both from
+ * The relays as they were registered on 2026-12-31, for when Aleph cannot be
+ * asked, and after those it finds: silly-capital-grain-deer
+ * (orbitdb-relay 0.12.8) and together-minimum-deer-expire (0.12.7), both from
  * the orbitdb-relay account, on two different nodes, so that one relay or node
  * going away does not leave Belege without any. They serve UCEP and an attest
  * relay at /attest that knows the image builders.
@@ -103,15 +103,16 @@ export function twoN6Host(instanceHash) {
  * (net.live.spec.js in aleph-smoke.yml) fails as soon as an instance here is
  * no longer a running VM on Aleph, active at 2n6.me and answering the
  * WebSocket upgrade; then put the relays the lookup finds now here. Retired
- * since 2026-12-03: sister-tuition-fat-mystery and goat-enjoy-crop-accuse
- * (0.11.2, replaced by the 0.12 relays), athlete-equal-ritual-rhythm,
+ * since 2026-12-03: awake-expire-guitar-stumble (0.12.5) and
+ * venture-bleak-artwork-spoon (0.12.4), sister-tuition-fat-mystery and
+ * goat-enjoy-crop-accuse (0.11.2), athlete-equal-ritual-rhythm,
  * will-view-session-barely, ocean-skate-resource-route, relay-main-ekb,
  * crazy-pluck-uncle-device, secret-pass-wife-sentence,
  * exhaust-tobacco-abuse-purchase and job-blanket-biology-typical.
  */
 export const FALLBACK_RELAYS = Object.freeze([
-	'/dns4/awake-expire-guitar-stumble.2n6.me/tcp/443/tls/ws/p2p/12D3KooWDyphVD97B6HtTEE8zvc9kmpqdqviDTWJV6pRj3eYjrYb',
-	'/dns4/venture-bleak-artwork-spoon.2n6.me/tcp/443/tls/ws/p2p/12D3KooWMrTF8QB5tdtVvJ8ceAMs8N6yCzQy2p3Smhkr8TTrYdwX'
+	'/dns4/silly-capital-grain-deer.2n6.me/tcp/443/tls/ws/p2p/12D3KooWCmCj9cMVBN832o2LbDFF9suLin9wFkWhp257qJqGnoEa',
+	'/dns4/together-minimum-deer-expire.2n6.me/tcp/443/tls/ws/p2p/12D3KooW9qH7LqHBVMQKcPdjDeeKXHhCtebXWBAdX9y463WrN5gX'
 ]);
 
 /**
