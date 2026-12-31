@@ -3705,8 +3705,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.4.5:
-    resolution: {integrity: sha512-z5BfO63F15VDXH2JaidFCClCyILPNIKoy1IewBTLXecAmQGNsSGbepQR+jOpam3QXvs94vj1VP6j6i4QtOojmA==}
+  node-forge@1.7.0:
+    resolution: {integrity: sha512-eE8X2Vwr9PRJiSjqY5fNwHJDOd5YWiCYv9x72Ur0NnK5NtqfMdgoKePqTZLgz59fOwdEzM/a/S9IK83AXN08XQ==}
     engines: {node: '>= 6.13.0'}
 
   node-gyp-build-optional-packages@5.1.1:
@@ -7198,7 +7198,7 @@ snapshots:
       asn1js: 3.1.0
       axios: 1.22.0(debug@4.4.3)
       debug: 4.4.3
-      node-forge: 1.4.5
+      node-forge: 1.7.0
     transitivePeerDependencies:
       - supports-color
 
@@ -9026,7 +9026,7 @@ snapshots:
     optionalDependencies:
       encoding: 0.1.13
 
-  node-forge@1.4.5: {}
+  node-forge@1.7.0: {}
 
   node-gyp-build-optional-packages@5.1.1:
     dependencies:
