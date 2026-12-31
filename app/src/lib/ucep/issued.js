@@ -10,6 +10,10 @@
 // a copy, and the export takes both (#515). An invoice taken over before
 // gets its XML at the next sync.
 //
+// A cancelled invoice comes in like any other, and so does its cancellation
+// document (Storno); the two are marked as a pair that cancels out (#1319,
+// receipts/cancelled.js). Nothing is set aside, and no link is undone.
+//
 // The bank data stays here. The app is told only the day, the amount and the
 // payment's id in Belege (the reference it keys the payment by) – never the
 // account, the payer's IBAN or the purpose text. Who links a payment is the
@@ -17,7 +21,8 @@
 // because the app said so.
 
 import { isActive } from '../matching/engine.js';
-import { confirmMatch, setAsideReceipt } from '../matching/actions.js';
+import { confirmMatch } from '../matching/actions.js';
+import { cancellationsOf } from '../receipts/cancelled.js';
 import { importFile } from '../receipts/import.js';
 import { INVOICE_EXTENSION, decimalFromUnits, reach } from './consumer.js';
 import { t } from '../i18n/index.js';
@@ -40,6 +45,8 @@ export const REFERENCE_SYSTEM = 'belege';
  * @property {string} [dueOn]
  * @property {{ name: string, vatId?: string }} customer the VAT ID since invoice 0.3.0
  * @property {string[]} [formats] the files the app hands over (invoice 0.4.0): `pdf`, `xrechnung`
+ * @property {{ documentId?: string, number?: string }} [cancels] on a Storno: the invoice it cancels
+ *   (proposed for the invoice extension, #1319); absent: the app did not say
  * @property {Money} total
  * @property {Money} [net] the total without VAT (proposed for the invoice extension, #195)
  * @property {{ rate: string, category?: string, amount: Money }[]} [vat] the VAT per rate (percent as a
@@ -162,6 +169,8 @@ export function vatOf(inv) {
 export function paymentPlan(inv, linked) {
 	const currency = String(inv.total?.currency ?? 'EUR');
 	const total = centsOf(inv.total?.value) ?? 0;
+	// The app takes no payment for a Storno or an invoice over nothing: none is sent.
+	if (total <= 0) return { record: [], remove: [] };
 	/** @type {Map<string, Payment>} */
 	const wanted = new Map();
 	for (const { tx, shared } of linked) {
@@ -263,6 +272,9 @@ async function fetchXRechnung(consumer, app, inv) {
  * @property {number} reported payments recorded in the app
  * @property {number} removed payments taken back in the app
  * @property {number} paid invoices the app now counts as paid
+ * @property {number} pairs cancelled invoices paired with their Storno this time (#1319)
+ * @property {number} pairsSetAside of these, invoices set aside before: they stay so
+ * @property {number} unpaired cancelled invoices whose Storno is not clear
  * @property {number} requested invoices Belege asked for afterwards, linked to their booking now
  */
 
@@ -302,6 +314,9 @@ export async function syncIssuedInvoices({ consumer, app, store, blobs, match })
 		reported: 0,
 		removed: 0,
 		paid: 0,
+		pairs: 0,
+		pairsSetAside: 0,
+		unpaired: 0,
 		requested: 0
 	};
 
@@ -309,17 +324,9 @@ export async function syncIssuedInvoices({ consumer, app, store, blobs, match })
 	const byRef = new Map(
 		receipts.filter((r) => r.source === ISSUED_SOURCE).map((r) => [String(r.sourceRef), r])
 	);
-	const linkedIds = async () =>
-		new Set((await store.matches.list()).filter(isActive).map((m) => m.receiptId));
 
 	for (const inv of invoices) {
 		const known = byRef.get(sourceRefOf(inv.documentId));
-		if (inv.state === 'cancelled') {
-			if (known && !known.deleted && !known.setAside && !(await linkedIds()).has(known.id)) {
-				await setAsideReceipt(store, known.id);
-			}
-			continue;
-		}
 		if (known) {
 			// Taken over before the app sent XRechnungen, or before this one came
 			// through. The receipt is there either way: an XML the app cannot
@@ -384,6 +391,8 @@ export async function syncIssuedInvoices({ consumer, app, store, blobs, match })
 		}
 	}
 
+	// Before the matching: a pair that cancels out is not offered to a payment.
+	Object.assign(result, await markCancelled(store, byRef, invoices));
 	result.requested = await linkRequested(store, byRef);
 	await match();
 
@@ -430,6 +439,54 @@ export async function syncIssuedInvoices({ consumer, app, store, blobs, match })
 }
 
 /**
+ * Keep on each receipt which one it cancels, or is cancelled by (#1319).
+ * Writes only what changed; an invoice set aside stays set aside – whether by
+ * an earlier sync or by the person, the record does not tell.
+ *
+ * @param {import('../matching/engine.js').MatchingStore} store
+ * @param {Map<string, Record<string, any>>} byRef the documents' receipts by source ref
+ * @param {IssuedInvoice[]} invoices all the app listed
+ * @returns {Promise<{ pairs: number, pairsSetAside: number, unpaired: number }>}
+ */
+export async function markCancelled(store, byRef, invoices) {
+	const counts = { pairs: 0, pairsSetAside: 0, unpaired: 0 };
+	const cancellations = cancellationsOf(invoices);
+	const receiptOf = (/** @type {string} */ documentId) => {
+		const r = byRef.get(sourceRefOf(documentId));
+		return r && !r.deleted ? r : null;
+	};
+	for (const inv of invoices) {
+		const receipt = receiptOf(inv.documentId);
+		if (!receipt) continue;
+		const c = cancellations.get(inv.documentId);
+		const partner = c?.with ? receiptOf(c.with) : null;
+		const why = partner ? null : c?.with ? 'pending' : c?.why;
+		const wanted = c
+			? { role: c.role, with: partner?.id ?? null, number: c.number, ...(why ? { why } : {}) }
+			: null;
+		if (c?.role === 'invoice' && !c.with) counts.unpaired++;
+		const before = receipt.cancellation ?? null;
+		if (
+			(before?.role ?? null) === (wanted?.role ?? null) &&
+			(before?.with ?? null) === (wanted?.with ?? null) &&
+			(before?.number ?? null) === (wanted?.number ?? null) &&
+			(before?.why ?? null) === (wanted?.why ?? null)
+		)
+			continue;
+		byRef.set(
+			sourceRefOf(inv.documentId),
+			// This field only: the record may have changed while the documents came in.
+			await store.receipts.put({ id: receipt.id, cancellation: wanted })
+		);
+		if (wanted?.role === 'invoice' && wanted.with) {
+			counts.pairs++;
+			if (receipt.setAside) counts.pairsSetAside++;
+		}
+	}
+	return counts;
+}
+
+/**
  * The invoices Belege asked for afterwards (#1179, receipts/invoice-afterwards.js),
  * linked to the booking they were asked for. Not because the app says so:
  * the booking names the app's draft (`invoiceRequest.documentId`) since the
@@ -452,6 +509,8 @@ export async function linkRequested(store, byRef) {
 	for (const tx of requested) {
 		const receipt = byRef.get(sourceRefOf(String(tx.invoiceRequest.documentId)));
 		if (!receipt || receipt.deleted || receipt.setAside) continue;
+		// Cancelled since: no receipt for the payment it was asked for.
+		if (receipt.cancellation?.role === 'invoice') continue;
 		if (matches.some((m) => m.receiptId === receipt.id)) continue;
 		const others = matches.filter((m) => m.transactionId === tx.id);
 		const receipts = await Promise.all(others.map((m) => store.receipts.get(m.receiptId)));

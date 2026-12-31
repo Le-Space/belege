@@ -10,7 +10,9 @@
 //     (matching/invoice-refs.js – they announce a payment, they are no
 //     invoice), receipts set aside or not yet confirmed, the copy of another
 //     receipt (receipts/duplicates.js), what Belege made itself (statements,
-//     Eigenbelege), and documents that ask for no payment;
+//     Eigenbelege), and documents that ask for no payment. An invoice of ours
+//     that was cancelled unpaid and its Storno cancel out (#1319): the invoice is
+//     open until the day before its Storno, neither is from then on;
 //   - a payment is open when it is booked on or before D and has no invoice
 //     dated on or before D: none linked, or only an advice, or one whose date
 //     lies after D (paid before the invoice came). A booking that needs no
@@ -21,6 +23,7 @@
 import { isActive } from '../matching/engine.js';
 import { isTxCovered } from '../matching/view.js';
 import { isAdvice } from '../matching/invoice-refs.js';
+import { settledPairs } from '../receipts/cancelled.js';
 import { findDuplicates } from '../receipts/duplicates.js';
 import { needsConfirmation } from '../receipts/import.js';
 import { receiptDate } from '../receipts/view.js';
@@ -113,12 +116,16 @@ export function openItems({
 	// A copy of another receipt is not a second open invoice: its twin counts.
 	const copies = findDuplicates(receipts, (id) => (paymentsOf.has(id) ? { id } : null));
 
+	const cancelled = settledPairs([...receiptById.values()], (id) => paymentsOf.has(id));
+
 	/** @type {OpenInvoice[]} */
 	const invoices = [];
 	for (const r of receiptById.values()) {
 		if (copies.has(r.id) || !isPayableInvoice(r)) continue;
 		const date = receiptDate(/** @type {any} */ (r));
 		if (!date || date > asOf) continue;
+		const partner = cancelled.get(r.id);
+		if (partner && (receiptDate(/** @type {any} */ (partner)) ?? '') <= asOf) continue;
 		const paid = (paymentsOf.get(r.id) ?? []).some((t) => {
 			const d = day(t.bookedOn);
 			return d !== null && d <= asOf;

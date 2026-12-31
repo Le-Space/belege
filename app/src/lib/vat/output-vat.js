@@ -13,7 +13,10 @@
 //         month; what is not paid yet is not due yet, and is shown apart
 //         (open), as is a share paid in another fiscal year, which counts
 //         there (elsewhere, #539)
-//   soll  on the invoice date, paid or not
+//         An invoice cancelled unpaid and its Storno (#1319) are no turnover, and
+//         nothing of them is open
+//   soll  on the invoice date, paid or not – a cancelled invoice on its date, its
+//         Storno on its own, taking the VAT off again
 //
 // A small business (§19 UStG) charges no VAT: then the year's turnover is
 // set against the limits (SMALL_BUSINESS_LIMITS), as the card shows it.
@@ -21,6 +24,7 @@
 // A help for the advance return, as the invoices say it – not the return.
 
 import { isActive } from '../matching/engine.js';
+import { settledPairs } from '../receipts/cancelled.js';
 import { euroOf, receiptCurrency } from '../travel/view.js';
 import { fiscalYearOf } from '../year/year.js';
 import { periodsOf, vatDay } from './input-vat.js';
@@ -164,6 +168,8 @@ export function outputVat({
 		list.push(tx);
 		paidBy.set(String(m.receiptId), list);
 	}
+	const cancelled =
+		basis === 'ist' ? settledPairs(receipts, (id) => paidBy.has(String(id))) : new Map();
 	const inYear = (/** @type {string} */ day) => fiscalYearOf(day, startMonth) === year;
 
 	/**
@@ -204,6 +210,7 @@ export function outputVat({
 	}
 
 	for (const r of ownInvoices) {
+		if (cancelled.has(String(r.id))) continue;
 		let vat = invoiceVat(r);
 		const issued = vatDay(r);
 		const currency = receiptCurrency(r);

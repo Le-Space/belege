@@ -371,11 +371,26 @@ Realisierte Ergebnisse, Stichtagskurse und der Vortrag der Abschreibung werden b
 
 **Nicht gebaut, und was es bräuchte – eine harte Sperre (Festschreibung) mit Korrekturzeilen:** (1) eine Sperre je exportiertem Monat, die die Person setzt; von da an werden die Zeilen des Monats aus dem Protokoll gelesen, nicht neu abgeleitet; (2) für eine Abweichung eine Korrektur als eigene Zeilen – Storno (_Generalumkehr_) und neue Zeile oder eine Differenzzeile – im Stapel der laufenden Periode; dafür müsste der Buchungstext der alten Zeile mit festgehalten werden, und die Regel bestätigt die Steuerberatung; (3) die Bestandsliste mit Kursen, Quellen und Vortrag eingefroren, sobald ihre Zeilen exportiert sind; spätere Stichtage lesen den Vortrag von dort; (4) ein Wechsel der Bewertungsmethode nur zum Beginn eines Geschäftsjahres, mit Überleitungszeile; (5) eine Regel für Buchungen, die in einer gesperrten Periode ankommen. Code: `app/src/lib/export/record.js`. Was das für die GoBD heißt: [gobd.de.md](gobd.de.md).
 
+## Stornierte Rechnungen (#1319)
+
+Hast du in der Rechnungs-App eine Rechnung storniert, bevor sie bezahlt wurde, übernimmt _Rechnungen abgleichen_ beide Dokumente: die Rechnung und ihr Storno, jeweils mit PDF und – wo es sie gibt – XRechnung. Belege verbindet die beiden als Paar, das sich aufhebt. Beide Belege sagen, wozu sie gehören („storniert durch …“, „Storno zu …“).
+
+- **Im ZIP** liegen beide unter `Belege/`, jeder im Monat seines eigenen Datums. Liegen Rechnung und Storno in zwei Monaten, geht jedes in seinen. Ihre Nummern kommen nach denen der Buchungen.
+- **In der Übersicht** hat jeder eine eigene Zeile mit dem Hinweis, welcher andere Beleg ihn aufhebt.
+- **Im Buchungsstapel** steht keiner von beiden. Ob deine Buchhaltung für ein unbezahltes Paar Rechnung und Gegenbuchung auf dem Debitorenkonto braucht, klär mit deiner Steuerberatung – vor allem bei Umsatzsteuer nach vereinbarten Entgelten (Soll) oder getrennter Buchung von Rechnung und Zahlung.
+- **Umsatzsteuer:** Bei Versteuerung nach vereinnahmten Entgelten (Ist) ist ein unbezahltes Paar kein Umsatz. Bei Soll zählt die Rechnung an ihrem Datum und das Storno an seinem.
+- **Ging Geld ein,** ist das Paar nicht erledigt: Die Zuordnung bleibt, und der Export weist darauf hin, dass du das Geld vielleicht zurückzahlen musst. Die Rechnung kommt mit ihrer Zahlung ins ZIP, das Storno, sobald du ihm die Rückzahlung zuordnest.
+- **Nicht dabei** sind Pakete nur mit Krypto-Buchungen und Monate ohne eine einzige Buchung: Für sie gibt es keinen Export.
+
+Welches Storno zu welcher Rechnung gehört, sagt die Rechnungs-App, sobald sie es mitliefert. Sonst verbindet Belege die beiden nur, wenn es eindeutig ist: derselbe Kunde, genau der entgegengesetzte Betrag, dieselbe Währung, das Storno nicht älter als die Rechnung und auf jeder Seite nur ein Kandidat. Passen mehrere, rät Belege nicht und sagt es am Beleg.
+
+Frühere Versionen haben eine stornierte Rechnung aussortiert. Sie bleibt es, weil Belege nicht erkennt, ob du es selbst warst. Mit „Wieder aufnehmen“ kommt sie in den Export.
+
 ## Offene Posten (#934)
 
 Unter dem Export zeigt _Offene Posten_, was an einem Tag offen ist – am Ende des gewählten Monats, wenn du keinen anderen Tag wählst –, nach Monaten:
 
-- **Rechnungen ohne Zahlung**: datiert am Tag oder davor, und keine bis zu diesem Tag gebuchte Zahlung ist mit ihnen verbunden. Eigene Rechnungen sind Forderungen, die anderen Verbindlichkeiten. Ein Avis (Lastschriftankündigung, Mahnung, Auftragsbestätigung, Proforma) ist keine Rechnung und zählt nicht mit; ebenso wenig ein beiseitegelegter Beleg, einer, der noch bestätigt werden muss, die Kopie eines anderen oder ein Dokument, das keine Zahlung verlangt.
+- **Rechnungen ohne Zahlung**: datiert am Tag oder davor, und keine bis zu diesem Tag gebuchte Zahlung ist mit ihnen verbunden. Eigene Rechnungen sind Forderungen, die anderen Verbindlichkeiten. Ein Avis (Lastschriftankündigung, Mahnung, Auftragsbestätigung, Proforma) ist keine Rechnung und zählt nicht mit; ebenso wenig ein beiseitegelegter Beleg, einer, der noch bestätigt werden muss, die Kopie eines anderen oder ein Dokument, das keine Zahlung verlangt. Eine unbezahlt stornierte eigene Rechnung ist bis zum Tag vor ihrem Storno offen, danach keine von beiden (#1319).
 - **Zahlungen ohne ihre Rechnung**: gebucht am Tag oder davor, ohne eine Rechnung, die am Tag oder davor datiert ist – keine verbunden, nur ein Avis, oder eine später datierte Rechnung (Vorkasse). Eine Buchung, die keinen Beleg braucht (eigene Umbuchung, Gebühr, _Kein Beleg nötig_), ist nie offen.
 
 Die Liste bucht nichts und ändert keinen Export. Die Summen zählen nur Euro-Beträge.

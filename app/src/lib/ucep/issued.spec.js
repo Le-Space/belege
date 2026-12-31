@@ -3,7 +3,8 @@ import { MemoryBlockstore } from 'blockstore-core/memory';
 import { memoryCollection } from '../bank/test-support.js';
 import { createBlobStore } from '../receipts/blob-store.js';
 import { runMatching } from '../matching/engine.js';
-import { unlinkMatch } from '../matching/actions.js';
+import { restoreReceipt, setAsideReceipt, unlinkMatch } from '../matching/actions.js';
+import { cancellationOf, cancellationsOf } from '../receipts/cancelled.js';
 import { receiptFacts } from '../matching/score.js';
 import { vatCase } from '../vat/vat-kind.js';
 import { CII_XRECHNUNG, UBL_INVOICE } from '../receipts/einvoice.fixtures.js';
@@ -357,16 +358,6 @@ describe('Rechnungen abgleichen', () => {
 		expect(await store.receipts.list()).toHaveLength(0);
 	});
 
-	it('a cancelled invoice is set aside when nothing links it', async () => {
-		const app = fakeApp();
-		app.add(invoice());
-		await sync(app);
-		app.get('doc-4').state = 'cancelled';
-		await sync(app);
-		const [receipt] = await store.receipts.list();
-		expect(receipt.setAside?.reason).toBe('not-needed');
-	});
-
 	it('an XRechnung comes beside its PDF, as the original (invoice 0.4.0)', async () => {
 		const app = fakeApp();
 		app.add(invoice({ formats: ['pdf', 'xrechnung'] }), { xml: XML });
@@ -526,5 +517,224 @@ describe('an invoice asked for afterwards (#1179)', () => {
 			(/** @type {any} */ m) => m.transactionId === tx.id && m.state !== 'rejected'
 		);
 		expect(forTx.map((/** @type {any} */ m) => m.receiptId)).toContain(upload.id);
+	});
+});
+
+describe('a cancelled invoice and its Storno (#1319)', () => {
+	const cancelledInvoice = (over = {}) =>
+		invoice({
+			documentId: 'doc-1',
+			number: 'RE-1001',
+			state: 'cancelled',
+			customer: { name: 'Wolkenfabrik Hosting GmbH' },
+			...over
+		});
+	const storno = (over = {}) =>
+		invoice({
+			documentId: 'doc-2',
+			number: 'RE-1002',
+			issuedOn: '2026-09-05',
+			dueOn: undefined,
+			customer: { name: 'Wolkenfabrik Hosting GmbH' },
+			total: { value: '-119.00', currency: 'EUR' },
+			...over
+		});
+	/** @param {string} documentId @returns {Promise<any>} */
+	const kept = async (documentId) =>
+		(await store.receipts.list()).find(
+			(/** @type {any} */ r) => r.sourceRef === sourceRefOf(documentId)
+		);
+	/** The receipt's pair as the app shows it. @param {string} documentId */
+	const shown = async (documentId) => {
+		const receipts = await store.receipts.list();
+		const linked = new Set(
+			(await store.matches.list())
+				.filter((/** @type {any} */ m) => m.state !== 'rejected')
+				.map((/** @type {any} */ m) => m.receiptId)
+		);
+		return cancellationOf(await kept(documentId), {
+			byId: new Map(receipts.map((/** @type {any} */ r) => [r.id, r])),
+			isLinked: (id) => linked.has(id)
+		});
+	};
+
+	it('both come in with their files, as a pair that cancels out; again adds nothing', async () => {
+		const app = fakeApp();
+		app.add(cancelledInvoice({ formats: ['pdf', 'xrechnung'] }), { xml: XML });
+		app.add(storno());
+		expect(await sync(app)).toMatchObject({ added: 2, xml: 1, pairs: 1, unpaired: 0 });
+		const [inv, sto] = [await kept('doc-1'), await kept('doc-2')];
+		expect(inv).toMatchObject({ status: 'ausgelesen', amountCents: 11900 });
+		expect(await blobs.get(inv.xmlCid)).toEqual(XML);
+		expect(new TextDecoder().decode(await blobs.get(inv.fileCid))).toMatch(/^%PDF-/);
+		expect(await shown('doc-1')).toMatchObject({
+			role: 'invoice',
+			state: 'settled',
+			number: 'RE-1002',
+			partner: { id: sto.id }
+		});
+		expect(await shown('doc-2')).toMatchObject({
+			role: 'storno',
+			state: 'settled',
+			number: 'RE-1001',
+			partner: { id: inv.id }
+		});
+
+		const before = await store.receipts.list();
+		expect(await sync(app)).toMatchObject({ added: 0, pairs: 0 });
+		expect(await store.receipts.list()).toEqual(before);
+	});
+
+	it('neither is offered to a payment, nor reported to the app', async () => {
+		const app = fakeApp();
+		app.add(cancelledInvoice());
+		app.add(storno());
+		await incoming({ purpose: 'Rechnung RE-1001', counterparty: 'Wolkenfabrik Hosting GmbH' });
+		await incoming({
+			purpose: 'Storno RE-1002',
+			counterparty: 'Wolkenfabrik Hosting GmbH',
+			amountCents: -11900
+		});
+		expect(await sync(app)).toMatchObject({ reported: 0, removed: 0 });
+		expect(await store.matches.list()).toEqual([]);
+		expect(app.calls.some((c) => c.cmd === 'record-payment')).toBe(false);
+	});
+
+	it('an invoice taken over before is paired, not set aside', async () => {
+		const app = fakeApp();
+		app.add(cancelledInvoice({ state: 'issued' }));
+		await sync(app);
+		app.get('doc-1').state = 'cancelled';
+		app.add(storno());
+		expect(await sync(app)).toMatchObject({ added: 1, pairs: 1 });
+		expect((await kept('doc-1')).setAside).toBeFalsy();
+		expect((await shown('doc-1'))?.state).toBe('settled');
+	});
+
+	it('what was set aside stays so and is named; taken back, it is the pair', async () => {
+		const app = fakeApp();
+		app.add(cancelledInvoice({ state: 'issued' }));
+		await sync(app);
+		const { id } = await kept('doc-1');
+		await setAsideReceipt(store, id);
+		app.get('doc-1').state = 'cancelled';
+		app.add(storno());
+		expect(await sync(app)).toMatchObject({ pairs: 1, pairsSetAside: 1 });
+		expect(await kept('doc-1')).toMatchObject({
+			status: 'ignoriert',
+			setAside: { reason: 'not-needed' }
+		});
+		expect((await shown('doc-2'))?.state).toBe('settled');
+		// Said once, not at every sync.
+		expect(await sync(app)).toMatchObject({ pairs: 0, pairsSetAside: 0 });
+		await restoreReceipt(store, id);
+		expect(await kept('doc-1')).toMatchObject({ status: 'ausgelesen' });
+		expect((await shown('doc-1'))?.state).toBe('settled');
+	});
+
+	it('what the person changes while the documents come in is kept', async () => {
+		const app = fakeApp();
+		app.add(cancelledInvoice({ state: 'issued' }));
+		await sync(app);
+		const { id } = await kept('doc-1');
+		app.get('doc-1').state = 'cancelled';
+		app.add(storno());
+		const call = app.consumer.call;
+		app.consumer.call = async (peer, ext, cmd, args) => {
+			// Set aside by hand while the Storno's PDF is on its way.
+			if (cmd === 'get-pdf') await setAsideReceipt(store, id, { private: true });
+			return call(peer, ext, cmd, args);
+		};
+		await sync(app);
+		expect(await kept('doc-1')).toMatchObject({
+			status: 'ignoriert',
+			setAside: { reason: 'private' },
+			cancellation: { role: 'invoice' }
+		});
+	});
+
+	it('a linked payment stays linked: the pair is not settled', async () => {
+		const app = fakeApp();
+		app.add(cancelledInvoice({ state: 'issued' }));
+		await incoming({ purpose: 'Rechnung RE-1001', counterparty: 'Wolkenfabrik Hosting GmbH' });
+		expect(await sync(app)).toMatchObject({ reported: 1 });
+		app.get('doc-1').state = 'cancelled';
+		app.add(storno());
+		const asked = app.calls.filter((c) => c.cmd === 'record-payment').length;
+		await sync(app);
+		const active = (await store.matches.list()).filter(
+			(/** @type {any} */ m) => m.state !== 'rejected'
+		);
+		expect(active).toHaveLength(1);
+		expect(active[0].receiptId).toBe((await kept('doc-1')).id);
+		expect((await shown('doc-1'))?.state).toBe('paid');
+		expect((await shown('doc-2'))?.state).toBe('paid');
+		// The app takes no payment for a cancelled invoice or a Storno: none is sent.
+		expect(app.calls.filter((c) => c.cmd === 'record-payment')).toHaveLength(asked);
+	});
+
+	it('two equal candidates are not guessed', async () => {
+		const app = fakeApp();
+		app.add(cancelledInvoice());
+		app.add(cancelledInvoice({ documentId: 'doc-3', number: 'RE-1003' }));
+		app.add(storno());
+		expect(await sync(app)).toMatchObject({ added: 3, pairs: 0, unpaired: 2 });
+		expect(await shown('doc-1')).toMatchObject({ state: 'open', why: 'ambiguous', partner: null });
+		expect(await shown('doc-2')).toMatchObject({ role: 'storno', state: 'open', why: 'ambiguous' });
+	});
+
+	it('another amount, customer, currency or an earlier date is no pair', async () => {
+		for (const over of [
+			{ total: { value: '-50.00', currency: 'EUR' } },
+			{ customer: { name: 'Stromwerk Test AG' } },
+			{ total: { value: '-119.00', currency: 'USD' } },
+			{ issuedOn: '2026-08-31' }
+		]) {
+			const pairs = cancellationsOf([cancelledInvoice(), storno(over)]);
+			expect(pairs.get('doc-1')).toMatchObject({ with: null, why: 'none' });
+			expect(pairs.has('doc-2')).toBe(false);
+		}
+	});
+
+	it('an app that names the cancelled document decides, over equal candidates', () => {
+		const list = [
+			cancelledInvoice(),
+			cancelledInvoice({ documentId: 'doc-3', number: 'RE-1003' }),
+			storno({ cancels: { documentId: 'doc-3', number: 'RE-1003' } }),
+			storno({
+				documentId: 'doc-5',
+				number: 'RE-1005',
+				cancels: { documentId: 'doc-1', number: 'RE-1001' }
+			})
+		];
+		const pairs = cancellationsOf(list);
+		expect(pairs.get('doc-3')).toMatchObject({ role: 'invoice', with: 'doc-2' });
+		expect(pairs.get('doc-1')).toMatchObject({ role: 'invoice', with: 'doc-5' });
+		expect(pairs.get('doc-5')).toMatchObject({ role: 'storno', with: 'doc-1', number: 'RE-1001' });
+		// Named, but over a part only: it does not cancel out.
+		const part = cancellationsOf([
+			cancelledInvoice(),
+			storno({
+				total: { value: '-50.00', currency: 'EUR' },
+				cancels: { documentId: 'doc-1', number: 'RE-1001' }
+			})
+		]);
+		expect(part.get('doc-1')).toMatchObject({ with: null, why: 'amount', number: 'RE-1002' });
+		expect(part.get('doc-2')).toMatchObject({ with: null, why: 'amount', number: 'RE-1001' });
+	});
+
+	it('a Storno whose PDF is not here yet completes the pair at a later sync', async () => {
+		const app = fakeApp();
+		app.add(cancelledInvoice());
+		await sync(app);
+		expect(await shown('doc-1')).toMatchObject({ state: 'open', why: 'none' });
+		app.add(storno());
+		expect(await sync(app)).toMatchObject({ pairs: 1 });
+		expect((await shown('doc-1'))?.state).toBe('settled');
+	});
+
+	it('a payment linked to a Storno is never reported: the app takes none', () => {
+		const tx = { id: 'tx-9', bookedOn: '2026-09-12', amountCents: 11900, currency: 'EUR' };
+		expect(paymentPlan(storno(), [{ tx, shared: true }])).toEqual({ record: [], remove: [] });
 	});
 });

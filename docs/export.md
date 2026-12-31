@@ -246,11 +246,26 @@ Realised results, closing rates and the carried write-down are derived from the 
 
 **Not built, and what it would need – a hard lock (Festschreibung) with correction lines:** (1) a lock per exported month that the person sets, and from then on the month's lines are read from the record, not derived again; (2) for a difference, a correction as lines of its own – a reversal (_Generalumkehr_) and a new line, or a difference line – in the stack of the current period, which needs the posting text of the old line kept and a rule the tax adviser confirms; (3) the Bestandsliste frozen with its rates, sources and carried write-down once its lines are exported, later dates reading the carry from there; (4) a change of the cost method only at the start of a fiscal year, with a transition line; (5) a rule for bookings that arrive in a locked period. Code: `app/src/lib/export/record.js`. What this means for the GoBD: [gobd.md](gobd.md).
 
+## Cancelled invoices (#1319)
+
+When an invoice was cancelled in the invoicing app before it was paid, _Rechnungen abgleichen_ takes both documents over: the invoice and its cancellation document (Storno), each with its PDF and, where there is one, its XRechnung. Belege connects the two as a pair that cancels out, and each says which one it belongs to.
+
+- **In the ZIP** both lie under `Belege/`, each in the month of its own date. When the two fall in different months, each goes in its own. Their numbers come after those of the bookings.
+- **In the overview** each has a line of its own that names the document it cancels out with.
+- **In the Buchungsstapel** there is neither. Whether your bookkeeping needs the invoice and its reversal on the debtor account for an unpaid pair is a question for your tax adviser – above all with VAT on the invoice date (Soll), or with invoice and payment booked apart.
+- **VAT:** on payments received (Ist), an unpaid pair is no turnover. On the invoice date (Soll), the invoice counts on its date and the Storno on its own.
+- **When money came in,** the pair is not settled: the link stays, and the export says that you may have to refund it. The invoice goes into the ZIP with its payment, the Storno once you link the refund to it.
+- **Not included** are packages of crypto bookings only, and months without a single booking: there is no export for them.
+
+Which Storno belongs to which invoice is the invoicing app's to say, once it sends it. Otherwise Belege connects the two only when it is unambiguous: the same customer, exactly the opposite amount, the same currency, the Storno not dated before the invoice, and one candidate on each side. When several fit, Belege does not guess and says so on the receipt.
+
+Earlier versions set a cancelled invoice aside. It stays so, because Belege cannot tell whether you did it yourself. _Wieder aufnehmen_ brings it into the export.
+
 ## Open items (#934)
 
 Below the export, _Offene Posten_ lists what is open on a day – the end of the chosen month unless you pick another – grouped by month:
 
-- **invoices without a payment**: dated on or before the day, and no payment booked on or before it is linked. Our own invoices are receivables, the others liabilities. An advice (a direct debit advice, a reminder, an order confirmation, a pro-forma) is no invoice and is not counted; nor is a receipt set aside, one not yet confirmed, the copy of another one, or a document that asks for no payment;
+- **invoices without a payment**: dated on or before the day, and no payment booked on or before it is linked. Our own invoices are receivables, the others liabilities. An advice (a direct debit advice, a reminder, an order confirmation, a pro-forma) is no invoice and is not counted; nor is a receipt set aside, one not yet confirmed, the copy of another one, or a document that asks for no payment. An invoice of ours cancelled unpaid is open until the day before its Storno, and neither is from then on (#1319);
 - **payments without their invoice**: booked on or before the day, with no invoice dated on or before it – none linked, only an advice, or an invoice dated later (paid in advance). A booking that needs no receipt (an own transfer, a fee, _Kein Beleg nötig_) is never open.
 
 The list books nothing and changes no export. Sums count euro amounts only.

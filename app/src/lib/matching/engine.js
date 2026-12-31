@@ -22,6 +22,7 @@
 import { privateKind } from './private-kind.js';
 import { scamContext, scamSigns } from '../receipts/scam.js';
 import { recordEvent } from '../activity/events.js';
+import { settledPairs } from '../receipts/cancelled.js';
 import { needsConfirmation } from '../receipts/import.js';
 import { getSetting } from '../store/settings.js';
 import {
@@ -274,8 +275,14 @@ export async function runMatching({
 		if (s.state === 'partial') paid.set(r.id, s.paidCents);
 	}
 	// A prepaid vendor's statements are covered by its account (vendor-account.js).
+	// A cancelled invoice and its Storno cancel out (#1319): neither awaits a payment.
+	const cancelled = settledPairs(receipts, (id) => matchedReceipt.has(id));
 	const openReceipts = receipts.filter(
-		(r) => matchable(r) && (!matchedReceipt.has(r.id) || paid.has(r.id)) && !ctx.prepaidReceipt?.(r)
+		(r) =>
+			matchable(r) &&
+			(!matchedReceipt.has(r.id) || paid.has(r.id)) &&
+			!cancelled.has(r.id) &&
+			!ctx.prepaidReceipt?.(r)
 	);
 	const receiptFactsList = openReceipts
 		.map((r) => receiptFacts(r, ctx, paid.get(r.id) ?? 0))
