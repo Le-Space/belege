@@ -7,5 +7,8 @@
 	"dependencies": {
 		"ethers": "6.18.0",
 		"ipfs-unixfs-importer": "17.1.1"
+	},
+	"overrides": {
+		"ws": "^8.23.4"
 	}
 }
