@@ -3,6 +3,7 @@
 	"private": true,
 	"license": "AGPL-3.0-or-later",
 	"type": "module",
+	"packageManager": "pnpm@10.33.0",
 	"description": "Two browsers that are really apart, the owner and the bookkeeping, against a deployed Belege (#625).",
 	"scripts": {
 		"remote": "node run.mjs",
@@ -14,5 +15,10 @@
 		"@playwright/test": "1.61.1",
 		"ethers": "6.18.0",
 		"playwright": "1.61.1"
+	},
+	"pnpm": {
+		"overrides": {
+			"ws@>=8.0.0 <8.23.4": "^8.23.4"
+		}
 	}
 }
