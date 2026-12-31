@@ -41,7 +41,8 @@
 		currentStore,
 		refreshNow,
 		fillExchangeRates,
-		runMatchingNow
+		runMatchingNow,
+		writePending
 	} from './session.svelte.js';
 	import { portalLink } from './matching/portal.js';
 	import {
@@ -2128,7 +2129,7 @@
 			type="file"
 			class="sr-only"
 			accept=".pdf,application/pdf,image/png,image/jpeg,image/gif,image/webp"
-			disabled={uploading || busy}
+			disabled={uploading || busy || writePending()}
 			onchange={onUploadHere}
 			data-testid="tx-upload-input"
 		/>
@@ -2139,7 +2140,7 @@
 			type="button"
 			class="ml-2 {button}"
 			onclick={checkFolder}
-			disabled={folderChecking}
+			disabled={folderChecking || writePending()}
 			title={t('zahlungen.detail.folderHint')}
 			data-testid="tx-folder-check"
 			>{folderChecking

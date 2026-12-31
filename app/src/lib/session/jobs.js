@@ -6,6 +6,7 @@ import { refresh, runMatchingNow } from './refresh.js';
 /**
  * @typedef {object} SessionContext what this module reads from the session, anew at each use
  * @property {import('#lib/node.js').Session | null} session the open books, or null
+ * @property {() => boolean} writePending a member's write right has not arrived yet (store/write-access.js)
  * @property {typeof import('#lib/session.svelte.js').pairedClient} pairedClient
  * @property {typeof import('#lib/session.svelte.js').currentStore} currentStore
  * @property {typeof import('#lib/session.svelte.js').currentBlobs} currentBlobs
@@ -84,7 +85,7 @@ export async function dropPendingJob(kind) {
  * @returns {Promise<{ configured: boolean, permitted: boolean, created: number, counts: any, read?: number, waiting?: number, images?: number } | null>}
  */
 export async function checkFolderNow({ prompt = false } = {}) {
-	if (!host.session) return null;
+	if (!host.session || host.writePending()) return null;
 	const { savedFolder } = await import('../receipts/folder.js');
 	const handle = await savedFolder();
 	if (!handle) return { configured: false, permitted: false, created: 0, counts: null };

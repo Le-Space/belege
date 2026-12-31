@@ -11,7 +11,13 @@ import { createBridgeClient, pairedWith } from '../bridge/client.js';
 import { getSetting, setSetting } from '../store/settings.js';
 import { readBridgeRecord } from '../bridge-connection/record.js';
 import { t } from '../i18n/index.js';
-import { currentBlobs, currentStore, refreshNow, runMatchingNow } from '../session.svelte.js';
+import {
+	currentBlobs,
+	currentStore,
+	refreshNow,
+	runMatchingNow,
+	writePending
+} from '../session.svelte.js';
 import { extractable } from './extract.js';
 import { extractAll } from './extract-queue.svelte.js';
 import { importFiles } from './import.js';
@@ -86,6 +92,12 @@ export async function uploadFiles(files, kind = 'upload') {
 	const store = currentStore();
 	const blobs = currentBlobs();
 	if (!store || !blobs || files.length === 0 || upload.busy) return;
+	if (writePending()) {
+		upload.kind = kind;
+		upload.result = null;
+		upload.error = t('members.writeAccess.refused');
+		return;
+	}
 	upload.busy = true;
 	upload.kind = kind;
 	upload.error = null;

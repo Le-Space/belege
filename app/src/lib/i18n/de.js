@@ -2248,6 +2248,13 @@ export default {
 		none: 'Noch kein Mitglied.',
 		role: { bookkeeping: 'Schreibt mit', reader: 'Liest mit' },
 		readOnly: 'Diese Bücher sind für dich nur zum Lesen offen.',
+		writeAccess: {
+			arriving:
+				'Schreibrechte werden noch übertragen … Lesen kannst du schon. Importieren, Zuordnen und Ändern geht von selbst, sobald sie da sind.',
+			late: 'Deine Schreibrechte sind noch nicht angekommen. Lesen kannst du schon, schreiben noch nicht. Die Bücher müssen dafür auch auf einem Gerät der Inhaberin oder des Inhabers offen und online sein. Ist das der Fall und es tut sich nichts, lade diese Seite neu. Hilft auch das nicht, lass dich aus den Büchern herausnehmen und mit einem neuen Beitrittscode wieder aufnehmen.',
+			refused:
+				'Schreibrechte werden noch übertragen. Es wurde nichts gespeichert – versuche es noch einmal, sobald sie da sind.'
+		},
 		devices: '{count} Gerät(e)',
 		since: 'Mitglied seit {day}',
 		lastSeen: 'zuletzt gesehen {time}',

@@ -2202,6 +2202,12 @@ export default {
 		none: 'No member yet.',
 		role: { bookkeeping: 'Writes along', reader: 'Reads along' },
 		readOnly: 'These books are open to you for reading only.',
+		writeAccess: {
+			arriving:
+				'Write access is still arriving … You can read already. Importing, matching and editing work by themselves once it is here.',
+			late: 'Your write access has not arrived yet. You can read already, but not write. For it to arrive, the books must also be open and online on one of the owner’s devices. If they are and nothing happens, reload this page. If that does not help either, have the owner take you out of the books and admit you again with a new join code.',
+			refused: 'Write access is still arriving. Nothing was saved – try again once it is here.'
+		},
 		devices: '{count} device(s)',
 		since: 'Member since {day}',
 		lastSeen: 'last seen {time}',

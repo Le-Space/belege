@@ -8,7 +8,8 @@
 		dropPendingJob,
 		refreshNow,
 		resumeJob,
-		runMatchingNow
+		runMatchingNow,
+		writePending
 	} from '#lib/session.svelte.js';
 	import { loadPending } from '#lib/jobs/pending.js';
 	import { extractable } from '#lib/receipts/extract.js';
@@ -566,7 +567,7 @@
 			type="button"
 			class="rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-surface-2 hover:text-heading disabled:cursor-not-allowed disabled:opacity-50"
 			onclick={run}
-			disabled={app.matching}
+			disabled={app.matching || writePending()}
 			data-testid="match-run">{app.matching ? t('home.matchRunning') : t('home.matchRun')}</button
 		>
 		{#if app.matching}

@@ -13,7 +13,13 @@
 	import { rememberStart, RETURN_PATH } from '#lib/enablebanking/return.js';
 	import { bridge, bridgeClient, bridgePaired } from './bridge-state.svelte.js';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import {
+		app,
+		currentStore,
+		refreshNow,
+		runMatchingNow,
+		writePending
+	} from '#lib/session.svelte.js';
 	import { syncEnableBanking } from '#lib/bank/enablebanking-sync.js';
 	import { CONSENT_WARN_DAYS, rememberConsents } from './alerts.js';
 	import { loadIntegrationFacts } from './facts.svelte.js';
@@ -415,7 +421,7 @@
 				<button
 					type="button"
 					class="mt-3 {btn.primary}"
-					disabled={fetching || chosen.size === 0}
+					disabled={fetching || chosen.size === 0 || writePending()}
 					onclick={fetchTransactions}
 					data-testid="enablebanking-fetch"
 					>{fetching
