@@ -6,7 +6,8 @@
 //      bookkeeping enters the answer. Both pages show the same fingerprint.
 //   4. The bookkeeping opens the books as a member, both at a public relay.
 //   5. The owner's booking shows on the bookkeeping's side; the bookkeeping's
-//      shows on the owner's. Both directions timed.
+//      shows on the owner's. Both directions timed. Before it writes, the
+//      bookkeeping waits until the page says its write access is here.
 //   6. Screenshots and result.json.
 //
 // Every name and amount is made up; the screenshots show nothing else.
@@ -232,6 +233,16 @@ export async function runCollaboration({
     result.replication.ownerToBookkeepingMs = Date.now() - opened;
     progress(
       `owner → bookkeeping: ${result.replication.ownerToBookkeepingMs} ms after unlock`,
+    );
+
+    // The owner's payment can be here before the bookkeeping's write right is:
+    // each collection's access list comes by itself. The page says when.
+    stage("bookkeeping-may-write");
+    const readable = Date.now();
+    await keeper.waitForWriteAccess(replicationTimeout);
+    result.replication.writeAccessAfterFirstPaymentMs = Date.now() - readable;
+    progress(
+      `write access: ${result.replication.writeAccessAfterFirstPaymentMs} ms after the first payment`,
     );
 
     stage("bookkeeping-enters-booking");

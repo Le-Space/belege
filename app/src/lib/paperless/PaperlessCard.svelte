@@ -6,7 +6,7 @@
 	// says so; then documents with the tags named here are left out, so that each
 	// mail is read once.
 	import { onMount } from 'svelte';
-	import { currentBlobs, currentStore, refreshNow } from '#lib/session.svelte.js';
+	import { currentBlobs, currentStore, refreshNow, writePending } from '#lib/session.svelte.js';
 	import { btn } from '#lib/ui/styles.js';
 	import { t } from '#lib/i18n/index.js';
 	import WayOut from '#lib/help/WayOut.svelte';
@@ -33,7 +33,7 @@
 	async function fetchNow() {
 		const store = currentStore();
 		const blobs = currentBlobs();
-		if (!store || !blobs || busy) return;
+		if (!store || !blobs || busy || writePending()) return;
 		busy = true;
 		error = null;
 		result = null;
@@ -87,7 +87,7 @@
 			type="button"
 			class={btn.primary}
 			onclick={fetchNow}
-			disabled={busy}
+			disabled={busy || writePending()}
 			data-testid="paperless-fetch"
 			>{busy ? t('belege.paperless.fetching') : t('belege.paperless.fetch')}</button
 		>

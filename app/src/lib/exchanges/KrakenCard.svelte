@@ -6,7 +6,13 @@
 	import { createBridgeClient } from '#lib/bridge/client.js';
 	import { formatDate } from '#lib/bank/format.js';
 	import { formatQuantity, toUnits } from '#lib/assets/quantity.js';
-	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import {
+		app,
+		currentStore,
+		refreshNow,
+		runMatchingNow,
+		writePending
+	} from '#lib/session.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { syncKraken } from './kraken-sync.js';
 
@@ -123,7 +129,7 @@
 			<button
 				type="button"
 				class="mt-3 rounded-md bg-coral-700 px-4 py-1.5 text-sm font-medium text-white hover:bg-coral-800 disabled:cursor-not-allowed disabled:opacity-50"
-				disabled={syncing}
+				disabled={syncing || writePending()}
 				onclick={sync}
 				data-testid="kraken-sync"
 				>{syncing ? t('integrationen.kraken.syncing') : t('integrationen.kraken.sync')}</button

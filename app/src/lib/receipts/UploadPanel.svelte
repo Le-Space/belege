@@ -8,6 +8,7 @@
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { t } from '#lib/i18n/index.js';
+	import { writePending } from '#lib/session.svelte.js';
 	import AiMark from '#lib/AiMark.svelte';
 	import AiCostHint from '#lib/AiCostHint.svelte';
 	import {
@@ -149,7 +150,7 @@
 				bind:this={zone}
 				class="mt-4 flex w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-coral-700 bg-surface-2 px-4 py-10 text-center hover:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan disabled:opacity-60 dark:border-coral"
 				onclick={() => input?.click()}
-				disabled={upload.busy}
+				disabled={upload.busy || writePending()}
 				data-testid="upload-zone"
 			>
 				<span class="text-xl font-semibold text-heading"

@@ -849,6 +849,9 @@
 			.filter(Boolean)
 			.join(' · ');
 
+	/** A cancelled invoice or a Storno, by its number. @param {Record<string, any>} r */
+	const cancelledText = (r) => [r.invoiceNumber, receiptText(r)].filter(Boolean).join(' · ');
+
 	const SHOWN = 5;
 	const button =
 		'rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-surface-2 hover:text-heading disabled:cursor-not-allowed disabled:opacity-50';
@@ -1348,6 +1351,33 @@
 					receipt: r
 				}))
 			)}
+			{#if plan.cancelled.length}
+				<!-- Cancelled unpaid (#1319): both documents go in, nothing is left to do. -->
+				{@render item(
+					'cancelled',
+					'ok',
+					t('export.check.cancelled', { count: plan.cancelled.length }),
+					plan.cancelled.map(({ receipt }) => ({
+						id: receipt.id,
+						text: cancelledText(receipt),
+						href: receiptLink(receipt.id),
+						receipt
+					}))
+				)}
+			{/if}
+			{#if plan.checks.cancelledPaid.length}
+				{@render item(
+					'cancelled-paid',
+					'warning',
+					t('export.check.cancelledPaid', { count: plan.checks.cancelledPaid.length }),
+					plan.checks.cancelledPaid.map((r) => ({
+						id: r.id,
+						text: cancelledText(r),
+						href: receiptLink(r.id),
+						receipt: r
+					}))
+				)}
+			{/if}
 			{#if consumptionPending}
 				{@render item(
 					'consumption',

@@ -187,7 +187,7 @@ export class ReadOnlyError extends Error {
  * @property {string} did the passkey's: shown, and what a record says wrote it
  * @property {string} booksDid the books' own identity, the root writer of every collection (#496)
  * @property {import('./books-vault.js').OpenedVault | null} vault the books' vault, open (#406); null for a member (#612)
- * @property {{ books: { did: string, identityId: string, label: string }, role: 'bookkeeping' | 'reader', writer: string, vaultId: string } | null} member a member's books (#612), and what they may do (#641); null for the owner
+ * @property {{ books: { did: string, identityId: string, label: string }, role: 'bookkeeping' | 'reader', writer: string, vaultId: string, writeAccess: import('./store/write-access.js').WriteAccess | null } | null} member a member's books (#612), and what they may do (#641); null for the owner. `writeAccess`: whether their write right has arrived; null for who only reads
  * @property {{ peers: string[] } | { left: true } | null} moved the books have new keys (#627): this passkey took the new vault (`peers`: whom to dial there), or has no slot in it (`left`)
  * @property {Uint8Array} ownIndexKey this passkey's index key on Aleph (backup/vault-index.js), in memory
  * @property {(opened: import('./books-vault.js').OpenedVault) => Promise<{ opened: import('./books-vault.js').OpenedVault, lost: import('./books-vault.js').SlotInfo[] }>} convergeVault before publishing (#555): the vault the books keep on Aleph, taken when it is another one this passkey opens (books-vault.js `convergeOnPublished`)
@@ -632,6 +632,23 @@ export async function startSession(
 					// the owner's member list knows them by (#614).
 					author: booksIdentity.id,
 					settingsKeys,
+					// Only in E2E builds: a test holds one access list back, as if its
+					// exchange took longer than the others' (e2e/member-write-access.spec.js).
+					...(import.meta.env.VITE_E2E === 'true'
+						? {
+								onOpened: (/** @type {string} */ name, /** @type {any} */ db) => {
+									const page = /** @type {any} */ (globalThis);
+									if (page.__belegeHoldAccessList !== name) return;
+									const { log } = db.access.listDatabase();
+									const join = log.joinEntry;
+									const gate = new Promise((open) => (page.__belegeReleaseAccessList = open));
+									log.joinEntry = async (/** @type {any} */ entry) => {
+										await gate;
+										return join(entry);
+									};
+								}
+							}
+						: {}),
 					// Every index built from this browser's blockstore, many blocks at once (#1110).
 					readBlocks: levelBlockReader(blockstore),
 					onOpen: (collection) => onStatus?.({ step: 'open', collection })
@@ -673,6 +690,19 @@ export async function startSession(
 				});
 			}
 		}
+		// A member who writes: nothing is written before their right has arrived in
+		// every collection (store/write-access.js).
+		/** @type {import('./store/write-access.js').WriteAccess | null} */
+		let writeAccess = null;
+		if (membership && membership.bundle.role !== 'reader') {
+			const [{ COLLECTIONS }, { holdWrites, watchWriteAccess }, { t }] = await Promise.all([
+				import('./store/repository.js'),
+				import('./store/write-access.js'),
+				import('./i18n/index.js')
+			]);
+			writeAccess = await watchWriteAccess(store.databases(), booksIdentity.id);
+			holdWrites(store, COLLECTIONS, writeAccess, () => t('members.writeAccess.refused'));
+		}
 		if (!membership) {
 			setFlag(moveFlag);
 			if (!beforeBooksIdentity) setFlag(booksFlag);
@@ -686,7 +716,7 @@ export async function startSession(
 			for (const db of Object.values(store.databases())) {
 				/** @type {any} */ (db).access?.events?.on?.('update', () => {
 					clearTimeout(again);
-					again = setTimeout(() => store.resync().catch(() => {}), 500);
+					again = setTimeout(() => store.resync({ lists: false }).catch(() => {}), 500);
 				});
 			}
 		}
@@ -890,7 +920,8 @@ export async function startSession(
 						books: membership.bundle.books,
 						role: membership.bundle.role,
 						writer: booksIdentity.id,
-						vaultId: membership.record.vault.id
+						vaultId: membership.record.vault.id,
+						writeAccess
 					}
 				: null,
 			vault,

@@ -3,7 +3,7 @@
 	// (read only; Bitcoin by its account key, bitcoin-keys.js), name, ledger account and cost centre, the
 	// endpoints it will be read from. Moved out of WalletsCard (#1019) as it was.
 	import WayOut from '#lib/help/WayOut.svelte';
-	import { app, currentStore } from '#lib/session.svelte.js';
+	import { app, currentStore, writePending } from '#lib/session.svelte.js';
 	import { intlLocale, t } from '#lib/i18n/index.js';
 	import { chainsByName, looksLikeAddress, walletChain } from './chains.js';
 	import { addWallet } from './wallet-sync.js';
@@ -357,7 +357,7 @@
 	<button
 		type="submit"
 		class="self-start rounded-md border border-border px-4 py-1.5 font-medium text-heading hover:bg-surface-2 disabled:opacity-50"
-		disabled={adding || !(typedKey || address.trim())}
+		disabled={adding || !(typedKey || address.trim()) || writePending()}
 		data-testid="wallet-add-button">{t('integrationen.wallets.add')}</button
 	>
 	{#if wallets.length}

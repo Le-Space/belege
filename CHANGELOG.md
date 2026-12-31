@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **The built-in fallback relays are the ones running now.** The two relays the app falls back on when Aleph cannot be asked were removed on 30 December. Without an answer from Aleph, Belege then had no relay at all; with one, every connection attempt also tried two dead addresses. The list now names the two running relays, on two different nodes.
+
 ### Security
 
 - **`ws` 8.23.4 everywhere, past four published denial-of-service holes.** The bridge speaks WebSocket through it (`@libp2p/websockets`): whoever has a connection to it could make it stall, run out of memory or crash; the advisories name no access to data. It counts most for a hosted bridge, which can be reached from the internet. If you run your own bridge, update it. The floor in the overrides now covers the deploy tool, the remote test and the image upload as well, which have lockfiles of their own. `js-yaml` 4.3.2 → 4.3.3, used by the linter only.

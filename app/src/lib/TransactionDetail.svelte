@@ -41,7 +41,8 @@
 		currentStore,
 		refreshNow,
 		fillExchangeRates,
-		runMatchingNow
+		runMatchingNow,
+		writePending
 	} from './session.svelte.js';
 	import { portalLink } from './matching/portal.js';
 	import {
@@ -1948,16 +1949,19 @@
 			? assignedElsewhere(tx, app.receipts, app.matches, app.transactions, choices)
 			: []
 	);
-	/** @typedef {{ receipt: Receipt, score: number, reasons: string[], suggested?: boolean, alongside?: any, assignedTo?: Record<string, any>[] }} FindRow */
+	/** @typedef {{ receipt: Receipt, score: number, reasons: string[], suggested?: boolean, cancelled?: boolean, alongside?: any, assignedTo?: Record<string, any>[] }} FindRow */
 	/** @type {FindRow[]} */
 	let foundAll = $derived([
-		...choices.filter((c) => findsReceipt(c.receipt)),
+		// A cancelled invoice and its Storno (#1319) await no payment: only a search finds them.
+		...choices.filter((c) => findsReceipt(c.receipt) && (!c.cancelled || findWords.length > 0)),
 		...assignedOthers.filter((c) => findsReceipt(c.receipt))
 	]);
 	// The payment's period: open receipts within FIND_PERIOD of its day.
 	let period = $derived(findPeriod(tx?.bookedOn));
 	let foundPeriod = $derived(
-		choices.filter((c) => findsReceipt(c.receipt) && inFindPeriod(c.receipt, tx?.bookedOn))
+		choices.filter(
+			(c) => !c.cancelled && findsReceipt(c.receipt) && inFindPeriod(c.receipt, tx?.bookedOn)
+		)
 	);
 	// No suggestion: the receipts from around the payment, not every receipt ever
 	// kept – one from half a year away is no answer for a direct debit. A search
@@ -2125,7 +2129,7 @@
 			type="file"
 			class="sr-only"
 			accept=".pdf,application/pdf,image/png,image/jpeg,image/gif,image/webp"
-			disabled={uploading || busy}
+			disabled={uploading || busy || writePending()}
 			onchange={onUploadHere}
 			data-testid="tx-upload-input"
 		/>
@@ -2136,7 +2140,7 @@
 			type="button"
 			class="ml-2 {button}"
 			onclick={checkFolder}
-			disabled={folderChecking}
+			disabled={folderChecking || writePending()}
 			title={t('zahlungen.detail.folderHint')}
 			data-testid="tx-folder-check"
 			>{folderChecking
@@ -4139,6 +4143,13 @@
 															assignedText(c.assignedTo) ||
 															t('zahlungen.detail.uploadElsewhereUnknown')
 													})}</span
+												>
+											{/if}
+											{#if c.cancelled}
+												<span
+													class="block truncate text-xs font-medium text-amber-800 dark:text-amber-200"
+													data-testid="tx-choice-cancelled"
+													>{t('zahlungen.detail.find.cancelled')}</span
 												>
 											{/if}
 											{#if c.alongside}

@@ -6,7 +6,13 @@
 	import WayOut from '#lib/help/WayOut.svelte';
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import {
+		app,
+		currentStore,
+		refreshNow,
+		runMatchingNow,
+		writePending
+	} from '#lib/session.svelte.js';
 	import { syncHibiscus } from '#lib/bank/hibiscus-sync.js';
 	import { parseCamt053 } from '#lib/bank/camt.js';
 	import { importCamtStatements } from '#lib/bank/import.js';
@@ -248,7 +254,7 @@
 			<button
 				type="button"
 				class="mt-3 rounded-md bg-coral-700 px-4 py-1.5 text-sm font-medium text-white hover:bg-coral-800 disabled:cursor-not-allowed disabled:opacity-50"
-				disabled={syncing || selected.size === 0}
+				disabled={syncing || selected.size === 0 || writePending()}
 				onclick={sync}
 				>{syncing ? t('integrationen.hibiscus.syncing') : t('integrationen.hibiscus.sync')}</button
 			>
@@ -282,7 +288,7 @@
 			type="file"
 			accept=".xml,application/xml,text/xml"
 			multiple
-			disabled={camtBusy}
+			disabled={camtBusy || writePending()}
 			onchange={importCamt}
 			class="sr-only"
 			data-testid="camt-file"
@@ -326,7 +332,7 @@
 						<button
 							type="button"
 							class="ml-2 text-xs text-faint underline hover:text-danger"
-							disabled={undoing !== null}
+							disabled={undoing !== null || writePending()}
 							aria-label={t('integrationen.books.undoLabel', { account: accountLabel(account) })}
 							onclick={() => undoImport(account)}
 							data-testid="book-account-undo"

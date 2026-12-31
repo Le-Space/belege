@@ -10,7 +10,13 @@
 	import { createBridgeClient } from '#lib/bridge/client.js';
 	import { formatQuantity, toUnits } from '#lib/assets/quantity.js';
 	import { balanceGap } from './balance-check.js';
-	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import {
+		app,
+		currentStore,
+		refreshNow,
+		runMatchingNow,
+		writePending
+	} from '#lib/session.svelte.js';
 	import { list, t } from '#lib/i18n/index.js';
 	import TechnicalNote from '#lib/TechnicalNote.svelte';
 	import ChartColors from '#lib/charts/ChartColors.svelte';
@@ -532,7 +538,7 @@
 				<button
 					type="button"
 					class={btn.primary}
-					disabled={busy}
+					disabled={busy || writePending()}
 					onclick={syncAll}
 					data-testid="wallets-sync-all"
 					>{t('integrationen.wallets.all.button', { count: syncableCount })}</button

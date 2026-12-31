@@ -14,6 +14,7 @@
 	import LanguageSwitch from '#lib/LanguageSwitch.svelte';
 	import SampleBanner from '#lib/sample/SampleBanner.svelte';
 	import HostedAutoStopWarning from '#lib/integrations/HostedAutoStopWarning.svelte';
+	import WriteAccessHint from '#lib/members/WriteAccessHint.svelte';
 	import WordsOffer from '#lib/keys/WordsOffer.svelte';
 	import OtherBooksOffer from '#lib/keys/OtherBooksOffer.svelte';
 	import VaultHandoverDialog from '#lib/sync/VaultHandoverDialog.svelte';
@@ -166,6 +167,7 @@
 						<p
 							class="mt-0.5 text-sm font-medium text-cyan-800 dark:text-cyan"
 							data-testid="member-books"
+							data-write-access={app.member.role === 'reader' ? 'none' : app.writeAccess}
 						>
 							{t(app.member.role === 'reader' ? 'header.readerBooks' : 'header.memberBooks', {
 								books: app.member.books
@@ -229,6 +231,7 @@
 			{#if app.demo}
 				<DemoBanner />
 			{:else}
+				<WriteAccessHint />
 				<SampleBanner />
 				<HostedAutoStopWarning />
 				<WordsOffer />

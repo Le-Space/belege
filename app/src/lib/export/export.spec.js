@@ -20,7 +20,7 @@ import {
 	monthRange,
 	text
 } from './datev.js';
-import { exportNotice, fileSlug, runMonthExport } from './build.js';
+import { buildMonthZip, exportNotice, fileSlug, runMonthExport } from './build.js';
 import { bookingText, numberReceipts, planMonth, transferCounterpart } from './plan.js';
 import { overviewCsv } from './overview.js';
 
@@ -1061,5 +1061,132 @@ describe('the notice in the ZIP (#1053)', () => {
 		const { text } = exportNotice({ month: '2026-09', created: CREATED });
 		expect(text).toMatch(/App-Version:\s+unbekannt/);
 		expect(text).toMatch(/Hinweis bestätigt am:\s+unbekannt/);
+	});
+});
+
+describe('a cancelled invoice and its Storno that were never paid (#1319)', () => {
+	/** Made up: RE-1001 over 119,00 € in September, its Storno RE-1002. */
+	function pair({ stornoDate = '2026-09-20' } = {}) {
+		const own = (/** @type {Record<string, any>} */ over) => ({
+			source: 'invoice-app',
+			status: 'ausgelesen',
+			confirmedByUser: true,
+			ownInvoice: true,
+			vendor: 'Eigene Rechnung',
+			customer: 'Wolkenfabrik Hosting GmbH',
+			currency: 'EUR',
+			mime: 'application/pdf',
+			extraction: { document_type: 'invoice' },
+			...over
+		});
+		return [
+			own({
+				id: 'R-INV',
+				invoiceNumber: 'RE-1001',
+				documentDate: '2026-09-02',
+				amountCents: 11900,
+				fileCid: 'cid-inv',
+				xmlCid: 'cid-inv-xml',
+				cancellation: { role: 'invoice', with: 'R-STO', number: 'RE-1002' }
+			}),
+			own({
+				id: 'R-STO',
+				invoiceNumber: 'RE-1002',
+				documentDate: stornoDate,
+				amountCents: -11900,
+				fileCid: 'cid-sto',
+				cancellation: { role: 'storno', with: 'R-INV', number: 'RE-1001' }
+			})
+		];
+	}
+	const withPair = (/** @type {any[]} */ extra, /** @type {any[]} */ links = []) => {
+		const b = books();
+		return { ...b, receipts: [...b.receipts, ...extra], matches: [...b.matches, ...links] };
+	};
+
+	it('both go in, numbered last, as a pair in the overview – and in no line', () => {
+		const plain = planMonth({ month: '2026-09', ...books() });
+		const b = withPair(pair());
+		const plan = planMonth({ month: '2026-09', ...b });
+		// The Buchungsstapel and the numbers given before are the same as without them.
+		expect(plan.lines.map((l) => l.line)).toEqual(plain.lines.map((l) => l.line));
+		for (const [id, number] of plain.numbers) expect(plan.numbers.get(id)).toBe(number);
+		expect(plan.cancelled.map((c) => [c.receipt.id, c.partner.id])).toEqual([
+			['R-INV', 'R-STO'],
+			['R-STO', 'R-INV']
+		]);
+		expect(plan.receipts.map((r) => r.id)).toEqual(expect.arrayContaining(['R-INV', 'R-STO']));
+		expect(plan.checks.unlinkedReceipts.map((r) => r.id)).toEqual(['R-LOOSE']);
+		expect(plan.checks.cancelledPaid).toEqual([]);
+		const csv = overviewCsv(plan, { accounts: ACCOUNTS, classifications: b.classifications });
+		const rows = csv.split('\r\n').filter((l) => l.includes('RE-1001'));
+		expect(rows).toHaveLength(2);
+		expect(rows[0]).toContain('119,00;Wolkenfabrik Hosting GmbH');
+		expect(rows[0]).toMatch(/Rechnung RE-1001, storniert durch RE-1002 vom 20\.09\.2026/);
+		expect(rows[0]).toContain('XRechnung');
+		expect(rows[1]).toContain('-119,00;Wolkenfabrik Hosting GmbH');
+		expect(rows[1]).toMatch(/RE-1002, Storno zu Rechnung RE-1001 vom 02\.09\.2026/);
+	});
+
+	it('across two months each goes into its own', () => {
+		const b = withPair(pair({ stornoDate: '2026-10-03' }));
+		const ids = (/** @type {string} */ month) =>
+			planMonth({ month, ...b }).cancelled.map((c) => c.receipt.id);
+		expect(ids('2026-09')).toEqual(['R-INV']);
+		expect(ids('2026-10')).toEqual(['R-STO']);
+		expect(ids('2026-11')).toEqual([]);
+	});
+
+	it('with a payment linked it is no such pair: the payment’s receipt, and a hint', () => {
+		const paid = tx({
+			id: 'T-PAID',
+			bookedOn: '2026-09-10',
+			amountCents: 11900,
+			counterparty: 'Wolkenfabrik Hosting GmbH',
+			accountId: 'ACC-GLS'
+		});
+		const b = withPair(pair(), [
+			{ id: 'M-PAID', transactionId: 'T-PAID', receiptId: 'R-INV', state: 'confirmed' }
+		]);
+		const plan = planMonth({
+			month: '2026-09',
+			...b,
+			transactions: [...b.transactions, { ...paid, booking: confirmed('8400') }]
+		});
+		expect(plan.cancelled).toEqual([]);
+		expect(plan.checks.cancelledPaid.map((r) => r.id)).toEqual(['R-INV']);
+		expect(plan.receipts.map((r) => r.id)).toContain('R-INV');
+		expect(plan.checks.unlinkedReceipts.map((r) => r.id)).toContain('R-STO');
+	});
+
+	it('one set aside stays out; not in a crypto package', () => {
+		const [inv, sto] = pair();
+		const aside = planMonth({
+			month: '2026-09',
+			...withPair([{ ...inv, status: 'ignoriert', setAside: { reason: 'not-needed' } }, sto])
+		});
+		expect(aside.cancelled.map((c) => c.receipt.id)).toEqual(['R-STO']);
+		expect(aside.receipts.map((r) => r.id)).not.toContain('R-INV');
+		const crypto = planMonth({ month: '2026-09', scope: 'crypto', ...withPair(pair()) });
+		expect(crypto.cancelled).toEqual([]);
+	});
+
+	it('the ZIP holds both files, the XRechnung beside its PDF', async () => {
+		const b = withPair(pair());
+		const plan = planMonth({ month: '2026-09', ...b });
+		const { zip } = await buildMonthZip({
+			plan,
+			settings: SETTINGS,
+			accounts: ACCOUNTS,
+			classifications: b.classifications,
+			blobs: { get: async (cid) => new TextEncoder().encode(cid) },
+			created: CREATED
+		});
+		const files = unzipSync(zip);
+		const inv = plan.numbers.get('R-INV');
+		const sto = plan.numbers.get('R-STO');
+		expect(strFromU8(files[`Belege/${inv}_Eigene_Rechnung.pdf`])).toBe('cid-inv');
+		expect(strFromU8(files[`Belege/${inv}_Eigene_Rechnung.xml`])).toBe('cid-inv-xml');
+		expect(strFromU8(files[`Belege/${sto}_Eigene_Rechnung.pdf`])).toBe('cid-sto');
 	});
 });

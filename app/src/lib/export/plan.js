@@ -58,6 +58,12 @@
 //   - a month's consumption Eigenbelege (consumption.js, #1034) go into the ZIP
 //     numbered after the bookings' receipts, also when no
 //     booking of the month carries them
+//   - an invoice of ours cancelled before it was paid and its Storno (#1319,
+//     receipts/cancelled.js) go into the ZIP too, each in its own document's month,
+//     numbered after everything else and listed in the overview as a pair that
+//     cancels out. No booking line: whether the bookkeeping wants one is not
+//     decided. Not in a crypto package (#294): they belong to no crypto booking.
+//     With a payment linked to either they are no such pair, and go in with it
 //   - optionally (#323), a booking without a confirmed account goes onto a
 //     suspense account named in the settings instead of blocking the export:
 //     no BU key, its Buchungstext starting with "Ungeklärt:", to be re-booked
@@ -96,6 +102,7 @@ import { isTxCovered, matchesOfTx } from '../matching/view.js';
 import { dayNumber } from '../matching/normalize.js';
 import { MIRROR_DAYS } from '../matching/context.js';
 import { needsConfirmation } from '../receipts/import.js';
+import { cancellationOf, settledPairs } from '../receipts/cancelled.js';
 import { findDuplicates } from '../receipts/duplicates.js';
 import { payrollText } from '../matching/payroll.js';
 import { receiptDate, receiptVendor } from '../receipts/view.js';
@@ -225,9 +232,11 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  *   transfer's other account, why it stands as it does (#1256) – what the statements show
  * @property {Map<string, string>} numbers receipt id → its number
  * @property {{ receiptId: string, number: string }[]} newNumbers numbers given in this export
+ * @property {{ receipt: Rec, partner: Rec }[]} cancelled the month's cancelled invoices and Stornos that
+ *   cancel out (#1319), each with its other document, by date: in the ZIP, in no line
  * @property {Rec[]} receipts the receipts that go into the ZIP (with a file, released)
  * @property {import('./statement.js').Statement[]} statements one per account with a booking in the month
- * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], rateOrigin: Rec[], notInEuros: Rec[], suspense: Rec[], openTransit: Rec[], realisedUnknown: Rec[], realisedHeld: Rec[], transferUnknown: Rec[], transferElsewhere: Rec[], tradeOpen: Rec[], transitAtValue: Rec[], loanSplitHeld: Rec[], leftOut: Rec[] }} checks
+ * @property {{ unassigned: Rec[], noLedger: Rec[], noBankAccount: Rec[], missingReceipt: Rec[], unlinkedReceipts: Rec[], copies: Rec[], unverified: Rec[], unpriced: Rec[], rateOrigin: Rec[], notInEuros: Rec[], suspense: Rec[], cancelledPaid: Rec[], openTransit: Rec[], realisedUnknown: Rec[], realisedHeld: Rec[], transferUnknown: Rec[], transferElsewhere: Rec[], tradeOpen: Rec[], transitAtValue: Rec[], loanSplitHeld: Rec[], leftOut: Rec[] }} checks
  *   leftOut: crypto bookings up to this month that the holdings cannot count: the acquisition
  *   costs, results and holdings of their asset are computed without them;
  *   loanSplitHeld: loan payments marked as paying both the loan back and interest (#1258) while no
@@ -239,6 +248,8 @@ export const RECEIPT_NUMBER = /^(\d{4}-\d{2})-(\d{3})$/;
  *   unlinkedReceipts: the month's receipts linked to no payment – not in this ZIP;
  *   copies: the month's receipts that copy one already linked (receipts/duplicates.js) – not counted
  *   as unlinked, to be sorted out as duplicates;
+ *   cancelledPaid: the month's cancelled invoices with a payment linked and none paid back (#1319):
+ *   money received that may need refunding – a hint, no blocker;
  *   suspense: bookings that go onto the suspense account (#323) – no blocker, to be re-booked;
  *   openTransit: own transfers whose other side is not in the books – Geldtransit stays open by their amount;
  *   transferUnknown: own crypto transfers whose acquisition cost is not known (#1234), or whose
@@ -776,10 +787,29 @@ export function planMonth({
 	// With a scope (#294), only receipts linked to its bookings – and the
 	// consumption Eigenbelege, which are always crypto (Aleph, Filecoin Pay,
 	// Akash): all of them in a crypto package, none in a bank package.
+	const monthOfReceipt = (/** @type {Rec} */ r) =>
+		String(receiptDate(/** @type {any} */ (r)) ?? '').slice(0, 7);
+	const linkedIds = new Set(matches.filter((m) => isActive(m)).map((m) => String(m.receiptId)));
+	const isLinked = (/** @type {string} */ id) => linkedIds.has(id);
+	/** Every receipt of a pair that cancels out (#1319) → its other document. */
+	const pairs = settledPairs(receipts, isLinked);
+	const cancelled =
+		scope === 'crypto'
+			? []
+			: receipts
+					.filter((r) => pairs.has(r.id) && r.status !== 'ignoriert' && monthOfReceipt(r) === month)
+					.map((receipt) => ({ receipt, partner: /** @type {Rec} */ (pairs.get(receipt.id)) }))
+					.sort(
+						(a, b) =>
+							String(receiptDate(/** @type {any} */ (a.receipt))).localeCompare(
+								String(receiptDate(/** @type {any} */ (b.receipt)))
+							) || (a.receipt.id < b.receipt.id ? -1 : 1)
+					);
 	const ordered = [
 		...bookings.flatMap((tx) => linkedOf(tx).map((x) => x.receipt)),
 		...laterPaid.map((x) => x.receipt),
-		...(scope === 'bank' ? [] : consumption)
+		...(scope === 'bank' ? [] : consumption),
+		...cancelled.map((c) => c.receipt)
 	];
 	const { numbers, fresh } = numberReceipts(month, ordered, receipts);
 
@@ -1191,10 +1221,9 @@ export function planMonth({
 		}
 	}
 
-	const monthReceipts = receipts.filter(
-		(r) => !r.deleted && String(receiptDate(/** @type {any} */ (r)) ?? '').slice(0, 7) === month
-	);
-	const activeLinked = new Set(matches.filter((m) => isActive(m)).map((m) => m.receiptId));
+	const monthReceipts = receipts.filter((r) => !r.deleted && monthOfReceipt(r) === month);
+	const activeLinked = linkedIds;
+	const receiptsById = new Map(receipts.map((r) => [String(r.id), r]));
 	// A copy of a receipt that is linked (the same invoice from the mail and an
 	// upload) is no receipt without a payment: its twin has one.
 	const duplicates = findDuplicates(receipts, (id) => (activeLinked.has(id) ? { id } : null));
@@ -1229,6 +1258,7 @@ export function planMonth({
 			(r) =>
 				!activeLinked.has(r.id) &&
 				!consumption.includes(r) &&
+				!pairs.has(r.id) &&
 				r.status !== 'ignoriert' &&
 				!needsConfirmation(r) &&
 				!copiesLinked(r)
@@ -1237,6 +1267,10 @@ export function planMonth({
 			(r) => !activeLinked.has(r.id) && r.status !== 'ignoriert' && copiesLinked(r)
 		),
 		unverified: monthReceipts.filter((r) => needsConfirmation(r) && r.status !== 'ignoriert'),
+		cancelledPaid: monthReceipts.filter((r) => {
+			const c = cancellationOf(r, { byId: receiptsById, isLinked });
+			return c?.role === 'invoice' && c.state === 'paid';
+		}),
 		suspense: lines.filter((l) => l.suspense).map((l) => l.tx),
 		openTransit,
 		realisedUnknown,
@@ -1258,6 +1292,7 @@ export function planMonth({
 		lineInfo,
 		numbers,
 		newNumbers: fresh,
+		cancelled,
 		receipts: zipReceipts,
 		statements,
 		checks,

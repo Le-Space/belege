@@ -148,6 +148,8 @@ So both sides compare a check before anything is written or kept ([#640](https:/
 - **Writes along** – the bookkeeping, or an assistant who works in the books: reads, writes under their own name (a DID from their own root, which the books' access lists allow), backs up and restores. Reaching the owner's bridge (bank, mailbox, AI) is a tick when admitting; without it the bundle holds no bridge key.
 - **Reads along** – an assistant who follows the books: the keys to read and sync only – no write access in any access list, no backup key, no bridge key. Their session opens the books read-only; every write is refused there, and by every device.
 
+**When a new member may write:** every collection has an access list of its own, and each list syncs by itself. So right after joining, the owner's payments can be readable while the write access has not arrived in every collection. Until it has, the member's device writes nothing at all – an import would otherwise end up in the books only in part –, and the page says _Schreibrechte werden noch übertragen …_. Writing becomes possible by itself; after two minutes the page says what to check. This only holds the member's own device back: who may write is still decided by the access lists, on every device (`app/src/lib/store/write-access.js`).
+
 **What stays with the owner:** passkeys and recovery words of the books, moving the books, letting members in and taking them out, starting and unlocking a hosted bridge.
 
 **Settings not every member opens** (`app/src/lib/store/restricted-settings.js`): every record is sealed with the database key, which a member holds; some settings are sealed once more, before they are written, under a key of their own:

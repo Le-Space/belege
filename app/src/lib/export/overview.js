@@ -231,5 +231,37 @@ export function overviewCsv(plan, { accounts, classifications }) {
 			t('export.overview.transferUnknown')
 		]);
 	}
+	// Cancelled unpaid (#1319): the invoice and its Storno, each in its month, in no line.
+	for (const { receipt, partner } of plan.cancelled ?? []) {
+		const number = plan.numbers.get(receipt.id) ?? '';
+		const date = receiptDate(/** @type {any} */ (partner));
+		const inZip = plan.receipts.some((z) => z.id === receipt.id);
+		const currency = String(receipt.currency ?? 'EUR');
+		rows.push([
+			formatDate(String(receiptDate(/** @type {any} */ (receipt))), DOCUMENT_LOCALE),
+			signed(Number(receipt.amountCents ?? 0)),
+			String(receipt.customer ?? ''),
+			'',
+			'',
+			'',
+			'',
+			'',
+			number,
+			t('export.overview.cancelledOrigin'),
+			[
+				t(`export.overview.cancelled.${receipt.cancellation.role}`, {
+					number: String(receipt.invoiceNumber ?? ''),
+					other: String(partner.invoiceNumber ?? ''),
+					date: date ? formatDate(date, DOCUMENT_LOCALE) : '?'
+				}),
+				currency === 'EUR' ? '' : t('export.overview.cancelledCurrency', { currency }),
+				partner.status === 'ignoriert' ? t('export.overview.cancelledSetAside') : '',
+				inZip ? '' : t('export.overview.noFile', { number }),
+				inZip && receipt.xmlCid ? t('export.overview.xrechnung', { number }) : ''
+			]
+				.filter(Boolean)
+				.join(' · ')
+		]);
+	}
 	return BOM + [OVERVIEW_COLUMNS, ...rows].map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
 }

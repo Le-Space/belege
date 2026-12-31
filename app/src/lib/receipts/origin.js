@@ -45,13 +45,15 @@ export function foundByAi(receipt) {
 
 /**
  * Whether a receipt belongs under a filter. "open": read or new, linked to
- * nothing and not set aside.
+ * nothing and not set aside – nor, with `isSettled`, a cancelled invoice or
+ * its Storno that cancel out (#1319, cancelled.js).
  *
  * @param {Rec} receipt
  * @param {Rec | null | undefined} match
  * @param {OriginFilter} filter
+ * @param {(id: string) => boolean} [isSettled]
  */
-export function inOrigin(receipt, match, filter) {
+export function inOrigin(receipt, match, filter, isSettled = () => false) {
 	const o = matchOrigin(match);
 	switch (filter) {
 		case 'auto':
@@ -63,26 +65,29 @@ export function inOrigin(receipt, match, filter) {
 		case 'ai':
 			return foundByAi(receipt) !== null;
 		case 'open':
-			return !o && receipt.status !== 'ignoriert';
+			return !o && receipt.status !== 'ignoriert' && !isSettled(receipt.id);
 		default:
 			return true;
 	}
 }
 
 /**
- * Counts per filter. auto + confirmed + manual + open + set aside = all;
+ * Counts per filter. auto + confirmed + manual + open + set aside + cancelled = all;
  * "ai" counts across them.
  *
  * @param {Rec[]} receipts
  * @param {(id: string) => Rec | null | undefined} matchOf
- * @returns {Record<OriginFilter, number> & { ignored: number }}
+ * @param {(id: string) => boolean} [isSettled] cancelled, and cancelled out (#1319)
+ * @returns {Record<OriginFilter, number> & { ignored: number, cancelled: number }}
  */
-export function originCounts(receipts, matchOf) {
-	const counts = { auto: 0, confirmed: 0, manual: 0, ai: 0, open: 0, ignored: 0 };
+export function originCounts(receipts, matchOf, isSettled = () => false) {
+	const counts = { auto: 0, confirmed: 0, manual: 0, ai: 0, open: 0, ignored: 0, cancelled: 0 };
 	for (const r of receipts) {
 		const m = matchOf(r.id);
-		for (const f of ORIGIN_FILTERS) if (inOrigin(r, m, f)) counts[f]++;
-		if (!matchOrigin(m) && r.status === 'ignoriert') counts.ignored++;
+		for (const f of ORIGIN_FILTERS) if (inOrigin(r, m, f, isSettled)) counts[f]++;
+		if (matchOrigin(m)) continue;
+		if (r.status === 'ignoriert') counts.ignored++;
+		else if (isSettled(r.id)) counts.cancelled++;
 	}
 	return counts;
 }

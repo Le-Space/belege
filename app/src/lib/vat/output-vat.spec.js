@@ -238,3 +238,48 @@ describe('output VAT: credit notes, other currencies, rounding, no date (review 
 		expect(out.year.total).toBe(0);
 	});
 });
+
+describe('a cancelled invoice and its Storno (#1319)', () => {
+	const own = (/** @type {Record<string, any>} */ over) => ({
+		status: 'ausgelesen',
+		source: 'invoice-app',
+		ownInvoice: true,
+		currency: 'EUR',
+		...over
+	});
+	const receipts = [
+		own({
+			id: 'R-INV',
+			invoiceNumber: 'RE-1001',
+			documentDate: '2026-01-10',
+			amountCents: 11900,
+			extraction: { gross: 119, vat: [{ rate: 19, amount: 19 }] },
+			cancellation: { role: 'invoice', with: 'R-STO', number: 'RE-1002' }
+		}),
+		own({
+			id: 'R-STO',
+			invoiceNumber: 'RE-1002',
+			documentDate: '2026-04-05',
+			amountCents: -11900,
+			extraction: { gross: -119, vat: [{ rate: 19, amount: -19 }] },
+			cancellation: { role: 'storno', with: 'R-INV', number: 'RE-1001' }
+		})
+	];
+	const vat = (/** @type {'ist' | 'soll'} */ basis) =>
+		outputVat({ receipts, matches: [], transactions: [], year: 2026, basis });
+
+	it('Ist: no turnover, and nothing of it is open', () => {
+		expect(vat('ist')).toMatchObject({
+			turnover: 0,
+			invoices: 0,
+			open: { cents: 0, invoices: 0 },
+			year: { total: 0 }
+		});
+	});
+
+	it('Soll: each on its own date, evening out over the year', () => {
+		const v = vat('soll');
+		expect(v.periods.map((p) => p.total)).toEqual([1900, -1900, 0, 0]);
+		expect(v).toMatchObject({ turnover: 0, year: { total: 0 } });
+	});
+});

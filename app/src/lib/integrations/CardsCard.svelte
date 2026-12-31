@@ -5,7 +5,13 @@
 	// before the import, the mapping and the sign can be changed and the lines
 	// are shown. What was chosen is kept for the card's next statement.
 	import { btn } from '#lib/ui/styles.js';
-	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import {
+		app,
+		currentStore,
+		refreshNow,
+		runMatchingNow,
+		writePending
+	} from '#lib/session.svelte.js';
 	import { decodeChartBytes } from '#lib/booking/chart.js';
 	import { FIELDS, cardLines, chargesPositive, readCardCsv } from '#lib/bank/card-csv.js';
 	import { addCard, importCardLines, isCardAccount } from '#lib/bank/card-import.js';
@@ -172,7 +178,7 @@
 						<input
 							type="file"
 							accept=".csv,text/csv,text/plain"
-							disabled={busy}
+							disabled={busy || writePending()}
 							onchange={(e) => read(card, e)}
 							class="sr-only"
 							data-testid="card-file"
@@ -250,7 +256,7 @@
 					type="button"
 					class={btn.primary}
 					onclick={importNow}
-					disabled={busy || !preview.lines.length}
+					disabled={busy || !preview.lines.length || writePending()}
 					data-testid="card-import">{t('integrationen.cards.import')}</button
 				>
 				<button type="button" class={btn.secondary} onclick={() => (pending = null)}
@@ -284,8 +290,11 @@
 					data-testid="card-last4"
 				/>
 			</label>
-			<button type="submit" class={btn.primary} disabled={busy} data-testid="card-save"
-				>{t('integrationen.cards.save')}</button
+			<button
+				type="submit"
+				class={btn.primary}
+				disabled={busy || writePending()}
+				data-testid="card-save">{t('integrationen.cards.save')}</button
 			>
 		</form>
 	{:else}

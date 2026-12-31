@@ -9,6 +9,7 @@ import { STOP_WORDS, dayNumber, vendorWords } from './normalize.js';
 import { partnerOfTx } from './partners.js';
 import { isOwnName } from './classify.js';
 import { MIRROR_DAYS, normalizeTxRef } from './context.js';
+import { settledPairs } from '../receipts/cancelled.js';
 import { findDuplicates } from '../receipts/duplicates.js';
 import { quantitiesOf } from '../assets/quantity.js';
 import { assetOf } from '../assets/registry.js';
@@ -153,7 +154,7 @@ export function cryptoEvidence(tx, r) {
  * @param {R[]} receipts
  * @param {Record<string, any>[]} matches
  * @param {{ companyNames?: string[], learnedVendors?: Map<string, string[]>, transactions?: Rec[] }} [ctx]
- * @returns {{ receipt: R, score: number, reasons: string[], suggested: boolean, alongside?: import('./instalments.js').Settlement }[]}
+ * @returns {{ receipt: R, score: number, reasons: string[], suggested: boolean, cancelled?: boolean, alongside?: import('./instalments.js').Settlement }[]}
  */
 export function receiptChoices(tx, receipts, matches, ctx = {}) {
 	const linkedElsewhere = new Set(
@@ -174,6 +175,9 @@ export function receiptChoices(tx, receipts, matches, ctx = {}) {
 	const copies = findDuplicates(receipts, (id) =>
 		matches.find((m) => isActive(m) && m.receiptId === id)
 	);
+	// A cancelled invoice and its Storno (#1319) await no payment: only a search finds them.
+	const linked = new Set(matches.filter((m) => isActive(m)).map((m) => m.receiptId));
+	const cancelled = settledPairs(receipts, (id) => linked.has(id));
 	const t = txFacts(tx, ctx);
 	const crypto = Boolean(walletChain(tx.source));
 	return receipts
@@ -192,6 +196,15 @@ export function receiptChoices(tx, receipts, matches, ctx = {}) {
 			const s = facts ? scorePair(facts, t) : { score: 0, reasons: [] };
 			// A crypto payment: only a receipt that names its hash, address or quantity.
 			const evidence = crypto ? cryptoEvidence(tx, r) : null;
+			if (cancelled.has(r.id))
+				return {
+					receipt: r,
+					score: 0,
+					reasons: [],
+					evidence: null,
+					suggested: false,
+					cancelled: true
+				};
 			const reasons = evidence ? [...s.reasons, `crypto-${evidence}`] : s.reasons;
 			return {
 				receipt: r,
@@ -242,7 +255,7 @@ export function receiptDay(r) {
  * fields only (vendor, amount, currency, date, invoice number, summary).
  *
  * @param {Rec} tx
- * @param {{ receipt: Rec, reasons?: string[], evidence?: string | null }[]} choices from receiptChoices
+ * @param {{ receipt: Rec, reasons?: string[], evidence?: string | null, cancelled?: boolean }[]} choices from receiptChoices
  * @param {number} [max]
  * @returns {{ id: string, vendor?: string, amount?: string, currency?: string, date?: string, number?: string, summary?: string }[]}
  */
@@ -257,7 +270,11 @@ export function assistCandidates(tx, choices, max = 25) {
 		choices
 			// Never the other direction (an expense for money received), and for a
 			// crypto payment only receipts that name its hash, address or quantity.
-			.filter((c) => !(c.reasons ?? []).includes('wrong-direction') && (!crypto || c.evidence))
+			// A cancelled invoice and its Storno (#1319) are no candidates either.
+			.filter(
+				(c) =>
+					!c.cancelled && !(c.reasons ?? []).includes('wrong-direction') && (!crypto || c.evidence)
+			)
 			.map((c) => c.receipt)
 			.filter((r) => r.extraction)
 			.map((r) => ({
@@ -292,7 +309,7 @@ export function assistCandidates(tx, choices, max = 25) {
  * receipt in its direction. Null when there are candidates.
  *
  * @param {Rec} tx
- * @param {{ receipt: Rec, reasons?: string[], evidence?: string | null }[]} choices from receiptChoices
+ * @param {{ receipt: Rec, reasons?: string[], evidence?: string | null, cancelled?: boolean }[]} choices from receiptChoices
  * @returns {'crypto' | 'none' | null}
  */
 export function assistEmptyReason(tx, choices) {

@@ -292,6 +292,37 @@ export class BelegeAgent {
 		throw new Error(`${this.name}: the statement did not import within 60 s`);
 	}
 
+	/**
+	 * Wait until the page says this member may write. Payments can be here before
+	 * the write right has arrived in every collection; until then the app takes
+	 * no import. A release from before the app said so is reported, not failed.
+	 *
+	 * @param {number} [timeout]
+	 */
+	async waitForWriteAccess(timeout = this.timeout) {
+		const page = /** @type {import('playwright').Page} */ (this.page);
+		const books = page.getByTestId('member-books');
+		const deadline = Date.now() + timeout;
+		let state = await books.getAttribute('data-write-access');
+		if (state === null) {
+			progress(`[${this.name}] this release does not show whether write access is here`);
+			return;
+		}
+		while (state !== 'ready') {
+			if (Date.now() > deadline) {
+				const said = await page
+					.getByTestId('write-access')
+					.textContent({ timeout: 2_000 })
+					.catch(() => '');
+				throw new Error(
+					`${this.name}: no write access within ${timeout} ms (${state}): ${(said ?? '').trim()}`
+				);
+			}
+			await sleep(250);
+			state = await books.getAttribute('data-write-access');
+		}
+	}
+
 	/** Zahlungen, every payment listed (an empty list has no filter yet). */
 	async openPayments() {
 		const page = /** @type {import('playwright').Page} */ (this.page);

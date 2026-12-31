@@ -518,3 +518,140 @@ test('an incoming payment for a service of ours gets its invoice afterwards (#11
 		await node.stop().catch(() => {});
 	}
 });
+
+test('a cancelled invoice and its Storno come in as a pair, and both go into the export (#1319)', async ({
+	page
+}) => {
+	const relay = await relayAddr();
+	const node = await startProviderNode(relay);
+	const listed = (/** @type {Record<string, any>} */ over) => ({
+		customer: { name: 'Wolkenfabrik Hosting GmbH' },
+		formats: ['pdf'],
+		paid: { value: '0.00', currency: 'EUR' },
+		payments: [],
+		...over
+	});
+	/** Made up, and as an app that does not name the cancelled document sends them. */
+	const documents = [
+		listed({
+			documentId: 'doc-1',
+			number: 'RE-1001',
+			state: 'cancelled',
+			issuedOn: '2026-09-02',
+			total: { value: '119.00', currency: 'EUR' }
+		}),
+		listed({
+			documentId: 'doc-2',
+			number: 'RE-1002',
+			state: 'issued',
+			issuedOn: '2026-09-20',
+			total: { value: '-119.00', currency: 'EUR' }
+		})
+	];
+	const provider = createProvider({
+		libp2p: node,
+		manifest: {
+			id: 'invoice',
+			name: 'Rechnungen',
+			version: '0.5.0',
+			scopes: [
+				{ name: 'invoice:issued:read', description: 'Rechnungen lesen' },
+				{ name: 'invoice:payment:record', description: 'Zahlungen melden' }
+			]
+		},
+		commands: {
+			'list-issued': {
+				scope: 'invoice:issued:read',
+				handler: async () => ({ invoices: structuredClone(documents), next: null })
+			},
+			'get-pdf': {
+				scope: 'invoice:issued:read',
+				handler: async ({ argsJson, limited }) => {
+					const doc = documents.find((d) => d.documentId === argsJson?.documentId);
+					if (!doc) throw new Error('documentId');
+					const bytes = await eigenbelegPdf(doc.number);
+					return {
+						mime: 'application/pdf',
+						size: bytes.length,
+						sha256: await sha256(bytes),
+						...(limited ? {} : { base64: Buffer.from(bytes).toString('base64') })
+					};
+				}
+			}
+		}
+	});
+	try {
+		await provider.start();
+		const { uri } = await provider.createInvitation({
+			scopes: ['invoice:issued:read', 'invoice:payment:record']
+		});
+		await addVirtualAuthenticator(page);
+		await page.goto('/');
+		await acceptConsent(page);
+		await page.getByTestId('passkey-label').fill('E2E');
+		await page.getByRole('button', { name: 'Passkey anlegen' }).click();
+		await expect(page.getByTestId('own-did')).toBeVisible();
+		// Another booking of the month, so there is a month to export.
+		await page.evaluate(async () => {
+			await /** @type {any} */ (window).__belegeE2E.addTransaction({
+				bookedOn: '2026-09-12',
+				counterparty: 'Stromwerk Test AG',
+				purpose: 'Abschlag',
+				amountCents: -4000,
+				currency: 'EUR'
+			});
+		});
+
+		await openIntegration(page, 'rechnungs-app');
+		const card = page.getByTestId('invoice-app-card');
+		await card.getByTestId('invoice-app-start').click();
+		await card.getByTestId('invoice-app-invitation').fill(uri);
+		await card.getByTestId('invoice-app-pair').click();
+		await expect(card.getByTestId('invoice-app-paired')).toBeVisible();
+
+		// The PDFs come only once the connection is direct: again until both did.
+		await expect
+			.poll(
+				async () => {
+					await card.getByTestId('invoice-app-sync').click();
+					await expect(card.getByTestId('invoice-app-sync-result')).toBeVisible({
+						timeout: 30_000
+					});
+					return card.getByTestId('invoice-app-sync-pairs').count();
+				},
+				{ timeout: 90_000, intervals: [3_000] }
+			)
+			.toBe(1);
+
+		// Both under Belege, not as open, each naming the other.
+		const tab = (/** @type {string} */ name) =>
+			page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name });
+		await tab('Belege').click();
+		await page.getByTestId('year-switch').selectOption('2026');
+		const all = page.locator('[data-month="all"]');
+		if (await all.count()) await all.first().click();
+		const row = (/** @type {string} */ text) =>
+			page.getByTestId('receipt').filter({ hasText: text });
+		await expect(page.getByTestId('receipt')).toHaveCount(2);
+		await expect(page.getByTestId('receipt-status')).toHaveText(['Storniert', 'Storniert']);
+		await row('RE-1001').click();
+		const note = page.getByTestId('receipt-cancellation');
+		await expect(note).toHaveAttribute('data-state', 'settled');
+		await expect(note).toContainText('storniert durch RE-1002');
+		await note.getByTestId('receipt-cancellation-open').click();
+		await expect(note).toContainText('Storno zu Rechnung RE-1001');
+
+		// Both in the month's export; none left without a payment.
+		await tab('Export').click();
+		await page.getByTestId('export-month-select').selectOption('2026-09');
+		const check = (/** @type {string} */ kind) =>
+			page.locator(`[data-testid="export-check"][data-check="${kind}"]`);
+		await expect(check('cancelled')).toContainText('2 Belege dieses Monats');
+		await expect(check('cancelled')).toContainText('RE-1001');
+		await expect(check('cancelled')).toContainText('RE-1002');
+		await expect(check('unlinked')).toHaveAttribute('data-state', 'ok');
+	} finally {
+		await provider.stop().catch(() => {});
+		await node.stop().catch(() => {});
+	}
+});
