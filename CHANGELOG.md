@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.85.0] – 2026-12-31
+
 ### Added
 
 - **Several Bitcoin wallets, each by its own account key** (#1317). Enter the account key (xpub, ypub or zpub) in the app when you add the wallet; its format and checksum are checked, and seed phrases and private keys are refused. The key is kept sealed in your books and goes to the bridge with each sync, which keeps it nowhere. A wallet that uses the key in the bridge's keychain goes on as before. Update the bridge: an older one cannot read such a wallet, and Belege says so. The consent screen names what is new.
