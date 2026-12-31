@@ -1,6 +1,7 @@
 // What a hosted bridge starts with besides its pairing (#728): the accounts
 // it reads (mail, Enable Banking, Kraken, Alchemy, Blockscout, Paperless,
-// CoinGecko, a Bitcoin zpub) and the integrations' non-secret settings.
+// CoinGecko, the Bitcoin key of the bridge's keychain; those entered in the app go with
+// each sync instead, wallets/bitcoin-keys.js) and the integrations' non-secret settings.
 // Kept in the books' sealed settings – typed in a card or taken over from the
 // bridge on a computer – and handed only to an attested VM at its start,
 // next to what pairing needs (hosted-bridge.js `hostedSecrets`).

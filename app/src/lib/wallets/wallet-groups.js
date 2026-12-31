@@ -39,7 +39,9 @@ import { intlLocale, t } from '../i18n/index.js';
  * @property {(w: import('./wallet-sync.js').Wallet) => Promise<void>} revalueAtTime "Kurse neu bewerten (zur Uhrzeit)": day-rate bookings valued anew at their moment (rate-retry.js)
  * @property {(w: import('./wallet-sync.js').Wallet) => string | null} rateNote what the last "Fehlende Kurse holen" said, or is doing
  * @property {(w: import('./wallet-sync.js').Wallet) => Promise<void>} remove
- * @property {(w: import('./wallet-sync.js').Wallet, meta: { name: string, ledgerAccounts: Record<string, string>, costCentre: string }) => Promise<void>} saveMeta
+ * @property {(w: import('./wallet-sync.js').Wallet, meta: { name: string, ledgerAccounts: Record<string, string>, costCentre: string, lookAhead?: string }) => Promise<void>} saveMeta
+ * @property {(w: import('./wallet-sync.js').Wallet) => boolean} ownerReads a Bitcoin wallet whose key only the owner's device opens, on a member's
+ * @property {(w: import('./wallet-sync.js').Wallet) => Promise<number | null>} lookAhead a Bitcoin wallet's, where its key is in the books and this device opens it
  * @property {{ rate: (asset: string, date: string, options?: any) => Promise<any> } | null} client the bridge, for a rate; null while not paired
  */
 /**

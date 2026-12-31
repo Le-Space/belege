@@ -26,6 +26,8 @@ import {
 } from '../database-keys.js';
 import { COLLECTIONS, openStore } from './repository.js';
 import { getSetting, setSetting } from './settings.js';
+import { BITCOIN_KEYS, keyForSync, lookAheadOf } from '../wallets/bitcoin-keys.js';
+import { addWallet, loadWallets, removeWallet } from '../wallets/wallet-sync.js';
 import {
 	RESTRICTED_SETTINGS,
 	RestrictedSettingError,
@@ -38,6 +40,18 @@ const EXCHANGE_SECRET = 'Stromwerk-Boerse-Schluessel-2';
 const ALEPH_KEY = 'ab'.repeat(32);
 const BRIDGE_TOKEN = 'Bruecken-Token-3c9d';
 const PEER_KEY = 'Knoten-Schluessel-4e1f';
+/** Stands for a Bitcoin account key (#1203); made up. */
+const ACCOUNT_KEY = 'zpub-Konto-Schluessel-5a2b';
+
+/** A wallet whose key only the owner opens. */
+const BOOKS_WALLET = {
+	id: 'w1',
+	chain: 'bitcoin',
+	address: 'btc-0a1b2c3d',
+	endpoints: {},
+	addedAt: '2026-01-01T00:00:00Z',
+	keyIn: /** @type {const} */ ('books')
+};
 
 /** @type {any} */ let helia;
 /** @type {any[]} */ const orbitdbs = [];
@@ -143,6 +157,10 @@ beforeAll(async () => {
 	await owner.settings.put({ key: 'backup/aleph-key', value: ALEPH_KEY });
 	await setSetting(owner.settings, 'bridge', { peerId: '12D3KooWBridge', token: BRIDGE_TOKEN });
 	await setSetting(owner.settings, 'bridge/hosted', { instance: 'x', peerKey: PEER_KEY });
+	await setSetting(owner.settings, BITCOIN_KEYS, {
+		'btc-0a1b2c3d': { key: ACCOUNT_KEY, type: 'p2wpkh' }
+	});
+	await setSetting(owner.settings, 'wallets', [BOOKS_WALLET]);
 	await setSetting(owner.settings, 'datev', { consultant: 1234 });
 });
 
@@ -165,7 +183,14 @@ describe('settings not every member gets', () => {
 	it('a member’s device without settings keys – a modified client – opens none of them', async () => {
 		const store = await openAsMember('none');
 		const seen = await everythingVisible(store);
-		for (const secret of [MAIL_SECRET, EXCHANGE_SECRET, ALEPH_KEY, BRIDGE_TOKEN, PEER_KEY]) {
+		for (const secret of [
+			MAIL_SECRET,
+			EXCHANGE_SECRET,
+			ALEPH_KEY,
+			BRIDGE_TOKEN,
+			PEER_KEY,
+			ACCOUNT_KEY
+		]) {
 			expect(seen).not.toContain(secret);
 		}
 		// What is every member's still is.
@@ -175,7 +200,14 @@ describe('settings not every member gets', () => {
 	it('a member who only reads opens no owner setting, no backup key, no bridge token', async () => {
 		const store = await openAsMember('reader');
 		const seen = await everythingVisible(store);
-		for (const secret of [MAIL_SECRET, EXCHANGE_SECRET, ALEPH_KEY, BRIDGE_TOKEN, PEER_KEY]) {
+		for (const secret of [
+			MAIL_SECRET,
+			EXCHANGE_SECRET,
+			ALEPH_KEY,
+			BRIDGE_TOKEN,
+			PEER_KEY,
+			ACCOUNT_KEY
+		]) {
 			expect(seen).not.toContain(secret);
 		}
 		expect((await getSetting(store.settings, 'bridge/hosted-settings')).secrets).toEqual({});
@@ -186,7 +218,7 @@ describe('settings not every member gets', () => {
 	it('the bookkeeping opens the backup key it backs up with, and the bridge it may use – never the owner’s accounts', async () => {
 		const store = await openAsMember('bookkeeping');
 		const seen = await everythingVisible(store);
-		for (const secret of [MAIL_SECRET, EXCHANGE_SECRET, PEER_KEY]) {
+		for (const secret of [MAIL_SECRET, EXCHANGE_SECRET, PEER_KEY, ACCOUNT_KEY]) {
 			expect(seen).not.toContain(secret);
 		}
 		expect((await getSetting(store.settings, 'bridge/hosted-settings')).secrets).toEqual({});
@@ -197,10 +229,31 @@ describe('settings not every member gets', () => {
 	it('the bookkeeping without the bridge tick opens the backup key, not the bridge’s token', async () => {
 		const store = await openAsMember('bookkeeping-no-bridge');
 		const seen = await everythingVisible(store);
-		for (const secret of [MAIL_SECRET, EXCHANGE_SECRET, PEER_KEY, BRIDGE_TOKEN]) {
+		for (const secret of [MAIL_SECRET, EXCHANGE_SECRET, PEER_KEY, BRIDGE_TOKEN, ACCOUNT_KEY]) {
 			expect(seen).not.toContain(secret);
 		}
 		expect(await getSetting(store.settings, 'backup/aleph-key')).toBe(ALEPH_KEY);
+	});
+
+	it('a member sees a Bitcoin wallet, not its key, and is told whose device reads it (#1203)', async () => {
+		expect((await keyForSync(owner.settings, BOOKS_WALLET))?.key).toBe(ACCOUNT_KEY);
+		const store = await openAsMember('bookkeeping');
+		expect(await loadWallets(store.settings)).toEqual([BOOKS_WALLET]);
+		await expect(keyForSync(store.settings, BOOKS_WALLET)).rejects.toMatchObject({
+			code: 'WALLET_KEY_OWNER',
+			message: expect.stringContaining('Gerät des Inhabers')
+		});
+		expect(await lookAheadOf(store.settings, BOOKS_WALLET.address)).toBeNull();
+		// It writes no key, and takes neither the wallet nor its key away.
+		const zpub =
+			'zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs';
+		await expect(
+			addWallet(store.settings, { chain: 'bitcoin', accountKey: { key: zpub } })
+		).rejects.toMatchObject({ code: 'WALLET_KEY_OWNER' });
+		await expect(removeWallet(store.settings, 'w1')).rejects.toMatchObject({
+			code: 'WALLET_KEY_OWNER'
+		});
+		expect(await loadWallets(store.settings)).toEqual([BOOKS_WALLET]);
 	});
 
 	it('names a tier for every setting that holds a secret', () => {
@@ -210,6 +263,7 @@ describe('settings not every member gets', () => {
 		expect(tierOf('backup/aleph-key')).toBe('backup');
 		expect(tierOf('bridge')).toBe('bridge');
 		expect(tierOf('bridge/near-key')).toBe('owner');
+		expect(tierOf(BITCOIN_KEYS)).toBe('owner');
 		expect(tierOf('datev')).toBeNull();
 		expect(tierOf('matching')).toBeNull();
 		expect([...RESTRICTED_SETTINGS.keys()].sort()).toEqual([
@@ -218,7 +272,8 @@ describe('settings not every member gets', () => {
 			'bridge/hosted',
 			'bridge/hosted-near',
 			'bridge/hosted-settings',
-			'bridge/near-key'
+			'bridge/near-key',
+			'wallets/bitcoin-keys'
 		]);
 	});
 

@@ -602,13 +602,27 @@ Belege nimmt:
 
 - einen **zpub** (native SegWit, Adressen `bc1q…`),
 - einen **ypub** (Adressen `3…`),
-- einen **xpub**. Wallets geben einen xpub für mehr als eine Adressart heraus. Darum fragt `pnpm setup:bitcoin` bei einem xpub nach der Art: `bc1q…` oder `1…`.
+- einen **xpub**. Wallets geben einen xpub für mehr als eine Adressart heraus. Darum fragt Belege bei einem xpub nach der Art: `bc1q…` oder `1…`.
 
-**Der Schlüssel bleibt in der Bridge.**
+Du kannst mehrere Bitcoin-Wallets nebeneinander führen, jede mit ihrem eigenen Schlüssel.
+
+**In der App eingetragen** ([#1203](https://github.com/Le-Space/belege/issues/1203)), unter _Integrationen → Eigene Wallets → Bitcoin_:
+
+- Belege prüft Form und Prüfsumme. Eine Seed-Phrase oder einen privaten Schlüssel lehnt es ab und speichert ihn nicht.
+- Der Schlüssel liegt mit Adressart und Vorausschau unter dem Fingerabdruck der Wallet (`btc-` + 8 Hex-Zeichen aus dem SHA-256 des Schlüssels) in der Einstellung `wallets/bitcoin-keys`. Nur der Inhaber öffnet sie ([keys.de.md](keys.de.md#mitglieder)).
+- Bei jedem Abruf schickt die App den Schlüssel dieser einen Wallet im Rumpf der Anfrage. Die Bridge vergleicht ihn mit dem Fingerabdruck (`WALLET_KEY_MISMATCH`), liest damit und behält ihn nirgends.
+- Denselben Schlüssel zweimal lehnt Belege ab, auch wenn er mit einem anderen Präfix geschrieben ist.
+- **Entfernst du die Wallet, wird ihr Schlüssel aus den Einstellungen gelöscht.** Die Buchungen bleiben. Ältere Stände der Einstellung bleiben im Protokoll der Datenbank, versiegelt für den Inhaber.
+- **Mitglieder** sehen die Wallet und ihre Buchungen, nicht den Schlüssel. Das Gerät eines Mitglieds kann so eine Wallet weder lesen noch entfernen: Das Gerät des Inhabers liest sie, und die Zeile der Wallet sagt das.
+- **Eine ältere Bridge** kennt den Parameter nicht. In ihrer Antwort fehlt `keyFrom: 'request'`. Dann wird nichts gebucht, und die App bittet, die Bridge zu aktualisieren.
+- **Eine gehostete Bridge** braucht dafür keinen eigenen Bitcoin-Schlüssel: Er kommt mit jedem Abruf.
+
+**Oder im Schlüsselbund der Bridge**, höchstens ein Schlüssel:
 
 - `pnpm setup:bitcoin` legt ihn in den Schlüsselbund bzw. die Windows-Anmeldeinformationsverwaltung (Konto `bitcoin`, JSON `{ key, type }`, dazu `lookAhead`, wenn es nicht 20 ist). `BITCOIN_XPUB` aus der `.env` wird einmal angeboten.
-- Die App kennt die Wallet nur über einen Fingerabdruck des Schlüssels (`btc-` + 8 Hex-Zeichen). Du übernimmst ihn unter _Integrationen → Eigene Wallets → Bitcoin → Schlüssel aus der Bridge übernehmen_.
+- Die App kennt die Wallet dann nur über den Fingerabdruck des Schlüssels. Du übernimmst ihn unter _Integrationen → Eigene Wallets → Bitcoin → Schlüssel aus der Bridge übernehmen_.
 - Bei jedem Abruf prüft die Bridge den Fingerabdruck. So bucht ein ausgetauschter Schlüssel nicht auf das alte Konto (`WALLET_KEY_CHANGED`).
+- Eine so angelegte Wallet nutzt weiter diesen Schlüssel; in der App eingetragene Wallets rühren ihn nicht an. Soll er in die App, entferne die Wallet und füge sie mit dem Schlüssel neu hinzu: Ihre Buchungen bleiben.
 
 **Adressen:** Die Bridge leitet sie selbst ab, `/0/i` für den Empfang und `/1/i` für Wechselgeld. Sie hört auf, wenn 20 in Folge unbenutzt sind. Jede Adresse fragt sie bei einer Esplora-API ab:
 
@@ -616,11 +630,11 @@ Belege nimmt:
 - als Alternative `blockstream.info/api`,
 - oder eine eigene.
 
-Diese API sieht all diese Adressen von derselben IP. Sie kann daraus schließen, dass sie zusammengehören. Der Einwilligungsbildschirm nennt das unter _Blockchain-Abfrage_. Eine eigene Esplora vermeidet es.
+Diese API sieht all diese Adressen von derselben IP. Sie kann daraus schließen, dass sie zusammengehören. Auch mehrere Wallets werden von derselben IP gelesen; sie kann also auch die miteinander verknüpfen. Der Einwilligungsbildschirm nennt das unter _Blockchain-Abfrage_. Eine eigene Esplora vermeidet beides.
 
 **Vorausschau:** Die 20 (BIP44) passt für eine Wallet-App. Ein Dienst, der jeder Rechnung eine eigene Adresse gibt, lässt längere Lücken. Nach 20 Rechnungen in Folge, die niemand in Bitcoin bezahlt hat, endet die Suche vor der nächsten Adresse. Dann fehlen diese Zahlung und alle späteren, ohne Meldung.
 
-- Für so eine Wallet nimmt `pnpm setup:bitcoin` eine höhere Zahl, 20 bis 200. Enter behält den hinterlegten Schlüssel, du kannst den Befehl also nur dafür noch einmal ausführen.
+- Für so eine Wallet stellst du eine höhere Zahl ein, 20 bis 200: beim Hinzufügen oder später unter _Bezeichnung, Konto, Kostenstelle_ im ⋯-Menü der Wallet, für den Schlüssel im Schlüsselbund mit `pnpm setup:bitcoin`. Enter behält den hinterlegten Schlüssel, dort, du kannst den Befehl also nur dafür noch einmal ausführen.
 - Die Zahl gilt für die Empfangsadressen. Beim Wechselgeld bleibt es bei 20.
 - Wallet und Konto bleiben dieselben. Der nächste Abruf bucht nach, was gefehlt hat, denn jeder Abruf liest die ganze Geschichte.
 - Jede Adresse ist bei jedem Abruf eine Anfrage, bei einer öffentlichen API etwa eine Sekunde. Mit 100 sind es mindestens 120 Anfragen, grob drei Minuten.

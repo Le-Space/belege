@@ -624,6 +624,28 @@ export default {
 			saveFailed: 'The Akash usage statement could not be saved.'
 		},
 		wallets: {
+			bitcoin: {
+				private:
+					'That is a private key. It can spend money: do not enter it anywhere. Belege has not stored it. What is needed is the public account key, which starts with zpub, ypub or xpub.',
+				seed: 'That looks like a seed phrase. It can spend money: do not enter it anywhere. Belege has not stored it. What is needed is the public account key, which starts with zpub, ypub or xpub.',
+				format:
+					'That is not an account key. It starts with zpub, ypub or xpub and is found in your wallet’s settings.',
+				checksum:
+					'The account key’s checksum is wrong: a character may be missing. Copy the whole key again.',
+				type: 'An xpub does not say which addresses your wallet uses. Choose the kind of address.',
+				lookAhead: 'The look-ahead is a whole number from {from} to {to}.',
+				known: 'This key is already here: it belongs to the wallet {name}.',
+				knownInBridge:
+					'This wallet is already here: {name}. Belege reads it with the key in the bridge’s keychain. To keep the key in your books, remove the wallet and add it again with the key; its bookings stay.',
+				ownerChanges:
+					'Only the owner of the books can enter, change or delete a Bitcoin wallet’s account key.',
+				ownerReads:
+					'The owner’s device reads this wallet: its account key opens only there. You see the bookings after the owner’s sync.',
+				missing:
+					'This wallet’s account key is missing from your books. Remove the wallet and add it again with the key; its bookings stay.',
+				bridgeOutdated:
+					'The bridge is too old for Bitcoin keys from the app. Update it and restart it. Nothing was booked.'
+			},
 			costCentre: 'Cost centre: up to 36 letters and digits, no spaces – {value}',
 			ledgerAccount: 'Not an account number for {asset}: {value} (4 to 8 digits)'
 		},
@@ -1162,9 +1184,9 @@ export default {
 				name: 'Blockchain query (Nym/Cosmos, Ethereum/EVM, Bitcoin, Filecoin, NEAR, Solana, Hedera)',
 				text: 'Only for your own wallets that you enter under Integrations, and only when you press “Sync”: the bridge asks a public node for the transfers and the balance of the address.',
 				leaves:
-					'The wallet address and the IP address of this Mac – to the operator of the node: by default Nym (rpc.nymtech.net) for Nyx, PublicNode for Akash (for the older history also the Akash indexer console-api.akash.network, run by the Akash team), Blockscout for Ethereum, Base, Arbitrum, Optimism and Polygon – or Alchemy, if you have set up an Alchemy API key –, or the node you enter yourself; for that the card names further public ones (Nodes Guru for Nyx, Polkachu and Ecostake for Akash, blockstream.info for Bitcoin), which are asked only if you enter one of them. The operator can infer from this that this address belongs to you; Alchemy also associates the queries with your Alchemy account. If a token has no CoinGecko rate, the bridge also asks Alchemy for its Uniswap pool in the block of the booking – Alchemy then sees the token contract and the block. For Bitcoin, the bridge asks mempool.space (or your own Esplora server) about every address it derives from your account key, in quick succession from the same IP, and about the address an incoming payment came from (how many transactions it has): the operator can infer from this that all these addresses belong together. For Filecoin the bridge asks Filfox (filfox.info) about the address. For Filecoin Pay, only if you check a Filecoin wallet under “Own wallets” or make its usage statement: the wallet’s address to the index kept by the makers of Filecoin Pay at Goldsky (api.goldsky.com), to Blockscout (filecoin.blockscout.com – or api.blockscout.com, if you have set up a Blockscout API key; Blockscout then links the queries to your Blockscout account) and, where Blockscout does not answer, to Filfox; each of them also sees the IP address of this Mac. For NEAR the bridge asks NearBlocks (api.nearblocks.io) for the account’s transactions and an archival node of FastNEAR (archival-rpc.mainnet.fastnear.com) for the balance; both see the account name. For Solana the bridge asks Solana’s public RPC node (api.mainnet-beta.solana.com) – or Helius (mainnet.helius-rpc.com), if you have set up a Helius API key – about the address and each of its token accounts, in quick succession from the same IP: the operator can infer from this that these accounts belong to you; Helius also associates the queries with your Helius account. For Hedera the bridge asks the public Mirror Node of Hedera’s mainnet (mainnet.mirrornode.hedera.com, run by Hedera) for the account’s transactions and balance; it sees the account id (or the EVM address you enter the account by). The testnet’s Mirror Node (testnet.mirrornode.hedera.com) is not asked. For Aleph Cloud, only if you switch on “Check own Ethereum addresses at Aleph” under Integrations or enter an Aleph account: each of these addresses to Aleph (api2.aleph.im), read only – Aleph can infer from this that they belong together.',
+					'The wallet address and the IP address of this Mac – to the operator of the node: by default Nym (rpc.nymtech.net) for Nyx, PublicNode for Akash (for the older history also the Akash indexer console-api.akash.network, run by the Akash team), Blockscout for Ethereum, Base, Arbitrum, Optimism and Polygon – or Alchemy, if you have set up an Alchemy API key –, or the node you enter yourself; for that the card names further public ones (Nodes Guru for Nyx, Polkachu and Ecostake for Akash, blockstream.info for Bitcoin), which are asked only if you enter one of them. The operator can infer from this that this address belongs to you; Alchemy also associates the queries with your Alchemy account. If a token has no CoinGecko rate, the bridge also asks Alchemy for its Uniswap pool in the block of the booking – Alchemy then sees the token contract and the block. For Bitcoin, the bridge asks mempool.space (or your own Esplora server) about every address it derives from your account key, in quick succession from the same IP, and about the address an incoming payment came from (how many transactions it has): the operator can infer from this that all these addresses belong together. If you read several Bitcoin wallets, their queries come from the same IP: the operator may then link the wallets with each other too. The account key itself does not go there. For Filecoin the bridge asks Filfox (filfox.info) about the address. For Filecoin Pay, only if you check a Filecoin wallet under “Own wallets” or make its usage statement: the wallet’s address to the index kept by the makers of Filecoin Pay at Goldsky (api.goldsky.com), to Blockscout (filecoin.blockscout.com – or api.blockscout.com, if you have set up a Blockscout API key; Blockscout then links the queries to your Blockscout account) and, where Blockscout does not answer, to Filfox; each of them also sees the IP address of this Mac. For NEAR the bridge asks NearBlocks (api.nearblocks.io) for the account’s transactions and an archival node of FastNEAR (archival-rpc.mainnet.fastnear.com) for the balance; both see the account name. For Solana the bridge asks Solana’s public RPC node (api.mainnet-beta.solana.com) – or Helius (mainnet.helius-rpc.com), if you have set up a Helius API key – about the address and each of its token accounts, in quick succession from the same IP: the operator can infer from this that these accounts belong to you; Helius also associates the queries with your Helius account. For Hedera the bridge asks the public Mirror Node of Hedera’s mainnet (mainnet.mirrornode.hedera.com, run by Hedera) for the account’s transactions and balance; it sees the account id (or the EVM address you enter the account by). The testnet’s Mirror Node (testnet.mirrornode.hedera.com) is not asked. For Aleph Cloud, only if you switch on “Check own Ethereum addresses at Aleph” under Integrations or enter an Aleph account: each of these addresses to Aleph (api2.aleph.im), read only – Aleph can infer from this that they belong together.',
 				technical:
-					'Queries are made over HTTPS: for Cosmos chains the CometBFT RPC (tx_search by transfer.sender and transfer.recipient, header, status) and the REST API (balance), for EVM chains Blockscout’s Etherscan-compatible API (txlist, txlistinternal, tokentx, balance) or, with a key, Alchemy (alchemy_getAssetTransfers, receipts, nonce, balance; internal transactions on Arbitrum and Optimism still via Blockscout; for a token without a CoinGecko rate, eth_call to the Uniswap factories (V2, V3) and Uniswap V4’s StateView for its pools against ETH and USDC in the block of the booking; the deepest one counts if it holds at least €3,000 on the ETH or USDC side). The Alchemy key is kept in the bridge’s macOS Keychain (pnpm setup:alchemy) and appears only in the address of the requests to Alchemy – never in the browser, never in the log. The app sends the address in the body of a request to the bridge, never in a URL (to Blockscout it goes in the query URL, as its API requires); the bridge’s log records only numbers. No key, no signature: the address is public, the list of your wallets is stored encrypted in your books, not in the bridge. Only assets from the chain’s list are booked (NYM, NYX, AKT, ETH, POL, USDC with a verified contract); other tokens are counted and left out. For Bitcoin, the account key (xpub, ypub or zpub) is kept only in the bridge’s macOS Keychain; the bridge derives the addresses from it (up to 20 unused in a row; for receive addresses up to 200, if you set it so in pnpm setup:bitcoin) and queries their confirmed transactions (Esplora API: address, address/txs/chain), plus, for an incoming payment, the sender’s transaction count (address) and the current block height for the confirmations (blocks/tip/height). The app knows only a fingerprint of the key. For Filecoin, Filfox’s public API (address, address/transfers; the address is in the query URL), without a key; a message’s send, receive and fees come from there, and the message CID is the hash. For Filecoin Pay (USDFC only), the makers’ index (a subgraph at Goldsky, over GraphQL: userTokens, rails, settlements, oneTimePayments by the payer’s address) and the payment contract’s events at Blockscout (getLogs for DepositRecorded and WithdrawRecorded; when the index does not answer, also RailCreated, RailSettled, RailOneTimePaymentProcessed and the balance by eth_call). The Blockscout key is kept in the bridge’s macOS keychain (pnpm setup:blockscout) and goes to api.blockscout.com only, in the request’s header – in no URL, never in the browser, never in the log. What a payer itself earns over rails is not read. For NEAR, NearBlocks’ API (v3: accounts/<account>/txns and ft-txns; the account name is in the query URL), without a key, and the JSON-RPC of an archival node of FastNEAR (view_account and ft_balance_of for the balance, EXPERIMENTAL_tx_status for what a storage deposit kept); NEAR and USDC (Circle’s contract) are booked, and the transaction hash is the one an exchange names for a withdrawal. NEAR that arrives in the inner receipts of someone else’s transaction (a staking pool paying out, say) is not read yet. For Solana, the node’s JSON-RPC (getBalance, getTokenAccountsByOwner, getSignaturesForAddress, getTransaction; the address is in the body of the request), without a key and throttled, or with the Helius key from the bridge’s macOS Keychain (pnpm setup:helius; it appears only in the address of the requests to Helius, never in the browser, never in the log); SOL, EURC and USDC (Circle’s mints) are booked, wrapped SOL as SOL, another token only if the wallet sent it itself – under its mint address and without a value; the fee of a transaction the wallet paid and the rent for a token account are bookings of their own. A token account that is already closed is not found any more. For Hedera, the Mirror Node’s REST API (api/v1/accounts/<account> and …/tokens for the balance, transactions?account.id=<account> for the transactions, tokens/<token> for a token’s decimals; the account id is in the query URL), without a key; HBAR and USDC (Circle’s token 0.0.456858) are booked, the fee of a transaction the account paid and staking rewards as bookings of their own; other tokens are counted and left out, NFTs and the inside of a contract call are not read. A booking’s hash is the transaction id (0.0.<payer>@<seconds>.<nanoseconds>), as HashScan and exchanges name it. Links to the block explorer only open when you click them.'
+					'Queries are made over HTTPS: for Cosmos chains the CometBFT RPC (tx_search by transfer.sender and transfer.recipient, header, status) and the REST API (balance), for EVM chains Blockscout’s Etherscan-compatible API (txlist, txlistinternal, tokentx, balance) or, with a key, Alchemy (alchemy_getAssetTransfers, receipts, nonce, balance; internal transactions on Arbitrum and Optimism still via Blockscout; for a token without a CoinGecko rate, eth_call to the Uniswap factories (V2, V3) and Uniswap V4’s StateView for its pools against ETH and USDC in the block of the booking; the deepest one counts if it holds at least €3,000 on the ETH or USDC side). The Alchemy key is kept in the bridge’s macOS Keychain (pnpm setup:alchemy) and appears only in the address of the requests to Alchemy – never in the browser, never in the log. The app sends the address in the body of a request to the bridge, never in a URL (to Blockscout it goes in the query URL, as its API requires); the bridge’s log records only numbers. No private key, no signature: the address is public, the list of your wallets is stored encrypted in your books, not in the bridge. Only assets from the chain’s list are booked (NYM, NYX, AKT, ETH, POL, USDC with a verified contract); other tokens are counted and left out. For Bitcoin, every wallet has an account key (xpub, ypub or zpub); it cannot spend anything, but it shows every address and payment. If you enter it in the app, it is kept in the settings only the owner of the books opens, sealed once more (wallets/bitcoin-keys), and the app sends it with every sync of that wallet in the body of the request to the bridge – a hosted one too, if you use one –, which holds it in memory for that sync only, does not store it and does not log it. If you put it in with pnpm setup:bitcoin instead, it is in the bridge’s keychain, and the app knows only its fingerprint. The bridge derives the addresses from the key (up to 20 unused in a row; for receive addresses up to 200, if you set the look-ahead so) and queries their confirmed transactions (Esplora API: address, address/txs/chain), plus, for an incoming payment, the sender’s transaction count (address) and the current block height for the confirmations (blocks/tip/height). Members see the wallet, its fingerprint and its bookings, not the key. For Filecoin, Filfox’s public API (address, address/transfers; the address is in the query URL), without a key; a message’s send, receive and fees come from there, and the message CID is the hash. For Filecoin Pay (USDFC only), the makers’ index (a subgraph at Goldsky, over GraphQL: userTokens, rails, settlements, oneTimePayments by the payer’s address) and the payment contract’s events at Blockscout (getLogs for DepositRecorded and WithdrawRecorded; when the index does not answer, also RailCreated, RailSettled, RailOneTimePaymentProcessed and the balance by eth_call). The Blockscout key is kept in the bridge’s macOS keychain (pnpm setup:blockscout) and goes to api.blockscout.com only, in the request’s header – in no URL, never in the browser, never in the log. What a payer itself earns over rails is not read. For NEAR, NearBlocks’ API (v3: accounts/<account>/txns and ft-txns; the account name is in the query URL), without a key, and the JSON-RPC of an archival node of FastNEAR (view_account and ft_balance_of for the balance, EXPERIMENTAL_tx_status for what a storage deposit kept); NEAR and USDC (Circle’s contract) are booked, and the transaction hash is the one an exchange names for a withdrawal. NEAR that arrives in the inner receipts of someone else’s transaction (a staking pool paying out, say) is not read yet. For Solana, the node’s JSON-RPC (getBalance, getTokenAccountsByOwner, getSignaturesForAddress, getTransaction; the address is in the body of the request), without a key and throttled, or with the Helius key from the bridge’s macOS Keychain (pnpm setup:helius; it appears only in the address of the requests to Helius, never in the browser, never in the log); SOL, EURC and USDC (Circle’s mints) are booked, wrapped SOL as SOL, another token only if the wallet sent it itself – under its mint address and without a value; the fee of a transaction the wallet paid and the rent for a token account are bookings of their own. A token account that is already closed is not found any more. For Hedera, the Mirror Node’s REST API (api/v1/accounts/<account> and …/tokens for the balance, transactions?account.id=<account> for the transactions, tokens/<token> for a token’s decimals; the account id is in the query URL), without a key; HBAR and USDC (Circle’s token 0.0.456858) are booked, the fee of a transaction the account paid and staking rewards as bookings of their own; other tokens are counted and left out, NFTs and the inside of a contract call are not read. A booking’s hash is the transaction id (0.0.<payer>@<seconds>.<nanoseconds>), as HashScan and exchanges name it. Links to the block explorer only open when you click them.'
 			},
 			ucep: {
 				name: 'Invoice app (UCEP via a relay)',
@@ -6293,8 +6315,8 @@ export default {
 				how: 'Create an API key at Kraken with only “Query Funds” and “Query Ledger Entries” and enter it during the setup in the terminal. It goes into the keychain.'
 			},
 			wallets: {
-				what: 'Your own crypto addresses as accounts, read-only by the address: transfers, fees and balance, never a key.',
-				how: 'Choose the chain, enter the address, sync. The bridge has to run for it; a setup in the terminal is needed only for Bitcoin (setup:bitcoin) or, optionally, Alchemy (setup:alchemy).'
+				what: 'Your own crypto addresses as accounts, read-only by the address: transfers, fees and balance, never a private key.',
+				how: 'Choose the chain, enter the address, sync. For Bitcoin you enter the account key (zpub, ypub or xpub) instead of an address. The bridge has to run for it; a setup in the terminal is not needed, except for Alchemy if you want to use it (setup:alchemy).'
 			},
 			aleph: {
 				what: 'Aleph Cloud issues no invoices. Belege creates a usage proof as an Eigenbeleg per account and month.',
@@ -6980,7 +7002,7 @@ export default {
 			llmItemHash: 'Enclave item hash',
 			llmMeasurement: 'Enclave measurement',
 			othersHint:
-				'Enable Banking, CoinGecko, a Blockscout key and a Bitcoin zpub come along when taken over from the bridge on this computer.'
+				'Enable Banking, CoinGecko, a Blockscout key and the Bitcoin key in its keychain come along when taken over from the bridge on this computer. Bitcoin keys you entered in the app do not need that: they go along with every sync.'
 		},
 		hibiscus: {
 			title: 'Hibiscus',
@@ -7274,7 +7296,7 @@ export default {
 				'Monero does not show amounts and senders publicly: Belege does not read the address but the history your wallet exports (Monero GUI: History → Export; CLI: export_transfers all). The file is read only here in the browser. The address names the account.',
 			title: 'Own wallets',
 			intro:
-				'Read-only, via the address: the bridge asks a public node of the chain for all transfers and fees of this address and for its balance. Never a key, never a seed phrase. Each asset gets its own account; valued at the daily rate (CoinGecko, Kraken as fallback).',
+				'Read-only, via the address: the bridge asks a public node of the chain for all transfers and fees of this address and for its balance. Bitcoin is read by the account’s public key. Never a private key, never a seed phrase. Each asset gets its own account; valued at the daily rate (CoinGecko, Kraken as fallback).',
 			source: {
 				alchemy:
 					'The bridge reads Ethereum, Base, Arbitrum, Optimism and Polygon via Alchemy – with your Alchemy API key, which lives only on this Mac.',
@@ -7304,8 +7326,18 @@ export default {
 			addressHint:
 				'Only the public address. It stays encrypted in your books and only goes to the node below when syncing.',
 			badAddress: 'This is not an address on {chain}.',
+			bitcoin: {
+				key: 'Account key (zpub, ypub or xpub)',
+				keyHint:
+					'The account’s public key from your wallet’s settings, never the seed phrase. It cannot spend anything, but it shows every address and payment. It is kept sealed in your books, readable by the owner only, and goes to the bridge on every sync, which does not store it. You can add several wallets.',
+				type: 'Which addresses does your wallet show?',
+				typeChoose: 'Please choose',
+				lookAhead: 'Look-ahead ({from} to {to})',
+				lookAheadHint:
+					'After this many unused receive addresses in a row Belege stops looking. 20 fits a wallet app. A service that gives every invoice an address of its own needs more, such as 100. Each address is a request of about a second on every sync.'
+			},
 			bitcoinHint:
-				'Belege reads Bitcoin via the account key (xpub, ypub or zpub). It lives only in the bridge’s keychain: run `pnpm setup:bitcoin` in the terminal, then take it over here. The app only knows its fingerprint.',
+				'Or take the key that is in the bridge’s keychain (`pnpm setup:bitcoin` in the terminal). It stays there, and the app only knows its fingerprint. The bridge holds one at most.',
 			bitcoinTake: 'Take over key from the bridge',
 			bitcoinNoKey:
 				'The bridge has no Bitcoin key yet: run `pnpm setup:bitcoin` in the terminal and restart the bridge.',
@@ -7364,6 +7396,7 @@ export default {
 			sync: 'Sync',
 			syncing: 'Syncing …',
 			remove: 'Remove (bookings stay)',
+			removeWithKey: 'Remove (bookings stay, the key is deleted)',
 			unpriced:
 				'{count} entries without a rate ({assets}) – booked with quantity, the euro amount is still missing (“rate missing” on the booking). Fetch it again with “Fetch missing rates” in the wallet’s ⋯ menu, or enter it on the booking by hand.',
 			unknownAssets:
@@ -7449,6 +7482,10 @@ export default {
 				notJson: '{host} sent no readable data (HTTP {status}). Sync again later.',
 				timeout: '{host} did not answer in time. Sync again later.',
 				unreachable: '{host} cannot be reached. Check the network and the bridge, then sync again.',
+				keyMismatch:
+					'The stored account key is not this wallet’s. Nothing was booked. Remove the wallet and add it again with the key; its bookings stay.',
+				keyInvalid:
+					'The bridge does not accept the stored account key. Remove the wallet and add it again with the key; its bookings stay.',
 				nothingRead:
 					'The source returned not a single movement, although {count} bookings of this wallet are known. Nothing was changed; sync again later.'
 			},
@@ -7471,6 +7508,11 @@ export default {
 				}
 			},
 			details: {
+				key: 'Account key',
+				keyInBooks:
+					'Sealed in your books, readable by the owner only. It goes to the bridge on every sync, which does not store it. Removing the wallet deletes it; earlier versions stay sealed in the database’s log.',
+				keyInBridge:
+					'In the bridge’s keychain (pnpm setup:bitcoin). Removing the wallet leaves it there.',
 				address: 'Address',
 				source: 'Data source',
 				endpoints: 'Endpoints',

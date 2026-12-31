@@ -49,6 +49,17 @@ import { getSetting, setSetting } from '../store/settings.js';
 import { normalizeAddress, safeExplorerUrl, walletAccountName, walletChain } from './chains.js';
 import { isAccountNumber } from '../booking/skr03.js';
 import { currentLocale, t } from '../i18n/index.js';
+import {
+	checkAccountKey,
+	cleanLookAhead,
+	forgetKey,
+	keepKey,
+	keyForSync,
+	LOOK_AHEAD,
+	outdatedOr,
+	refuseSameKey,
+	requireKeyUsed
+} from './bitcoin-keys.js';
 
 /**
  * @typedef {object} Wallet an entry of the settings key `wallets`
@@ -68,6 +79,8 @@ import { currentLocale, t } from '../i18n/index.js';
  *   person sets a number per asset, so that an older device, which gives this number to
  *   every asset account, no longer overwrites them
  * @property {string} [costCentre] a cost centre for all its bookings (DATEV KOST1)
+ * @property {'books'} [keyIn] Bitcoin: its account key is in the owner's sealed settings
+ *   (bitcoin-keys.js); without this it is read with the key in the bridge's keychain
  */
 
 /** DATEV KOST1: up to 36 characters; letters and digits keep every import happy. */
@@ -741,17 +754,22 @@ function inTurn(change) {
 }
 
 /**
- * Add a wallet to the list; the same chain and address twice is one.
+ * Add a wallet to the list; the same chain and address twice is one – except
+ * for Bitcoin, where the same key twice is refused. A Bitcoin wallet comes with
+ * its account key (`accountKey`: kept in the owner's sealed settings, its
+ * fingerprint is the address) or with the fingerprint of the bridge's.
  *
  * @param {import('../store/repository.js').Collection} settings
- * @param {{ chain: string, address: string, endpoints?: Record<string, string>, name?: string, ledgerAccounts?: Record<string, string>, costCentre?: string }} input
+ * @param {{ chain: string, address?: string, accountKey?: { key: string, type?: string, lookAhead?: unknown }, endpoints?: Record<string, string>, name?: string, ledgerAccounts?: Record<string, string>, costCentre?: string }} input
  * @param {Date} [now]
  * @returns {Promise<Wallet>}
  */
 export async function addWallet(settings, input, now = new Date()) {
 	const chain = walletChain(input.chain);
 	if (!chain) throw new Error(`Unbekannte Chain: ${input.chain}`);
-	const address = normalizeAddress(chain, input.address);
+	const account =
+		input.accountKey && chain.kind === 'bitcoin' ? await checkAccountKey(input.accountKey) : null;
+	const address = account ? account.fingerprint : normalizeAddress(chain, input.address ?? '');
 	/** @type {Record<string, string>} */
 	const endpoints = {};
 	for (const [name, url] of Object.entries(input.endpoints ?? {})) {
@@ -771,10 +789,16 @@ export async function addWallet(settings, input, now = new Date()) {
 		addedAt: now.toISOString(),
 		...(meta.name ? { name: meta.name } : {}),
 		...(Object.keys(ledgerAccounts).length ? { ledgerAccounts } : {}),
-		...(meta.costCentre ? { costCentre: meta.costCentre } : {})
+		...(meta.costCentre ? { costCentre: meta.costCentre } : {}),
+		...(account ? { keyIn: /** @type {const} */ ('books') } : {})
 	};
 	return inTurn(async () => {
 		const wallets = await loadWallets(settings);
+		if (chain.kind === 'bitcoin') {
+			await refuseSameKey(settings, wallets, account ? account.aliases : [address]);
+			// The key first: a wallet on the list always has its key.
+			if (account) await keepKey(settings, address, account.entry);
+		}
 		const known = wallets.find((w) => w.chain === chain.id && w.address === address);
 		if (known) return known;
 		await setSetting(settings, 'wallets', [...wallets, wallet]);
@@ -783,7 +807,9 @@ export async function addWallet(settings, input, now = new Date()) {
 }
 
 /**
- * Take a wallet off the list. Its accounts and bookings stay in the books.
+ * Take a wallet off the list. Its accounts and bookings stay in the books. A
+ * Bitcoin account key kept for it goes with it, so only the owner's device
+ * can remove such a wallet; a key in the bridge's keychain stays there.
  *
  * @param {import('../store/repository.js').Collection} settings
  * @param {string} id
@@ -791,11 +817,35 @@ export async function addWallet(settings, input, now = new Date()) {
 export async function removeWallet(settings, id) {
 	await inTurn(async () => {
 		const wallets = await loadWallets(settings);
+		const gone = wallets.find((w) => w.id === id);
+		if (gone?.keyIn === 'books') await forgetKey(settings, gone.address);
 		await setSetting(
 			settings,
 			'wallets',
 			wallets.filter((w) => w.id !== id)
 		);
+	});
+}
+
+/**
+ * Another look-ahead for a Bitcoin wallet whose key is in the books: the
+ * wallet stays the same, the next sync reads further.
+ *
+ * @param {import('../store/repository.js').Collection} settings
+ * @param {Wallet} wallet
+ * @param {unknown} typed
+ */
+export async function setLookAhead(settings, wallet, typed) {
+	const lookAhead = cleanLookAhead(typed);
+	await inTurn(async () => {
+		const entry = await keyForSync(settings, wallet);
+		if (!entry || (entry.lookAhead ?? LOOK_AHEAD.usual) === lookAhead) return;
+		const { key, type } = entry;
+		await keepKey(settings, wallet.address, {
+			key,
+			type,
+			...(lookAhead === LOOK_AHEAD.usual ? {} : { lookAhead })
+		});
 	});
 }
 
@@ -915,11 +965,19 @@ export async function syncWallet({ client, store, wallet, now = new Date() }) {
 	if (!chain) throw new Error(`Unbekannte Chain: ${wallet.chain}`);
 	const hashes =
 		chain.kind === 'cosmos' ? exchangeWithdrawalHashes(await store.transactions.list(), chain) : [];
-	const result = await client.walletHistory(chain.id, {
-		address: wallet.address,
-		endpoints: wallet.endpoints ?? {},
-		...(hashes.length ? { hashes } : {})
-	});
+	// Bitcoin: this wallet's own key, for this one request.
+	const accountKey = chain.kind === 'bitcoin' ? await keyForSync(store.settings, wallet) : null;
+	const result = await client
+		.walletHistory(chain.id, {
+			address: wallet.address,
+			endpoints: wallet.endpoints ?? {},
+			...(hashes.length ? { hashes } : {}),
+			...(accountKey ? { accountKey } : {})
+		})
+		.catch((/** @type {unknown} */ error) => {
+			throw accountKey ? outdatedOr(error) : error;
+		});
+	if (accountKey) requireKeyUsed(result);
 	await refuseEmptyRead({ store, chain, wallet, result });
 	return bookWalletHistory({ client, store, wallet, result, now });
 }

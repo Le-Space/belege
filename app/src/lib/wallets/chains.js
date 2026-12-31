@@ -103,8 +103,8 @@ export const WALLET_CHAINS = Object.freeze({
 		nativeSlip44: 966,
 		tokens: { USDC: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359' }
 	},
-	// The key stays in the bridge's keychain; the app knows the wallet by the
-	// key's fingerprint (`btc-…`), taken from the bridge (packages/chains/src/bitcoin.js).
+	// A wallet's address here is its account key's fingerprint (`btc-…`). The key is in
+	// the owner's sealed settings (bitcoin-keys.js) or in the bridge's keychain.
 	bitcoin: {
 		id: 'bitcoin',
 		kind: 'bitcoin',

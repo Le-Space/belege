@@ -26,6 +26,7 @@ export const BRIDGE_SPECS = [
 	'backup',
 	'backup-restore',
 	'bank-import',
+	'bitcoin-wallets',
 	'books-identity',
 	'bridge-node',
 	'bridge-scopes',

@@ -47,6 +47,17 @@
 	<dt class="text-faint">{t('integrationen.wallets.details.address')}</dt>
 	<dd class="font-mono text-xs break-all text-heading">{wallet.address}</dd>
 
+	{#if wallet.chain === 'bitcoin'}
+		<dt class="text-faint">{t('integrationen.wallets.details.key')}</dt>
+		<dd class="text-xs text-text" data-testid="wallet-key-where">
+			{t(
+				wallet.keyIn === 'books'
+					? 'integrationen.wallets.details.keyInBooks'
+					: 'integrationen.wallets.details.keyInBridge'
+			)}
+		</dd>
+	{/if}
+
 	<dt class="text-faint">{t('integrationen.wallets.details.endpoints')}</dt>
 	<dd class="min-w-0">
 		<ul class="text-xs text-text" data-testid="wallet-endpoints">

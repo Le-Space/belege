@@ -10,6 +10,7 @@
 	import { syncedAgo } from './wallet-groups.js';
 	import WalletDetails from './WalletDetails.svelte';
 	import WalletMetaFields from './WalletMetaFields.svelte';
+	import BitcoinLookAhead from './BitcoinLookAhead.svelte';
 	import TakeoverForm from '#lib/takeover/TakeoverForm.svelte';
 	import { walletLedgers } from './wallet-sync.js';
 	import { walletChain } from './chains.js';
@@ -56,6 +57,9 @@
 	);
 	const nativeAsset = $derived(walletChain(wallet.chain)?.nativeSymbol ?? '');
 	let editCostCentre = $state('');
+	/** A Bitcoin wallet's look-ahead, where its key is in the books and opens here; null: no field. */
+	/** @type {string | null} */
+	let editLookAhead = $state(null);
 	/** @type {string | null} */
 	let editError = $state(null);
 	/** @type {HTMLElement | undefined} */
@@ -73,6 +77,8 @@
 		editLedger = current[nativeAsset] ?? '';
 		editCostCentre = wallet.costCentre ?? '';
 		editError = null;
+		editLookAhead = null;
+		void ctx.lookAhead(wallet).then((n) => (editLookAhead = n === null ? null : String(n)));
 	}
 
 	/** @param {SubmitEvent} event */
@@ -85,7 +91,8 @@
 				ledgerAccounts: editAssets.length
 					? $state.snapshot(editLedgers)
 					: { [nativeAsset]: editLedger },
-				costCentre: editCostCentre
+				costCentre: editCostCentre,
+				...(editLookAhead === null ? {} : { lookAhead: editLookAhead })
 			});
 			editing = false;
 		} catch (e) {
@@ -176,7 +183,11 @@
 					testid="wallet-address-copy">{wallet.address}</CopyButton
 				></code
 			>
-			{#if error}
+			{#if ctx.ownerReads(wallet)}
+				<span class="text-xs text-text" data-testid="wallet-owner-reads"
+					>{t('messages.wallets.bitcoin.ownerReads')}</span
+				>
+			{:else if error}
 				<span class="truncate text-xs text-danger" data-testid="wallet-error">{error}</span>
 			{:else if problem === 'gap'}
 				<span class="text-xs text-warning">{t('integrationen.wallets.row.gap')}</span>
@@ -230,7 +241,7 @@
 						data-testid="wallet-import-file"
 					/></label
 				>
-			{:else}
+			{:else if !ctx.ownerReads(wallet)}
 				<button
 					type="button"
 					class={icon}
@@ -337,12 +348,18 @@
 						type="button"
 						role="menuitem"
 						class="{item} text-danger"
-						disabled={ctx.busy}
+						disabled={ctx.busy || ctx.ownerReads(wallet)}
+						title={ctx.ownerReads(wallet) ? t('messages.wallets.bitcoin.ownerChanges') : undefined}
 						onclick={() => {
 							menuOpen = false;
 							void ctx.remove(wallet);
 						}}
-						data-testid="wallet-remove">{t('integrationen.wallets.remove')}</button
+						data-testid="wallet-remove"
+						>{t(
+							wallet.keyIn === 'books'
+								? 'integrationen.wallets.removeWithKey'
+								: 'integrationen.wallets.remove'
+						)}</button
 					>
 				</div>
 			</div>
@@ -384,6 +401,9 @@
 				bind:cost={editCostCentre}
 				id="wallet-edit"
 			/>
+			{#if editLookAhead !== null}
+				<BitcoinLookAhead bind:value={editLookAhead} id="wallet-edit" />
+			{/if}
 			<div class="flex gap-3">
 				<button
 					type="submit"

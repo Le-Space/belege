@@ -253,6 +253,7 @@ function failed(message, status, body, kind = wayOutKind(status, body)) {
  *   closed deployments booked from their escrow's state
  * @property {string} addressUrl
  * @property {number} [tipHeight] Bitcoin: the chain's height when it was read (#1037)
+ * @property {'request' | 'keychain'} [keyFrom] Bitcoin: which account key it was read with; none from a bridge before #1203
  * @property {'alchemy' | 'blockscout'} [source] EVM: where it was read
  * @property {{ asset: string, decimals: number, points: { time: string, value: string }[], source?: 'explorer' | 'history' }[]} [balanceHistory]
  *   the source's balance after each change, in smallest units, oldest first (#287): Blockscout's of the
@@ -911,8 +912,9 @@ export function createBridgeClient({
 		 * public node (in the body, so the address is in no URL).
 		 *
 		 * @param {string} chain e.g. `nyx`
-		 * @param {{ address: string, endpoints?: Record<string, string>, hashes?: string[] }} body
-		 *   `hashes`: exchange withdrawals the indexer is asked for by hash (Akash, #303)
+		 * @param {{ address: string, endpoints?: Record<string, string>, hashes?: string[], accountKey?: { key: string, type?: string, lookAhead?: number } }} body
+		 *   `hashes`: exchange withdrawals the indexer is asked for by hash (Akash, #303);
+		 *   `accountKey`: a Bitcoin wallet's own account key, for this read only (#1203)
 		 * @returns {Promise<WalletHistory>}
 		 */
 		walletHistory: (chain, body) => command('chains.wallet', { ...body, chain }),

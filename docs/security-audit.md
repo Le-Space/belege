@@ -177,7 +177,7 @@ Forty security statements of the consent screen, the READMEs and the docs were h
 **Open – not checked:**
 
 - that the bridge's log "records only numbers, never text", beyond the lines read;
-- the consent screen's statements since version 59. It is at version 68 now; each version came with the change it describes, but they were not held against the code again as a whole.
+- the consent screen's statements since version 59. It is at version 69 now; each version came with the change it describes, but they were not held against the code again as a whole.
 
 **Corrected on 2026-12-30:** the README said that a security audit "is planned". It says now that this one was done by the project itself, and that no external one has taken place.
 

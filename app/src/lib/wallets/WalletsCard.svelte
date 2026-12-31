@@ -1,6 +1,6 @@
 <script>
 	// Integrationen → Eigene Wallets: add a wallet by chain and address (read
-	// only, never a key), synchronise it (wallet-sync.js), take it off the list
+	// only; Bitcoin by its account key, bitcoin-keys.js), synchronise it (wallet-sync.js), take it off the list
 	// again. Three tabs (#1019): the wallets grouped by chain in the chart's
 	// colours, one row each (WalletGroup, WalletRow); the overview with the
 	// value chart and the totals per chain; the monthly statements.
@@ -18,7 +18,8 @@
 	import { importMoneroExport } from './monero-import.js';
 	import { retryMissingRates } from './rate-retry.js';
 	import FilecoinPayCard from '#lib/filecoin-pay/FilecoinPayCard.svelte';
-	import { loadWallets, removeWallet, updateWalletMeta } from './wallet-sync.js';
+	import { loadWallets, removeWallet, setLookAhead, updateWalletMeta } from './wallet-sync.js';
+	import { lookAheadOf } from './bitcoin-keys.js';
 	import { walletList } from './wallet-list.svelte.js';
 	import WalletValueChart from './WalletValueChart.svelte';
 	import WalletAddForm from './WalletAddForm.svelte';
@@ -36,6 +37,7 @@
 	} from './wallet-groups.js';
 	import {
 		dismissWalletSummary,
+		ownerReads,
 		syncable,
 		walletSummaryText,
 		syncAllWallets,
@@ -372,18 +374,28 @@
 	async function remove(wallet) {
 		const store = currentStore();
 		if (!store) return;
-		await removeWallet(store.settings, wallet.id);
+		try {
+			await removeWallet(store.settings, wallet.id);
+		} catch (e) {
+			// A member's device cannot take the owner's key out.
+			walletRun.errors = {
+				...walletRun.errors,
+				[wallet.id]: e instanceof Error ? e.message : String(e)
+			};
+			return;
+		}
 		wallets = await loadWallets(store.settings);
 		walletList.changes++;
 	}
 
 	/**
 	 * @param {import('./wallet-sync.js').Wallet} wallet
-	 * @param {{ name: string, ledgerAccounts: Record<string, string>, costCentre: string }} meta
+	 * @param {{ name: string, ledgerAccounts: Record<string, string>, costCentre: string, lookAhead?: string }} meta
 	 */
 	async function saveMeta(wallet, meta) {
 		const store = currentStore();
 		if (!store) return;
+		if (meta.lookAhead !== undefined) await setLookAhead(store.settings, wallet, meta.lookAhead);
 		await updateWalletMeta(store, wallet.id, meta);
 		wallets = await loadWallets(store.settings);
 		await refreshNow();
@@ -410,6 +422,11 @@
 		rateNote: (w) => rateNotes[w.id] ?? null,
 		remove,
 		saveMeta,
+		ownerReads,
+		lookAhead: async (w) => {
+			const store = currentStore();
+			return store && w.keyIn === 'books' ? lookAheadOf(store.settings, w.address) : null;
+		},
 		get client() {
 			return paired ? client : null;
 		}

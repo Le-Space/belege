@@ -177,7 +177,7 @@ Vierzig Sicherheitsaussagen aus Einwilligungsbildschirm, READMEs und Doku wurden
 **Offen, nicht geprüft:**
 
 - dass das Log der Bridge „nur Zahlen, nie Text" festhält, über die gelesenen Zeilen hinaus;
-- die Aussagen des Einwilligungsbildschirms seit Version 59. Er steht jetzt bei Version 68. Jede Version kam mit der Änderung, die sie beschreibt; als Ganzes wurden sie nicht noch einmal gegen den Code gehalten.
+- die Aussagen des Einwilligungsbildschirms seit Version 59. Er steht jetzt bei Version 69. Jede Version kam mit der Änderung, die sie beschreibt; als Ganzes wurden sie nicht noch einmal gegen den Code gehalten.
 
 **Am 30.12.2026 korrigiert:** Das README sagte, eine Sicherheitsprüfung sei „geplant". Es sagt jetzt, dass das Projekt diese hier selbst gemacht hat und dass keine externe stattgefunden hat.
 
