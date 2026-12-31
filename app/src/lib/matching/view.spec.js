@@ -71,6 +71,29 @@ describe('receiptChoices', () => {
 		expect(choices.map((c) => c.receipt.id)).toEqual([fits.id, other.id, 'RX']);
 		expect(choices.map((c) => c.suggested)).toEqual([true, false, false]);
 	});
+
+	it('a cancelled invoice and its Storno are never suggested, nor sent to the model (#1319)', () => {
+		const t = tx({ bookedOn: '2026-09-12', amountCents: 11900, purpose: 'Rechnung RE-1001' });
+		const own = { ownInvoice: true, vendor: 'Eigene Rechnung' };
+		const inv = receipt(
+			{ gross: 119, invoice_number: 'RE-1001', invoice_date: '2026-09-02' },
+			{ ...own, id: 'R-INV', cancellation: { role: 'invoice', with: 'R-STO', number: 'RE-1002' } }
+		);
+		const sto = receipt(
+			{ gross: -119, invoice_number: 'RE-1002', invoice_date: '2026-09-05' },
+			{ ...own, id: 'R-STO', cancellation: { role: 'storno', with: 'R-INV', number: 'RE-1001' } }
+		);
+		const choices = receiptChoices(t, [inv, sto], []);
+		expect(choices.map((c) => [c.suggested, c.cancelled])).toEqual([
+			[false, true],
+			[false, true]
+		]);
+		expect(assistCandidates(t, choices)).toEqual([]);
+		// Paid: no longer settled, so the Storno can take the refund.
+		const refund = tx({ bookedOn: '2026-09-15', amountCents: -11900 });
+		const paid = [{ id: 'M', transactionId: 'T-IN', receiptId: 'R-INV', state: 'confirmed' }];
+		expect(receiptChoices(refund, [inv, sto], paid).map((c) => c.cancelled)).toEqual([undefined]);
+	});
 });
 
 describe('otherPayments', () => {

@@ -4012,7 +4012,33 @@ export default {
 			assigned: 'Zugeordnet',
 			ignored: 'Ignoriert',
 			private: 'Privat',
-			prepaid: 'Guthabenkonto'
+			prepaid: 'Guthabenkonto',
+			cancelled: 'Storniert'
+		},
+		cancelled: {
+			invoice: 'Diese Rechnung ist storniert durch {number}.',
+			storno: 'Storno zu Rechnung {number}.',
+			invoiceUnknown: 'Diese Rechnung ist in der Rechnungs-App storniert.',
+			stornoUnknown: 'Das ist vermutlich ein Storno.',
+			state: {
+				settled:
+					'Beide heben sich auf: Es ist nichts zu bezahlen und nichts zuzuordnen. Beide kommen in den Monatsexport, jeder Beleg in seinem Monat. Ging doch Geld ein, such die Rechnung bei der Zahlung über ihre Nummer.',
+				paid: 'Zu dieser Rechnung ging Geld ein. Prüfe, ob du es zurückzahlen musst. Die Zuordnung zur Zahlung bleibt.',
+				refunded: 'Zahlung und Rückzahlung sind zugeordnet.',
+				open: 'Dem Storno ist eine Zahlung zugeordnet, der Rechnung nicht. Prüfe die Zuordnung.'
+			},
+			why: {
+				none: 'Belege hat kein passendes Storno gefunden. Die Rechnung zählt weiter als offen.',
+				ambiguous:
+					'Mehrere Rechnungen oder Stornos passen zueinander. Belege rät nicht, welche zusammengehören; sie zählen weiter als offen.',
+				amount:
+					'Die Beträge heben sich nicht genau auf. Belege behandelt die beiden deshalb nicht als erledigt.',
+				pending: 'Der andere Beleg ist noch nicht hier. Beim nächsten Abgleich noch einmal.'
+			},
+			setAside:
+				'Dieser Beleg ist aussortiert und kommt deshalb nicht in den Export. „Wieder aufnehmen“ holt ihn zurück.',
+			openStorno: 'Storno ansehen',
+			openInvoice: 'Rechnung ansehen'
 		},
 		unverified: 'Absender prüfen',
 		duplicate: {
@@ -4063,6 +4089,7 @@ export default {
 			ai: 'KI-Fund',
 			aiTitle: 'Gefunden mit „Mit KI weitersuchen“ ({confidence}): {reason}',
 			aiTitleNone: 'Gefunden mit „Mit KI weitersuchen“',
+			monthCancelled: ' · {count} storniert',
 			month:
 				'{auto} automatisch · {confirmed} bestätigt · {manual} von Hand · {ai} KI-Fund · {open} offen'
 		},
@@ -4648,6 +4675,10 @@ export default {
 			unlinkedOk: 'Kein Beleg dieses Monats ist übrig.',
 			unlinked:
 				'{count} Belege dieses Monats sind keiner Zahlung zugeordnet – sie gehen nicht in dieses ZIP. Meist wurden sie in einem anderen Monat bezahlt (dort zuordnen) oder über ein Konto, das nicht in den Büchern ist.',
+			cancelled:
+				'{count} Belege dieses Monats gehören zu stornierten Rechnungen ohne Zahlung: Rechnung und Storno heben sich auf. Sie kommen ins ZIP und in die Übersicht, nicht in den Buchungsstapel.',
+			cancelledPaid:
+				'{count} stornierte Rechnungen dieses Monats haben eine Zahlung: Es ging Geld ein, das du vielleicht zurückzahlen musst.',
 			copies:
 				'{count} Belege dieses Monats sind Kopien bereits zugeordneter Belege und zählen nicht als offen – unter Belege als Duplikat aussortieren.',
 			unverifiedOk: 'Kein Beleg wartet auf die Absenderprüfung.',
@@ -4870,6 +4901,15 @@ export default {
 				'Realisiertes Ergebnis des Abgangs vom {date}: Wert {value} abzüglich Anschaffungskosten {cost} nach {method}',
 			noReceipt: 'ohne Beleg',
 			noFile: 'Beleg {number} ohne Datei (E-Mail-Text)',
+			cancelledOrigin: 'storniert, ohne Zahlung',
+			cancelled: {
+				invoice:
+					'nicht im Buchungsstapel: Rechnung {number}, storniert durch {other} vom {date}, hebt sich auf',
+				storno:
+					'nicht im Buchungsstapel: {number}, Storno zu Rechnung {other} vom {date}, hebt sich auf'
+			},
+			cancelledCurrency: 'Betrag in {currency}',
+			cancelledSetAside: 'der andere Beleg ist aussortiert und in keinem Paket',
 			mailPdf: 'Beleg {number}: aus dem E-Mail-Text erzeugtes PDF (die E-Mail hatte keinen Anhang)',
 			zugferd: 'Beleg {number}: E-Rechnung (ZUGFeRD/Factur-X) – das eingebettete XML liegt daneben',
 			xrechnung: 'Beleg {number}: E-Rechnung (XRechnung) – das XML-Original liegt neben dem PDF',
@@ -5798,6 +5838,7 @@ export default {
 				noneInPeriodSearch:
 					'In diesem Zeitraum keiner. {count} aus anderen Zeiten stehen unter „Alle Belege“.',
 				assignedTo: 'schon zugeordnet zu {payment}',
+				cancelled: 'storniert, hebt sich mit dem anderen Beleg auf',
 				alsoHere: 'Auch hier zuordnen (Teilzahlung)',
 				noMatch: 'Nichts gefunden – Suchtext ändern oder eine andere Quelle wählen.',
 				noSuggestion:
@@ -6551,6 +6592,12 @@ export default {
 					'{count} XRechnungen kamen noch nicht: Sie sind zu groß für das Relay und gehen nur über eine direkte Verbindung. Beim nächsten Abgleich noch einmal.',
 				xmlRefused:
 					'{count} XRechnungen zu früher übernommenen Rechnungen hat die App nicht oder falsch geliefert. Die Belege bleiben; beim nächsten Abgleich noch einmal.',
+				pairs:
+					'{count} stornierte Rechnungen mit ihrem Storno verbunden: Sie heben sich auf und sind nicht mehr offen.',
+				pairsSetAside:
+					'{count} davon waren schon aussortiert und bleiben es. Sollen sie in den Export, öffne sie unter Belege und wähle „Wieder aufnehmen“.',
+				unpaired:
+					'{count} stornierte Rechnungen ohne eindeutiges Storno: Sie sind übernommen, aber nicht verbunden.',
 				requested:
 					'{count} nachträglich angefragte Rechnungen ihren Zahlungen zugeordnet; ein Eigenbeleg, der dort stand, ist abgehängt und bleibt gespeichert.'
 			},

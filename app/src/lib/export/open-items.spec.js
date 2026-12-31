@@ -198,3 +198,37 @@ describe('monthEnd', () => {
 		expect(monthEnd('2026-12')).toBe('2026-12-31');
 	});
 });
+
+describe('a cancelled invoice and its Storno (#1319)', () => {
+	const own = (/** @type {Record<string, any>} */ over) => ({
+		status: 'ausgelesen',
+		confirmedByUser: true,
+		ownInvoice: true,
+		currency: 'EUR',
+		extraction: { document_type: 'invoice' },
+		...over
+	});
+	const receipts = [
+		own({
+			id: 'R-INV',
+			documentDate: '2026-01-10',
+			amountCents: 11900,
+			cancellation: { role: 'invoice', with: 'R-STO', number: 'RE-1002' }
+		}),
+		own({
+			id: 'R-STO',
+			documentDate: '2026-02-05',
+			amountCents: -11900,
+			cancellation: { role: 'storno', with: 'R-INV', number: 'RE-1001' }
+		})
+	];
+	const open = (/** @type {string} */ asOf) =>
+		openItems({ asOf, receipts, transactions: [], matches: [], classifications: {} }).invoices.map(
+			(i) => i.receipt.id
+		);
+
+	it('open until its Storno, neither from then on', () => {
+		expect(open('2026-01-31')).toEqual(['R-INV']);
+		expect(open('2026-02-05')).toEqual([]);
+	});
+});

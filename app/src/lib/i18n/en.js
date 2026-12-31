@@ -3946,7 +3946,33 @@ export default {
 			assigned: 'Linked',
 			ignored: 'Ignored',
 			private: 'Private',
-			prepaid: 'Prepaid account'
+			prepaid: 'Prepaid account',
+			cancelled: 'Cancelled'
+		},
+		cancelled: {
+			invoice: 'This invoice was cancelled by {number}.',
+			storno: 'Cancels invoice {number}.',
+			invoiceUnknown: 'This invoice was cancelled in the invoice app.',
+			stornoUnknown: 'This is probably a cancellation document.',
+			state: {
+				settled:
+					'The two cancel out: nothing is to be paid or linked. Both go into the monthly export, each in its own month. If money did come in, search for the invoice by its number in the payment.',
+				paid: 'Money was received for this invoice. Check whether you have to refund it. The link to the payment stays.',
+				refunded: 'Payment and refund are linked.',
+				open: 'A payment is linked to the cancellation document, none to the invoice. Check the link.'
+			},
+			why: {
+				none: 'Belege found no cancellation document that fits. The invoice still counts as open.',
+				ambiguous:
+					'Several invoices or cancellation documents fit each other. Belege does not guess which belong together; they still count as open.',
+				amount:
+					'The amounts do not cancel out exactly, so Belege does not treat the two as settled.',
+				pending: 'The other document is not here yet. Try again at the next sync.'
+			},
+			setAside:
+				'This receipt is set aside and therefore not in the export. “Take back in” brings it back.',
+			openStorno: 'Show the cancellation document',
+			openInvoice: 'Show the invoice'
 		},
 		unverified: 'Check sender',
 		duplicate: {
@@ -3997,6 +4023,7 @@ export default {
 			ai: 'AI find',
 			aiTitle: 'Found with “Keep searching with AI” ({confidence}): {reason}',
 			aiTitleNone: 'Found with “Keep searching with AI”',
+			monthCancelled: ' · {count} cancelled',
 			month:
 				'{auto} automatic · {confirmed} confirmed · {manual} by hand · {ai} AI find · {open} open'
 		},
@@ -4574,6 +4601,10 @@ export default {
 			unlinkedOk: 'No receipt from this month is left over.',
 			unlinked:
 				'{count} receipts from this month are not linked to any payment – they are not in this ZIP. Most were paid in another month (link them there) or from an account that is not in the books.',
+			cancelled:
+				'{count} receipts from this month belong to cancelled invoices without a payment: invoice and cancellation document cancel out. They go into the ZIP and the overview, not into the booking batch.',
+			cancelledPaid:
+				'{count} cancelled invoices from this month have a payment: money was received that you may have to refund.',
 			copies:
 				'{count} receipts from this month are copies of receipts already linked and do not count as open – sort them out as duplicates under Belege.',
 			unverifiedOk: 'No receipt is waiting for the sender check.',
@@ -4796,6 +4827,14 @@ export default {
 				'Realised result of the disposal on {date}: value {value} less acquisition cost {cost} by {method}',
 			noReceipt: 'no receipt',
 			noFile: 'Receipt {number} without a file (email text)',
+			cancelledOrigin: 'cancelled, no payment',
+			cancelled: {
+				invoice:
+					'not in the booking batch: invoice {number}, cancelled by {other} of {date}, cancels out',
+				storno: 'not in the booking batch: {number} cancels invoice {other} of {date}, cancels out'
+			},
+			cancelledCurrency: 'amount in {currency}',
+			cancelledSetAside: 'the other document is set aside and in no package',
 			mailPdf: 'Receipt {number}: a PDF made from the mail text (the mail had no attachment)',
 			zugferd: 'Receipt {number}: e-invoice (ZUGFeRD/Factur-X) – its embedded XML lies beside it',
 			xrechnung: 'Receipt {number}: e-invoice (XRechnung) – the XML original lies beside the PDF',
@@ -5718,6 +5757,7 @@ export default {
 				noneInPeriodSearch:
 					'None in this period. {count} from other times are under “All receipts”.',
 				assignedTo: 'already assigned to {payment}',
+				cancelled: 'cancelled, cancels out with the other document',
 				alsoHere: 'Assign here too (instalment)',
 				noMatch: 'Nothing found – change the search text or pick another source.',
 				noSuggestion:
@@ -6460,6 +6500,12 @@ export default {
 					'{count} XRechnungen have not arrived yet: they are too large for the relay and only travel over a direct connection. Try again at the next sync.',
 				xmlRefused:
 					'{count} XRechnungen for invoices taken over earlier were not delivered by the app, or delivered wrong. The receipts stay; try again at the next sync.',
+				pairs:
+					'{count} cancelled invoices connected with their cancellation document: they cancel out and are no longer open.',
+				pairsSetAside:
+					'{count} of these were already set aside and stay so. If they should be in the export, open them under Receipts and choose “Take back in”.',
+				unpaired:
+					'{count} cancelled invoices without a clear cancellation document: taken over, but not connected.',
 				requested:
 					'{count} invoices requested afterwards linked to their payments; an Eigenbeleg that stood there is unlinked and stays stored.'
 			},

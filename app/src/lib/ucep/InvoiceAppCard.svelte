@@ -167,6 +167,21 @@
 						{t('integrationen.invoiceApp.issued.requested', { count: synced.requested })}
 					</p>
 				{/if}
+				{#if synced.pairs}
+					<p class="mt-1 text-sm text-text" data-testid="invoice-app-sync-pairs">
+						{t('integrationen.invoiceApp.issued.pairs', { count: synced.pairs })}
+					</p>
+				{/if}
+				{#if synced.pairsSetAside}
+					<p class="mt-1 text-sm text-warning" data-testid="invoice-app-sync-pairs-set-aside">
+						{t('integrationen.invoiceApp.issued.pairsSetAside', { count: synced.pairsSetAside })}
+					</p>
+				{/if}
+				{#if synced.unpaired}
+					<p class="mt-1 text-sm text-warning" data-testid="invoice-app-sync-unpaired">
+						{t('integrationen.invoiceApp.issued.unpaired', { count: synced.unpaired })}
+					</p>
+				{/if}
 				{#if synced.xmlRefused}
 					<p class="mt-1 text-sm text-warning" data-testid="invoice-app-sync-xml-refused">
 						{t('integrationen.invoiceApp.issued.xmlRefused', { count: synced.xmlRefused })}

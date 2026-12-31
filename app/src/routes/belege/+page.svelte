@@ -77,6 +77,7 @@
 		restoreReceipt,
 		setAsideReceipt
 	} from '#lib/matching/actions.js';
+	import { cancellationOf } from '#lib/receipts/cancelled.js';
 	import { findDuplicates } from '#lib/receipts/duplicates.js';
 	import {
 		defaultMailMonths,
@@ -182,12 +183,20 @@
 		const s = settlement(r, activeByReceipt.get(r.id) ?? [], txById);
 		return s.state === 'partial' || s.state === 'overpaid' || s.payments.length > 1 ? s : null;
 	};
+	// A cancelled invoice of ours and its Storno (#1319). Over all the books: the two may lie in different years.
+	let cancellationContext = $derived({
+		byId: new Map(app.receipts.map((r) => [r.id, /** @type {Record<string, any>} */ (r)])),
+		isLinked: (/** @type {string} */ id) => activeByReceipt.has(id)
+	});
+	/** @param {string} id */
+	const isSettled = (id) =>
+		cancellationOf(cancellationContext.byId.get(id), cancellationContext)?.state === 'settled';
 	let bySource = $derived(
 		receipts.filter(
 			(r) => (source === 'all' || receiptSourceKey(r) === source) && matchesReceiptSearch(r, query)
 		)
 	);
-	let originTotals = $derived(originCounts(bySource, matchOf));
+	let originTotals = $derived(originCounts(bySource, matchOf, isSettled));
 	let duplicates = $derived(findDuplicates(receipts, matchOf));
 
 	/** @param {string} id @param {string | null} [of] */
@@ -229,7 +238,8 @@
 					inOrigin(
 						r,
 						matchOf(r.id),
-						/** @type {import('#lib/receipts/origin.js').OriginFilter} */ (origin)
+						/** @type {import('#lib/receipts/origin.js').OriginFilter} */ (origin),
+						isSettled
 					)
 				)
 	);
@@ -262,7 +272,7 @@
 			month: g.month,
 			label: g.label,
 			count: g.items.length,
-			open: originCounts(g.items, matchOf).open
+			open: originCounts(g.items, matchOf, isSettled).open
 		}))
 	);
 	let shownGroups = $derived(
@@ -315,6 +325,7 @@
 	const scamOf = (r) => scamSigns(r, scamCtx);
 	let selectedScam = $derived(selected ? scamOf(selected) : null);
 	// An advice hangs on the invoice it names; an invoice lists its advices (#934).
+	let selectedCancellation = $derived(cancellationOf(selected, cancellationContext));
 	let selectedAdvice = $derived(selected ? isAdvice(selected) : false);
 	let adviceOfInvoice = $derived(
 		selected && selectedAdvice ? adviceInvoice(selected, app.receipts) : null
@@ -678,6 +689,7 @@
 		assigned: 'border-success/30 bg-success/10 text-success',
 		ignored: 'border-border bg-surface-2 text-faint',
 		private: 'border-border bg-surface-2 text-faint',
+		cancelled: 'border-border bg-surface-2 text-faint',
 		prepaid: 'border-success/30 bg-success/10 text-success'
 	};
 	// A confirmed prepaid vendor's statements are covered by its account
@@ -689,7 +701,9 @@
 	const shownStatus = (r) =>
 		statusKey(r) === 'unassigned' && prepaidNames.some((n) => isVendorReceipt(n, r))
 			? 'prepaid'
-			: statusKey(r);
+			: statusKey(r) === 'unassigned' && isSettled(r.id)
+				? 'cancelled'
+				: statusKey(r);
 
 	const originClass = {
 		auto: 'border-success/30 bg-success/10 text-success',
@@ -1044,11 +1058,13 @@
 					</p>
 				{/if}
 				{#each shownGroups as group (group.month)}
-					{@const monthCounts = originCounts(group.items, matchOf)}
+					{@const monthCounts = originCounts(group.items, matchOf, isSettled)}
 					<div class="mt-4" data-testid="receipt-month" data-month={group.month}>
 						<h2 class="text-xs font-semibold tracking-wide text-faint uppercase">{group.label}</h2>
 						<p class="text-xs text-faint" data-testid="receipt-month-origins">
-							{t('belege.origin.month', monthCounts)}
+							{t('belege.origin.month', monthCounts)}{monthCounts.cancelled
+								? t('belege.origin.monthCancelled', { count: monthCounts.cancelled })
+								: ''}
 						</p>
 						<ul class="mt-1.5 divide-y divide-border {card}">
 							{#each searching ? group.items : group.items.slice(0, limit) as r (r.id)}
@@ -1520,6 +1536,47 @@
 									href={`${resolve('/zahlungen')}?tx=${encodeURIComponent(selectedTx.id)}`}
 									data-testid="receipt-open-tx">{t('belege.openTx')}</a
 								>
+							</div>
+						{/if}
+						{#if selectedCancellation}
+							{@const c = selectedCancellation}
+							<div
+								class="mt-3 rounded-md border px-3 py-2 text-sm {c.state === 'paid'
+									? 'border-warning/40 bg-warning/10'
+									: 'border-border bg-surface-2'}"
+								data-testid="receipt-cancellation"
+								data-state={c.state}
+							>
+								<p class="text-heading">
+									{c.number
+										? t(`belege.cancelled.${c.role}`, { number: c.number })
+										: t(`belege.cancelled.${c.role}Unknown`)}
+								</p>
+								<p class="mt-1 text-text" data-testid="receipt-cancellation-note">
+									{c.state === 'open'
+										? c.why
+											? t(`belege.cancelled.why.${c.why}`)
+											: t('belege.cancelled.state.open')
+										: t(`belege.cancelled.state.${c.state}`)}
+								</p>
+								{#if selected.setAside && c.partner}
+									<p class="mt-1 text-text" data-testid="receipt-cancellation-set-aside">
+										{t('belege.cancelled.setAside')}
+									</p>
+								{/if}
+								{#if c.partner && receipts.some((r) => r.id === c.partner?.id)}
+									<button
+										type="button"
+										class="text-sm text-text underline"
+										onclick={() => c.partner && select(c.partner.id)}
+										data-testid="receipt-cancellation-open"
+										>{t(
+											c.role === 'invoice'
+												? 'belege.cancelled.openStorno'
+												: 'belege.cancelled.openInvoice'
+										)}</button
+									>
+								{/if}
 							</div>
 						{/if}
 						{#if selectedAdvice}

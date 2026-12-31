@@ -58,12 +58,19 @@ describe('filters and counts', () => {
 			manual: 1,
 			ai: 1,
 			open: 1,
-			ignored: 1
+			ignored: 1,
+			cancelled: 0
 		});
 		const c = originCounts(receipts, matchOf);
 		expect(c.auto + c.confirmed + c.manual + c.open + c.ignored).toBe(receipts.length);
 		expect(inOrigin(receipts[1], matchOf('B'), 'ai')).toBe(true);
 		expect(inOrigin(receipts[4], null, 'open')).toBe(true);
 		expect(inOrigin(receipts[5], null, 'open')).toBe(false);
+	});
+
+	it('a cancelled invoice and its Storno that cancel out are not open (#1319)', () => {
+		const settled = (/** @type {string} */ id) => id === 'E';
+		expect(inOrigin(receipts[4], null, 'open', settled)).toBe(false);
+		expect(originCounts(receipts, matchOf, settled)).toMatchObject({ open: 0, cancelled: 1 });
 	});
 });
