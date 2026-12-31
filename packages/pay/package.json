@@ -1,6 +1,6 @@
 {
 	"name": "@le-space/pay",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Taking a payment: an amount in the asset the payer chose at a rate with a validity (rounded up, no floats), payment links, an address per order and the check of a transaction on Bitcoin and Doichain, BOLT11 invoices, the dollar tokens per network; and, for Node, the server's part of x402 on NEAR, Base, Ethereum, Filecoin, Hedera and Lightning. Browser and Node; fetch, clock, endpoints and keys handed in.",
 	"license": "AGPL-3.0-or-later",
 	"type": "module",
