@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.84.0] – 2026-12-31
+
 ### Added
 
 - **Look around with sample data, without a passkey** (#1308). The introduction on the first screen opens temporary books with the sample data: look at payments and receipts, answer questions, link a receipt, export a sample month. The key is random and in memory only, nothing is written to the browser's storage, connections to other hosts and to the bridge are refused, and leaving reloads the page. Integrations and settings are shut and files are not taken.
