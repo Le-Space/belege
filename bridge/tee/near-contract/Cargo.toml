@@ -12,14 +12,16 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 hex = { version = "=0.4.3", default-features = false, features = ["alloc"] }
-near-sdk = "=5.26.1"
+# Without its default feature, a memory allocator nobody maintains any more; the
+# contract uses the one in Rust's standard library.
+near-sdk = { version = "=5.26.1", default-features = false }
 serde = { version = "=1.0.228", features = ["derive"] }
 # NEAR's Shade Agent attestation check (MIT): dcap-qvl on the quote, RTMR3
 # replay, compose hash, PPID.
 shade-attestation = "=0.2.0"
 
 [dev-dependencies]
-near-sdk = { version = "=5.26.1", features = ["unit-testing"] }
+near-sdk = { version = "=5.26.1", default-features = false, features = ["unit-testing"] }
 
 [profile.release]
 codegen-units = 1
