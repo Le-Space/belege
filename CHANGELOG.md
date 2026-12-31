@@ -6,8 +6,14 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Several Bitcoin wallets, each by its own account key** (#1317). Enter the account key (xpub, ypub or zpub) in the app when you add the wallet; its format and checksum are checked, and seed phrases and private keys are refused. The key is kept sealed in your books and goes to the bridge with each sync, which keeps it nowhere. A wallet that uses the key in the bridge's keychain goes on as before. Update the bridge: an older one cannot read such a wallet, and Belege says so. The consent screen names what is new.
+- **A cancelled invoice and its Storno come over as a pair** (#1321). Until now an invoice cancelled before it was paid never reached the books, and its Storno stood there alone. Now both arrive, are marked _Storniert_ and name each other, are not open and are not suggested for a payment. Each is exported with the month of its own date. If a payment is linked, Belege says that money may need refunding. An invoice an earlier sync set aside stays so until you choose _Wieder aufnehmen_. A month without any booking still has no export.
+
 ### Fixed
 
+- **A new member can write only once the right to write has arrived everywhere** (#1322). Payments could show before that, and an import in between was refused halfway or lost its history entry. The page now says that write access is still arriving, and imports, syncs and uploads wait for it; reading works at once. Over a relay alone, without a direct connection, the right may take long or not arrive.
 - **The built-in fallback relays are the ones running now.** The two relays the app falls back on when Aleph cannot be asked were removed on 30 December. Without an answer from Aleph, Belege then had no relay at all; with one, every connection attempt also tried two dead addresses. The list now names the two running relays, on two different nodes.
 
 ### Security
