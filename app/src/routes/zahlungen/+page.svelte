@@ -12,7 +12,13 @@
 	import ReceiptPeek from '#lib/ReceiptPeek.svelte';
 	import { canPeek, createPeek, peekHandlers } from '#lib/receipts/peek.js';
 	import { receiptLine, receiptVendor } from '#lib/receipts/view.js';
-	import { app, currentStore, refreshNow, runMatchingNow } from '#lib/session.svelte.js';
+	import {
+		app,
+		currentStore,
+		refreshNow,
+		runMatchingNow,
+		writePending
+	} from '#lib/session.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import {
 		accountLabel,
@@ -439,6 +445,7 @@
 			<button
 				type="button"
 				class="rounded-md border border-dashed border-faint px-3 py-1.5 text-sm text-text hover:bg-surface-2 hover:text-heading"
+				disabled={writePending()}
 				onclick={addTestTransaction}
 				data-testid="add-test-transaction">{t('zahlungen.addTest')}</button
 			>
@@ -694,7 +701,7 @@
 							<button
 								type="button"
 								class="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-text hover:bg-surface-2 disabled:opacity-50"
-								disabled={!askable.length || !accountsOut.length}
+								disabled={!askable.length || !accountsOut.length || writePending()}
 								title={t('zahlungen.suggest.intro')}
 								onclick={suggestAccounts}
 								data-testid="suggest-accounts-ask"

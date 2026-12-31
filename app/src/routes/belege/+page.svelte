@@ -39,7 +39,8 @@
 		currentStore,
 		refreshNow,
 		runMatchingNow,
-		ownDevicesConnected
+		ownDevicesConnected,
+		writePending
 	} from '#lib/session.svelte.js';
 	import { activeMatchesByReceipt, matchOfReceipt } from '#lib/matching/view.js';
 	import { belegeChoice } from '#lib/receipts/month-choice.svelte.js';
@@ -767,7 +768,11 @@
 			>
 			{#if canFolder}
 				{#if folderHandle}
-					<button type="button" class={button} onclick={readFolder} disabled={importing}
+					<button
+						type="button"
+						class={button}
+						onclick={readFolder}
+						disabled={importing || writePending()}
 						>{t('belege.folderAgain', { name: folderHandle.name })}</button
 					>
 					<button type="button" class="text-sm text-faint underline" onclick={dropFolder}
@@ -778,7 +783,7 @@
 						type="button"
 						class={button}
 						onclick={chooseFolder}
-						disabled={importing}
+						disabled={importing || writePending()}
 						title={t('belege.folderHint')}
 						data-testid="folder-share">{t('belege.folder')}</button
 					>
@@ -839,7 +844,7 @@
 						type="button"
 						class={primary}
 						onclick={fetchMail}
-						disabled={fetching || !monthFrom || !monthTo}
+						disabled={fetching || !monthFrom || !monthTo || writePending()}
 						data-testid="mail-fetch"
 						>{fetching ? t('belege.mailFetching') : t('belege.mailFetch')}</button
 					>
@@ -978,7 +983,7 @@
 							type="button"
 							class="inline-flex items-center gap-1.5 {button}"
 							onclick={startExtractAll}
-							disabled={extractRun.progress !== null}
+							disabled={extractRun.progress !== null || writePending()}
 							title={aiText('ai.extract')}
 							data-testid="extract-all"
 							><AiMark />{extractRun.progress

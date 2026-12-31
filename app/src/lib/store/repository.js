@@ -290,6 +290,8 @@ export async function oldBooksNames(prfOutput) {
  * @param {(progress: { collection: string, moved: number, total: number }) => void} [params.onMove]
  * @param {(name: string) => void} [params.onOpen] before each collection is opened (its index is
  *   built from the log then – on large books what takes the time on every unlock)
+ * @param {(name: CollectionName, db: any) => void} [params.onOpened] each database right after it
+ *   opened, before anything can have come by sync (tests hold an access list back there)
  * @param {Record<string, any>} [params.openOptions] extra `orbitdb.open` options (tests pass memory storages)
  * @param {import('./block-reader.js').ReadBlocks} [params.readBlocks] read many sealed blocks of this
  *   browser at once (store/block-reader.js): how each index is built at unlock (#1110)
@@ -302,7 +304,7 @@ export async function oldBooksNames(prfOutput) {
  * @param {import('./restricted-settings.js').RestrictedSettingsKeys} [params.settingsKeys] the keys of the
  *   settings not every member gets (restricted-settings.js) this device may open; none when absent. With
  *   the owner's, what was written in the clear before is sealed at open.
- * @returns {Promise<{ transactions: Collection, receipts: Collection, partners: Collection, accounts: Collection, settings: Collection, matches: Collection, questions: Collection, events: Collection, travel: Collection, moved: Record<string, { total: number, moved: number }>, movedFromPasskey: Record<string, { total: number, moved: number }>, databases: () => Record<string, any>, resync: () => Promise<void>, close: () => Promise<void> }>}
+ * @returns {Promise<{ transactions: Collection, receipts: Collection, partners: Collection, accounts: Collection, settings: Collection, matches: Collection, questions: Collection, events: Collection, travel: Collection, moved: Record<string, { total: number, moved: number }>, movedFromPasskey: Record<string, { total: number, moved: number }>, databases: () => Record<string, any>, resync: (options?: { lists?: boolean }) => Promise<void>, close: () => Promise<void> }>}
  */
 export async function openStore({
 	orbitdb,
@@ -313,6 +315,7 @@ export async function openStore({
 	expectAddresses,
 	move = false,
 	onOpen,
+	onOpened,
 	onMove,
 	openOptions = {},
 	readBlocks,
@@ -345,6 +348,10 @@ export async function openStore({
 
 	/** @type {Record<string, any>} */
 	const dbs = {};
+	/** @type {any[]} the access lists' own databases (books-access.js) */
+	const lists = [];
+	/** @type {(() => void)[]} */
+	const unwatchLists = [];
 	/** @type {Record<string, Collection>} */
 	const collections = {};
 	for (const name of COLLECTIONS) {
@@ -360,6 +367,7 @@ export async function openStore({
 			...(accessController ? { AccessController: accessController } : {}),
 			...(await extra(name))
 		});
+		onOpened?.(name, dbs[name]);
 		if (expectAddresses && String(dbs[name].address) !== expectAddresses[name]) {
 			throw new Error(`${name} opened to another address than the books’: not these books.`);
 		}
@@ -368,6 +376,14 @@ export async function openStore({
 		retryLostHeads(db, { onRetry: (attempt) => db.events.emit('heads-retry', attempt) });
 		// … and what came in an exchange goes on to the devices not in it (#979).
 		passOnHeads(db);
+		// Its access list is a database too, and an exchange of it is lost in the
+		// same ways: without this, a member's write right would wait until the two
+		// devices meet anew.
+		const list = db.access?.listDatabase?.();
+		if (list) {
+			lists.push(list);
+			unwatchLists.push(retryLostHeads(list), passOnHeads(list));
+		}
 		collections[name] = createCollection(dbs[name], name, { author });
 	}
 	// Settings not every member gets are sealed once more, under their tier's key.
@@ -443,14 +459,16 @@ export async function openStore({
 		/**
 		 * Every database's sync once more: another device connected directly,
 		 * and OrbitDB 4.0.0 exchanges heads only on subscribe (sync/device-sync.js).
+		 * The access lists too, unless the caller has just got one (`lists: false`).
 		 */
-		async resync() {
-			for (const db of Object.values(dbs)) {
+		async resync({ lists: withLists = true } = {}) {
+			for (const db of [...Object.values(dbs), ...(withLists ? lists : [])]) {
 				await db.sync.stop();
 				await db.sync.start();
 			}
 		},
 		async close() {
+			for (const stop of unwatchLists) stop();
 			await Promise.allSettled(Object.values(dbs).map((db) => db.close()));
 		}
 	};

@@ -68,6 +68,7 @@
 	"llm-refusal": 6,
 	"match-foreign-currency": 6,
 	"matching": 24,
+	"member-write-access": 38,
 	"members": 233,
 	"monero": 4,
 	"narrow": 4,

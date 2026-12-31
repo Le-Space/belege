@@ -255,6 +255,13 @@ export const app = $state({
 	},
 	/** @type {{ books: string, writer: string, role: 'bookkeeping' | 'reader' } | null} the books open are someone else's, as their member (#612), who writes as `writer` – or reads only (#641) */
 	member: null,
+	/**
+	 * Whether this device may write to the books open here: `arriving` while a
+	 * member's write right has not come over in every collection yet
+	 * (store/write-access.js), `late` when that takes long (WRITE_ACCESS_LATE_MS).
+	 * @type {'ready' | 'arriving' | 'late'}
+	 */
+	writeAccess: 'ready',
 	/** Belege as a UCEP consumer (ucep/): the invoicing app it is paired with. */
 	ucep: {
 		/** @type {'off' | 'starting' | 'running' | 'failed'} */
@@ -364,7 +371,8 @@ bindRefresh({
 		return session;
 	},
 	app,
-	readOnly: () => readOnly(),
+	// Runs that write by themselves wait for a member's write right too.
+	readOnly: () => readOnly() || writePending(),
 	pairedClient: () => pairedClient(),
 	// Receipts read before the currency check: checked once more, by themselves.
 	afterRead: () => checkCurrenciesSoon()
@@ -373,7 +381,7 @@ bindCurrencyRecheck({
 	receiptsCollection: () => session?.store.receipts ?? null,
 	blobs: () => currentBlobs(),
 	receipts: () => app.receipts,
-	readOnly: () => readOnly(),
+	readOnly: () => readOnly() || writePending(),
 	after: async () => {
 		await refresh();
 		await runMatchingNow();
@@ -383,6 +391,7 @@ bindJobs({
 	get session() {
 		return session;
 	},
+	writePending: () => writePending(),
 	pairedClient: () => pairedClient(),
 	currentStore,
 	currentBlobs
@@ -637,6 +646,30 @@ export const cancelJoining = (...args) => membersModule?.cancelJoining(...args);
 /** The books are open to read only: a member in the role `reader` (#641). */
 export const readOnly = () => session?.member?.role === 'reader';
 
+/** Write rights that take longer than this: the page says what to do about it. */
+const WRITE_ACCESS_LATE_MS = 120_000;
+
+/**
+ * A member's write right is still on its way: what would write waits, reading
+ * does not. Not for who only reads – they get none.
+ */
+export const writePending = () => app.writeAccess !== 'ready';
+
+/** Follow the write right of the session just opened. */
+function followWriteAccess() {
+	const access = session?.member?.writeAccess;
+	if (!access || access.arrived()) {
+		app.writeAccess = 'ready';
+		return;
+	}
+	app.writeAccess = 'arriving';
+	const late = setTimeout(() => (app.writeAccess = 'late'), WRITE_ACCESS_LATE_MS);
+	access.onArrived(() => {
+		clearTimeout(late);
+		app.writeAccess = 'ready';
+	});
+}
+
 /**
  * @typedef {{ opened: import('./books-vault.js').OpenedVault, owner: string, label: string }} Recovered
  *   the vault the recovery words opened, for a new passkey (#406, stage 2)
@@ -685,6 +718,7 @@ async function unlockWith(
 	}
 	app.rekey = session.moved ? 'left' : '';
 	lostSlots = [];
+	followWriteAccess();
 	app.member = session.member
 		? {
 				books: session.member.books.label,
