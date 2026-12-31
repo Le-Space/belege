@@ -40,10 +40,10 @@
 //   GET  /paperless/search?query=<text>                           token → Paperless' full-text search, at most 25 documents, no OCR text
 //   GET  /paperless/document?id=<n>                               token → its bytes: the original PDF or image, else the archive PDF
 //   GET  /chains                                                  token → chains, endpoints, explorers, alchemy: bool (@le-space/chains)
-//   GET  /bitcoin/key                                             token → the zpub's fingerprint, never the zpub
+//   GET  /bitcoin/key                                             token → the keychain key's fingerprint, never the key
 //   GET  /lan-relay                                               token → the relay for own devices in the own network: its address (lan-relay.js)
 //   POST /node/scopes { peerId, scopes }                          token → what one device may call over the stream (grants.js, #579)
-//   POST /<chain>/wallet { address, endpoints? }                  token → an own wallet's transfers and balance
+//   POST /<chain>/wallet { address, endpoints?, accountKey? }     token → an own wallet's transfers and balance; accountKey: Bitcoin, for this read only, never logged
 //   POST /akash/deployments { address, endpoints? }               token → an Akash wallet's deployments, what each cost, and the ACT it holds (#305)
 //   POST /aleph/accounts { addresses, api? }                      token → which are Aleph accounts: credits, entries (aleph.js)
 //   GET  /aleph/statement?address=0x…&month=YYYY-MM[&api=]        token → a month's credits: balances, top-ups, usage per day

@@ -89,6 +89,8 @@ let paperlessKeychain;
 let enablebankingKeychain;
 let coingeckoKeychain;
 let bitcoinKeychain;
+/** @type {number | undefined} between Esplora requests; tests read a fake one, without a pause */
+let bitcoinPauseMs;
 let alchemyKeychain;
 let heliusKeychain;
 /** @type {((network: string) => string) | undefined} */
@@ -137,6 +139,7 @@ if (testMode) {
 		'coingecko'
 	);
 	bitcoinKeychain = memoryKeychain(process.env.BELEGE_BRIDGE_TEST_BITCOIN_KEY ?? null, 'bitcoin');
+	bitcoinPauseMs = 0;
 	alchemyKeychain = memoryKeychain(process.env.BELEGE_BRIDGE_TEST_ALCHEMY_KEY ?? null, 'alchemy');
 	// No Helius key in tests: Solana is read from the wallet's own (fake) endpoint.
 	heliusKeychain = memoryKeychain(null, 'helius');
@@ -262,6 +265,7 @@ try {
 		enablebankingKeychain,
 		coingeckoKeychain,
 		bitcoinKeychain,
+		bitcoinPauseMs,
 		alchemyKeychain,
 		alchemyBaseUrl,
 		heliusKeychain,

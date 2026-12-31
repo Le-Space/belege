@@ -79,7 +79,7 @@ export function fakeEsplora({ txs, tip = 950_000, down = false, throttle }) {
 		tx.vin.some((i) => i.prevout.scriptpubkey_address === a) ||
 		tx.vout.some((o) => o.scriptpubkey_address === a);
 
-	/** @param {string} a */
+	/** @param {string} a @param {boolean} confirmed */
 	function stats(a, confirmed) {
 		const list = txs.filter((tx) => tx.status.confirmed === confirmed && touches(tx, a));
 		let funded = 0;

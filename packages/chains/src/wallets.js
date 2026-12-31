@@ -3,8 +3,10 @@
 // the list of wallets in its sealed store and names chain, address and,
 // optionally, its own endpoints on every request; the bridge keeps nothing.
 //
-// No wallet key, no mnemonic, no signature: an address is public, and all
-// the bridge does is ask a node about it. That node (Nym's RPC, Blockscout,
+// No private key, no mnemonic, no signature: an address is public, and all
+// the bridge does is ask a node about it. Bitcoin is read by an account's
+// extended public key, which comes with the request (`accountKey`) or from the
+// keychain (bitcoin.js). That node (Nym's RPC, Blockscout,
 // Alchemy when an Alchemy API key is set up, or the one the person named)
 // sees the address and this Mac's IP address – the consent screen says so.
 // The Alchemy key stays in the bridge: GET /chains says only whether there
@@ -271,7 +273,9 @@ export function createWalletService({
 		has: (id) => Boolean(chainOf(id)),
 
 		/**
-		 * @param {{ chain?: unknown, address?: unknown, endpoints?: unknown, hashes?: unknown }} request
+		 * @param {{ chain?: unknown, address?: unknown, endpoints?: unknown, hashes?: unknown, accountKey?: unknown }} request
+		 *   `accountKey`: Bitcoin only, the wallet's own account key `{ key, type?, lookAhead? }`;
+		 *   without it the key is `getZpub`'s. Used for this read, never kept or answered.
 		 *   `hashes`: transactions another source names for this wallet (an exchange's
 		 *   withdrawal), read from the indexer where the address's own reading lacks them
 		 */
@@ -286,6 +290,9 @@ export function createWalletService({
 				);
 			}
 			const address = typeof request?.address === 'string' ? request.address.trim() : '';
+			if (request?.accountKey != null && chain.kind !== 'bitcoin') {
+				throw new WalletError('an account key is for Bitcoin only', 'WALLET_KEY_INVALID', 400);
+			}
 			const { endpoints, ownEndpoint } = endpointsOf(chain, request);
 			let result =
 				chain.kind === 'hedera'
@@ -317,7 +324,8 @@ export function createWalletService({
 									? await bitcoin.history({
 											chain,
 											address,
-											endpoints: /** @type {{ api: string }} */ (endpoints)
+											endpoints: /** @type {{ api: string }} */ (endpoints),
+											accountKey: request?.accountKey
 										})
 									: chain.kind === 'cosmos'
 										? await cosmos.history({

@@ -1,7 +1,10 @@
 #!/usr/bin/env node
-// The Bitcoin wallet's extended public key, read only:
+// A Bitcoin wallet's extended public key in the keychain, read only:
 //
 //   pnpm setup:bitcoin
+//
+// Optional since #1203: the app takes a key per wallet itself and sends it with
+// each sync. The one stored here serves a wallet taken over from the bridge.
 //
 // A zpub (native SegWit, bc1q…), a ypub (3…) or an xpub – the account's
 // public key from the wallet app's settings or a hardware wallet's companion

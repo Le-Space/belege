@@ -6,6 +6,8 @@
 import { HDKey } from '@scure/bip32';
 
 import {
+	accountKeyFingerprints,
+	accountKeyProblem,
 	decodeTx,
 	deriveAddress,
 	encodeTx,
@@ -113,6 +115,17 @@ export default async function scenario() {
 		fetch: walletEsplora.fetch,
 		endpoints: { api: walletEsplora.url },
 		sleep: async () => {}
+	});
+	// The same through the wallet service, with the key sent along (#1203).
+	const sentKey = await createWalletService({
+		fetch: walletEsplora.fetch,
+		bitcoinPauseMs: 0,
+		sleep: async () => {}
+	}).sync({
+		chain: 'bitcoin',
+		address: keyFingerprint(zpub),
+		endpoints: { api: walletEsplora.url },
+		accountKey: { key: zpub }
 	});
 	// Ethereum through a fake Alchemy: an unlisted token the wallet sent on gets its section (#93).
 	const evm = await evmReader(
@@ -295,6 +308,12 @@ export default async function scenario() {
 			account: btcWallet.entries[0]?.account === keyFingerprint(zpub)
 		},
 		bitcoin: { closing: bitcoin.closing.BTC, entries: bitcoin.entries.length },
+		accountKey: {
+			problems: [zpub, `${zpub.slice(0, -1)}1`, 'one two three'].map((k) => accountKeyProblem(k)),
+			names: accountKeyFingerprints(zpub),
+			keyFrom: sentKey.keyFrom,
+			entries: sentKey.entries.length
+		},
 		feeCollector: moduleAddress('akash', 'fee_collector'),
 		isCosmos: isCosmosAddress(moduleAddress('n', 'distribution'), 'n'),
 		tx: decodeTx(tx),

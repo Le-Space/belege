@@ -67,12 +67,15 @@ export { alchemyBaseUrl, computeUnitsOf, createAlchemyReader, isAlchemyKey } fro
 
 export {
 	ADDRESS_TYPES,
+	accountKeyFingerprints,
+	accountKeyProblem,
 	createBitcoinClient,
 	deriveAddress,
 	keyFingerprint,
 	normalizeBitcoin,
 	txMagnitude,
 	utxoShape,
+	parseAccountKey,
 	parseExtendedKey,
 	parseStoredKey
 } from './bitcoin.js';
