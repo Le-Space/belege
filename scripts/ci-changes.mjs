@@ -62,18 +62,18 @@ export function needsOf(file) {
 	// The shared packages (Le-Space/eigenbeleg-agent#6). The chain readers,
 	// the ledger, the PDF/A fonts and the Eigenbeleg ship in the app too
 	// (wallets/filecoin-address.js, receipts/self-receipt.js), so they run
-	// everything. The day's rate runs in the bridge only: its tests, the
-	// unit tests and the specs that pair a bridge – ci-changes.test.mjs checks
-	// that nothing else in the app imports it. The browser-test helper is
-	// only for the packages' own tests (packages.yml), and so is the proof of
-	// control: Eigenbeleg's API uses it, the app and the bridge do not
-	// (eigenbeleg-agent#145). The closing rate at a balance-sheet date is the
-	// exception: the app's holdings page imports it (#1193), so it runs
+	// everything. The day's rate runs in the bridge only: its tests, the unit
+	// tests and the specs that pair a bridge – ci-changes.test.mjs checks that
+	// nothing else in the app imports it. The browser-test helper is only for
+	// the packages' own tests (packages.yml), and so is the proof of control
+	// and the payments: Eigenbeleg's API uses them, the app and the bridge do
+	// not (eigenbeleg-agent#145). The closing rate at a balance-sheet date is
+	// the exception: the app's holdings page imports it (#1193), so it runs
 	// everything.
-	if (/^packages\/(chains|ledger|rates|pdf|eigenbeleg|browser-test|control)\/.*\.md$/.test(file)) return {};
+	if (/^packages\/(chains|ledger|rates|pdf|eigenbeleg|browser-test|control|pay)\/.*\.md$/.test(file)) return {};
 	if (file === 'packages/rates/src/closing-rate.js') return FULL;
 	if (/^packages\/rates\//.test(file)) return { unit: true, bridge: true, e2e: 'bridge' };
-	if (/^packages\/(browser-test|control)\//.test(file)) return {};
+	if (/^packages\/(browser-test|control|pay)\//.test(file)) return {};
 	// The demo films' kit: used by app/e2e-video, which no workflow records.
 	if (/^packages\/video-kit\//.test(file)) return {};
 
