@@ -7,6 +7,8 @@
 // comes in as a bank statement file, and everything it checks is what the page
 // shows. The same code drives a local Chromium and one on an Aleph VM.
 
+import { RefusedPartError, isRefusedPart, pastRefusals } from './refused.mjs';
+
 const DEFAULT_TIMEOUT = 120_000;
 
 /** Timestamped live progress line, so the CI log shows what the run is doing. */
@@ -45,6 +47,8 @@ export class BelegeAgent {
 		/** A page's code failed to load since the last reload (see waitForBooking). */
 		this.routeFailed = false;
 		this.routeReloads = 0;
+		/** Requests the web host answered with HTTP 429. */
+		this.refusals = 0;
 	}
 
 	/** A fresh profile, a virtual authenticator with PRF, the app opened. */
@@ -113,13 +117,15 @@ export class BelegeAgent {
 			if (this.log.length > 200) this.log.shift();
 			// The gateway answers 429 now and then; a page whose code was refused
 			// stays broken in this document, however often it is opened again.
-			if (/Failed to fetch dynamically imported module|Importing a module script failed/.test(text))
-				this.routeFailed = true;
+			if (isRefusedPart(text)) this.routeFailed = true;
 			// The app looks for a bridge on this machine; there is none here.
 			const bridgeProbe = /127\.0\.0\.1:8765|net::ERR_FAILED|status of 404/.test(text);
 			if (type === 'error' && !bridgeProbe) {
 				progress(`[${this.name} console.${type}] ${text.slice(0, 300)}`);
 			}
+		});
+		this.page.on('response', (response) => {
+			if (response.status() === 429) this.facts.refusals = ++this.refusals;
 		});
 		this.page.on('pageerror', (error) => progress(`[${this.name} pageerror] ${error.message}`));
 
@@ -207,9 +213,27 @@ export class BelegeAgent {
 	 */
 	async createPasskey(label) {
 		const page = /** @type {import('playwright').Page} */ (this.page);
-		await page.getByTestId('passkey-label').fill(label);
-		await page.getByTestId('passkey-create').click();
-		await this.throughPasskeySteps(page.getByTestId('own-did'));
+		const create = async () => {
+			await page.getByTestId('passkey-label').fill(label);
+			await page.getByTestId('passkey-create').click();
+			await this.throughPasskeySteps(page.getByTestId('own-did'));
+		};
+		await pastRefusals(create, {
+			...this.onRefusal(),
+			again: async () => {
+				this.routeFailed = false;
+				await page.reload({ waitUntil: 'domcontentloaded' });
+				await page
+					.getByTestId('passkey-create')
+					.waitFor({ state: 'visible', timeout: this.timeout });
+				// The passkey may have been made before the part was missing: then the
+				// page offers to unlock with it, and a second one would be another person.
+				const unlock = page.getByTestId('passkey-unlock');
+				if (!(await unlock.isVisible())) return create();
+				await unlock.click();
+				await this.throughPasskeySteps(page.getByTestId('own-did'));
+			}
+		});
 		this.facts.did = await page.getByTestId('own-did').getAttribute('data-did');
 	}
 
@@ -219,6 +243,24 @@ export class BelegeAgent {
 	 * @param {{ member?: boolean }} [options]
 	 */
 	async reloadAndUnlock({ member = false } = {}) {
+		const unlock = () => this.#reloadAndUnlock(member);
+		await pastRefusals(unlock, { ...this.onRefusal(), again: unlock });
+	}
+
+	/** What `pastRefusals` tells while it waits. */
+	onRefusal() {
+		return {
+			onWait: (/** @type {number} */ ms, /** @type {number} */ attempt) => {
+				this.facts.refusedReloads = Number(this.facts.refusedReloads ?? 0) + 1;
+				progress(
+					`[${this.name}] the web host refused a part of the app (HTTP 429 so far: ${this.refusals}); reload ${attempt} in ${ms / 1000} s`
+				);
+			}
+		};
+	}
+
+	/** @param {boolean} member */
+	async #reloadAndUnlock(member) {
 		const page = /** @type {import('playwright').Page} */ (this.page);
 		this.member = member;
 		this.routeFailed = false;
@@ -247,7 +289,13 @@ export class BelegeAgent {
 			}
 			const error = page.getByTestId('passkey-error');
 			if (await error.isVisible().catch(() => false)) {
-				throw new Error(`${this.name}: passkey error: ${(await error.textContent())?.trim()}`);
+				const text = (await error.textContent())?.trim() ?? '';
+				if (isRefusedPart(text)) {
+					throw new RefusedPartError(
+						`${this.name}: a part of the app did not arrive from the web host (HTTP 429: ${this.refusals}), not a sync failure: ${text}`
+					);
+				}
+				throw new Error(`${this.name}: passkey error: ${text}`);
 			}
 			const next = page.getByTestId('passkey-step-continue');
 			if (await next.isVisible().catch(() => false)) {
@@ -383,6 +431,11 @@ export class BelegeAgent {
 				reopened = Date.now();
 			}
 			await sleep(500);
+		}
+		if (this.routeFailed) {
+			throw new RefusedPartError(
+				`${this.name}: a part of the app did not arrive from the web host (HTTP 429: ${this.refusals}) after ${this.routeReloads} reloads, not a sync failure; Zahlungen could not be read`
+			);
 		}
 		throw new Error(`${this.name}: no payment "${text}" in Zahlungen within ${timeout} ms`);
 	}
