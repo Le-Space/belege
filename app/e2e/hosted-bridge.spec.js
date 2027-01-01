@@ -34,6 +34,7 @@ import {
 	sampleMailbox,
 	startFakeImap
 } from '@belege/bridge/testing/imap';
+import { mailboxBase } from './calendar.js';
 import { acceptConsent } from './consent.js';
 import { openIntegration } from './integrations.js';
 import { device } from './devices.js';
@@ -289,7 +290,7 @@ test('a device starts the hosted bridge on Aleph, short of credits first, fetche
 	);
 	const vmAgent = await startFakeAttestAgent({ measurement: PUBLISHED, owner });
 	const vmRelay = await startFakeAttestRelay(vmAgent);
-	const imap = await startFakeImap({ storage: sampleMailbox() });
+	const imap = await startFakeImap({ storage: sampleMailbox({ base: mailboxBase() }) });
 	/** @type {import('node:child_process').ChildProcess | undefined} */
 	let hostedBridge;
 	let out = '';

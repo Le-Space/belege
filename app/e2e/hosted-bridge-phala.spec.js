@@ -29,6 +29,7 @@ import {
 	startFakeImap
 } from '@belege/bridge/testing/imap';
 import { startFakeNear, startFakePhala } from '@belege/bridge/testing/phala';
+import { mailboxBase } from './calendar.js';
 import { acceptConsent } from './consent.js';
 import { openIntegration } from './integrations.js';
 import { device } from './devices.js';
@@ -219,7 +220,7 @@ test('a device starts the hosted bridge on Phala through NEAR with mail settings
 }) => {
 	test.setTimeout(300_000);
 	const mac = await newBooks(browser, 'E2E Phala über NEAR');
-	const imap = await startFakeImap({ storage: sampleMailbox() });
+	const imap = await startFakeImap({ storage: sampleMailbox({ base: mailboxBase() }) });
 	/** @type {Awaited<ReturnType<typeof runHostedBridge>> | undefined} */
 	let hosted;
 	try {
@@ -289,7 +290,7 @@ test('the hosted bridge on Phala takes over the settings of the bridge on this c
 	browser
 }) => {
 	test.setTimeout(360_000);
-	const imap = await startFakeImap({ storage: sampleMailbox() });
+	const imap = await startFakeImap({ storage: sampleMailbox({ base: mailboxBase() }) });
 	const dir = await mkdtemp(join(tmpdir(), 'belege-e2e-phala-computer-'));
 	const configPath = join(dir, 'bridge.json');
 	await saveConfig(

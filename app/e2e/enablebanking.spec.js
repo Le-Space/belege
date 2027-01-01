@@ -183,11 +183,16 @@ test('a bank that says no links nothing; a bank that says yes is linked, listed 
 	await card2.getByTestId('enablebanking-fetch').click();
 	await expect(card2.getByTestId('enablebanking-fetched')).toContainText('Neu: 0');
 	await page.getByTestId('tab-zahlungen').click();
+	// Zahlungen shows one month of one year; the fake bank dates the hosting 10
+	// and the customer's payment 20 days back, which may be a month or a year before.
+	const showDay = async (/** @type {number} */ ago) => {
+		const month = new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 7);
+		await page.getByTestId('year-switch').selectOption(month.slice(0, 4));
+		await page.locator(`[data-testid="transaction-month"][data-month="${month}"]`).click();
+	};
+	await showDay(10);
 	await expect(page.getByText('Wolkenfabrik Hosting GmbH').first()).toBeVisible();
-	// Zahlungen shows one month; the fake bank dates the customer's payment 20
-	// days back, which lies in the month before for the first days of a month.
-	const paid = new Date(Date.now() - 20 * 86_400_000).toISOString().slice(0, 7);
-	await page.locator(`[data-testid="transaction-month"][data-month="${paid}"]`).click();
+	await showDay(20);
 	await expect(page.getByText('Kundin Beispiel AG').first()).toBeVisible();
 	expect(bridge.out()).not.toContain('Wolkenfabrik');
 	await openIntegration(page, 'bank');

@@ -27,13 +27,14 @@ import {
 import { FAKE_LLM_KEY, startFakeLlm } from '@belege/bridge/testing/llm';
 import { addVirtualAuthenticator } from './webauthn.js';
 import { everythingStoredAsText } from './storage-scan.js';
+import { mailboxBase } from './calendar.js';
 import { acceptConsent } from './consent.js';
 import { openIntegration } from './integrations.js';
 import { pairBridge } from './bridge.js';
 import { startBridge } from './bridge-process.js';
 
 // The receipts lie 1–5 days before BASE; every booking is on BASE.
-const BASE = new Date(Date.now() - 2 * 864e5);
+const BASE = mailboxBase();
 const booked = BASE.toISOString().slice(0, 10);
 const month = booked.slice(0, 7);
 // A booking of the year before, for the year switch: hidden until it is chosen.

@@ -22,13 +22,14 @@ import { FAKE_LLM_KEY, startFakeLlm } from '@belege/bridge/testing/llm';
 import { makePdf } from '@belege/bridge/testing/pdf';
 import { addVirtualAuthenticator } from './webauthn.js';
 import { everythingStoredAsText } from './storage-scan.js';
+import { mailboxBase } from './calendar.js';
 import { acceptConsent } from './consent.js';
 import { openIntegration } from './integrations.js';
 import { pairBridge } from './bridge.js';
 import { startBridge } from './bridge-process.js';
 
 // The receipts lie 1–5 days before this, so this month and the last always hold them.
-const BASE = new Date(Date.now() - 2 * 864e5);
+const BASE = mailboxBase();
 const day = (/** @type {number} */ n) => new Date(BASE.getTime() - n * 864e5);
 const DATE = new Intl.DateTimeFormat('de-DE', {
 	day: '2-digit',
