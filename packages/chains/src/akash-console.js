@@ -35,10 +35,16 @@
 // transaction first read from the node is later read from here; the app
 // keeps the id it was booked under (wallet-sync.js reconcileSourceIds).
 //
+// An IBC packet may be delivered twice: two relayers each sign a
+// MsgRecvPacket for it, both transactions succeed, only the first moves
+// anything. The messages do not tell which; the entries name their packet
+// (`packet`), and only the earliest delivery is kept (`oncePerPacket`).
+//
 // The log gets counts, never an address.
 
 import { fromBase64, fromUtf8 } from '@le-space/ledger/bytes';
 import { moduleAddress } from './bech32.js';
+import { cleanArrivals, findArrivals } from './akash-arrivals.js';
 import { createJsonFetcher, txUrl, WalletError } from './core.js';
 import { unitsToDecimal } from './cosmos.js';
 
@@ -88,6 +94,57 @@ function coin(c) {
 	const amount = str(c?.amount);
 	const denom = str(c?.denom);
 	return /^\d+$/.test(amount) && denom ? { denom, amount: BigInt(amount) } : null;
+}
+
+/**
+ * Which IBC packet a message delivers: `<destination channel>/<sequence>`;
+ * '' where it does not say.
+ *
+ * @param {any} packet
+ */
+function packetId(packet) {
+	const channel = str(packet?.destinationChannel ?? packet?.destination_channel);
+	const raw = packet?.sequence;
+	// A 64-bit number may come as text, a number or its two halves.
+	const sequence =
+		typeof raw?.low === 'number'
+			? String((BigInt(raw.high >>> 0) << 32n) | BigInt(raw.low >>> 0))
+			: String(raw ?? '');
+	return /^channel-\d+$/.test(channel) && /^\d+$/.test(sequence) ? `${channel}/${sequence}` : '';
+}
+
+/**
+ * Entries with every IBC packet counted once: of several transactions that
+ * deliver the same one, the earliest, by height and then by its place in the
+ * block. The others moved nothing.
+ *
+ * @template {import('@le-space/ledger/wallet-entry').WalletEntry} T
+ * @param {T[]} entries
+ * @param {(height: number) => Promise<string[]>} orderOf a block's transactions by hash, in its order;
+ *   asked only where two deliveries are in one block
+ * @returns {Promise<T[]>}
+ */
+export async function oncePerPacket(entries, orderOf) {
+	/** @type {Map<string, T>} */
+	const first = new Map();
+	for (const e of entries) {
+		if (!e.packet) continue;
+		const other = first.get(e.packet);
+		if (!other) {
+			first.set(e.packet, e);
+			continue;
+		}
+		if (other.hash === e.hash) continue;
+		let earlier = e.height < other.height;
+		if (e.height === other.height) {
+			const order = await orderOf(e.height).catch(() => /** @type {string[]} */ ([]));
+			const [a, b] = [order.indexOf(e.hash), order.indexOf(other.hash)];
+			// Without the block's order still the same choice on every sync.
+			earlier = a >= 0 && b >= 0 ? a < b : e.hash < other.hash;
+		}
+		if (earlier) first.set(e.packet, e);
+	}
+	return entries.filter((e) => !e.packet || first.get(e.packet) === e);
 }
 
 /** @param {any} list */
@@ -170,9 +227,13 @@ export function normalizeConsoleTx(tx, { address, chain }) {
 	/**
 	 * @param {string} id
 	 * @param {{ denom: string, amount: bigint }} c
-	 * @param {{ out: boolean, kind: import('./cosmos.js').WalletEntry['kind'], counterparty: string, counterpartyLabel?: string, deployment?: string }} how
+	 * @param {{ out: boolean, kind: import('./cosmos.js').WalletEntry['kind'], counterparty: string, counterpartyLabel?: string, deployment?: string, packet?: string }} how
 	 */
-	const push = (id, c, { out, kind, counterparty, counterpartyLabel = '', deployment = '' }) => {
+	const push = (
+		id,
+		c,
+		{ out, kind, counterparty, counterpartyLabel = '', deployment = '', packet = '' }
+	) => {
 		const asset = assetOf(c);
 		if (!asset || c.amount === 0n) return;
 		entries.push({
@@ -189,6 +250,7 @@ export function normalizeConsoleTx(tx, { address, chain }) {
 			counterparty,
 			counterpartyLabel,
 			...(deployment ? { deployment } : {}),
+			...(packet ? { packet } : {}),
 			memo,
 			success: true,
 			explorerUrl
@@ -284,7 +346,8 @@ export function normalizeConsoleTx(tx, { address, chain }) {
 					out: false,
 					kind: 'transfer',
 					counterparty: t.sender,
-					counterpartyLabel: 'IBC-Transfer'
+					counterpartyLabel: 'IBC-Transfer',
+					packet: packetId(d.packet)
 				});
 				return;
 			}
@@ -422,7 +485,37 @@ export function createAkashConsoleClient({
 	sleep
 } = {}) {
 	const getJson = createJsonFetcher({ fetch: f, timeoutMs, sleep });
+
+	/** @param {string} indexer */
+	const orderIn = (indexer) => async (/** @type {number} */ height) => {
+		const block = await getJson(`${indexer}/v1/blocks/${height}`);
+		return (Array.isArray(block?.transactions) ? block.transactions : []).map(
+			(/** @type {any} */ t) => str(t?.hash).toUpperCase()
+		);
+	};
+
 	return {
+		/**
+		 * Every IBC packet once, whatever the entries were read from.
+		 *
+		 * @param {{ indexer: string, entries: import('./cosmos.js').WalletEntry[] }} p
+		 */
+		once: ({ indexer, entries }) => oncePerPacket(entries, orderIn(indexer)),
+
+		/**
+		 * The arrivals of swaps across chains that no listing has
+		 * (akash-arrivals.js).
+		 *
+		 * @param {Omit<Parameters<typeof findArrivals>[0], 'getJson' | 'normalize' | 'wanted'> & { address: string, arrivals: unknown }} p
+		 */
+		arrivals: ({ address, arrivals, ...p }) =>
+			findArrivals({
+				...p,
+				getJson,
+				normalize: (tx) => normalizeConsoleTx(tx, { address, chain: p.chain }).entries,
+				wanted: cleanArrivals(arrivals)
+			}),
+
 		/**
 		 * The address's transactions below `beforeHeight`, as entries.
 		 *
@@ -495,7 +588,7 @@ export function createAkashConsoleClient({
 				}
 			}
 			return {
-				entries,
+				entries: await oncePerPacket(entries, orderIn(indexer)),
 				transactions: seen.size,
 				unknownAssets: unknown.size,
 				unknownAmounts,

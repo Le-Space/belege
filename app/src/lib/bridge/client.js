@@ -214,6 +214,7 @@ function failed(message, status, body, kind = wayOutKind(status, body)) {
  * @property {string} explorerUrl
  * @property {string} [contract] EVM: a token not in the chain's list, by its contract (#115)
  * @property {boolean} [listed] false for such a token
+ * @property {string} [packet] Cosmos: the IBC packet that brought it, `<destination channel>/<sequence>`
  * @property {string} [ibcMemo] Cosmos: an IBC transfer's own memo (MsgTransfer.memo) – where a wallet's swap puts its plan (#170)
  * @property {boolean} [byOther] EVM: sent out in a transaction this address did not send – a token project's burn, say (#162)
  * @property {string} [txFrom] who sent that transaction, where the bridge knows it
@@ -242,7 +243,7 @@ function failed(message, status, body, kind = wayOutKind(status, body)) {
  * @property {number} unknownAssets denoms or tokens that are not booked
  * @property {string[]} [superseded] ids of entries an earlier reading gave and this one leaves out,
  *   because they are part of another entry now (NEAR handed to the wrap contract, wallets/wallet-sync.js)
- * @property {{ earliestHeight: number, earliestTime: string | null, pruned: boolean, start?: import('@le-space/chains/history-start').HistoryStart, completedBy?: 'indexer', unknownAmounts?: number, indexerFrom?: string | null, indexerError?: string, archiveRead?: number, archiveError?: string, unbonding?: { returned: number, pending: number, unread: number }, unknownKinds?: Record<string, number>, bme?: { minted: number, canceled: number, pending: number, burnt: number, unmatched: number, unread: number }, bmeError?: string, escrowRefunds?: number, escrowError?: string }} history
+ * @property {{ earliestHeight: number, earliestTime: string | null, pruned: boolean, start?: import('@le-space/chains/history-start').HistoryStart, completedBy?: 'indexer', unknownAmounts?: number, indexerFrom?: string | null, indexerError?: string, archiveRead?: number, archiveError?: string, unbonding?: { returned: number, pending: number, unread: number }, unknownKinds?: Record<string, number>, bme?: { minted: number, canceled: number, pending: number, burnt: number, unmatched: number, unread: number }, bmeError?: string, escrowRefunds?: number, escrowError?: string, arrivals?: { status: 'found' | 'none' | 'later' | 'unread' | 'invalid', hash?: string }[] }} history
  *   `completedBy`: a pruned node's older part came from the chain's indexer (Akash, issue #105);
  *   `unknownAmounts`: older transactions whose amount only events carry, not booked; `archiveRead`: as many read
  *   from the wallet's archive node instead (#1029), `archiveError` when it failed; `unbonding`: undelegations whose
@@ -250,7 +251,8 @@ function failed(message, status, body, kind = wayOutKind(status, body)) {
  *   `unknownKinds`: those transactions by the kind of amount they lack (wallets/unread-kinds.js); `bme`: what
  *   Akash's burn-mint ledger told – top-ups executed, cancelled (their AKT paid back, booked), pending, ACT
  *   swapped back to AKT (booked) – `bmeError` when the node did not hand it out; `escrowRefunds`: refunds of
- *   closed deployments booked from their escrow's state
+ *   closed deployments booked from their escrow's state; `arrivals`: what came of the request's `arrivals`, in
+ *   their order – none from a bridge before it knew them
  * @property {string} addressUrl
  * @property {number} [tipHeight] Bitcoin: the chain's height when it was read (#1037)
  * @property {'request' | 'keychain'} [keyFrom] Bitcoin: which account key it was read with; none from a bridge before #1203
@@ -912,8 +914,10 @@ export function createBridgeClient({
 		 * public node (in the body, so the address is in no URL).
 		 *
 		 * @param {string} chain e.g. `nyx`
-		 * @param {{ address: string, endpoints?: Record<string, string>, hashes?: string[], accountKey?: { key: string, type?: string, lookAhead?: number } }} body
-		 *   `hashes`: exchange withdrawals the indexer is asked for by hash (Akash, #303);
+		 * @param {{ address: string, endpoints?: Record<string, string>, hashes?: string[], arrivals?: { sentAt: string, minAmount: string }[], accountKey?: { key: string, type?: string, lookAhead?: number } }} body
+		 *   `hashes`: exchange withdrawals, and swaps' arrivals found before, the indexer is asked for by hash (Akash, #303);
+		 *   `arrivals`: swaps sent here from other chains whose arrival is not booked, looked for in the indexer's
+		 *   blocks (Akash, wallets/cross-arrivals.js);
 		 *   `accountKey`: a Bitcoin wallet's own account key, for this read only (#1203)
 		 * @returns {Promise<WalletHistory>}
 		 */

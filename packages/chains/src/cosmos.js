@@ -323,6 +323,28 @@ export function completedUnbondingsOf(events, address, nativeDenom) {
 }
 
 /**
+ * The IBC packet a movement belongs to, `<destination channel>/<sequence>`:
+ * of the last `recv_packet` event before it, in the same message where the
+ * events name theirs. '' for any other movement. A packet a second relayer
+ * delivers again moves nothing and has no movement here.
+ *
+ * @param {ReturnType<typeof readEvents>} events
+ * @param {{ event: number, msgIndex: string | null }} move
+ */
+function packetOf(events, { event, msgIndex }) {
+	for (let i = event - 1; i >= 0; i--) {
+		if (events[i].type !== 'recv_packet') continue;
+		const value = (/** @type {string} */ key) =>
+			events[i].attributes.find((a) => a.key === key)?.value ?? '';
+		if (msgIndex !== null && value('msg_index') && value('msg_index') !== msgIndex) return '';
+		const channel = value('packet_dst_channel');
+		const sequence = value('packet_sequence');
+		return /^channel-\d+$/.test(channel) && /^\d+$/.test(sequence) ? `${channel}/${sequence}` : '';
+	}
+	return '';
+}
+
+/**
  * One transaction from tx_search → the entries of `address`.
  *
  * @param {any} raw an item of `result.txs`
@@ -451,6 +473,7 @@ export function normalizeCosmosTx(raw, { address, chain, time }) {
 						? 'ibc'
 						: 'transfer';
 		if (other === bme) withBme = true;
+		const packet = into && kind === 'transfer' ? packetOf(events, t) : '';
 		for (const coin of coins) {
 			const asset = assetOf(coin);
 			if (!asset && coin.amount > 0n) {
@@ -469,6 +492,7 @@ export function normalizeCosmosTx(raw, { address, chain, time }) {
 				decimals: asset.decimals,
 				counterparty: kind === 'ibc' ? ibcReceiver : other,
 				counterpartyLabel: kind === 'ibc' ? 'IBC-Transfer' : label,
+				...(packet ? { packet } : {}),
 				...(kind === 'ibc' && ibcMemo ? { ibcMemo: ibcMemo.slice(0, 20_000) } : {}),
 				success: true
 			});

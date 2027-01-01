@@ -38,6 +38,8 @@
  * @property {boolean} success false for the fee of a failed transaction
  * @property {string} [deployment] Akash: the deployment (its dseq) an escrow deposit went to, where the source names it
  * @property {string} [ibcMemo] Cosmos: an IBC transfer's own memo (MsgTransfer.memo), e.g. a swap's plan (#170)
+ * @property {string} [packet] Cosmos: the IBC packet that brought it, `<destination channel>/<sequence>`; a packet delivered
+ *   by two relayers counts once
  * @property {boolean} [byOther] EVM: sent out in a transaction this address did not send (#162)
  * @property {string} [txFrom] EVM: who sent that transaction, where known
  * @property {string} explorerUrl

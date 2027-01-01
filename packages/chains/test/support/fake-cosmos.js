@@ -806,12 +806,14 @@ export function bmeRecord({
  *   `count` instead of `hasMore`
  * @param {string[]} [options.unlisted] hashes found by hash only, not in any address's
  *   listing (as the real indexer leaves some out)
+ * @param {(height: number) => string} [options.timeOf] a block's time, where not one a minute
  */
 export async function startFakeAkashConsole({
 	txs = [],
 	broken = false,
 	withCount = false,
-	unlisted = []
+	unlisted = [],
+	timeOf = blockTime
 } = {}) {
 	/** @type {string[]} */
 	const calls = [];
@@ -855,8 +857,24 @@ export async function startFakeAkashConsole({
 			});
 		}
 		const block = /^\/v1\/blocks\/(\d+)$/.exec(path);
-		if (block)
-			return reply(200, { height: Number(block[1]), datetime: blockTime(Number(block[1])) });
+		if (block) {
+			const height = Number(block[1]);
+			// As the real one: the block's transactions in its order, messages by type only.
+			return reply(200, {
+				height,
+				datetime: timeOf(height),
+				transactions: txs
+					.filter((t) => t.height === height)
+					.map((t) => ({
+						hash: t.hash,
+						isSuccess: t.isSuccess,
+						error: t.error,
+						fee: t.fee,
+						datetime: t.datetime,
+						messages: t.messages.map((m) => ({ id: m.id, type: m.type, amount: 0 }))
+					}))
+			});
+		}
 		const one = /^\/v1\/transactions\/([0-9A-Fa-f]{64})$/.exec(path);
 		if (one) {
 			const tx = txs.find((t) => t.hash === one[1].toUpperCase());

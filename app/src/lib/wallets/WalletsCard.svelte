@@ -21,6 +21,7 @@
 	import TechnicalNote from '#lib/TechnicalNote.svelte';
 	import ChartColors from '#lib/charts/ChartColors.svelte';
 	import { importedChain, safeExplorerUrl, walletChain } from './chains.js';
+	import { arrivalsNotFound } from './cross-arrivals.js';
 	import { importMoneroExport } from './monero-import.js';
 	import { retryMissingRates } from './rate-retry.js';
 	import FilecoinPayCard from '#lib/filecoin-pay/FilecoinPayCard.svelte';
@@ -216,6 +217,24 @@
 	/** @param {import('./wallet-sync.js').Wallet} wallet */
 	async function sync(wallet) {
 		await syncOneWallet(wallet, { client });
+	}
+
+	/** "Noch einmal suchen": the swaps' arrivals not found before, too. @param {import('./wallet-sync.js').Wallet} wallet */
+	async function searchAgain(wallet) {
+		await syncOneWallet(wallet, { client, searchAgain: true });
+	}
+
+	/** @param {import('./wallet-sync.js').Wallet} wallet */
+	function notFound(wallet) {
+		const chain = walletChain(wallet.chain);
+		if (chain?.id !== 'akash') return 0;
+		return arrivalsNotFound({
+			transactions: app.transactions,
+			chain,
+			address: wallet.address,
+			account: accountsOf(wallet).find((a) => a.account.asset === chain.nativeSymbol)?.account,
+			linked: app.matchingSettings?.ownSwaps
+		});
 	}
 
 	/** @param {NonNullable<typeof walletRun.summary>} s */
@@ -422,6 +441,8 @@
 		accountsOf,
 		problemOf,
 		sync,
+		searchAgain,
+		arrivalsNotFound: notFound,
 		importHistory,
 		retryRates,
 		revalueAtTime,

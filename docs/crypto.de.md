@@ -286,7 +286,22 @@ Deployments, also gemietete Rechner bei Akash, werden in ACT bezahlt. ACT entste
 
 Die Liste des Indexers zu einer Adresse kann eine Transaktion auslassen, zum Beispiel die erste Einzahlung von Kraken. Darum gibt die App der Bridge beim Synchronisieren Hashes mit. Es sind die Hashes ihrer Kraken-Auszahlungen im nativen Asset der Chain, zu denen es noch keine Wallet-Buchung gibt.
 
-Die Bridge fragt den Indexer nach jedem dieser Hashes. Bewegt die Transaktion etwas dieser Wallet, bucht sie sie als eigene Umbuchung zur Auszahlung. Nur diese Hashes verlassen die App, und nur an den Indexer, den sie ohnehin fragt.
+Die Bridge fragt den Indexer nach jedem dieser Hashes. Bewegt die Transaktion etwas dieser Wallet, bucht sie sie als eigene Umbuchung zur Auszahlung. Von den Auszahlungen verlassen nur diese Hashes die App, und nur an den Indexer, den sie ohnehin fragt.
+
+### Akash: die Ankunft eines Tauschs aus einer anderen Chain
+
+Ein Tausch in AKT über Skip Go / Osmosis endet mit einem IBC-Transfer, den ein Relayer unterzeichnet. Deine Wallet steht nur in den Daten des Pakets. Darum lässt die Liste des Indexers die Transaktion aus. Im Fenster des Knotens findet `tx_search` sie. Für die Zeit davor geht Belege so vor:
+
+1. Beim Synchronisieren nennt die App der Bridge jeden gebuchten Tausch an diese Wallet, dessen Ankunft fehlt: die Zeit des Sendens und die Mindestmenge (`app/src/lib/wallets/cross-arrivals.js`).
+2. Die Bridge sucht im Indexer den Block zu dieser Zeit (`/v1/blocks/<Höhe>`) und liest die Blöcke der nächsten 10 Minuten, höchstens 120 (`packages/chains/src/akash-arrivals.js`).
+3. Jede erfolgreiche Transaktion darin, die ein IBC-Paket zustellt, liest sie per Hash. Gebucht wird sie nur, wenn das Paket diese Wallet als Empfänger nennt, AKT bringt und mindestens die Mindestmenge (höchstens das Doppelte, wie beim Abgleich).
+4. Der Abgleich verknüpft dann beide Seiten als Tausch.
+
+- **Grenzen:** höchstens 20 Tausche und 600 Anfragen je Abruf, 4 gleichzeitig. Was nicht drankam, folgt beim nächsten Abruf.
+- **Nicht gefunden:** Die Karte der Wallet und die Buchung sagen es. Belege sucht erst wieder, wenn du _Noch einmal suchen_ drückst.
+- **Doppelt zugestellt:** Oft stellen zwei Relayer dasselbe Paket zu. Beide Transaktionen gelten als erfolgreich, aber nur die erste bewegt etwas. Ein Paket (Zielkanal und Sequenz) zählt darum einmal: die früheste Transaktion nach Höhe, dann nach Platz im Block.
+- **Nicht erkannt:** ein Paket, das die Chain annahm, dessen Transfer sie aber ablehnte. Der Bestandsabgleich zeigt es.
+- **Was der Indexer sieht:** die Höhen und Hashes, nach denen die Bridge fragt, also auch, um welche Zeit du getauscht hast.
 
 ### Akash: monatlicher Verbrauchsnachweis (#305)
 

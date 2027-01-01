@@ -15,6 +15,7 @@
 import { chainOf, publicChains } from './registry.js';
 import { createCosmosClient } from './cosmos.js';
 import { createAkashConsoleClient } from './akash-console.js';
+import { cleanArrivals } from './akash-arrivals.js';
 import { createAkashDeploymentsClient, escrowRefund } from './akash-deployments.js';
 import { applyBmeLedger, createAkashBmeClient } from './akash-bme.js';
 import { isCosmosAddress, moduleAddress } from './bech32.js';
@@ -40,6 +41,7 @@ import { FROM_THE_START, startUnknown } from './history-start.js';
  * @param {(network: string) => string} [options.alchemyBaseUrl] tests: a fake Alchemy
  * @param {() => Promise<string | null>} [options.heliusKey] a Helius API key for Solana, or null
  * @param {number} [options.solanaIntervalMs] the pause between Solana RPC calls (tests: 0)
+ * @param {() => number} [options.now] the time in ms
  */
 export function createWalletService({
 	fetch: f = fetch,
@@ -51,7 +53,8 @@ export function createWalletService({
 	alchemyKey = async () => null,
 	alchemyBaseUrl,
 	heliusKey = async () => null,
-	solanaIntervalMs
+	solanaIntervalMs,
+	now = Date.now
 } = {}) {
 	const cosmos = createCosmosClient({ fetch: f, timeoutMs, sleep });
 	const indexer = createAkashConsoleClient({ fetch: f, sleep });
@@ -273,11 +276,14 @@ export function createWalletService({
 		has: (id) => Boolean(chainOf(id)),
 
 		/**
-		 * @param {{ chain?: unknown, address?: unknown, endpoints?: unknown, hashes?: unknown, accountKey?: unknown }} request
+		 * @param {{ chain?: unknown, address?: unknown, endpoints?: unknown, hashes?: unknown, arrivals?: unknown, accountKey?: unknown }} request
 		 *   `accountKey`: Bitcoin only, the wallet's own account key `{ key, type?, lookAhead? }`;
 		 *   without it the key is `getZpub`'s. Used for this read, never kept or answered.
 		 *   `hashes`: transactions another source names for this wallet (an exchange's
-		 *   withdrawal), read from the indexer where the address's own reading lacks them
+		 *   withdrawal), read from the indexer where the address's own reading lacks them.
+		 *   `arrivals`: swaps sent from other chains to this wallet whose arrival is not
+		 *   booked, `[{ sentAt, minAmount }]`; looked for in the indexer's blocks
+		 *   (akash-arrivals.js), the outcome of each in `history.arrivals`, in their order
 		 */
 		async sync(request) {
 			const chain = chainOf(String(request?.chain ?? ''));
@@ -466,6 +472,52 @@ export function createWalletService({
 						history: { .../** @type {any} */ (result.history ?? {}), byHash: named.found }
 					};
 				}
+			}
+			// The arrivals of swaps across chains that no listing names. Only the
+			// chain with this indexer, and only when its history could be read there.
+			if (
+				chain.kind === 'cosmos' &&
+				endpoints.indexer &&
+				Array.isArray(request?.arrivals) &&
+				request.arrivals.length
+			) {
+				const history = /** @type {any} */ (result.history ?? {});
+				const ms = Date.parse(history.earliestTime ?? '');
+				if (history.indexerError || (history.pruned && Number.isNaN(ms))) {
+					result = {
+						...result,
+						history: {
+							...history,
+							arrivals: cleanArrivals(request.arrivals).map((a) => ({
+								status: a ? 'unread' : 'invalid'
+							}))
+						}
+					};
+				} else {
+					const got = await indexer.arrivals({
+						chain,
+						address,
+						indexer: endpoints.indexer,
+						arrivals: request.arrivals,
+						entries: result.entries,
+						named: new Set(hashes),
+						anchor: history.pruned ? { height: history.earliestHeight, ms } : null,
+						now: now()
+					});
+					result = {
+						...result,
+						entries: [...got.entries, ...result.entries].sort((a, b) => a.height - b.height),
+						transactions: result.transactions + got.found,
+						history: { ...history, arrivals: got.results }
+					};
+				}
+			}
+			// A packet two relayers delivered, each transaction from another source.
+			if (chain.kind === 'cosmos' && endpoints.indexer) {
+				result = {
+					...result,
+					entries: await indexer.once({ indexer: endpoints.indexer, entries: result.entries })
+				};
 			}
 			return { chain: chain.id, endpoints, ...result };
 		},
