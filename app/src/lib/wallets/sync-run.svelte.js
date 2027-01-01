@@ -58,10 +58,10 @@ const labelOf = (wallet) => wallet.name || walletChain(wallet.chain)?.name || wa
  * "Braucht dich". Throws on failure, after noting the error.
  *
  * @param {Wallet} wallet
- * @param {{ client?: ReturnType<typeof bridgeClient> }} [p]
+ * @param {{ client?: ReturnType<typeof bridgeClient>, searchAgain?: boolean }} [p]
  * @returns {Promise<WalletResult>}
  */
-async function syncOne(wallet, { client = bridgeClient() } = {}) {
+async function syncOne(wallet, { client = bridgeClient(), searchAgain = false } = {}) {
 	const store = currentStore();
 	if (!store) throw new Error(t('messages.sync.off'));
 	walletRun.syncing = wallet.id;
@@ -69,7 +69,7 @@ async function syncOne(wallet, { client = bridgeClient() } = {}) {
 		Object.entries(walletRun.errors).filter(([id]) => id !== wallet.id)
 	);
 	try {
-		const result = await syncWallet({ client, store, wallet });
+		const result = await syncWallet({ client, store, wallet, searchAgain });
 		walletRun.results = { ...walletRun.results, [wallet.id]: result };
 		// What this sync leaves for the person, for "Braucht dich" (issue #152).
 		const hints =
@@ -99,7 +99,7 @@ async function syncOne(wallet, { client = bridgeClient() } = {}) {
  * "Synchronisieren" on one wallet.
  *
  * @param {Wallet} wallet
- * @param {{ client?: ReturnType<typeof bridgeClient> }} [p]
+ * @param {{ client?: ReturnType<typeof bridgeClient>, searchAgain?: boolean }} [p]
  */
 export async function syncOneWallet(wallet, p = {}) {
 	if (walletRun.syncing || walletRun.progress) return;

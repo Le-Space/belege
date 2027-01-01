@@ -365,6 +365,7 @@ export function feeKey(tx) {
  * @property {string} [lookalike] for dust: the known address its sender's looks like
  * @property {string} [receiver] for a swap across chains: where its result goes
  * @property {boolean} [targetMissing] for a swap across chains: the receiver is ours, but not in the books
+ * @property {string} [searchedOn] for a swap across chains: the day its arrival was looked for and not found
  * @property {number} [candidates] for a swap across chains: how many arrivals fit
  * @property {string} [counterBookingId] the other side of a transfer, for via 'counter-booking'
  * @property {string} [counterAccountId]
@@ -656,6 +657,7 @@ export function classifyTransaction(tx, ctx) {
 			receiver: cross.receiver,
 			candidates: cross.candidates,
 			...(cross.targetMissing ? { targetMissing: true } : {}),
+			...(cross.searchedOn ? { searchedOn: cross.searchedOn } : {}),
 			...(cross.other
 				? {
 						counterBookingId: String(cross.other.id),

@@ -112,6 +112,7 @@ const TIED = /** @type {const} */ (['partOf', 'enables', 'storageDeposit']);
  * @property {{ by: string }} [movedByOther] moved out in someone else's transaction (#162)
  * @property {import('@le-space/ledger').WalletEntry['utxo']} [utxo] Bitcoin and its kin: the transaction's
  *   inputs and outputs, ours marked (#1037)
+ * @property {string} [ibcPacket] the IBC packet that brought it; not among FIELDS: learned later, it is no change
  * @property {{ reason: string } | null} [rateMissing] no rate found: kept with its quantity, amount open (#162)
  * @property {CryptoFields} [crypto] for a crypto asset: what moved and how `amountCents`
  *   (EUR) was valued; see assets/valuation.js
@@ -288,6 +289,7 @@ export async function importTransactions({
 			...(tx.crossSwap ? { crossSwap: tx.crossSwap } : {}),
 			...(tx.movedByOther ? { movedByOther: tx.movedByOther } : {}),
 			...(tx.utxo ? { utxo: tx.utxo } : {}),
+			...(tx.ibcPacket ? { ibcPacket: tx.ibcPacket } : {}),
 			...(tx.crypto ? { rateMissing: tx.rateMissing ?? null } : {}),
 			...(tx.crypto
 				? {

@@ -34,6 +34,8 @@ import { intlLocale, t } from '../i18n/index.js';
  * @property {(w: import('./wallet-sync.js').Wallet) => { account: Record<string, any>, balance: string, rounded: string, gap: { booked: bigint, gap: bigint } | null }[]} accountsOf
  * @property {(w: import('./wallet-sync.js').Wallet) => import('./wallet-groups.js').WalletProblem} problemOf
  * @property {(w: import('./wallet-sync.js').Wallet) => Promise<void>} sync
+ * @property {(w: import('./wallet-sync.js').Wallet) => Promise<void>} searchAgain a sync that also looks again for swaps' arrivals not found before
+ * @property {(w: import('./wallet-sync.js').Wallet) => number} arrivalsNotFound how many those are (cross-arrivals.js)
  * @property {(w: import('./wallet-sync.js').Wallet, file: File | undefined) => Promise<void>} importHistory
  * @property {(w: import('./wallet-sync.js').Wallet) => Promise<void>} retryRates "Fehlende Kurse holen": the day's rate asked again, booking by booking (rate-retry.js)
  * @property {(w: import('./wallet-sync.js').Wallet) => Promise<void>} revalueAtTime "Kurse neu bewerten (zur Uhrzeit)": day-rate bookings valued anew at their moment (rate-retry.js)

@@ -44,6 +44,7 @@ import { toUnits } from '../assets/quantity.js';
 import { bookingMoment, tradeRate, valuedFields } from '../assets/valuation.js';
 import { assetOf } from '../assets/registry.js';
 import { crossSwapOf } from './cross-swap.js';
+import { arrivalOutcomes, arrivalsToFind } from './cross-arrivals.js';
 import { explorerMonthBalances, historyMonthBalances } from './month-balances.js';
 import { getSetting, setSetting } from '../store/settings.js';
 import { normalizeAddress, safeExplorerUrl, walletAccountName, walletChain } from './chains.js';
@@ -591,6 +592,8 @@ export async function walletTransactions(entries, getRate) {
 				...(e.byOther ? { movedByOther: { by: e.txFrom ?? '' } } : {}),
 				// Bitcoin and its kin: the transaction's inputs and outputs (#1037).
 				...(e.utxo ? { utxo: e.utxo } : {}),
+				// The IBC packet that brought it: counted once, whoever relayed it.
+				...(e.packet ? { ibcPacket: e.packet } : {}),
 				...(value.rateMissing ? { rateMissing: value.rateMissing } : {}),
 				// A swap to another chain, planned in the IBC memo (issue #170).
 				...(() => {
@@ -726,6 +729,31 @@ export function reconcileSourceIds(stored, incoming) {
 		if (!match) return tx;
 		taken.add(match);
 		return { ...tx, sourceId: /** @type {string} */ (match.sourceId) };
+	});
+}
+
+/**
+ * Without the deliveries of an IBC packet that is booked already under
+ * another transaction: two relayers may deliver the same packet, and only one
+ * delivery moved anything (@le-space/chains akash-console.js `oncePerPacket`).
+ *
+ * @param {{ txRef?: string, ibcPacket?: string, asset?: string }[]} stored the account's bookings, the deleted ones too
+ * @param {Incoming[]} incoming
+ * @returns {Incoming[]}
+ */
+export function withoutRelayedTwice(stored, incoming) {
+	/** @type {Map<string, Set<string>>} */
+	const booked = new Map();
+	for (const r of stored) {
+		if (!r.ibcPacket) continue;
+		booked.set(
+			r.ibcPacket,
+			(booked.get(r.ibcPacket) ?? new Set()).add(String(r.txRef ?? '').toUpperCase())
+		);
+	}
+	return incoming.filter((tx) => {
+		const by = tx.ibcPacket ? booked.get(tx.ibcPacket) : undefined;
+		return !by || by.has(String(tx.txRef ?? '').toUpperCase());
 	});
 }
 
@@ -959,12 +987,36 @@ async function saveWallet(settings, wallet) {
  * @param {{ accounts: import('../store/repository.js').Collection, transactions: import('../store/repository.js').Collection, settings: import('../store/repository.js').Collection, events?: import('../store/repository.js').Collection }} params.store
  * @param {Wallet} params.wallet
  * @param {Date} [params.now]
+ * @param {boolean} [params.searchAgain] look again for arrivals of swaps that were not found before
  */
-export async function syncWallet({ client, store, wallet, now = new Date() }) {
+export async function syncWallet({ client, store, wallet, now = new Date(), searchAgain = false }) {
 	const chain = walletChain(wallet.chain);
 	if (!chain) throw new Error(`Unbekannte Chain: ${wallet.chain}`);
-	const hashes =
-		chain.kind === 'cosmos' ? exchangeWithdrawalHashes(await store.transactions.list(), chain) : [];
+	/** @type {string[]} */
+	let hashes = [];
+	/** @type {ReturnType<typeof arrivalsToFind>['wanted']} */
+	let wanted = [];
+	if (chain.kind === 'cosmos') {
+		const transactions = await store.transactions.list();
+		hashes = exchangeWithdrawalHashes(transactions, chain);
+		// Only Akash has the indexer that tells of them (cross-arrivals.js).
+		if (chain.id === 'akash') {
+			const [account] = await store.accounts.list({
+				where: (/** @type {Record<string, any>} */ a) =>
+					a.source === chain.id && a.sourceAccountId === `${wallet.address}:${chain.nativeSymbol}`
+			});
+			const arrivals = arrivalsToFind({
+				transactions,
+				chain,
+				address: wallet.address,
+				account,
+				linked: (await getSetting(store.settings, 'matching'))?.ownSwaps ?? [],
+				again: searchAgain
+			});
+			wanted = arrivals.wanted;
+			hashes = [...new Set([...arrivals.hashes, ...hashes])].slice(0, 100);
+		}
+	}
 	// Bitcoin: this wallet's own key, for this one request.
 	const accountKey = chain.kind === 'bitcoin' ? await keyForSync(store.settings, wallet) : null;
 	const result = await client
@@ -972,6 +1024,9 @@ export async function syncWallet({ client, store, wallet, now = new Date() }) {
 			address: wallet.address,
 			endpoints: wallet.endpoints ?? {},
 			...(hashes.length ? { hashes } : {}),
+			...(wanted.length
+				? { arrivals: wanted.map(({ sentAt, minAmount }) => ({ sentAt, minAmount })) }
+				: {}),
 			...(accountKey ? { accountKey } : {})
 		})
 		.catch((/** @type {unknown} */ error) => {
@@ -979,7 +1034,12 @@ export async function syncWallet({ client, store, wallet, now = new Date() }) {
 		});
 	if (accountKey) requireKeyUsed(result);
 	await refuseEmptyRead({ store, chain, wallet, result });
-	return bookWalletHistory({ client, store, wallet, result, now });
+	const arrivalSearches = arrivalOutcomes(
+		wanted,
+		result.history?.arrivals,
+		now.toISOString().slice(0, 10)
+	);
+	return bookWalletHistory({ client, store, wallet, result, now, arrivalSearches });
 }
 
 /**
@@ -1138,8 +1198,17 @@ export function readWholeHistory(history) {
  * @param {Wallet} params.wallet
  * @param {Pick<import('../bridge/client.js').WalletHistory, 'entries' | 'balances'> & Partial<Omit<import('../bridge/client.js').WalletHistory, 'source'>> & { addressUrl?: string, source?: string }} params.result
  * @param {Date} [params.now]
+ * @param {Record<string, import('./cross-arrivals.js').ArrivalSearch>} [params.arrivalSearches] what
+ *   this sync's search for swaps' arrivals gave, by the sending booking
  */
-export async function bookWalletHistory({ client, store, wallet, result, now = new Date() }) {
+export async function bookWalletHistory({
+	client,
+	store,
+	wallet,
+	result,
+	now = new Date(),
+	arrivalSearches = {}
+}) {
 	const chain = walletChain(wallet.chain);
 	if (!chain) throw new Error(`Unbekannte Chain: ${wallet.chain}`);
 	const today = now.toISOString().slice(0, 10);
@@ -1226,7 +1295,10 @@ export async function bookWalletHistory({ client, store, wallet, result, now = n
 			transactions: store.transactions,
 			events: store.events,
 			account: { id: record.id, source: chain.id, fingerprintAccount: `${chain.id}:${key}` },
-			incoming: reconcileSourceIds(/** @type {any[]} */ (stored), byAsset.get(asset) ?? [])
+			incoming: reconcileSourceIds(
+				/** @type {any[]} */ (stored),
+				withoutRelayedTwice(/** @type {any[]} */ (stored), byAsset.get(asset) ?? [])
+			)
 		});
 		const kept = await inTurn(async () => {
 			const current = await storedWallet();
@@ -1265,7 +1337,11 @@ export async function bookWalletHistory({ client, store, wallet, result, now = n
 					(fullHistory
 						? historyMonthBalances(result.entries, asset, info.decimals, info.balance, thisMonth)
 						: null),
-				...(info.contract ? { tokenContract: info.contract } : {})
+				...(info.contract ? { tokenContract: info.contract } : {}),
+				// Swaps whose arrival was looked for (cross-arrivals.js).
+				...(asset === chain.nativeSymbol && Object.keys(arrivalSearches).length
+					? { arrivalSearches: { ...record.arrivalSearches, ...arrivalSearches } }
+					: {})
 			});
 		});
 		totals.new += counts.new;

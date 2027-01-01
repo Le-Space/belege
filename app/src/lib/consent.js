@@ -180,7 +180,10 @@ export const CONSENT_STORAGE_KEY = 'belege.consent';
 //     kept in the owner's sealed settings and goes to the bridge with every
 //     sync; several wallets are read from one IP address, so the operator of
 //     the node may link them.
-export const CONSENT_VERSION = '69';
+// 70: the Akash indexer also sees around which time the bridge looks for the
+//     missing arrival of a swap from another chain, and the transactions it
+//     asks for by hash; the same host as before.
+export const CONSENT_VERSION = '70';
 
 /** @typedef {Pick<Storage, 'getItem' | 'setItem'>} FlagStorage */
 

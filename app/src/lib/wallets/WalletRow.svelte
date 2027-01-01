@@ -29,6 +29,7 @@
 	const accounts = $derived(ctx.accountsOf(wallet));
 	const shown = $derived(accounts.filter((a) => a.rounded));
 	const without = $derived(accounts.length - shown.length);
+	const missingArrivals = $derived(ctx.arrivalsNotFound(wallet));
 	const problem = $derived(ctx.problemOf(wallet));
 	const error = $derived(walletRun.errors[wallet.id]);
 	const result = $derived(walletRun.results[wallet.id]);
@@ -536,6 +537,20 @@
 					})}{result.history.indexerError ? ` ${t('integrationen.wallets.indexerFailed')}` : ''}
 				</p>
 			{/if}
+		</div>
+	{/if}
+	{#if missingArrivals}
+		<div class="mx-3 mb-3 sm:ml-11">
+			<p class="text-sm text-warning" role="status" data-testid="wallet-arrivals-missing">
+				{t('integrationen.wallets.arrivalsNotFound', { count: missingArrivals })}
+				<button
+					type="button"
+					class="inline-flex min-h-11 items-center underline disabled:opacity-50 sm:min-h-0"
+					disabled={ctx.busy}
+					onclick={() => ctx.searchAgain(wallet)}
+					data-testid="wallet-arrivals-again">{t('integrationen.wallets.searchAgain')}</button
+				>
+			</p>
 		</div>
 	{/if}
 	{#if accounts.some((a) => a.gap && a.gap.gap !== 0n)}

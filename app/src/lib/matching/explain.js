@@ -414,6 +414,12 @@ export function classificationLine(c, { accounts = [], noReceipt = null } = {}) 
 					}
 				);
 			}
+			if (!c.candidates && c.searchedOn) {
+				return t('explain.rule.swapCrossSearched', {
+					address: shortAddress(c.receiver ?? ''),
+					date: formatDate(c.searchedOn)
+				});
+			}
 			return t(c.candidates ? 'explain.rule.swapCrossMany' : 'explain.rule.swapCrossNone', {
 				address: shortAddress(c.receiver ?? ''),
 				count: c.candidates ?? 0

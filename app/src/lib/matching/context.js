@@ -15,6 +15,7 @@ import { compactIban, dayNumber } from './normalize.js';
 import { addressKindOf, learnedVendors } from './partners.js';
 import { cosmosChainOf, normalizeAddress, walletChain } from '../wallets/chains.js';
 import { sameKey } from '../wallets/cross-swap.js';
+import { arrivalFits } from '../wallets/cross-arrivals.js';
 import { mutualTwin } from './twins.js';
 import { cleanLoanSettings, lenderOf } from '../loans/lenders.js';
 import { beforeTakeover, inBooks } from '../takeover/rule.js';
@@ -72,9 +73,6 @@ export function txRefsOf(tx) {
  */
 const addressFamily = (chain) => (chain.kind === 'evm' ? 'evm' : chain.id);
 
-/** How long a swap across chains may take to arrive (issue #170). */
-export const CROSS_SWAP_MINUTES = 30;
-
 /**
  * @typedef {object} CrossSwapSide one side of a swap across chains
  * @property {'send' | 'arrival'} role
@@ -82,6 +80,7 @@ export const CROSS_SWAP_MINUTES = 30;
  * @property {string} receiver the swap's receiver on the target chain
  * @property {boolean} targetMissing the receiver is ours (same key) but not in the books
  * @property {number} candidates arrivals that fit (a send); 1 for an arrival
+ * @property {string} [searchedOn] the day its arrival was looked for on the chain and not found
  * @property {Record<string, any>} [other] the other side, when exactly one fits
  */
 
@@ -375,18 +374,18 @@ export async function buildMatchingContext({
 			if (Number(o.amountCents ?? 0) <= 0 || o.movement === 'fee' || o.movement === 'reward') {
 				return false;
 			}
-			const q = /^-?\d+$/.test(String(o.quantity ?? '')) ? BigInt(o.quantity) : 0n;
-			if (q < least || (least > 0n && q > least * 2n)) return false;
-			const at = timeOf(o);
-			if (sentAt === null || at === null) return false;
-			return at >= sentAt && at - sentAt <= CROSS_SWAP_MINUTES * 60_000;
+			return arrivalFits({ sentAt, least }, { at: timeOf(o), quantity: o.quantity });
 		});
+		const search = [...targetAccounts]
+			.map((id) => accountById.get(id)?.arrivalSearches?.[String(t.id)])
+			.find(Boolean);
 		crossSides.set(String(t.id), {
 			role: 'send',
 			chain: target?.id ?? '',
 			receiver: plan.receiver,
 			targetMissing: false,
 			candidates: arrivals.length,
+			...(!arrivals.length && search && !search.hash ? { searchedOn: String(search.on) } : {}),
 			...(arrivals.length === 1 ? { other: arrivals[0] } : {})
 		});
 		for (const o of arrivals)
