@@ -155,6 +155,7 @@ const ISO = {
 	'Sierra Leone': 'SL',
 	Simbabwe: 'ZW',
 	Singapur: 'SG',
+	Slowakei: 'SK',
 	'Slowakische Republik': 'SK',
 	Slowenien: 'SI',
 	Spanien: 'ES',
@@ -171,6 +172,7 @@ const ISO = {
 	Tonga: 'TO',
 	'Trinidad und Tobago': 'TT',
 	Tschad: 'TD',
+	Tschechien: 'CZ',
 	'Tschechische Republik': 'CZ',
 	Türkei: 'TR',
 	Tunesien: 'TN',
@@ -184,9 +186,11 @@ const ISO = {
 	Venezuela: 'VE',
 	'Vereinigte Arabische Emirate': 'AE',
 	'Vereinigte Staaten von Amerika (USA)': 'US',
+	'Vereinigtes Königreich': 'GB',
 	'Vereinigtes Königreich von Großbritannien und Nordirland': 'GB',
 	Vietnam: 'VN',
 	Weißrussland: 'BY',
+	Belarus: 'BY',
 	'Zentralafrikanische Republik': 'CF',
 	Zypern: 'CY'
 };

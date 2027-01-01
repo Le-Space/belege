@@ -183,7 +183,8 @@ export function defaultYear({ transactions, receipts = [] }, now, startMonth = 1
 	}
 	if (newest !== null) return newest;
 	for (const r of receipts) {
-		const y = r.deleted ? null : fiscalYearOf(receiptDay(r), startMonth);
+		// Not yet read, without a date: the day it was added says nothing about its year.
+		const y = r.deleted || isUndated(r) ? null : fiscalYearOf(receiptDay(r), startMonth);
 		if (y !== null && y <= today && (newest === null || y > newest)) newest = y;
 	}
 	return newest ?? today;

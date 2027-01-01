@@ -103,6 +103,13 @@ describe('the year of a thing is the year of its payment', () => {
 		expect(only([receipt('r1', '2025-03-01'), receipt('r2', '2026-12-30')])).toBe(2026);
 		expect(only([receipt('r1', '2026-12-30'), receipt('r2', '2027-01-01')])).toBe(2027);
 		expect(only([receipt('r1', '2026-12-30', { deleted: true })])).toBe(2027);
+		// One uploaded today and not read yet does not move the year.
+		expect(
+			only([
+				receipt('r1', '2026-12-30'),
+				{ id: 'r2', status: 'neu', createdAt: '2027-01-02T00:00:00Z' }
+			])
+		).toBe(2026);
 		// A date ahead of today is more likely misread.
 		expect(only([receipt('r1', '2026-12-30'), receipt('r2', '2072-06-01')])).toBe(2026);
 		// A payment decides, also against a newer receipt.
