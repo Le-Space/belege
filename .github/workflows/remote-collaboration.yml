@@ -146,7 +146,7 @@ jobs:
       - name: Deploy Aleph VM with the playwright-runner RootFS
         if: env.REMOTE_PROVIDER == 'aleph'
         id: aleph-deploy
-        uses: NiKrause/relay-button/.github/actions/aleph-vm-deploy@bd2beaed71f1cb65e77fed2d527d753c40eebb13 # main on 2026-11-19
+        uses: NiKrause/relay-button/.github/actions/aleph-vm-deploy@446a980af3e81a8cc9b7deccbf2d901557027939 # main on 2026-11-19
         with:
           profile: playwright-runner
           aleph_private_key: ${{ secrets.ALEPH_PLAYWRIGHT_PRIVATE_KEY }}

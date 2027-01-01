@@ -1,6 +1,7 @@
 // The year the pages show (issue #100): one choice for all of them, kept in
 // this browser only – a convenience, not part of the books. Without a choice,
-// or when storage is not available, the newest year with a payment.
+// or when storage is not available, the newest year with a payment, or with a
+// receipt while there is no payment.
 
 import { app } from '../session.svelte.js';
 import { cleanDatevSettings } from '../booking/settings.js';
@@ -27,7 +28,7 @@ export const yearView = $state({
 /** The month the fiscal year starts in (DATEV settings), 1–12. */
 export const startMonth = () => cleanDatevSettings(app.datevSettings).fiscalYearStartMonth;
 
-/** The year shown: the one chosen, else the newest with a payment (year.js defaultYear). */
+/** The year shown: the one chosen, else the one the books are at (year.js defaultYear). */
 export function shownYear() {
 	return yearView.chosen ?? defaultYear(app, today(), startMonth());
 }
