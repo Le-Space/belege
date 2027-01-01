@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.85.1] – 2027-01-01
+
 ### Added
 
 - **The official meal and overnight rates abroad for 2027** (#1330), from the Federal Ministry of Finance's letter of 22 December 2026. Trips from 1 January 2027 use them; some countries' rates changed, and a few cities no longer have rates of their own.
