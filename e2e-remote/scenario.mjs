@@ -15,6 +15,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { BelegeAgent, progress } from "./agent.mjs";
 import { madeUpStatement } from "./statement.mjs";
 import { MEANING, reached } from "./reached.mjs";
+import { RefusedPartError } from "./refused.mjs";
 
 const BOOKS = "Wolkenfabrik Hosting GmbH";
 const MEMBER = "Buchhaltung Test";
@@ -287,6 +288,8 @@ export async function runCollaboration({
     return result;
   } catch (error) {
     result.error = error instanceof Error ? error.message : String(error);
+    // Whose failure it is: the web host's, or the app's.
+    result.cause = error instanceof RefusedPartError ? "web host" : "app";
     progress(`FAILED at stage "${result.stage}": ${result.error}`);
     await shoot("failure");
     result.diagnostics = {

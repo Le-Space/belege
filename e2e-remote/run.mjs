@@ -100,6 +100,9 @@ try {
 		'## Collaboration over the internet\n\n' +
 			'**Result:** failed\n\n' +
 			`**Stage:** ${result?.stage ?? 'unknown'}\n\n` +
+			(result?.cause === 'web host'
+				? '**Cause:** a part of the app did not arrive from the web host, also after waiting and reloading. This says nothing about the sync; run it again later.\n\n'
+				: '') +
 			`**Reason:** ${result?.error ?? (error instanceof Error ? error.message : String(error))}\n\n` +
 			(result?.reached
 				? `**The two devices got as far as:** ${result.reached} – ${MEANING[result.reached]}\n\n` +
@@ -111,7 +114,7 @@ try {
 	// On the run's page, without opening the log.
 	if (process.env.GITHUB_ACTIONS) {
 		console.log(
-			`::error title=Remote collaboration failed at "${result?.stage ?? 'unknown'}"::${result?.error ?? error}${result?.reached ? ` – the devices got as far as: ${result.reached} (${MEANING[result.reached]})` : ''}`
+			`::error title=Remote collaboration failed at "${result?.stage ?? 'unknown'}"${result?.cause === 'web host' ? ' (the web host, not the sync)' : ''}::${result?.error ?? error}${result?.reached ? ` – the devices got as far as: ${result.reached} (${MEANING[result.reached]})` : ''}`
 		);
 	}
 	process.exitCode = 1;
