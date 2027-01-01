@@ -20,7 +20,7 @@
 // never written anywhere.
 
 import { createLibp2p } from 'libp2p';
-import { NODE_INFO } from '../sync/quiet-identify.js';
+import { IDENTIFY_MAX_BYTES, NODE_INFO } from '../sync/quiet-identify.js';
 import { noise } from '@chainsafe/libp2p-noise';
 import { yamux } from '@chainsafe/libp2p-yamux';
 import { identify, identifyPush } from '@libp2p/identify';
@@ -367,7 +367,13 @@ export function ucepLibp2pConfig({ privateKey, relays }) {
 		...(relays.some(isLocal) ? { connectionGater: { denyDialMultiaddr: () => false } } : {}),
 		// identify-push: a consumer already connected learns at once that the
 		// extension is served (UCEP finds extensions through identify only).
-		services: { identify: identify(), identifyPush: identifyPush() }
+		// Both read more than libp2p's 8 KiB: an app on two relays names some 48
+		// addresses, twice, and a longer message is dropped whole. The app is
+		// connected then, but pairing ends in UNKNOWN_EXTENSION.
+		services: {
+			identify: identify({ maxMessageSize: IDENTIFY_MAX_BYTES }),
+			identifyPush: identifyPush({ maxMessageSize: IDENTIFY_MAX_BYTES })
+		}
 	};
 }
 
