@@ -7,7 +7,7 @@
 	// rendered with more pixels than shown (`oversample`), and a round lens
 	// follows the pointer over it, drawn from those pixels – the date or an
 	// amount read without opening the file. Nothing is rendered again.
-	import { currentBlobs, ownDevicesConnected } from './session.svelte.js';
+	import { currentBlobs } from './session.svelte.js';
 	import { needsConfirmation } from './receipts/import.js';
 	import { t } from './i18n/index.js';
 	import MailText from './receipts/MailText.svelte';
@@ -109,7 +109,7 @@
 			try {
 				// Not here yet: said so while it is asked of the own devices (receipts/prefetch.js).
 				here = await blobs.has(fileCid);
-				if (!here && !cancelled) notHere = ownDevicesConnected() > 0 ? 'coming' : 'missing';
+				if (!here && !cancelled) notHere = blobs.canAsk() ? 'coming' : 'missing';
 				const bytes = await blobs.get(fileCid);
 				if (cancelled) return;
 				notHere = '';

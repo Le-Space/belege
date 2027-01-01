@@ -364,7 +364,7 @@ async function startFilePrefetch(deviceSyncOn) {
 	filePrefetch = createFilePrefetcher({
 		blobs: open.blobs,
 		receipts: () => open.store.receipts.list(),
-		canFetch: () => !networkPause() && deviceSyncOn() && ownDevicesConnected() > 0,
+		canFetch: () => !networkPause() && deviceSyncOn() && open.blobs.canAsk(),
 		onState: (state) => {
 			ctx.app.files = state;
 		}

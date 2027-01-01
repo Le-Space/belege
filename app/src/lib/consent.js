@@ -180,7 +180,10 @@ export const CONSENT_STORAGE_KEY = 'belege.consent';
 //     kept in the owner's sealed settings and goes to the bridge with every
 //     sync; several wallets are read from one IP address, so the operator of
 //     the node may link them.
-export const CONSENT_VERSION = '69';
+// 70: between own devices without a direct connection, the sealed blocks of the
+//     books' entries go through the relay too; receipt files still do not go
+//     through a public relay.
+export const CONSENT_VERSION = '70';
 
 /** @typedef {Pick<Storage, 'getItem' | 'setItem'>} FlagStorage */
 

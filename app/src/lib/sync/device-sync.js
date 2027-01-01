@@ -30,10 +30,10 @@
 // relayed (limited) connection; since 4.0.3 OrbitDB allows it there (not
 // measured in the books since). What the heads point to and a device lacks –
 // earlier entries, a writer's identity it has not seen – comes as blocks over
-// the books' Bitswap, which runs on direct connections only
-// (receipts/prefetch.js). So once a device is connected directly, every
-// database's sync is restarted once (bounded, debounced) – the exchange then
-// runs over the direct connection.
+// the books' Bitswap, which runs on a relayed connection too, receipt files
+// excepted (books-bitswap.js). Once a device is connected directly, every
+// database's sync is still restarted once (bounded, debounced): what a
+// relayed exchange lost comes then.
 //
 // gossipsub keeps its streams on the first connection to a device, the
 // relay's circuit. When the relay closes it beside a direct connection,

@@ -63,8 +63,9 @@ other areas – crypto wallets, travel, export, sharing, the phone – are in
   (switched on there again later, the newer switch wins). It ends syncing, not access: whoever holds
   the passkey can open the books. Once a device is
   connected directly, every database's sync restarts once, because OrbitDB exchanges heads only
-  once per peer, and the blocks behind them come over the books' Bitswap, which runs on direct
-  connections only (OrbitDB itself has allowed a relayed connection since 4.0.3). Nothing is
+  once per peer, and what a relayed exchange lost comes then. The blocks behind the heads come over the
+  books' Bitswap, through a relay too; receipt files never go through a public relay
+  (`src/lib/sync/books-bitswap.js`). Nothing is
   redacted between own devices.
 - **The desktop's bridge for own devices** (`src/lib/sync/remote-bridge.js`, issue #142): with
   "Bridge dieses Rechners für eigene Geräte freigeben" (a flag in that browser, from the next unlock),

@@ -14,9 +14,9 @@
 // and never while the network is paused or device sync is off: the caller
 // says so through `canFetch`. What comes is sealed, and stays sealed.
 //
-// The books' Bitswap does not run over relayed (limited) connections
-// (`@helia/bitswap` 4.0.6, no option set): files move between devices
-// connected directly. A public relay would carry every file otherwise, and may
+// Files never go through a relay that limits its circuits, as the public ones
+// do, although the books' entries do (sync/books-bitswap.js): files move
+// between devices connected directly. A public relay would carry every file otherwise, and may
 // cut a circuit long before a 1 MiB block is through. The caller tries every
 // missing file again when a device turns direct (`retryAll`).
 
@@ -82,7 +82,7 @@ export function missingReceipts(receipts, { missing, fetching, tooLarge }) {
  * @param {object} p
  * @param {{ has: (cid: string) => Promise<boolean>, fetch: (cid: string, options?: { signal?: AbortSignal, maxBytes?: number }) => Promise<'here' | 'fetched' | 'too-large'> }} p.blobs
  * @param {() => Promise<Record<string, any>[]>} p.receipts every receipt record, deleted ones included or not
- * @param {() => boolean} p.canFetch an own device is connected, the network not paused, device sync on
+ * @param {() => boolean} p.canFetch an own device that may send files is connected, the network not paused, device sync on
  * @param {(state: PrefetchState) => void} [p.onState]
  * @param {number} [p.concurrency]
  * @param {number} [p.maxBytes] larger files wait until they are opened

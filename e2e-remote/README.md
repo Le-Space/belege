@@ -14,7 +14,7 @@ A production build has no test hooks, so the agent (`agent.mjs`) drives the UI o
 | A booking | a made-up CAMT.053 file (`statement.mjs`) chosen under Integrationen → Bank – the app has no form to type a payment in |
 | Joining | Integrationen → Zusammenarbeit: the join code and the answer are read from one page and typed into the other; both fingerprints compared |
 | Member books | reload, "Bücher von …" chosen on the unlock screen, `member-books` in the header |
-| Write access | the bookkeeping imports only once the header's `member-books` says `data-write-access="ready"`: the owner's payment can be there before the write right is. Over the relay alone the right may not come at all: a run that stops at `bookkeeping-may-write` with "relay only" lacked the direct connection |
+| Write access | the bookkeeping imports only once the header's `member-books` says `data-write-access="ready"`: the owner's payment can be there before the write right is. Over the relay alone it takes longer, but it comes, as the entries do; only receipt files need the direct connection |
 | Replication | the other side's payment listed in Zahlungen, both directions timed |
 | Diagnostics | the network menu (badge, relay light and the relays it names), Integrationen → Eigene Geräte (own peer id, the devices listed and how they are connected, the sync log's counts) |
 

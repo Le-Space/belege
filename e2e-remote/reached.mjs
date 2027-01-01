@@ -91,7 +91,7 @@ export const MEANING = {
   "no connection":
     "both have a place at a relay, but neither is connected to the other",
   "relay only":
-    "connected through the relay, never directly: the heads exchange and the blocks need the direct (WebRTC) connection, so nothing arrived",
+    "connected through the relay, never directly, and nothing arrived: entries should come through the relay too, only receipt files need the direct (WebRTC) connection",
   "direct, nothing exchanged":
     "connected directly, and still no entry arrived: the heads exchange did not run or was refused",
   "entries exchanged": "entries arrived, but not the one waited for",
