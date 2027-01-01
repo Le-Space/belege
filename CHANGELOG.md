@@ -6,6 +6,16 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The official meal and overnight rates abroad for 2027** (#1330), from the Federal Ministry of Finance's letter of 22 December 2026. Trips from 1 January 2027 use them; some countries' rates changed, and a few cities no longer have rates of their own.
+
+### Fixed
+
+- **Pairing with the invoicing app works again when it is on two relays** (#1328). Its introduction had grown past the size Belege read, and pairing stopped with `UNKNOWN_EXTENSION`.
+- **Receipts stay in sight after New Year** (#1330). While there is no payment yet, Belege shows the newest year with a receipt instead of an empty new one.
+- **The home page counts receipts as the receipts page shows them** (#1330): one not read yet and without a date counts in every year.
+
 ## [0.85.0] – 2026-12-31
 
 ### Added
