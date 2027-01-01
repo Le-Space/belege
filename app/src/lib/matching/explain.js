@@ -435,7 +435,7 @@ export function classificationLine(c, { accounts = [], noReceipt = null } = {}) 
 			});
 		}
 		case 'token-spam':
-			return t('explain.rule.tokenSpam');
+			return t(c.via === 'manual' ? 'explain.rule.tokenSpamMarked' : 'explain.rule.tokenSpam');
 		case 'before-takeover':
 			return t('explain.rule.beforeTakeover');
 		case 'takeover':

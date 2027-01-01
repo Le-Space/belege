@@ -326,7 +326,7 @@ async function runCommand({
 		if (error instanceof UcepError) throw error;
 		// The same answer as over HTTP (server.js): the bridge's own message, never bank data, mail or receipt text.
 		const { json, line } = errorJson(error);
-		log(`${command.name} over the stream: ${line}`);
+		if (line !== null) log(`${command.name} over the stream: ${line}`);
 		return { status: statusOf(error), contentType: JSON_TYPE, json };
 	}
 }

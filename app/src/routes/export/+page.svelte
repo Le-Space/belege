@@ -386,7 +386,8 @@
 					lines: recordLines(plan.lines),
 					shape,
 					transactions: app.transactions,
-					accounts: app.accounts
+					accounts: app.accounts,
+					classifications: app.classifications
 				})
 			: null
 	);

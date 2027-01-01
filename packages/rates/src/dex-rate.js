@@ -90,6 +90,7 @@ const SELECTOR = {
 };
 
 const ADDRESS = /^0x[0-9a-f]{40}$/;
+const ALCHEMY_KEY = /^[A-Za-z0-9_-]{8,128}$/;
 const ZERO = `0x${'0'.repeat(40)}`;
 
 /** @param {string} a */
@@ -213,7 +214,7 @@ export function createDexRates({
 		if (!dex || !ADDRESS.test(token) || !Number.isSafeInteger(block) || block <= 0) return null;
 		if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) return null;
 		const key = await alchemyKey().catch(() => null);
-		if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(key)) return null;
+		if (typeof key !== 'string' || !ALCHEMY_KEY.test(key)) return null;
 		const url = `${alchemyBaseUrl(dex.network)}/${key}`;
 		const tag = `0x${block.toString(16)}`;
 
@@ -362,7 +363,22 @@ export function createDexRates({
 		};
 	}
 
-	return { poolPrice };
+	/**
+	 * Whether `poolPrice` can look for a pool on a chain at all: `none` – no pools are read
+	 * there; `no-key` – they would be, but no Alchemy key could be read (none set up, or a
+	 * keychain that did not answer); `ready`. So that a null from `poolPrice` is not taken
+	 * for "no pool" when nobody looked.
+	 *
+	 * @param {string} chain
+	 * @returns {Promise<'none' | 'no-key' | 'ready'>}
+	 */
+	async function reach(chain) {
+		if (!Object.hasOwn(DEX_CHAINS, chain)) return 'none';
+		const key = await alchemyKey().catch(() => null);
+		return typeof key === 'string' && ALCHEMY_KEY.test(key) ? 'ready' : 'no-key';
+	}
+
+	return { poolPrice, reach };
 }
 
 /**

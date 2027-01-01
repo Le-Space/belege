@@ -18,7 +18,7 @@
 	import { localDay } from '@le-space/holdings/cutoff';
 	import { addDays } from '@le-space/holdings/daily';
 	import { SETTINGS_KEY, holdingsSettings } from '#lib/holdings/settings.js';
-	import { movementsOf } from '#lib/holdings/books.js';
+	import { movementsOf, withoutFakeAccounts } from '#lib/holdings/books.js';
 	import {
 		DAILY_KEY,
 		accountRateNeeds,
@@ -56,10 +56,12 @@
 	let manualBalance = $state('');
 	let manualReason = $state('');
 
+	// Without what only ever held a fake token: no balance, and no rate to ask for.
+	let accounts = $derived(withoutFakeAccounts(app.accounts, app.transactions, app.classifications));
 	let movements = $derived(
 		movementsOf({
 			transactions: app.transactions,
-			accounts: app.accounts,
+			accounts,
 			classifications: app.classifications
 		})
 	);
@@ -72,7 +74,7 @@
 			return {
 				view: dayView({
 					movements,
-					accounts: app.accounts,
+					accounts,
 					transactions: app.transactions,
 					settings,
 					date,
@@ -94,7 +96,7 @@
 		try {
 			return accountView({
 				movements,
-				accounts: app.accounts,
+				accounts,
 				transactions: app.transactions,
 				settings,
 				accountId: openAccount,
@@ -129,8 +131,8 @@
 	/** Asks the bridge for what the views lack, once per need. */
 	$effect(() => {
 		const needs = [
-			...(day.view ? dayRateNeeds(day.view, app.accounts, fetched) : []),
-			...(detail ? accountRateNeeds(detail, app.accounts) : [])
+			...(day.view ? dayRateNeeds(day.view, accounts, fetched) : []),
+			...(detail ? accountRateNeeds(detail, accounts) : [])
 		].filter((n) => !fetched.has(`${n.key}@${n.day}`) && !asked.has(`${n.key}@${n.day}`));
 		if (!needs.length) return;
 		for (const n of needs) asked.add(`${n.key}@${n.day}`);

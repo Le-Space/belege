@@ -3,7 +3,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createRateLog, rangeLine } from '../src/rate-log.js';
+import { createMissLog, createRateLog, rangeLine } from '../src/rate-log.js';
 
 /** A timer to run by hand. */
 function handTimer() {
@@ -91,5 +91,27 @@ describe('the rate log', () => {
 			rangeLine('FIL', '2025-06-01', '2025-06-01', []),
 			'rates: FIL 2025-06-01 … 2025-06-01: 0 of 1 days'
 		);
+	});
+});
+
+describe('the log of tokens nobody prices', () => {
+	test('one line per token with a count, by its contract: one symbol may be two tokens', () => {
+		/** @type {string[]} */
+		const lines = [];
+		const timer = handTimer();
+		const misses = createMissLog((l) => void lines.push(l), timer);
+		const fake = { asset: 'FAKE', chain: 'base', contract: `0x${'12'.repeat(20)}` };
+		for (let i = 0; i < 30; i++) misses.miss(fake);
+		misses.miss({ ...fake, contract: `0x${'ab'.repeat(20)}` });
+		misses.miss({ asset: 'NOPE' });
+		assert.deepEqual(lines, []);
+		timer.fire();
+		assert.deepEqual(lines, [
+			'rates: no rate source for FAKE (base 0x1212…1212), asked 30 times',
+			'rates: no rate source for FAKE (base 0xabab…abab), asked once',
+			'rates: no rate source for NOPE, asked once'
+		]);
+		timer.fire();
+		assert.equal(lines.length, 3, 'nothing more to say');
 	});
 });

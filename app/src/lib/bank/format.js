@@ -49,12 +49,20 @@ export function formatMoney(cents, currency = 'EUR', locale = intlLocale()) {
  * A booking's euro amount; a crypto quantity worth less than a cent is
  * `< 0,01 EUR` (in) or `> -0,01 EUR` (out), not `0,00 EUR`, which reads
  * as if the value were missing. A booking kept without a rate says so
- * ("Kurs fehlt"): its 0 cents are no amount, not one below a cent.
+ * ("Kurs fehlt"): its 0 cents are no amount, not one below a cent. A fake
+ * token's (`token-spam`) needs none: it has no value.
  *
  * @param {Record<string, any>} tx
+ * @param {{ kind?: string } | null} [classification]
  */
-export function formatTxAmount(tx) {
-	if (tx.rateMissing) return t('zahlungen.detail.rate.amount');
+export function formatTxAmount(tx, classification = null) {
+	if (tx.rateMissing) {
+		return t(
+			classification?.kind === 'token-spam'
+				? 'zahlungen.detail.rate.noValue'
+				: 'zahlungen.detail.rate.amount'
+		);
+	}
 	const cents = Number(tx.amountCents ?? 0);
 	const q = typeof tx.quantity === 'string' ? tx.quantity : '';
 	if (cents === 0 && /^-?\d+$/.test(q) && BigInt(q) !== 0n) {

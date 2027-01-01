@@ -215,12 +215,29 @@ function notFound(message, problems, tried = []) {
 	return error;
 }
 
+/**
+ * Why a token has no rate, as `RateError.code` – only where every source was
+ * asked and answered. A source that was not reached, or refused, gives none of
+ * the first two: a caller may keep those and not ask again for a while.
+ *   NO_RATE_SOURCE   no source knows the token, whatever the day
+ *   NO_RATE_AT_BLOCK no source knows it, and it had no pool (deep enough) at
+ *                    the block asked; at another block it may have one
+ *   NO_RATE_POOLS_UNASKED no source knows it, and its pools were not looked
+ *                    for: no key, or no block given. Not an answer to keep
+ */
+export const NO_RATE = Object.freeze({
+	source: 'NO_RATE_SOURCE',
+	atBlock: 'NO_RATE_AT_BLOCK',
+	poolsUnasked: 'NO_RATE_POOLS_UNASKED'
+});
+
 export class RateError extends Error {
-	/** @param {string} message @param {number} status */
-	constructor(message, status) {
+	/** @param {string} message @param {number} status @param {string | null} [code] one of NO_RATE */
+	constructor(message, status, code = null) {
 		super(message);
 		this.name = 'RateError';
 		this.status = status;
+		this.code = code;
 		/** @type {string[]} each source asked and what it said, when the rate was searched for */
 		this.tried = [];
 	}
@@ -577,6 +594,9 @@ export function createRateService({
 		return days;
 	}
 
+	/** @type {Set<string>} contracts CoinGecko said it does not know, as `ids` names them */
+	const unlisted = new Set();
+
 	/**
 	 * A token's CoinGecko id by its contract; null when CoinGecko does not know it.
 	 *
@@ -587,11 +607,17 @@ export function createRateService({
 		const k = `${platform}:${contract}`;
 		if (ids.has(k)) return ids.get(k) ?? null;
 		const key = await coingeckoKey().catch(() => null);
+		/** @type {string[]} */
+		const notes = [];
 		const body = await getJson(
 			`https://api.coingecko.com/api/v3/coins/${encodeURIComponent(platform)}/contract/${contract}`,
-			key ? { 'x-cg-demo-api-key': key } : {}
+			key ? { 'x-cg-demo-api-key': key } : {},
+			[],
+			(n) => void notes.push(n)
 		);
 		const id = typeof body?.id === 'string' && /^[a-z0-9-]{1,100}$/.test(body.id) ? body.id : null;
+		// "Not found" is an answer; a refused key (401, 403) or a body that is none is not.
+		if (!id && notes[0] === 'HTTP 404') unlisted.add(k);
 		ids.set(k, id);
 		return id;
 	}
@@ -1023,10 +1049,20 @@ export function createRateService({
 			}
 			return /** @type {Promise<string | null>} */ (quotes.get(q));
 		};
-		const price = await dex?.poolPrice({ ...p, quoteEur }).catch(() => null);
-		if (!price) return null;
+		// Not reached is not "no pool": a node that did not answer, or a quote without
+		// its euro rate, by which a pool is weighed.
+		const price = await dex?.poolPrice({ ...p, quoteEur }).catch((error) => {
+			throw new Unreachable('pools', String(error?.message ?? error));
+		});
+		const unweighed = async () => {
+			for (const [q, asked] of quotes) {
+				if ((await asked) === null) throw new Unreachable('pools', `no euro rate for ${q}`);
+			}
+			return null;
+		};
+		if (!price) return unweighed();
 		const eur = await quoteEur(price.quote);
-		if (!eur) return null;
+		if (!eur) return unweighed();
 		return {
 			rate: multiplyRates(price.price, eur),
 			usdRate: null,
@@ -1622,7 +1658,7 @@ export function createRateService({
 				? COINGECKO_PLATFORMS[/** @type {keyof typeof COINGECKO_PLATFORMS} */ (chain)]
 				: null;
 		if (contract && (!platform || !/^0x[0-9a-f]{40}$/.test(contract))) {
-			throw new RateError('a token rate needs a contract and an EVM chain', 400);
+			throw new RateError('a token rate needs a contract and an EVM chain', 400, NO_RATE.source);
 		}
 		/** @type {AssetSources | null} the sources by symbol; a token by its contract finds its own */
 		const bySymbol = contract ? null : symbolSources(asset, prefer);
@@ -1630,7 +1666,9 @@ export function createRateService({
 			contract && chain && block && decimals !== null && dex
 				? { contract, chain, block, decimals }
 				: null;
-		if (!contract && !bySymbol && !pool) throw new RateError(`no rate source for ${asset}`, 400);
+		if (!contract && !bySymbol && !pool) {
+			throw new RateError(`no rate source for ${asset}`, 400, NO_RATE.source);
+		}
 		if (!DAY.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
 			throw new RateError('date must be YYYY-MM-DD', 400);
 		}
@@ -1726,7 +1764,17 @@ export function createRateService({
 						return id ? { coingecko: id } : null;
 					})()
 				: bySymbol;
-			if (!sources && !pool) throw new RateError(`no rate source for ${asset}`, 502);
+			// CoinGecko said it does not know the contract – not: it refused to say.
+			const unknown = Boolean(contract && !sources && unlisted.has(`${platform}:${contract}`));
+			if (!sources && !pool) {
+				// Without a block its pools were not looked for, where the chain has any.
+				const noPools = !dex || (await dex.reach(String(chain))) === 'none';
+				throw new RateError(
+					`no rate source for ${asset}`,
+					502,
+					unknown ? (noPools ? NO_RATE.source : NO_RATE.poolsUnasked) : null
+				);
+			}
 			const coingecko = async () =>
 				sources?.coingecko
 					? attempt('coingecko', (note) => fromCoinGecko(sources.coingecko, date, note))
@@ -1744,7 +1792,17 @@ export function createRateService({
 					? ((await kraken()) ?? (await coingecko()))
 					: ((await coingecko()) ?? (await kraken()))) ??
 				(pool ? await attempt('dex', () => fromPool(pool, date)) : null);
-			if (!found) throw notFound(`no rate found for ${asset} on ${date}`, problems, tried);
+			if (!found) {
+				const error = notFound(`no rate found for ${asset} on ${date}`, problems, tried);
+				if (unknown && pool && !problems.length) {
+					error.code = {
+						none: NO_RATE.source,
+						'no-key': NO_RATE.poolsUnasked,
+						ready: NO_RATE.atBlock
+					}[(await dex?.reach(pool.chain)) ?? 'none'];
+				}
+				throw error;
+			}
 
 			/** @type {Rate} */
 			const result = { asset, date, currency: 'EUR', ...found };

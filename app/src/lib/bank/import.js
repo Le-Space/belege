@@ -63,6 +63,8 @@ const FIELDS = /** @type {const} */ ([
 	// moved out in someone else's transaction, and a booking without a rate (#162)
 	'movedByOther',
 	'rateMissing',
+	// a token not in the chain's list: its contract, and its booking's block
+	'unlistedToken',
 	// Bitcoin and its kin: the transaction's inputs and outputs (#1037)
 	'utxo',
 	// a crypto movement (assets/valuation.js)
@@ -114,6 +116,10 @@ const TIED = /** @type {const} */ (['partOf', 'enables', 'storageDeposit']);
  *   inputs and outputs, ours marked (#1037)
  * @property {string} [ibcPacket] the IBC packet that brought it; not among FIELDS: learned later, it is no change
  * @property {{ reason: string } | null} [rateMissing] no rate found: kept with its quantity, amount open (#162)
+ * @property {boolean} [rateNotAsked] without a rate because nobody was asked (wallets/unpriced-tokens.js):
+ *   a stored booking keeps the rate, or the reason for none, that it has; not stored
+ * @property {{ contract: string, block?: number }} [unlistedToken] a wallet's token that is not in the
+ *   chain's list: its contract, and the block of the booking
  * @property {CryptoFields} [crypto] for a crypto asset: what moved and how `amountCents`
  *   (EUR) was valued; see assets/valuation.js
  */
@@ -288,6 +294,7 @@ export async function importTransactions({
 			...(tx.storageDeposit ? { storageDeposit: tx.storageDeposit } : {}),
 			...(tx.crossSwap ? { crossSwap: tx.crossSwap } : {}),
 			...(tx.movedByOther ? { movedByOther: tx.movedByOther } : {}),
+			...(tx.unlistedToken ? { unlistedToken: tx.unlistedToken } : {}),
 			...(tx.utxo ? { utxo: tx.utxo } : {}),
 			...(tx.ibcPacket ? { ibcPacket: tx.ibcPacket } : {}),
 			...(tx.crypto ? { rateMissing: tx.rateMissing ?? null } : {}),
@@ -342,6 +349,21 @@ export async function importTransactions({
 			// valued anew ("Kurse neu bewerten (zur Uhrzeit)", wallets/rate-retry.js).
 			...(keepsDayRate(match, fields)
 				? { amountCents: match.amountCents, valuation: match.valuation, rateMissing: null }
+				: {}),
+			// No rate this time – a source not reached, or nobody asked
+			// (wallets/unpriced-tokens.js) – takes none away: what the books hold
+			// for this quantity stays.
+			...(fields.rateMissing &&
+			match.asset === fields.asset &&
+			String(match.quantity) === String(fields.quantity) &&
+			(match.valuation || (tx.rateNotAsked && match.rateMissing))
+				? {
+						// It is made of the amount too.
+						fingerprint: match.fingerprint ?? fp,
+						amountCents: match.amountCents,
+						valuation: match.valuation ?? null,
+						rateMissing: match.rateMissing ?? null
+					}
 				: {}),
 			// A leg valued from its swap stays so (#1115); its own market rate is kept inside.
 			...(match.valuation?.source === 'swap'

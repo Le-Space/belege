@@ -18,6 +18,7 @@ import { zipSync } from 'fflate';
 import { planMonth } from './plan.js';
 import { statementPath } from './build.js';
 import { periodMonths, yearPeriod, yearStatements } from './statement.js';
+import { withoutFakeAccounts } from '../holdings/books.js';
 import { inBooksDays } from '../holdings/books-day.js';
 import { inBooks } from '../takeover/rule.js';
 
@@ -69,7 +70,8 @@ export function statementsOfYear({ year, startMonth = 1, ...books }) {
 	return yearStatements({
 		year,
 		startMonth,
-		accounts: books.accounts,
+		// An account that only ever held a fake token has no statement, as in the month.
+		accounts: withoutFakeAccounts(books.accounts, books.transactions, classifications),
 		// By the day in the books' time zone, as the months' statements (#1236).
 		transactions: inBooks(
 			inBooksDays(books.transactions, books.accounts, books.timeZone),

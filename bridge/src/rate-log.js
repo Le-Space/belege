@@ -3,7 +3,8 @@
 // line once no more come for a few seconds, by asset with its days and
 // sources. A rate not found is not here: its error is logged where the call
 // fails (server.js, stream.js), with every source asked and what it said
-// (@le-space/rates, `tried`). Only assets, days and sources: no key, no URL –
+// (@le-space/rates, `tried`) – but for a token no source knows, which is one
+// line with a count (createMissLog). Only assets, days and sources: no key, no URL –
 // and, where a booking's moment was asked, whether the price is of that
 // moment (`at time`) or the day's rate stood in (`day rate`); never the moment.
 
@@ -98,6 +99,60 @@ export function createRateLog(
 					: {})
 			});
 			if (pending.length >= most) return flush();
+			if (timer !== null) clearTimer(timer);
+			timer = setTimer(flush, quietMs);
+		},
+		flush
+	};
+}
+
+/** `0x1234…abcd`: a contract short enough for a log line. @param {string} c */
+const shortContract = (c) => (c.length > 14 ? `${c.slice(0, 6)}…${c.slice(-4)}` : c);
+
+/**
+ * The questions for a token no source knows, as one line per token once no
+ * more come for a while: a wallet sent a hundred transfers of it asks a
+ * hundred times. Only for that answer (@le-space/rates NO_RATE); every other
+ * error is logged where the call fails, one by one.
+ *
+ * @param {(line: string) => void} log
+ * @param {object} [options]
+ * @param {number} [options.quietMs] a burst is over when none came for this long
+ * @param {(run: () => void, ms: number) => unknown} [options.setTimer]
+ * @param {(timer: unknown) => void} [options.clearTimer]
+ */
+export function createMissLog(
+	log,
+	{
+		quietMs = 10_000,
+		setTimer = (run, ms) => {
+			const timer = setTimeout(run, ms);
+			timer.unref?.();
+			return timer;
+		},
+		clearTimer = (timer) => clearTimeout(/** @type {any} */ (timer))
+	} = {}
+) {
+	/** @type {Map<string, number>} what the line calls the token → how often it was asked */
+	const asked = new Map();
+	/** @type {unknown} */
+	let timer = null;
+
+	function flush() {
+		if (timer !== null) clearTimer(timer);
+		timer = null;
+		const lines = [...asked].map(
+			([token, n]) => `rates: no rate source for ${token}, asked ${n === 1 ? 'once' : `${n} times`}`
+		);
+		asked.clear();
+		for (const line of lines) log(line);
+	}
+
+	return {
+		/** @param {{ asset: string, chain?: string | null, contract?: string | null }} token */
+		miss({ asset, chain, contract }) {
+			const name = contract ? `${asset} (${chain ?? '?'} ${shortContract(contract)})` : asset;
+			asked.set(name, (asked.get(name) ?? 0) + 1);
 			if (timer !== null) clearTimer(timer);
 			timer = setTimer(flush, quietMs);
 		},

@@ -92,7 +92,10 @@ test('a fake token sent "from" the wallet needs no receipt, and warns about its 
 
 	await page.getByRole('navigation').getByRole('link', { name: 'Zahlungen' }).click();
 	await page.getByTestId('year-switch').selectOption('2026');
+	// Not among the payments, but counted and one click away.
 	await page.getByTestId('filter-all').click();
+	await expect(page.getByTestId('filter-all')).toContainText('(1)');
+	await page.getByTestId('filter-fake-tokens').click();
 	await page.locator('[data-testid="transaction-month"][data-month="2026-10"]').click();
 	await page.getByTestId('transaction').filter({ hasText: '0xabcd5' }).click();
 	const detail = page.getByTestId('tx-detail');
@@ -110,4 +113,97 @@ test('a fake token sent "from" the wallet needs no receipt, and warns about its 
 	// No rate to find, none to enter.
 	await expect(detail.getByTestId('tx-rate-missing')).toHaveCount(0);
 	await expect(detail.getByTestId('tx-rate-input')).toHaveCount(0);
+});
+
+// An incoming token nobody asked for: Belege suggests the mark, a person
+// decides, by contract; taken back, everything is as before.
+test('an unasked token is suggested as fake, marked by a person, and taken back', async ({
+	page
+}) => {
+	const FAKE = `0x${'fa'.repeat(20)}`;
+	await addVirtualAuthenticator(page);
+	await page.goto('/');
+	await acceptConsent(page);
+	await page.getByTestId('passkey-label').fill('E2E');
+	await page.getByRole('button', { name: 'Passkey anlegen' }).click();
+	await expect(page.getByTestId('own-did')).toBeVisible();
+	await page.evaluate(
+		async ({ OWN, STRANGER, FAKE }) => {
+			const e2e = /** @type {any} */ (window).__belegeE2E;
+			const wallet = await e2e.addAccount({
+				source: 'base',
+				sourceAccountId: `${OWN}:FAKE`,
+				ibanLast4: '',
+				name: 'Wallet FAKE',
+				currency: 'EUR',
+				kind: 'wallet',
+				asset: 'FAKE',
+				decimals: 18,
+				walletAddress: OWN,
+				tokenContract: FAKE
+			});
+			await e2e.addTransaction({
+				accountId: wallet.id,
+				source: 'base',
+				sourceId: `0x${'c'.repeat(64)}:log:3`,
+				bookedOn: '2026-10-15',
+				amountCents: 0,
+				currency: 'EUR',
+				counterparty: STRANGER,
+				counterpartyIban: '',
+				counterpartyAddress: STRANGER,
+				purpose: 'Erhalten · Tx 0xcccc…cccc',
+				endToEndId: '',
+				bookingType: 'Erhalten',
+				bankCode: '',
+				movement: 'transfer',
+				txRef: `0x${'c'.repeat(64)}`,
+				asset: 'FAKE',
+				quantity: '500000000000000000000',
+				decimals: 18,
+				valuation: null,
+				rateMissing: { reason: 'no rate source for FAKE' },
+				unlistedToken: { contract: FAKE, block: 7 }
+			});
+			await e2e.runMatching();
+		},
+		{ OWN, STRANGER, FAKE }
+	);
+
+	await page.getByRole('navigation').getByRole('link', { name: 'Zahlungen' }).click();
+	await page.getByTestId('year-switch').selectOption('2026');
+	await page.getByTestId('filter-all').click();
+	// Suggested only: it stands among the payments, its rate still missing.
+	await expect(page.getByTestId('filter-fake-tokens')).toHaveCount(0);
+	const month = page.locator('[data-testid="transaction-month"][data-month="2026-10"]');
+	await month.click();
+	await page.getByTestId('transaction').click();
+	const detail = page.getByTestId('tx-detail');
+	await expect(detail.getByTestId('tx-rate-missing')).toBeVisible();
+	await expect(detail.getByTestId('tx-fake-suggested')).toBeVisible();
+	await detail.getByTestId('tx-fake-mark').click();
+	await expect(detail.getByTestId('tx-fake-effect')).toBeVisible();
+	await detail.getByTestId('tx-fake-confirm').click();
+
+	// Out of the payments, findable under its own filter.
+	await expect(page.getByTestId('filter-all')).toContainText('(0)');
+	await detail.getByTestId('tx-detail-close').click();
+	await page.getByTestId('filter-fake-tokens').click();
+	const row = page.getByTestId('transaction');
+	if (!(await row.isVisible())) await month.click();
+	await expect(row.getByTestId('amount')).toHaveText('kein Wert');
+	await expect(row.getByTestId('no-account-badge')).toHaveCount(0);
+	await row.click();
+	await expect(detail.getByTestId('tx-fake-marked')).toBeVisible();
+	await expect(detail.getByTestId('tx-rate-missing')).toHaveCount(0);
+	await expect(detail.getByTestId('tx-detail-amount')).toHaveText('kein Wert');
+	await expect(detail.getByTestId('tx-status-konto')).toHaveCount(0);
+	await expect(detail.getByTestId('tx-status-receipt')).toHaveAttribute(
+		'data-state',
+		'none-needed'
+	);
+	await detail.getByTestId('tx-fake-undo').click();
+	await expect(page.getByTestId('filter-all')).toContainText('(1)');
+	// The filter stays while it is the one chosen, now empty.
+	await expect(page.getByTestId('filter-fake-tokens')).toContainText('(0)');
 });

@@ -2847,6 +2847,7 @@ export default {
 				'Token migration – both transactions in the block explorer are the receipt',
 			'crypto-dust': 'Dust under one cent – no receipt needed',
 			'token-spam': 'Fake token (address poisoning) – nothing moved, no receipt needed',
+			'token-spam-marked': 'Marked by you as a fake token – no receipt needed',
 			'before-takeover': 'Before the account was taken over – not in the books',
 			takeover:
 				'Take-over of the holdings – the contract and the hand-over record are its documents',
@@ -3018,6 +3019,8 @@ export default {
 				'Before the take-over: this movement lies before the moment the account was handed over to the company. It does not belong in the company’s books – not in holdings, statements or the export – and needs neither a receipt nor an account. What was held then is in the take-over’s booking.',
 			takeover:
 				'Take-over: what the account held when it was handed over to the company, as one inflow at the value of that moment – the company’s acquisition cost. The contract and the hand-over record are its documents; attach them to this booking.',
+			tokenSpamMarked:
+				'Fake token: you marked this token as fake, by its contract. No rate, no receipt, not in the holdings or the export. Its bookings stay stored.',
 			tokenSpam:
 				'Fake token: a token without any rate that this wallet did not move, or whose name imitates a real one. A token contract can report a transfer from any address without its key – nothing moved. No receipt needed. It is meant to put an address into your history: never send to it.',
 			dustLookalike:
@@ -4261,6 +4264,8 @@ export default {
 			reject: 'Suggestion rejected',
 			'no-receipt': '“No receipt needed” set',
 			'bank-fee': 'Classed as bank fee',
+			'fake-token': 'Token marked as fake',
+			'fake-token-undo': 'Fake token mark taken back',
 			'vat-pair-confirmed': 'Fee and VAT booked as a pair',
 			'vat-pair-lifted': 'Pair of fee and VAT undone',
 			'vat-pair-dismissed': 'Fee and VAT: not a pair',
@@ -4655,6 +4660,7 @@ export default {
 				accounts: 'The accounts were changed.',
 				bookingAdded: 'The booking came into the books after the export.',
 				bookingDeleted: 'The booking was deleted.',
+				fakeToken: 'The booking belongs to a fake token and is no longer in the export.',
 				takeover:
 					'The booking lies before the take-over of its account and is no longer in the books.',
 				transferCost:
@@ -5594,6 +5600,8 @@ export default {
 		withoutAccount: 'Without account ({count})',
 		changedFilter: 'Changed on fetch ({count})',
 		rateOriginFilter: 'Rate without origin ({count})',
+		fakeTokens: 'Fake tokens ({count})',
+		fakeTokensHint: 'Bookings of fake tokens are listed only here, not in the other lists.',
 		relatedMark: 'Belongs together with {count} other booking(s)',
 		changedBadge: 'changed on fetch',
 		parties: 'From {from} → To {to}',
@@ -5772,6 +5780,19 @@ export default {
 				noMatch: 'Nothing found – change the search text or pick another source.',
 				noSuggestion:
 					'No receipt scores enough points. A search text looks through every receipt of all years, assigned ones too; you can keep searching in the mailbox and at the vendor.'
+			},
+			fakeToken: {
+				suggest:
+					'{asset} came in for no apparent reason, is on none of Belege’s token lists and has no rate. That is often a fake token. If you expected it, leave the booking as it is.',
+				mark: 'Mark as a fake token …',
+				effect:
+					'Its transfers then need no rate and no receipt, and stay out of the holdings and the export. Nothing is deleted.',
+				scope: 'Affected: {count} booking(s) of the token contract {contract}.',
+				exported:
+					'Some are in months already exported: {months}. The exported files stay as they are; a new export of these months may differ.',
+				confirm: 'Mark as a fake token',
+				cancel: 'Cancel',
+				undo: 'Take the mark back'
 			},
 			poisonTitle: 'Warning: possible address poisoning',
 			spamText:
@@ -6024,6 +6045,7 @@ export default {
 				notFetchedNoReason: 'Asked just now, still no rate.',
 				noBridge: 'Without a paired bridge no rate can be fetched – enter it by hand.',
 				amount: 'Rate missing',
+				noValue: 'no value',
 				edit: 'Change rate by hand',
 				hint: 'Marked as “entered by hand” and not overwritten by later fetches. 0 for a token nobody trades any more. The origin is also printed on the statement and the Eigenbeleg.',
 				origin: {

@@ -323,7 +323,7 @@ export const COMPARED = /** @type {const} */ ([
 ]);
 
 /**
- * @typedef {'method' | 'earlier' | 'rate' | 'valuation' | 'loan' | 'settings' | 'accounts' | 'bookingAdded' | 'bookingDeleted' | 'transferCost' | 'transferSide' | 'takeover' | 'decimals'} Reason
+ * @typedef {'method' | 'earlier' | 'rate' | 'valuation' | 'loan' | 'settings' | 'accounts' | 'bookingAdded' | 'bookingDeleted' | 'transferCost' | 'transferSide' | 'takeover' | 'decimals' | 'fakeToken'} Reason
  *   method: the cost method changed; earlier: a booking with an earlier date came into the books
  *   after the export; rate: the booking's rate changed; valuation: rates or holdings behind a
  *   result or a year-end line changed; loan: a loan's movements, rate or day count changed, so the
@@ -335,7 +335,8 @@ export const COMPARED = /** @type {const} */ ([
  *   because its booking is now contained in the line of its other side; takeover: the line is
  *   gone because its booking lies before the take-over of its account (takeover/rule.js);
  *   decimals: exported while the holdings left out bookings of this asset, whose accounts keep it
- *   with different numbers of decimals (`RECORD_VERSION`): cost and result are now of all of them
+ *   with different numbers of decimals (`RECORD_VERSION`): cost and result are now of all of them;
+ *   fakeToken: the line is gone because its booking is a fake token's – a person marked the token
  */
 
 /**
@@ -366,6 +367,7 @@ export const COMPARED = /** @type {const} */ ([
  * @param {Partial<ExportShape>} [p.shape] today's settings
  * @param {Rec[]} [p.transactions] the books' bookings, for the reasons
  * @param {Rec[]} [p.accounts] the books' accounts, for the reason `takeover`
+ * @param {Record<string, any>} [p.classifications] what the bookings are, for the reason `fakeToken`
  * @param {boolean} [p.yearEnd] compare the lines of the balance-sheet date too: only when the
  *   plan's were computed (they need the closing rates); else they are left out on both sides
  * @returns {Comparison}
@@ -377,6 +379,7 @@ export function compareWithRecord({
 	shape = {},
 	transactions = [],
 	accounts = [],
+	classifications = {},
 	yearEnd = false
 }) {
 	const isBefore = beforeTakeover(accounts);
@@ -460,6 +463,7 @@ export function compareWithRecord({
 			if (l.tx && !live(l.tx)) return 'bookingDeleted';
 			const gone = live(l.tx);
 			if (gone && isBefore(gone)) return 'takeover';
+			if (gone && classifications[gone.id]?.kind === 'token-spam') return 'fakeToken';
 			// Its other side's line holds it now: at cost both sides carry the same amount (#1234).
 			const holder = l.tx ? containedIn.get(l.tx) : undefined;
 			if (holder?.cost && byDecimals(l)) return 'decimals';

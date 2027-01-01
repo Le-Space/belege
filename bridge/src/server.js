@@ -428,7 +428,7 @@ export function createBridgeServer({
 		} catch (/** @type {any} */ error) {
 			// Messages are the bridge's own; they carry no password, no bank data and no mail text.
 			const { json, line } = errorJson(error);
-			log(`${req.method} ${url.pathname}: ${line}`);
+			if (line !== null) log(`${req.method} ${url.pathname}: ${line}`);
 			if (!res.headersSent) send(res, statusOf(error), json);
 		}
 	});

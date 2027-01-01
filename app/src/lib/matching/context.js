@@ -14,6 +14,7 @@ import { cleanMatchingSettings } from './classify.js';
 import { compactIban, dayNumber } from './normalize.js';
 import { addressKindOf, learnedVendors } from './partners.js';
 import { cosmosChainOf, normalizeAddress, walletChain } from '../wallets/chains.js';
+import { markableToken } from '../wallets/fake-tokens.js';
 import { sameKey } from '../wallets/cross-swap.js';
 import { arrivalFits } from '../wallets/cross-arrivals.js';
 import { mutualTwin } from './twins.js';
@@ -116,6 +117,7 @@ export async function buildMatchingContext({
 	transactions = inBooks(transactions, accounts);
 	const boughtByRef = new Map(alephPurchases.map((p) => [normalizeTxRef(p.txHash), p]));
 	const clean = cleanMatchingSettings(settings);
+	const fakeTokens = new Set(clean.fakeTokens);
 	// Our credit cards (#382): their bank debits are own transfers.
 	const cards = accounts.filter(
 		(a) => a.kind === 'card' && !a.deleted && /^\d{4}$/.test(String(a.ibanLast4 ?? ''))
@@ -550,6 +552,12 @@ export async function buildMatchingContext({
 			const key = `${addressFamily(chain)}:${body.slice(0, n)}…${body.slice(-n)}`;
 			for (const known of knownByEnds.get(key) ?? []) if (looksAlike(a, known)) return known;
 			return null;
+		},
+		// Tokens a person marked as fake, by chain and contract.
+		fakeToken: (tx) => {
+			if (!fakeTokens.size) return false;
+			const key = markableToken(tx, accountById.get(String(tx.accountId)));
+			return key !== null && fakeTokens.has(key);
 		},
 		rules: clean.rules,
 		graceDays: clean.graceDays,

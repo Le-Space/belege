@@ -36,6 +36,7 @@ import { compactIban, normalizeRef } from './normalize.js';
 import { cosmosChainOf, normalizeAddress, walletChain } from '../wallets/chains.js';
 import { isDust, isSpoofedToken } from './dust.js';
 import { loanMark } from '../loans/lenders.js';
+import { cleanTokenKeys } from '../wallets/fake-tokens.js';
 import { isTakeoverBooking } from '../takeover/rule.js';
 import { t } from '../i18n/index.js';
 
@@ -119,6 +120,7 @@ export function isOwnName(name, company) {
  * @property {string[]} notRefunds pairs a person said are no refund
  * @property {{ name: string, openings: Record<string, number> }[]} prepaidVendors vendors a person keeps as a prepaid account, with opening balances per year (vendor-account.js)
  * @property {string[]} keptTransferReceipts `<transaction id>|<receipt id>`: an own transfer whose receipt a person said is right
+ * @property {string[]} fakeTokens tokens a person marked as fake, `<chain>:<contract>` (wallets/fake-tokens.js)
  * @property {string} networkFeeAccount the account every wallet network fee takes (#305); '' = none
  * @property {string} paymentAccountLedger the account a deposit into an own balance in a payment contract
  *   (Filecoin Pay, wallets/known-contracts.js) goes on; SKR 03 1360 unless the books keep another
@@ -215,6 +217,8 @@ export function cleanMatchingSettings(value) {
 		prepaidVendors: cleanPrepaidVendors(value?.prepaidVendors),
 		// An own transfer that keeps its receipt on purpose (Home, "Beleg ist richtig").
 		keptTransferReceipts: [...new Set(strings(value?.keptTransferReceipts))].slice(-500),
+		// Tokens a person marked as fake, by chain and contract.
+		fakeTokens: cleanTokenKeys(value?.fakeTokens),
 		// The account every wallet network fee takes, confirmed once (#305); '' = none.
 		networkFeeAccount: /^\d{4,8}$/.test(String(value?.networkFeeAccount ?? '').trim())
 			? String(value.networkFeeAccount).trim()
@@ -323,6 +327,7 @@ export function feeKey(tx) {
  * @property {Map<string, Map<string, string>>} [ownAddresses] `<chain>:<address>` (normalised) of our own wallets → their accounts by asset ('' = the first)
  * @property {(tx: Record<string, any>) => string | null} [lookalikeOf] a known address the booking's other side looks like, but is not
  * @property {(tx: Record<string, any>) => { kind: string, name: string, alias: string } | null} [addressKindOf] what a person said the booking's address is (partners.js)
+ * @property {(tx: Record<string, any>) => boolean} [fakeToken] a transfer of a token a person marked as fake (wallets/fake-tokens.js)
  * @property {(id: string) => string | null} [lenderName] a lender's name by id
  * @property {(tx: Record<string, any>) => boolean} [beforeTakeover] moved before its account was taken over (takeover/takeover.js)
  * @property {(tx: Record<string, any>) => import('../loans/lenders.js').Lender | null} [lenderOf] the lender on the booking's other side (loans/lenders.js)
@@ -335,7 +340,8 @@ export function feeKey(tx) {
  *   `takeover`: what a taken-over account held, come in at that moment (takeover/takeover.js)
  *   `token-burn`: tokens burned in the token project's transaction, not the person's (#162);
  *   `token-migration`: such a burn and its replacement, linked by a person
- *   `token-spam`: a fake token's transfer on an own wallet – address poisoning (dust.js `isSpoofedToken`);
+ *   `token-spam`: a fake token's transfer on an own wallet – address poisoning (dust.js `isSpoofedToken`),
+ *   or a token a person marked as fake (`via` manual);
  *   `crypto-dust`: an incoming wallet transfer worth less than a cent
  *   `crypto-stake`: tokens delegated to staking (or back); no receipt, and not
  *   on 1360: the return at the end of an unbonding is no transaction, so a
@@ -587,6 +593,11 @@ export function classifyTransaction(tx, ctx) {
 	// What a taken-over account held, come in against a ledger account: an
 	// acquisition at its value, never the other side of a transfer.
 	if (isTakeoverBooking(tx)) return { kind: 'takeover' };
+	// A person marked its token as fake, by chain and contract: that holds.
+	if (ctx.fakeToken?.(tx)) {
+		const lookalike = ctx.lookalikeOf?.(tx);
+		return { kind: 'token-spam', via: 'manual', ...(lookalike ? { lookalike } : {}) };
+	}
 	for (const rule of ctx.rules) {
 		const needle = rule.contains.toLowerCase();
 		const inName = counterparty.toLowerCase().includes(needle);
