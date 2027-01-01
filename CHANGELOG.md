@@ -6,6 +6,14 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A hint when new receipts lie in another year than the one shown** (#1334), with a button that shows that year: December's Eigenbeleg made in January no longer seems to be missing.
+
+### Fixed
+
+- **Akash: the arrival of a swap from another chain is found** (#1332). The indexer's listing leaves such an arrival out, so the wallet's balance was higher than its bookings. The sync now looks for it in the minutes after the swap was sent, books it once, and links both sides as a swap. **Update the bridge too** (`git pull`, `pnpm install`), then sync the wallet; the first read can take a minute or two.
+
 ## [0.85.1] – 2027-01-01
 
 ### Added
