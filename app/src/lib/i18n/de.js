@@ -2632,7 +2632,9 @@ export default {
 		label: 'Jahr',
 		fromYear: 'Beleg aus {year}',
 		fromYearTitle: 'Der Beleg ist von {year}; die Zahlung fällt in dieses Jahr.',
-		hidden: '{count} weitere in anderen Jahren'
+		hidden: '{count} weitere in anderen Jahren',
+		newElsewhere: 'Neue Belege in {year}: {count}',
+		show: '{year} anzeigen'
 	},
 	home: {
 		safety: {

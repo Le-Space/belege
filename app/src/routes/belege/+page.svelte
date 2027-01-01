@@ -18,7 +18,8 @@
 	import { isVendorReceipt } from '#lib/matching/vendor-account.js';
 	import { addressBook, payeeName } from '#lib/bank/payee.js';
 	import { booksByYear, chooseYear, shownYear, startMonth } from '#lib/year/year.svelte.js';
-	import { fiscalYearOf, receiptDay } from '#lib/year/year.js';
+	import { newElsewhere } from '#lib/year/new-elsewhere.js';
+	import { fiscalYearOf, receiptDay, yearLabel } from '#lib/year/year.js';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import TechnicalNote from '#lib/TechnicalNote.svelte';
@@ -172,6 +173,19 @@
 		)
 	);
 	let counts = $derived(sourceCounts(receipts));
+	// Added since the app was opened and of another year, e.g. December's mails fetched in January.
+	const openedAt = new Date(performance.timeOrigin).toISOString();
+	let elsewhere = $derived(
+		newElsewhere(app.receipts, { year, since: openedAt, yearsOf: yearIndex.receiptYears })
+	);
+	/** Their year, with nothing left that could hide them. @param {number} y */
+	function showYear(y) {
+		chooseYear(y);
+		belegeChoice.month = null;
+		source = 'all';
+		origin = 'all';
+		query = '';
+	}
 	// Looked up for every row: built once per change of the books, not per row
 	// – with hundreds of receipts, matches and payments a scan per row made the
 	// list take seconds (#313).
@@ -891,6 +905,24 @@
 
 	<!-- Over every year: an older reading of any year may be misread. -->
 	<CurrencyRecheck />
+
+	{#each elsewhere as e (e.year)}
+		{@const label = yearLabel(e.year, startMonth())}
+		<p
+			class="mt-4 flex flex-wrap items-center gap-3 {card} px-5 py-3 text-sm text-text"
+			role="status"
+			data-testid="receipts-elsewhere"
+			data-year={e.year}
+		>
+			{t('year.newElsewhere', { year: label, count: e.count })}
+			<button
+				type="button"
+				class={button}
+				onclick={() => showYear(e.year)}
+				data-testid="receipts-elsewhere-show">{t('year.show', { year: label })}</button
+			>
+		</p>
+	{/each}
 
 	{#if receipts.length === 0}
 		<FirstSyncHint />

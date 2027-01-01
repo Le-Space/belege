@@ -2580,7 +2580,9 @@ export default {
 		label: 'Year',
 		fromYear: 'Receipt from {year}',
 		fromYearTitle: 'The receipt is from {year}; the payment falls in this year.',
-		hidden: '{count} more in other years'
+		hidden: '{count} more in other years',
+		newElsewhere: 'New receipts in {year}: {count}',
+		show: 'Show {year}'
 	},
 	home: {
 		safety: {
