@@ -2,7 +2,7 @@
 // each of their bookings again (sealed settings, key `unpricedTokens`).
 //
 // Only an answer is remembered, never a failure: the bridge says with a code
-// that every source was asked and none knows the token (@le-space/rates
+// that every source was asked and none knows the token (the rate package's
 // NO_RATE). A source that was not reached, a refused key, an older bridge
 // without the codes – all that is asked again on the next sync.
 //
