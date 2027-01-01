@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.85.2] – 2027-01-01
+
 ### Added
 
 - **A hint when new receipts lie in another year than the one shown** (#1334), with a button that shows that year: December's Eigenbeleg made in January no longer seems to be missing.
