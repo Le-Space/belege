@@ -17,13 +17,13 @@
 // (#579). A stranger over libp2p is refused before any of this runs
 // (@belege/device-gate).
 
-import { rangeLine } from './rate-log.js';
+import { createMissLog, rangeLine } from './rate-log.js';
 import { MAX_SHARE_BYTES } from './shares.js';
 import { HibiscusUnreachableError, PinMismatchError } from './hibiscus.js';
 import { ibanAllowed, normalizeAccount, normalizeTransaction } from './normalize.js';
 import { decodeMailId, isIsoDay, isPartNumber } from './mail/mime.js';
 import { ALEPH_API } from '@le-space/chains/aleph';
-import { MAX_RANGE_DAYS } from '@le-space/rates';
+import { MAX_RANGE_DAYS, NO_RATE } from '@le-space/rates';
 import { MAX_BACKUP_BYTES } from './aleph-backup.js';
 import { checkEndpoint } from '@le-space/chains/http';
 import { withExtraTerms } from './llm/redact.js';
@@ -199,10 +199,11 @@ export function statusOf(error) {
 /**
  * What an error answers with, over HTTP and over the stream alike: the
  * bridge's own message and code, a model's attempts as model, status and
- * time (#417) – never bank data, mail or receipt text. `line` is for the log.
+ * time (#417) – never bank data, mail or receipt text. `line` is for the log:
+ * null when the command has the error logged itself (`error.logged`).
  *
  * @param {any} error
- * @returns {{ json: Record<string, unknown>, line: string }}
+ * @returns {{ json: Record<string, unknown>, line: string | null }}
  */
 export function errorJson(error) {
 	const attempts = Array.isArray(error.attempts) ? error.attempts : null;
@@ -223,7 +224,7 @@ export function errorJson(error) {
 			// Why a model's enclave was not reached (llm/confidential.js): a kind, a port, a code.
 			...(error.reach ? { reach: error.reach } : {})
 		},
-		line: `${error.code ?? error.name}: ${error.message}${tried}`
+		line: error.logged ? null : `${error.code ?? error.name}: ${error.message}${tried}`
 	};
 }
 
@@ -310,6 +311,7 @@ export function createCommands({
 	log
 }) {
 	const suffixes = config.hibiscus.ibanSuffixes;
+	const misses = createMissLog(log);
 	// The model the bridge started with: what calls go to until it restarts,
 	// whatever the config says since (the old-default question, `/llm/choice`).
 	const runningLlm = {
@@ -1107,17 +1109,26 @@ export function createCommands({
 				if (at !== null && (!RATE_MOMENT.test(at) || Number.isNaN(Date.parse(at)))) {
 					return json(400, { error: 'at must be an ISO 8601 time' });
 				}
-				return json(
-					200,
-					await rates.rate(asset, date, {
-						prefer,
-						contract,
-						chain,
-						block: blockText === null ? null : Number(blockText),
-						decimals: decimalsText === null ? null : Number(decimalsText),
-						...(at !== null ? { at } : {})
-					})
-				);
+				try {
+					return json(
+						200,
+						await rates.rate(asset, date, {
+							prefer,
+							contract,
+							chain,
+							block: blockText === null ? null : Number(blockText),
+							decimals: decimalsText === null ? null : Number(decimalsText),
+							...(at !== null ? { at } : {})
+						})
+					);
+				} catch (/** @type {any} */ error) {
+					// A token nobody prices, asked for each of its bookings: one line with a count.
+					if (Object.values(NO_RATE).includes(error?.code)) {
+						misses.miss({ asset, chain, contract });
+						error.logged = true;
+					}
+					throw error;
+				}
 			}
 		},
 		{

@@ -4,6 +4,9 @@
 // call after the other. A rate entered by hand is never touched; a booking
 // that still has no rate keeps its quantity and gets the newest reason, so
 // the person sees why (a bridge that did not answer, no source for the day).
+// It always asks, also for a token a sync no longer asks for
+// (unpriced-tokens.js) – by its contract, as the sync does –, but for one a
+// person marked as fake.
 // A booking that knows its moment (`bookedAt`: the block's time, Kraken's
 // time of the trade) is asked for the price at that minute.
 //
@@ -12,6 +15,10 @@
 // valued anew at their moment, once, when the person asks for it. A rate
 // entered by hand, a trade's own price, a swap's, a pool's are never touched.
 
+import { cleanMatchingSettings } from '../matching/classify.js';
+import { getSetting } from '../store/settings.js';
+import { contractOf, isEvmContract, markableToken } from './fake-tokens.js';
+import { forgetUnpriced } from './unpriced-tokens.js';
 import { MARKET_SOURCES, bookingMoment, valuedFields } from '../assets/valuation.js';
 
 /**
@@ -119,8 +126,8 @@ async function rateFields(tx, getRate) {
  * (`precision: 'day'`), and is asked again the next time (`kept`).
  *
  * @param {object} p
- * @param {{ rate: (asset: string, date: string, options?: { prefer?: 'kraken', at?: string }) => Promise<import('../assets/valuation.js').Rate> }} p.client the bridge client
- * @param {{ transactions: import('../store/repository.js').Collection, accounts?: import('../store/repository.js').Collection }} p.store
+ * @param {{ rate: (asset: string, date: string, options?: { prefer?: 'kraken', at?: string, contract?: string, chain?: string, block?: number, decimals?: number }) => Promise<import('../assets/valuation.js').Rate> }} p.client the bridge client
+ * @param {{ transactions: import('../store/repository.js').Collection, accounts?: import('../store/repository.js').Collection, settings?: import('../store/repository.js').Collection }} p.store
  * @param {string[]} [p.ids] these bookings
  * @param {string[]} [p.accountIds] or every booking of these accounts (a wallet's)
  * @param {(done: number, total: number) => void} [p.onProgress]
@@ -140,21 +147,27 @@ export async function retryMissingRates({
 	// Valuing anew takes the bookings still without a rate along, asked at their moment too.
 	/** @type {(tx: Record<string, any>) => boolean} */
 	const candidate = revalue ? (tx) => canRevalueAtTime(tx) || canRetryRate(tx) : canRetryRate;
+	/** @type {Map<string, Record<string, any>>} */
+	const accountOf = new Map();
+	for (const a of (await store.accounts?.list()) ?? []) accountOf.set(String(a.id), a);
+	const fake = new Set(
+		store.settings
+			? cleanMatchingSettings(await getSetting(store.settings, 'matching')).fakeTokens
+			: []
+	);
+	const isFake = (/** @type {Record<string, any>} */ r) =>
+		fake.has(markableToken(r, accountOf.get(String(r.accountId))) ?? '');
 	const open = (
 		await store.transactions.list({
 			where: (r) =>
 				candidate(r) &&
+				!isFake(r) &&
 				(!wanted || wanted.has(r.id)) &&
 				(!inAccounts || inAccounts.has(String(r.accountId)))
 		})
 	).sort((a, b) => dayOf(a).localeCompare(dayOf(b)));
 
 	// A Kraken booking: Kraken's own EUR price first, as its sync asks.
-	/** @type {Map<string, string>} */
-	const sourceOf = new Map();
-	if (store.accounts) {
-		for (const a of await store.accounts.list()) sourceOf.set(a.id, String(a.source ?? ''));
-	}
 	/** One question per asset and day, as a sync asks it. @type {Map<string, Promise<any>>} */
 	const asked = new Map();
 	const result = {
@@ -165,18 +178,33 @@ export async function retryMissingRates({
 		kept: 0,
 		missing: /** @type {{ id: string, date: string, asset: string, reason: string }[]} */ ([])
 	};
+	/** @type {{ chain: string, asset: string, contract: string | null }[]} */
+	const found = [];
 	let done = 0;
 	onProgress(done, open.length);
 	for (const tx of open) {
-		const prefer = sourceOf.get(String(tx.accountId)) === 'kraken' ? 'kraken' : undefined;
+		const account = accountOf.get(String(tx.accountId)) ?? null;
+		const prefer = account?.source === 'kraken' ? 'kraken' : undefined;
+		// A token not in the list goes by its contract, and its pool at the booking's block.
+		const contract = contractOf(tx, account);
+		const block = tx.unlistedToken?.block;
+		const token =
+			contract && isEvmContract(contract)
+				? {
+						contract: contract.toLowerCase(),
+						chain: String(tx.source),
+						...(block ? { block, decimals: tx.decimals } : {})
+					}
+				: null;
 		const answer = await rateFields(tx, (asset, date, moment) => {
 			const minute = moment ? new Date(moment).toISOString().slice(0, 16) : '';
-			const key = `${asset}@${date}@${prefer ?? ''}@${minute}`;
+			const key = `${token ? `${token.chain}:${token.contract}@${block ?? ''}` : asset}@${date}@${prefer ?? ''}@${minute}`;
 			if (!asked.has(key)) {
 				asked.set(
 					key,
 					client.rate(asset, date, {
 						...(prefer ? { prefer } : {}),
+						...(token ?? {}),
 						...(moment ? { at: moment } : {})
 					})
 				);
@@ -199,10 +227,17 @@ export async function retryMissingRates({
 		if (answer.priced) {
 			result.priced++;
 			if (answer.fields.valuation?.precision === 'time') result.atTime++;
+			found.push({
+				chain: String(tx.source ?? ''),
+				asset: String(tx.asset).toUpperCase(),
+				contract
+			});
 		} else {
 			result.missing.push({ id: tx.id, date: dayOf(tx), asset: tx.asset, reason: answer.reason });
 		}
 		onProgress(++done, open.length);
 	}
+	// A token that has a rate after all is asked for by the next sync again.
+	if (store.settings && found.length) await forgetUnpriced(store.settings, found);
 	return result;
 }

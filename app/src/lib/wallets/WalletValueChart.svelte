@@ -1,4 +1,5 @@
 <script module>
+	import { withoutFakeAccounts } from '../holdings/books.js';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 	// A day's rate does not change once it was read: kept for the session, for
@@ -86,7 +87,13 @@
 	const { from, to } = chartPeriod(today);
 
 	const holdings = $derived(
-		walletHoldings({ wallets, accounts: app.accounts, transactions: app.transactions, from })
+		walletHoldings({
+			wallets,
+			// A fake token has no value, and no rate to ask for.
+			accounts: withoutFakeAccounts(app.accounts, app.transactions, app.classifications),
+			transactions: app.transactions,
+			from
+		})
 	);
 	const books = $derived(bookRates(holdings, app.transactions));
 

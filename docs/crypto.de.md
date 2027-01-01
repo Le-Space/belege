@@ -400,6 +400,12 @@ Jede Buchung hat eine Kennung (`sourceId`), damit sie nicht doppelt gebucht wird
 
 Der Bestand zeigt die Wahrheit. Gehen die gebuchten Mengen nicht darin auf, sagt die Wallet-Karte das (_Gebucht …, Bestand …_). Dann schaut sich ein Mensch das an.
 
+### Token ohne Kurs und Fake-Token
+
+**Token, die niemand bewertet.** Wurden alle Quellen gefragt und keine kennt einen Token, merkt sich der Abgleich das 30 Tage lang nach Chain und Vertrag (versiegelte Einstellungen, `unpricedTokens`) und fragt nicht mehr für jede seiner Buchungen. Die Buchungen bleiben erhalten, ohne Kurs. Hatte ein Token nur am Block einer Buchung keinen Pool, merkt sich Belege nur diesen Block: Für eine spätere Buchung wird gefragt, denn inzwischen kann es einen Pool geben. Eine Quelle, die nicht erreichbar war, wird nie als „kein Kurs“ gemerkt und beim nächsten Abgleich wieder gefragt; eine Buchung mit Kurs behält ihn solange. _Kurs abrufen_ fragt immer. Die Bridge schreibt für einen solchen Token eine Zeile mit der Zahl der Fragen ins Protokoll. Dass jemand anderes einen Token bewegt hat (`movedByOther`), ist kein Grund, ihn zu überspringen: Auch ein echter Token kann über eine Freigabe bewegt werden.
+
+**Einen Token als Fake markieren.** Das Detail einer Zahlung bietet _Als Fake-Token markieren_ für die Übertragung ohne Kurs eines Tokens an, der nicht in der Liste der Chain steht. Markiert wird nach Chain und Vertrag, nie nach Symbol, denn Symbole werden nachgeahmt (versiegelte Einstellungen, `matching.fakeTokens`). Alle Übertragungen dieses Vertrags sind dann `token-spam`: Es wird kein Kurs gefragt, kein Beleg gebraucht, und sie fehlen in Exporten, Beständen und Salden. Die Seite eines Tauschs bleibt in den Büchern. Die Liste der Zahlungen lässt sie weg und zeigt sie unter dem Filter _Fake-Token_; dort lässt sich die Markierung auch zurücknehmen. Belege **schlägt** sie nur **vor** – bei einem Token, der hereinkam, nicht gelistet ist, keinen Kurs hat und durch nichts erklärt ist – und entscheidet nie selbst: Es könnte ein echter Eingang sein. Vor dem Bestätigen steht dort, wie viele Buchungen betroffen sind und welche exportierten Monate welche davon enthalten. Ein fertiger Export wird nicht geändert; der nächste Vergleich mit ihm nennt die Markierung als Grund.
+
 ### Staub und ähnlich aussehende Adressen
 
 Ein Eingang, der zum Tageskurs weniger als einen Cent wert ist, ist Staub. Er braucht keinen Beleg (`crypto-dust`, Abzeichen _Staub_). Sein Betrag steht als `< 0,01 EUR` da statt als `0,00 EUR`.

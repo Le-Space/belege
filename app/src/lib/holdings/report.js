@@ -20,7 +20,7 @@ import { balancesOn } from '@le-space/holdings/daily';
 import { toUnits } from '../assets/quantity.js';
 import { accountStart, manualStarts } from './first-seen.js';
 import { listPositions } from './list.js';
-import { isCryptoAccount, movementsOf, reportedBalances } from './books.js';
+import { isCryptoAccount, movementsOf, reportedBalances, withoutFakeAccounts } from './books.js';
 import { fiscalYearOf } from '../year/year.js';
 
 /** @typedef {Record<string, any>} Rec */
@@ -245,6 +245,7 @@ export function cryptoRowCount({ books, settings, date }) {
  * @returns {Promise<HoldingsReport>}
  */
 export async function holdingsReport({ books, settings, date, fetchRates, starts }) {
+	const held = withoutFakeAccounts(books.accounts, books.transactions, books.classifications);
 	const movements = movementsOf(books);
 	const at = (/** @type {string} */ d) =>
 		cutoffAt({ date: d, time: settings.cutoffTime, timeZone: settings.timeZone });
@@ -296,10 +297,10 @@ export async function holdingsReport({ books, settings, date, fetchRates, starts
 		earlier,
 		rates,
 		rateErrors,
-		checks: checkBalances({ movements, balances: reportedBalances(books.accounts, cutoff) }),
+		checks: checkBalances({ movements, balances: reportedBalances(held, cutoff) }),
 		...absentAt({
 			movements,
-			accounts: books.accounts,
+			accounts: held,
 			settings,
 			date,
 			starts: manualStarts(starts)

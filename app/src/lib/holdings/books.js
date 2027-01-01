@@ -27,6 +27,28 @@ import { beforeTakeover, monthBalancesInBooks } from '../takeover/rule.js';
 /** Kinds that are no holding at all. */
 const NOT_HELD = new Set(['token-spam']);
 
+/**
+ * The accounts without those that only ever held a fake token (`token-spam`):
+ * what a chain or a contract says such an account holds is no holding, and no
+ * balance to check the books against. An account with any other booking, or
+ * with none, stays.
+ *
+ * @template {Rec} A
+ * @param {A[]} accounts
+ * @param {Rec[]} transactions
+ * @param {Record<string, any>} classifications
+ * @returns {A[]}
+ */
+export function withoutFakeAccounts(accounts, transactions, classifications) {
+	const fake = new Set();
+	const other = new Set();
+	for (const tx of transactions) {
+		if (tx.deleted) continue;
+		(NOT_HELD.has(classifications[tx.id]?.kind) ? fake : other).add(tx.accountId);
+	}
+	return accounts.filter((a) => !fake.has(a.id) || other.has(a.id));
+}
+
 /** Far enough ahead that every booking counts. */
 const ALL = cutoffAt({ date: '2999-12-31' });
 

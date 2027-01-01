@@ -180,7 +180,7 @@
 	 * A wallet's network fees of a month are one row (booking/fee-groups.js, #1043):
 	 * grouped before the search and the filters, so each counts a group once.
 	 */
-	let searched = $derived.by(() => {
+	let found = $derived.by(() => {
 		const index = booksByYear();
 		const year = shownYear();
 		const scoped = transactions.filter(
@@ -195,6 +195,11 @@
 			)
 		);
 	});
+	// Fake tokens stay out of the list and its counts, under a filter of their own
+	// that says how many there are: nothing is gone.
+	const isFake = (/** @type {Tx} */ tx) => app.classifications[tx.id]?.kind === 'token-spam';
+	let fakeTokens = $derived(found.filter(isFake));
+	let searched = $derived(fakeTokens.length ? found.filter((tx) => !isFake(tx)) : found);
 	/** What a group is called, for the search: the network fees, its wallet. @param {any} item */
 	function feeGroupWords(item) {
 		if (!isFeeGroup(item)) return [];
@@ -218,8 +223,9 @@
 	}
 	let withoutReceipt = $derived(searched.filter((tx) => !covered(tx)));
 	// Bookings without a confirmed account ("Konto"): the export waits for them.
-	// What moved before its account was taken over is not in the books: it needs none.
-	const outside = (/** @type {Tx} */ tx) => app.classifications[tx.id]?.kind === 'before-takeover';
+	// What moved before its account was taken over, and a fake token, is not in the books: it needs none.
+	const outside = (/** @type {Tx} */ tx) =>
+		app.classifications[tx.id]?.kind === 'before-takeover' || isFake(tx);
 	let withoutAccount = $derived(
 		searched.filter((tx) => !outside(tx) && !itemConfirmed(tx, isBookingConfirmed))
 	);
@@ -261,7 +267,9 @@
 						? incomingOpen
 						: receiptFilter === 'kursherkunft'
 							? withoutRateOrigin
-							: searched
+							: receiptFilter === 'fake'
+								? fakeTokens
+								: searched
 	);
 	// Coverage per month counts all bookings of the search, not only the filtered ones.
 	let coverageByMonth = $derived(
@@ -621,6 +629,19 @@
 					>{t('zahlungen.rateOriginFilter', { count: withoutRateOrigin.length })}</button
 				>
 			{/if}
+			{#if fakeTokens.length || receiptFilter === 'fake'}
+				<button
+					type="button"
+					class="rounded px-3 py-1 {receiptFilter === 'fake'
+						? 'bg-cyan-800 text-white dark:bg-cyan dark:text-bg'
+						: 'text-text hover:text-heading'}"
+					aria-pressed={receiptFilter === 'fake'}
+					onclick={() => (receiptFilter = 'fake')}
+					title={t('zahlungen.fakeTokensHint')}
+					data-testid="filter-fake-tokens"
+					>{t('zahlungen.fakeTokens', { count: fakeTokens.length })}</button
+				>
+			{/if}
 		</div>
 	</div>
 
@@ -878,7 +899,7 @@
 														: 'text-heading'}"
 												data-testid="amount"
 											>
-												{formatTxAmount(tx)}
+												{formatTxAmount(tx, app.classifications[tx.id])}
 											</span>
 											{#if quantityText(tx)}
 												<span

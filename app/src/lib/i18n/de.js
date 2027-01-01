@@ -2901,6 +2901,7 @@ export default {
 			'token-migration': 'Token-Migration – beide Transaktionen im Block-Explorer sind der Beleg',
 			'crypto-dust': 'Staub unter einem Cent – kein Beleg nötig',
 			'token-spam': 'Fake-Token (Adressvergiftung) – nichts bewegt, kein Beleg nötig',
+			'token-spam-marked': 'Von dir als Fake-Token markiert – kein Beleg nötig',
 			'before-takeover': 'Vor der Übernahme des Kontos – nicht in den Büchern',
 			takeover: 'Übernahme des Bestands – Vertrag und Übergabeprotokoll sind die Belege',
 			'rule-ignore': 'Ignoriert nach eigener Anweisung: {reason}',
@@ -3074,6 +3075,8 @@ export default {
 				'Vor der Übernahme: Diese Bewegung liegt vor dem Zeitpunkt, an dem das Konto der Firma übergeben wurde. Sie gehört nicht in die Bücher der Firma – nicht in Bestände, Auszüge und Export – und braucht weder Beleg noch Konto. Der Bestand von damals steht in der Buchung der Übernahme.',
 			takeover:
 				'Übernahme: der Bestand, den das Konto bei der Übergabe an die Firma hielt, als ein Zugang zum Wert dieses Zeitpunkts – die Anschaffungskosten der Firma. Vertrag und Übergabeprotokoll sind die Belege; hänge sie an diese Buchung.',
+			tokenSpamMarked:
+				'Fake-Token: Du hast diesen Token anhand seines Vertrags als gefälscht markiert. Kein Kurs, kein Beleg, nicht in Beständen und Export. Die Buchungen bleiben gespeichert.',
 			tokenSpam:
 				'Fake-Token: ein Token ohne Kurs, den nicht diese Wallet bewegt hat, oder dessen Name einen echten nachahmt. Ein Token-Vertrag kann eine Überweisung von jeder Adresse melden, ohne deren Schlüssel – bewegt wurde nichts. Kein Beleg nötig. Er soll eine Adresse in deine Historie legen: nie an sie senden.',
 			cryptoReward:
@@ -4331,6 +4334,8 @@ export default {
 			reject: 'Vorschlag abgelehnt',
 			'no-receipt': '„Kein Beleg nötig“ gesetzt',
 			'bank-fee': 'Als Bankgebühr eingeordnet',
+			'fake-token': 'Token als Fake-Token markiert',
+			'fake-token-undo': 'Markierung als Fake-Token zurückgenommen',
 			'vat-pair-confirmed': 'Gebühr und Umsatzsteuer als Paar gebucht',
 			'vat-pair-lifted': 'Paar aus Gebühr und Umsatzsteuer aufgehoben',
 			'vat-pair-dismissed': 'Gebühr und Umsatzsteuer: kein Paar',
@@ -4730,6 +4735,7 @@ export default {
 				accounts: 'Die Konten wurden geändert.',
 				bookingAdded: 'Die Buchung kam nach dem Export in die Bücher.',
 				bookingDeleted: 'Die Buchung wurde gelöscht.',
+				fakeToken: 'Die Buchung gehört zu einem Fake-Token und steht nicht mehr im Export.',
 				takeover:
 					'Die Buchung liegt vor der Übernahme ihres Kontos und ist nicht mehr in den Büchern.',
 				transferCost:
@@ -5679,6 +5685,8 @@ export default {
 		withoutAccount: 'Ohne Konto ({count})',
 		changedFilter: 'Beim Abruf geändert ({count})',
 		rateOriginFilter: 'Kurs ohne Herkunft ({count})',
+		fakeTokens: 'Fake-Token ({count})',
+		fakeTokensHint: 'Buchungen von Fake-Token stehen nur hier, nicht in den anderen Listen.',
 		relatedMark: 'Gehört mit {count} anderen Buchung(en) zusammen',
 		changedBadge: 'beim Abruf geändert',
 		parties: 'Von {from} → An {to}',
@@ -5854,6 +5862,19 @@ export default {
 				noMatch: 'Nichts gefunden – Suchtext ändern oder eine andere Quelle wählen.',
 				noSuggestion:
 					'Kein Beleg erreicht genug Punkte. Ein Suchtext durchsucht alle Belege aller Jahre, auch zugeordnete; im Postfach und beim Anbieter lässt sich weitersuchen.'
+			},
+			fakeToken: {
+				suggest:
+					'{asset} kam ohne erkennbaren Anlass, steht auf keiner Token-Liste von Belege und hat keinen Kurs. Das ist oft ein Fake-Token. Hast du ihn erwartet, lass die Buchung, wie sie ist.',
+				mark: 'Als Fake-Token markieren …',
+				effect:
+					'Seine Überweisungen brauchen dann keinen Kurs und keinen Beleg und stehen nicht in Beständen und Export. Gelöscht wird nichts.',
+				scope: 'Betroffen: {count} Buchung(en) des Token-Vertrags {contract}.',
+				exported:
+					'Davon liegen welche in schon exportierten Monaten: {months}. Die exportierten Dateien bleiben, wie sie sind; ein neuer Export dieser Monate kann abweichen.',
+				confirm: 'Als Fake-Token markieren',
+				cancel: 'Abbrechen',
+				undo: 'Markierung zurücknehmen'
 			},
 			poisonTitle: 'Achtung: mögliche Adressvergiftung',
 			spamText:
@@ -6108,6 +6129,7 @@ export default {
 				notFetchedNoReason: 'Gerade gefragt, wieder kein Kurs.',
 				noBridge: 'Ohne gekoppelte Bridge lässt sich kein Kurs abrufen – trag ihn von Hand ein.',
 				amount: 'Kurs fehlt',
+				noValue: 'kein Wert',
 				edit: 'Kurs von Hand ändern',
 				hint: 'Wird als „von Hand eingetragen“ gekennzeichnet und bei späteren Abrufen nicht überschrieben. 0 für einen Token, den niemand mehr handelt. Die Herkunft steht auch in Kontoauszug und Eigenbeleg.',
 				origin: {

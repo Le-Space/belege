@@ -47,6 +47,9 @@ import { crossSwapOf } from './cross-swap.js';
 import { arrivalOutcomes, arrivalsToFind } from './cross-arrivals.js';
 import { explorerMonthBalances, historyMonthBalances } from './month-balances.js';
 import { getSetting, setSetting } from '../store/settings.js';
+import { tokenKey } from './fake-tokens.js';
+import { createRateAsker } from './unpriced-tokens.js';
+import { cleanMatchingSettings } from '../matching/classify.js';
 import { normalizeAddress, safeExplorerUrl, walletAccountName, walletChain } from './chains.js';
 import { isAccountNumber } from '../booking/skr03.js';
 import { currentLocale, t } from '../i18n/index.js';
@@ -595,6 +598,19 @@ export async function walletTransactions(entries, getRate) {
 				// The IBC packet that brought it: counted once, whoever relayed it.
 				...(e.packet ? { ibcPacket: e.packet } : {}),
 				...(value.rateMissing ? { rateMissing: value.rateMissing } : {}),
+				// Nobody was asked this time (unpriced-tokens.js): what the books hold stays.
+				...(value.rateMissing && /** @type {any} */ (p.error)?.notAsked
+					? { rateNotAsked: true }
+					: {}),
+				// A token not in the list, by its contract: its symbol is its own claim.
+				...(e.contract && e.type !== 'fee'
+					? {
+							unlistedToken: {
+								contract: e.contract,
+								...(Number.isSafeInteger(e.height) && e.height > 0 ? { block: e.height } : {})
+							}
+						}
+					: {}),
 				// A swap to another chain, planned in the IBC memo (issue #170).
 				...(() => {
 					// The plan is in the IBC message's memo; the transaction's own is usually empty.
@@ -1212,14 +1228,23 @@ export async function bookWalletHistory({
 	const chain = walletChain(wallet.chain);
 	if (!chain) throw new Error(`Unbekannte Chain: ${wallet.chain}`);
 	const today = now.toISOString().slice(0, 10);
-	const { byAsset, unpriced } = await walletTransactions(
-		result.entries,
-		(asset, date, contract, at, moment) =>
-			client.rate(asset, date, {
-				...(contract ? { contract, chain: chain.id, ...(at ?? {}) } : {}),
-				...(moment ? { at: moment } : {})
-			})
+	const { fakeTokens } = cleanMatchingSettings(await getSetting(store.settings, 'matching'));
+	const asker = await createRateAsker({
+		client,
+		settings: store.settings,
+		chain: chain.id,
+		fakeTokens,
+		today
+	});
+	const { byAsset, unpriced: withoutRate } = await walletTransactions(result.entries, asker.rate);
+	await asker.remember();
+	// What a person marked as fake needs no rate: not among those without one.
+	const fakeIds = new Set(
+		result.entries
+			.filter((e) => e.contract && fakeTokens.includes(tokenKey(chain.id, e.contract) ?? ''))
+			.map((e) => e.id)
 	);
+	const unpriced = withoutRate.filter((u) => !fakeIds.has(u.id));
 
 	// An account for every asset that moved or is held; a listed token never
 	// touched (a balance of 0) gets none.

@@ -73,6 +73,7 @@
 		formatBookingTime,
 		formatDate,
 		formatMoney,
+		formatMonth,
 		formatTxAmount,
 		formatBookingDateTime,
 		txDirection
@@ -86,6 +87,7 @@
 	} from './booking/actions.js';
 	import RateOriginFields from './assets/RateOriginFields.svelte';
 	import { lacksRateOrigin, rateOriginOf, rateOriginText } from './assets/rate-origin.js';
+	import { looksUnasked, markEffect, markableToken } from './wallets/fake-tokens.js';
 	import { canRetryRate, retryMissingRates } from './wallets/rate-retry.js';
 	import { isBookingConfirmed } from './booking/suggest.js';
 	import { costMethodOf, holdingsSettings } from './holdings/settings.js';
@@ -134,6 +136,8 @@
 		rejectOwnIban,
 		confirmMatch,
 		markBankFee,
+		markFakeToken,
+		unmarkFakeToken,
 		linkRefund,
 		linkTransfer,
 		sayForBooking,
@@ -1327,6 +1331,42 @@
 			}
 		});
 
+	// A token marked as fake, by its contract (wallets/fake-tokens.js): never by itself,
+	// suggested at most, and undone here.
+	let fakeKey = $derived(tx ? markableToken(tx, account) : null);
+	let markedFake = $derived(
+		classification?.kind === 'token-spam' && classification.via === 'manual'
+	);
+	let fakeOffered = $derived(
+		tx && fakeKey && !markedFake && tx.rateMissing && classification?.kind !== 'token-spam'
+	);
+	let fakeSuggested = $derived(
+		Boolean(tx && fakeOffered && looksUnasked(tx, { account, classified: Boolean(classification) }))
+	);
+	/** The booking whose token the person is asked about. @type {string | null} */
+	let fakeAsked = $state(null);
+	let fakeEffect = $derived(
+		fakeKey && (markedFake || fakeAsked === txId)
+			? markEffect(fakeKey, app)
+			: { bookings: 0, exportedMonths: [] }
+	);
+	const markFake = () =>
+		act(async () => {
+			if (!fakeKey) return;
+			await markFakeToken(/** @type {any} */ (currentStore()), fakeKey, txId);
+			fakeAsked = null;
+			matchSoon();
+		});
+	const unmarkFake = () =>
+		act(async () => {
+			if (!fakeKey || !tx) return;
+			await unmarkFakeToken(/** @type {any} */ (currentStore()), fakeKey, {
+				id: txId,
+				asset: tx.asset
+			});
+			matchSoon();
+		});
+
 	const notTransfer = () =>
 		act(async () => {
 			if (!classification?.counterBookingId) return;
@@ -2030,6 +2070,7 @@
 	/** @param {Record<string, any>} c */
 	function coverageText(c) {
 		if (!c) return '';
+		if (c.kind === 'token-spam' && c.via === 'manual') return t('matching.kind.token-spam-marked');
 		return t(`matching.kind.${c.kind}`, { reason: c.reason ?? '' });
 	}
 
@@ -2038,6 +2079,20 @@
 	const primary =
 		'rounded-md bg-coral-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-coral-800 disabled:cursor-not-allowed disabled:opacity-50';
 </script>
+
+{#snippet fakeScope()}
+	{t('zahlungen.detail.fakeToken.scope', {
+		count: fakeEffect.bookings,
+		contract: (fakeKey ?? '').slice((fakeKey ?? '').indexOf(':') + 1)
+	})}
+	{#if fakeEffect.exportedMonths.length}
+		<span class="text-warning" data-testid="tx-fake-exported"
+			>{t('zahlungen.detail.fakeToken.exported', {
+				months: fakeEffect.exportedMonths.map(formatMonth).join(', ')
+			})}</span
+		>
+	{/if}
+{/snippet}
 
 {#snippet addressKindForm()}
 	<AddressKind
@@ -2278,8 +2333,10 @@
 						<p class="mt-0.5 text-sm text-text">
 							<span data-testid="tx-detail-amount"
 								>{tx.rateMissing
-									? formatTxAmount(tx)
-									: t('zahlungen.detail.head.eur', { amount: formatTxAmount(tx) })}</span
+									? formatTxAmount(tx, classification)
+									: t('zahlungen.detail.head.eur', {
+											amount: formatTxAmount(tx, classification)
+										})}</span
 							>{#if valuationText(tx)}<span class="text-xs text-faint" title={valuationText(tx)}
 									>&nbsp;· {valuationText(tx, { short: true })}</span
 								>{/if}
@@ -2456,7 +2513,7 @@
 									: 'text-emerald-700 dark:text-emerald-400'}"
 								data-testid="tx-detail-amount"
 							>
-								{formatTxAmount(tx)}
+								{formatTxAmount(tx, classification)}
 							</p>
 							<button type="button" class={button} onclick={onclose} data-testid="tx-detail-close"
 								>{t('zahlungen.detail.close')}</button
@@ -2544,23 +2601,25 @@
 						data-testid="tx-status-receipt"
 						data-state={receiptState}>{t(`zahlungen.detail.status.receipt.${receiptState}`)}</button
 					>
-					<button
-						type="button"
-						class="min-h-9 rounded-full border px-3 py-1 text-sm font-semibold {isBookingConfirmed(
-							tx
-						)
-							? 'border-success/30 bg-success/10 text-success'
-							: 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'}"
-						onclick={() => scrollToPart('tx-konto-part')}
-						title={isBookingConfirmed(tx)
-							? undefined
-							: t('zahlungen.detail.status.konto.missingHint')}
-						data-testid="tx-status-konto"
-						data-state={isBookingConfirmed(tx) ? 'done' : 'missing'}
-						>{isBookingConfirmed(tx)
-							? t('zahlungen.detail.status.konto.done')
-							: t('zahlungen.detail.status.konto.missing')}</button
-					>
+					{#if classification?.kind !== 'token-spam' || isBookingConfirmed(tx)}
+						<button
+							type="button"
+							class="min-h-9 rounded-full border px-3 py-1 text-sm font-semibold {isBookingConfirmed(
+								tx
+							)
+								? 'border-success/30 bg-success/10 text-success'
+								: 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'}"
+							onclick={() => scrollToPart('tx-konto-part')}
+							title={isBookingConfirmed(tx)
+								? undefined
+								: t('zahlungen.detail.status.konto.missingHint')}
+							data-testid="tx-status-konto"
+							data-state={isBookingConfirmed(tx) ? 'done' : 'missing'}
+							>{isBookingConfirmed(tx)
+								? t('zahlungen.detail.status.konto.done')
+								: t('zahlungen.detail.status.konto.missing')}</button
+						>
+					{/if}
 					<span class="flex-1"></span>
 					<button
 						type="button"
@@ -2969,7 +3028,7 @@
 						{t('zahlungen.detail.memoIn', { memo: memoIn })}
 					</p>
 				{/if}
-				{#if classification?.kind === 'token-spam'}
+				{#if classification?.kind === 'token-spam' && (!markedFake || classification.lookalike)}
 					<div
 						class="mt-2 rounded-md border border-l-4 border-red-300 border-l-red-700 bg-red-50 px-3 py-2 dark:border-red-900 dark:border-l-red-400 dark:bg-red-950/40"
 						role="alert"
@@ -3392,6 +3451,55 @@
 									? t('zahlungen.detail.rate.notFetched', { reason: rateFetch })
 									: t('zahlungen.detail.rate.notFetchedNoReason')}
 							</p>
+						{/if}
+					</div>
+				{/if}
+				{#if markedFake}
+					<div class="mt-2 text-sm" data-testid="tx-fake-marked">
+						<p class="text-text">{@render fakeScope()}</p>
+						<button
+							type="button"
+							class="mt-2 {button}"
+							onclick={unmarkFake}
+							disabled={busy}
+							data-testid="tx-fake-undo">{t('zahlungen.detail.fakeToken.undo')}</button
+						>
+					</div>
+				{:else if fakeOffered}
+					<div class="mt-2 text-sm" data-testid="tx-fake-offer">
+						{#if fakeSuggested}
+							<p class="text-text" data-testid="tx-fake-suggested">
+								{t('zahlungen.detail.fakeToken.suggest', { asset: tx.asset ?? '' })}
+							</p>
+						{/if}
+						{#if fakeAsked === txId}
+							<p class="mt-1 text-text" data-testid="tx-fake-effect">
+								{t('zahlungen.detail.fakeToken.effect')}
+								{@render fakeScope()}
+							</p>
+							<div class="mt-2 flex flex-wrap gap-2">
+								<button
+									type="button"
+									class={button}
+									onclick={markFake}
+									disabled={busy}
+									data-testid="tx-fake-confirm">{t('zahlungen.detail.fakeToken.confirm')}</button
+								>
+								<button
+									type="button"
+									class={button}
+									onclick={() => (fakeAsked = null)}
+									disabled={busy}>{t('zahlungen.detail.fakeToken.cancel')}</button
+								>
+							</div>
+						{:else}
+							<button
+								type="button"
+								class="mt-1 {button}"
+								onclick={() => (fakeAsked = txId)}
+								disabled={busy}
+								data-testid="tx-fake-mark">{t('zahlungen.detail.fakeToken.mark')}</button
+							>
 						{/if}
 					</div>
 				{/if}

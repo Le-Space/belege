@@ -27,6 +27,7 @@ const NEITHER = new Set([
 	'crypto-stake',
 	'crypto-dust',
 	'token-burn',
+	'token-spam',
 	'token-migration',
 	'rule-ignore',
 	// Not the company's (takeover/rule.js); and what a taken-over account held, come in

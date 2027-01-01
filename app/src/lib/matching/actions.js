@@ -6,6 +6,8 @@
 // Each decision is also an event in the Verlauf (activity/events.js); an
 // answer to a question is one event, not one per step it takes.
 
+import { cleanTokenKeys } from '../wallets/fake-tokens.js';
+import { forgetUnpriced } from '../wallets/unpriced-tokens.js';
 import { recordEvent } from '../activity/events.js';
 import { getSetting, setSetting } from '../store/settings.js';
 import { cleanMatchingSettings, feeKey, looksLikeBankFee, transferPairKey } from './classify.js';
@@ -230,6 +232,49 @@ export async function markBankFee(store, transactionId) {
 	});
 	await syncLinks(store);
 	await decided(store, 'bank-fee', { transactionId });
+}
+
+/**
+ * "Fake-Token": every transfer of this token, by its chain and contract, is
+ * a fake token's from now on (classify.js `token-spam`). The bookings stay in
+ * the books, with what they hold; `unmarkFakeToken` takes it back.
+ *
+ * @param {MatchingStore} store
+ * @param {string} key `<chain>:<contract>` (wallets/fake-tokens.js `markableToken`)
+ * @param {string} transactionId the booking it was decided on
+ */
+export async function markFakeToken(store, key, transactionId) {
+	const [clean] = cleanTokenKeys([key]);
+	if (!clean) throw new Error('No token to mark');
+	const current = cleanMatchingSettings(await getSetting(store.settings, 'matching'));
+	if (current.fakeTokens.includes(clean)) return;
+	await setSetting(store.settings, 'matching', {
+		...current,
+		fakeTokens: [...current.fakeTokens, clean]
+	});
+	await decided(store, 'fake-token', { transactionId });
+}
+
+/**
+ * The mark taken back: its bookings are what they were before, and the next
+ * sync asks for the token's rate again.
+ *
+ * @param {MatchingStore} store
+ * @param {string} key
+ * @param {{ id: string, asset?: unknown }} tx the booking it was decided on
+ */
+export async function unmarkFakeToken(store, key, tx) {
+	const current = cleanMatchingSettings(await getSetting(store.settings, 'matching'));
+	if (!current.fakeTokens.includes(key)) return;
+	await setSetting(store.settings, 'matching', {
+		...current,
+		fakeTokens: current.fakeTokens.filter((k) => k !== key)
+	});
+	const at = key.indexOf(':');
+	await forgetUnpriced(store.settings, [
+		{ chain: key.slice(0, at), asset: String(tx.asset ?? ''), contract: key.slice(at + 1) }
+	]);
+	await decided(store, 'fake-token-undo', { transactionId: tx.id });
 }
 
 /**

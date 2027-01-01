@@ -196,3 +196,52 @@ describe('GET /rates', () => {
 		}
 	});
 });
+
+describe('a rate refused, in the log', () => {
+	test('a token nobody prices is not logged per question; an unreachable source is', async () => {
+		const token = 'paired-token-for-the-rates-test';
+		let down = false;
+		/** @type {string[]} */
+		const lines = [];
+		const bridge = createBridgeServer({
+			legacyRoutes: true,
+			config: { ...defaultConfig(), appOrigins: [] },
+			pairing: createPairing({
+				getHashes: () => [{ hash: hashToken(token), createdAt: '2026-09-01T00:00:00Z' }],
+				saveHashes: async () => {}
+			}),
+			hibiscus: null,
+			rates: createRateService({
+				fetch: async () => new Response('{}', { status: down ? 503 : 404 }),
+				now: NOW,
+				delay: async () => {}
+			}),
+			log: (/** @type {string} */ line) => void lines.push(line)
+		});
+		const { port } = await bridge.listen({ port: 0 });
+		try {
+			const ask = (/** @type {string} */ digit, /** @type {string} */ date) =>
+				request(
+					port,
+					`/rates?asset=FAKE&date=${date}&chain=polygon&contract=0x${digit.repeat(40)}`,
+					{ headers: { authorization: `Bearer ${token}` } }
+				);
+			for (const date of ['2026-08-01', '2026-08-02']) {
+				const none = await ask('1', date);
+				assert.equal(none.status, 502);
+				assert.equal(none.json.code, 'NO_RATE_SOURCE');
+			}
+			assert.deepEqual(
+				lines.filter((l) => l.includes('/rates')),
+				[]
+			);
+			down = true;
+			const out = await ask('2', '2026-08-01');
+			assert.equal(out.status, 503);
+			assert.equal(out.json.code, null);
+			assert.equal(lines.filter((l) => l.includes('source unreachable')).length, 1);
+		} finally {
+			await new Promise((resolve) => bridge.server.close(resolve));
+		}
+	});
+});

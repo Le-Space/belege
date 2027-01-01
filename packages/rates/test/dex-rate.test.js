@@ -14,7 +14,7 @@ import {
 	v4PoolId,
 	virtualReserve
 } from '../src/dex-rate.js';
-import { createRateService } from '../src/rates.js';
+import { NO_RATE, createRateService } from '../src/rates.js';
 
 const KEY = 'test-key-1234';
 const TOKEN = `0x${'5e'.repeat(20)}`;
@@ -333,5 +333,72 @@ describe('the rate service with a pool', () => {
 		assert.equal(r.ref, `uniswap-v2:${V2_PAIR}@1000`);
 		// Without a block, as before: no rate.
 		await assert.rejects(rates.rate('XYZ', '2026-05-02', { contract: TOKEN, chain: 'ethereum' }));
+	});
+});
+
+describe('no rate for a token: an answer, or nobody reached', () => {
+	const ask = { contract: TOKEN, chain: 'ethereum', block: 1000, decimals: 18 };
+	const noPool = () => fakeChain(factories({ v2: '' })).fetch;
+	const thinPool = () => fakeChain({ ...factories(), ...wethIn(V2_PAIR, E18) }).fetch;
+
+	/**
+	 * What `rate` of a token throws: its code and status.
+	 *
+	 * @param {{ contract?: number, history?: number, chain?: typeof fetch, key?: string | null, ask?: Record<string, any> }} p
+	 *   CoinGecko's HTTP status for the contract and for ETH's price; the chain behind Alchemy
+	 */
+	async function refusal({ contract = 404, history = 200, chain, key = KEY, ask: a = ask }) {
+		/** @type {typeof fetch} */
+		const coingecko = async (input) => {
+			const url = String(input);
+			if (url.includes('/contract/')) return new Response('{}', { status: contract });
+			if (url.includes('/coins/ethereum/history') && history === 200) {
+				return Response.json({ market_data: { current_price: { eur: 2000, usd: 2200 } } });
+			}
+			return new Response('{}', { status: history === 200 ? 404 : history });
+		};
+		const rates = createRateService({
+			fetch: coingecko,
+			now: () => new Date('2026-09-28T10:00:00Z'),
+			delay: async () => {},
+			dex: createDexRates({ fetch: chain ?? noPool(), alchemyKey: async () => key })
+		});
+		return rates.rate('XYZ', '2026-05-02', a).then(
+			() => assert.fail('a rate was found'),
+			(error) => [error.code, error.status]
+		);
+	}
+
+	test('asked and answered: no source on a chain without pools, no pool at the block', async () => {
+		assert.deepEqual(await refusal({ ask: { ...ask, chain: 'polygon' } }), [NO_RATE.source, 502]);
+		assert.deepEqual(await refusal({}), [NO_RATE.atBlock, 502]);
+		assert.deepEqual(await refusal({ chain: thinPool() }), [NO_RATE.atBlock, 502]);
+	});
+
+	test('pools nobody looked for – no key, no block – are not "no pool"', async () => {
+		assert.deepEqual(await refusal({ key: null }), [NO_RATE.poolsUnasked, 502]);
+		assert.deepEqual(await refusal({ ask: { contract: TOKEN, chain: 'ethereum' } }), [
+			NO_RATE.poolsUnasked,
+			502
+		]);
+	});
+
+	test('a source not reached, or refusing, never counts as "no source"', async () => {
+		const down = async () => {
+			throw new TypeError('fetch failed');
+		};
+		assert.deepEqual(await refusal({ chain: down }), [null, 503], 'the chain node');
+		assert.deepEqual(await refusal({ contract: 500 }), [null, 503], 'CoinGecko');
+		assert.deepEqual(await refusal({ contract: 429 }), [null, 503], 'CoinGecko, too many');
+		assert.deepEqual(await refusal({ contract: 401 }), [null, 502], 'CoinGecko, a refused key');
+		// A pool is there, but ETH's euro rate to weigh it by could not be had.
+		assert.deepEqual(await refusal({ chain: thinPool(), history: 500 }), [null, 503]);
+	});
+
+	test('a symbol no source is listed for', async () => {
+		await assert.rejects(createRateService({ fetch: noPool() }).rate('FAKE', '2026-05-02'), {
+			code: NO_RATE.source,
+			status: 400
+		});
 	});
 });
