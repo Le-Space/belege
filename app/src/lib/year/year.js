@@ -165,18 +165,27 @@ export function availableYears({ transactions, receipts }, now, startMonth = 1) 
 }
 
 /**
- * The year shown when none is chosen: the newest with a payment, else today's.
- * Early in January the books are still last year's.
+ * The year shown when none is chosen: the newest with a payment; without any
+ * payment, the newest with a receipt (not one dated ahead, which is more
+ * likely misread); else today's. Early in January the books are still last
+ * year's.
  *
- * @param {{ transactions: Rec[] }} books
+ * @param {{ transactions: Rec[], receipts?: Rec[] }} books
  * @param {string} now ISO time
  * @param {number} [startMonth]
  */
-export function defaultYear({ transactions }, now, startMonth = 1) {
+export function defaultYear({ transactions, receipts = [] }, now, startMonth = 1) {
+	const today = /** @type {number} */ (fiscalYearOf(now, startMonth));
 	let newest = null;
 	for (const t of transactions) {
 		const y = t.deleted ? null : fiscalYearOf(t.bookedOn, startMonth);
 		if (y !== null && (newest === null || y > newest)) newest = y;
 	}
-	return newest ?? /** @type {number} */ (fiscalYearOf(now, startMonth));
+	if (newest !== null) return newest;
+	for (const r of receipts) {
+		// Not yet read, without a date: the day it was added says nothing about its year.
+		const y = r.deleted || isUndated(r) ? null : fiscalYearOf(receiptDay(r), startMonth);
+		if (y !== null && y <= today && (newest === null || y > newest)) newest = y;
+	}
+	return newest ?? today;
 }

@@ -32,7 +32,7 @@
 	import { addressBook, payeeName } from '#lib/bank/payee.js';
 	import { receiptVendor } from '#lib/receipts/view.js';
 	import { booksByYear, shownYear, startMonth } from '#lib/year/year.svelte.js';
-	import { yearLabel } from '#lib/year/year.js';
+	import { isUndated, yearLabel } from '#lib/year/year.js';
 	import InputVatCard from '#lib/vat/InputVatCard.svelte';
 	import { openPrivatePayments } from '#lib/matching/private.js';
 	import { openOutlays } from '#lib/outlays/repayment.js';
@@ -158,7 +158,8 @@
 		const year = shownYear();
 		return {
 			transactions: app.transactions.filter((tx) => index.txYear(tx) === year),
-			receipts: app.receipts.filter((r) => index.receiptYears(r).has(year)),
+			// Not yet read and without a date: in every year, as on the Belege page.
+			receipts: app.receipts.filter((r) => index.receiptYears(r).has(year) || isUndated(r)),
 			questions: app.questions.filter((q) => index.questionYears(q).has(year))
 		};
 	});

@@ -97,6 +97,28 @@ describe('the year of a thing is the year of its payment', () => {
 		expect(availableYears(books, '2027-02-01T00:00:00Z')).toEqual([2027, 2026, 2025]);
 		expect(defaultYear(books, '2027-01-02T00:00:00Z')).toBe(2026);
 		expect(defaultYear({ transactions: [] }, '2027-01-02T00:00:00Z')).toBe(2027);
+		// Receipts and no payment yet: their year, not an empty new one.
+		const only = (/** @type {any[]} */ receipts) =>
+			defaultYear({ transactions: [], receipts }, '2027-01-02T00:00:00Z');
+		expect(only([receipt('r1', '2025-03-01'), receipt('r2', '2026-12-30')])).toBe(2026);
+		expect(only([receipt('r1', '2026-12-30'), receipt('r2', '2027-01-01')])).toBe(2027);
+		expect(only([receipt('r1', '2026-12-30', { deleted: true })])).toBe(2027);
+		// One uploaded today and not read yet does not move the year.
+		expect(
+			only([
+				receipt('r1', '2026-12-30'),
+				{ id: 'r2', status: 'neu', createdAt: '2027-01-02T00:00:00Z' }
+			])
+		).toBe(2026);
+		// A date ahead of today is more likely misread.
+		expect(only([receipt('r1', '2026-12-30'), receipt('r2', '2072-06-01')])).toBe(2026);
+		// A payment decides, also against a newer receipt.
+		expect(
+			defaultYear(
+				{ transactions: [tx('t1', '2025-05-01')], receipts: [receipt('r1', '2026-12-30')] },
+				'2027-01-02T00:00:00Z'
+			)
+		).toBe(2025);
 		expect(availableYears({ transactions: [], receipts: [] }, '2026-05-01T00:00:00Z')).toEqual([
 			2026
 		]);

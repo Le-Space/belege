@@ -51,6 +51,16 @@ describe('the rates abroad (#379)', () => {
 		// A city the newer letter no longer lists: the rest of the country.
 		expect(abroadRate('CN', '2025-06-01', 'Chengdu')).toMatchObject({ city: 'Chengdu' });
 		expect(abroadRate('CN', '2026-06-01', 'Chengdu')).toMatchObject({ city: null });
+		// The letter of 22 Dec 2026 for 2027: one rate for France and for the United Kingdom.
+		expect(abroadRate('BE', '2026-12-31')).toMatchObject({ full: 5900, from: '2026-01-01' });
+		expect(abroadRate('BE', '2027-01-01')).toMatchObject({ full: 3600, from: '2027-01-01' });
+		expect(abroadRate('FR', '2027-01-01', 'Paris')).toMatchObject({ city: null, full: 6600 });
+		expect(abroadRate('GB', '2027-01-01', 'London')).toMatchObject({
+			city: null,
+			full: 8600,
+			partial: 5700,
+			lodging: 28600
+		});
 		expect(abroadRate('AT', '2024-12-31')).toBeNull();
 		expect(abroadCities('US', '2026-03-01')).toContain('New York City');
 		expect(abroadCities('AT', '2026-03-01')).toEqual([]);
