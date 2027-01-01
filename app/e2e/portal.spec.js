@@ -25,6 +25,7 @@ import {
 	startFakePortal
 } from '@belege/bridge/testing/portal';
 import { addVirtualAuthenticator } from './webauthn.js';
+import { invoicesBase } from './calendar.js';
 import { acceptConsent } from './consent.js';
 import { openIntegration } from './integrations.js';
 import { httpOnly, pairBridge } from './bridge.js';
@@ -43,7 +44,7 @@ async function pickMonth(picker, month) {
 
 // Invoices on the 3rd of the month ten days ago and the two before it; the
 // newest is paid five days after its date.
-const INVOICES = sampleInvoices({ base: new Date(Date.now() - 10 * 864e5) });
+const INVOICES = sampleInvoices({ base: invoicesBase() });
 const PAID = INVOICES[0];
 const booked = new Date(Date.parse(`${PAID.date}T00:00:00Z`) + 5 * 864e5)
 	.toISOString()
@@ -136,6 +137,8 @@ test('Vodafone invoices from the portal become receipts and match the booking', 
 	await tab('Integrationen').click();
 	await pairBridge(page, bridge);
 	await openIntegration(page, 'bank');
+	// Early in a year the paid invoice may be older than the 90 days a first fetch reaches back.
+	await page.getByTestId('sync-from').fill(booked);
 	await page.getByRole('button', { name: 'Jetzt synchronisieren' }).click();
 	await expect(page.getByTestId('sync-result')).toHaveText(
 		'Neu: 1 · Aktualisiert: 0 · Übersprungen: 0'

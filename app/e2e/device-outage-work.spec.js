@@ -17,6 +17,7 @@ import { test, expect } from '@playwright/test';
 
 import { defaultConfig } from '@belege/bridge';
 import { FAKE_LLM_KEY, startFakeLlm } from '@belege/bridge/testing/llm';
+import { dayBesideSample } from './calendar.js';
 import { acceptConsent } from './consent.js';
 import { openDevicesAdvanced, openIntegration } from './integrations.js';
 import { startBridge } from './bridge-process.js';
@@ -117,17 +118,17 @@ test('through the outage: the phone books an account the laptop’s model sugges
 		await expect(laptop.page.getByTestId('sample-banner')).toBeVisible({ timeout: 60_000 });
 		// A payment that waits for its receipt: the sample's Stromwerk invoice, paid
 		// later than it was issued (made up).
-		await laptop.page.evaluate(() => {
-			const day = new Date();
-			day.setDate(day.getDate() - 2);
-			return /** @type {any} */ (window).__belegeE2E.addTransaction({
-				bookedOn: day.toISOString().slice(0, 10),
-				counterparty: 'Stromwerk Test AG',
-				purpose: 'Abschlag Strom Büro',
-				amountCents: -4500,
-				currency: 'EUR'
-			});
-		});
+		await laptop.page.evaluate(
+			(bookedOn) =>
+				/** @type {any} */ (window).__belegeE2E.addTransaction({
+					bookedOn,
+					counterparty: 'Stromwerk Test AG',
+					purpose: 'Abschlag Strom Büro',
+					amountCents: -4500,
+					currency: 'EUR'
+				}),
+			dayBesideSample()
+		);
 		await tab(laptop.page, 'Integrationen');
 		await laptop.page.getByTestId('pairing-code').fill(bridge.code());
 		await laptop.page.getByRole('button', { name: 'Koppeln', exact: true }).click();
