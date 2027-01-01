@@ -40,7 +40,6 @@
 		currentStore,
 		refreshNow,
 		runMatchingNow,
-		ownDevicesConnected,
 		writePending
 	} from '#lib/session.svelte.js';
 	import { activeMatchesByReceipt, matchOfReceipt } from '#lib/matching/view.js';
@@ -655,7 +654,7 @@
 			try {
 				// Not here yet: said so while it is asked of the own devices (receipts/prefetch.js).
 				here = await blobs.has(fileCid);
-				if (!here && !cancelled) fileNotHere = ownDevicesConnected() > 0 ? 'coming' : 'missing';
+				if (!here && !cancelled) fileNotHere = blobs.canAsk() ? 'coming' : 'missing';
 				const bytes = await blobs.get(fileCid);
 				if (cancelled) return;
 				fileNotHere = '';

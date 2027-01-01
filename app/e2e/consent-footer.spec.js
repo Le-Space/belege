@@ -162,6 +162,10 @@ test('the consent screen opens on a first visit, and not after "Verstanden"', as
 	// Own devices: off until switched on here, per device.
 	await expect(dialog.getByTestId('consent-devices')).toHaveAttribute('data-state', 'off');
 	await expect(dialog.getByTestId('consent-devices-switch')).not.toBeChecked();
+	// What goes through the relay without a direct connection, and what does not (version 70).
+	await expect(dialog.getByTestId('consent-devices')).toContainText(
+		'laufen die versiegelten Einträge der Bücher über das Relay, die Dateien der Belege nicht'
+	);
 
 	const before = await page.evaluate(() => Object.keys(localStorage).sort());
 	await acceptConsent(page);
@@ -171,7 +175,7 @@ test('the consent screen opens on a first visit, and not after "Verstanden"', as
 	);
 	expect(Object.keys(after).filter((key) => !before.includes(key))).toEqual(['belege.consent']);
 	// CONSENT_VERSION in src/lib/consent.js.
-	expect(after['belege.consent']).toBe('69');
+	expect(after['belege.consent']).toBe('70');
 	await expect(page.getByTestId('passkey-onboarding')).toBeVisible();
 
 	await page.reload();

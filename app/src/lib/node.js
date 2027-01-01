@@ -36,7 +36,6 @@ import { lanRelayAddr, networkMode, relaysFor } from './sync/network-mode.js';
 import { attachQrSession, closeQrSession, qrPeers } from './sync/qr-link.js';
 import { relayAddrs } from './ucep/net.js';
 import { createHeliaLight } from 'helia';
-import { withBitswap } from '@helia/bitswap';
 import { BLOCKS_PROTOCOL } from '@le-space/bridge-protocol/exchange';
 import { withLibp2p } from '@helia/libp2p';
 import { LevelBlockstore } from 'blockstore-level';
@@ -92,6 +91,7 @@ import { restrictedSettingsKeys } from './store/restricted-settings.js';
 import { booksAccessController, sealAccessLists } from './store/books-access.js';
 import { sealedEncryption } from './entry-encryption.js';
 import { createBlobStore } from './receipts/blob-store.js';
+import { carriesFiles, withBooksBitswap } from './sync/books-bitswap.js';
 
 /**
  * IndexedDB names. Everything belege keeps lives under `belege/`. There is no
@@ -525,7 +525,7 @@ export async function startSession(
 	if (deviceGate && (mode === 'qr' || mode === 'both')) attachQrSession(libp2p);
 	// The node is made; starting it reads the stores for the first time.
 	onStatus?.({ step: 'network', part: 'start' });
-	const helia = await withBitswap(
+	const helia = await withBooksBitswap(
 		withLibp2p(createHeliaLight({ codecs: [dagCbor], blockstore, datastore }), libp2p)
 	).start();
 
@@ -820,7 +820,20 @@ export async function startSession(
 			}
 		}
 		onStatus?.({ step: 'blobs' });
-		const blobs = await createBlobStore({ blockstore: helia.blockstore, key: blobKey, online });
+		const blobs = await createBlobStore({
+			blockstore: helia.blockstore,
+			key: blobKey,
+			online,
+			// An own device – never the bridge, which holds no books – on a
+			// connection no relay limits: nothing else is asked for a file.
+			reachable: () =>
+				libp2p.getConnections().some((/** @type {any} */ c) => {
+					const peer = c.remotePeer.toString();
+					return (
+						carriesFiles(c) && peer !== bridgeAuth.peerId && Boolean(deviceGate?.isProved(peer))
+					);
+				})
+		});
 
 		/**
 		 * A backup made before new keys (#628): read with the keys of an earlier

@@ -13,7 +13,9 @@
 // (`offline: true`), and a missing block fails at once rather than wait. With
 // device sync on (sync/device-sync.js, issue #123) the node is online: a block
 // this device lacks is fetched from the own devices over bitswap, for at most
-// 30 s (`online`). Either way the blocks hold ciphertext only.
+// 30 s (`online`) – from a device whose connection no relay limits (`reachable`,
+// sync/books-bitswap.js); with none, it fails at once. Either way the blocks
+// hold ciphertext only.
 //
 // `has` tells whether a file is whole on this device, without asking anyone;
 // `fetch` brings its blocks here from the own devices without opening them –
@@ -60,17 +62,19 @@ function concat(parts) {
 }
 
 /**
- * @param {{ blockstore: BlockstoreLike, key: Uint8Array, online?: boolean }} params
+ * @param {{ blockstore: BlockstoreLike, key: Uint8Array, online?: boolean, reachable?: () => boolean }} params
+ *   `reachable`: whether a device that may send files is connected now
  */
-export async function createBlobStore({ blockstore, key, online = false }) {
+export async function createBlobStore({ blockstore, key, online = false, reachable = () => true }) {
 	const seal = await sealer(key);
 	// Offline, a block is here or nowhere. With device sync on (#123), a block
 	// this device lacks – a receipt added on another – is asked of the
 	// connected devices, for a while.
+	const canAsk = () => online && reachable();
 	/** @param {CID} cid */
 	const block = (cid) =>
 		collect(
-			blockstore.get(cid, online ? { signal: AbortSignal.timeout(30_000) } : { offline: true })
+			blockstore.get(cid, canAsk() ? { signal: AbortSignal.timeout(30_000) } : { offline: true })
 		);
 
 	/** @param {Uint8Array} bytes @returns {CID[] | null} the chunks a root lists, or null */
@@ -98,6 +102,9 @@ export async function createBlobStore({ blockstore, key, online = false }) {
 	};
 
 	return {
+		/** Whether a file this device lacks can be asked for now. */
+		canAsk,
+
 		/**
 		 * Whether the file is whole on this device: its root and every chunk.
 		 * Asks nobody.
@@ -135,7 +142,7 @@ export async function createBlobStore({ blockstore, key, online = false }) {
 			/** @param {CID} c */
 			const bring = async (c) => {
 				if (await here(c)) return collect(blockstore.get(c, { offline: true }));
-				if (!online) throw new Error('A receipt file is not on this device.');
+				if (!canAsk()) throw new Error('A receipt file is not on this device.');
 				fetched = true;
 				const timeout = AbortSignal.timeout(blockMs);
 				return collect(
