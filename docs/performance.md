@@ -41,6 +41,7 @@ Same books (1 000 bookings), same machine, nothing else running. `app/bench/resu
 
 - **Refresh once after a burst:** a write schedules `refresh()` 250 ms after the _last_ write (at the latest every 2 s during a long burst), not 100 ms after the first; nothing during a matching run, which refreshes when it ends; a refresh asked for while one runs runs once more afterwards instead of side by side.
 - **The index:** `SealedDocuments` walks the log once, on the first read, into key → newest version, and keeps that up to date with its own writes; an entry from elsewhere (replication) makes the next read walk again. Reads hand out copies.
+- **Changes at the same time:** building the index also tells which records two devices changed at the same time (`store/concurrent.js`), without a second read. In Node that takes less than 0.12 s for 50 000 made-up entries of three devices in which every one of 10 000 records is affected. With 2 500 sealed entries the build took the same with and without it (median 0.41 s). It was not measured separately in the browser.
 - Still open: writing (about 9 ms a record: sign, encrypt, IndexedDB), the one walk of every log at unlock, and matching (24 s at 1 000 is still all pairs) – the next steps of #78.
 
 ## Opening the books (#1110)

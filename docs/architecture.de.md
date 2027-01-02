@@ -33,6 +33,17 @@ Stufe 1–3 sind gebaut und gemessen ([resilience.de.md](resilience.de.md)). Stu
 
 Wogegen das schützt und wogegen nicht: [threat-model.de.md](threat-model.de.md). Was das für die Buchführung in Deutschland heißt: [gobd.de.md](gobd.de.md).
 
+## Welche Fassung gilt
+
+Ändern zwei Geräte denselben Datensatz nacheinander, gilt die spätere Fassung. Ändern sie ihn, bevor eines die Änderung des anderen hat, wählt OrbitDB auf jedem Gerät dieselbe ganze Fassung: die mit dem höheren Zähler des Logs, nicht die nach der Uhrzeit spätere. Die andere bleibt im Log.
+
+Hat eine Person in der ersetzten Fassung etwas festgelegt, sagt Belege das und lässt wählen ([`conflicts/`](../app/src/lib/conflicts/detect.js)):
+
+- **Was als gleichzeitig zählt.** Jeder Eintrag nennt die Einträge, die sein Gerät beim Schreiben hatte. Zwei Fassungen sind gleichzeitig, wenn keine von der anderen aus erreichbar ist. Zähler und Uhrzeit entscheiden das nicht.
+- **Worum es geht.** Bei einer Zahlung um Konto, BU-Schlüssel und Privatanteil, „Kein Beleg nötig“, Privates, die Art der Zahlung, Darlehen, einen Kurs von Hand und das Löschen. Bei einem Beleg um den berichtigten Betrag, das Aussortieren, die Freigabe des Absenders, Reise und Bewirtung. Bei einer Zuordnung darum, ob sie bestätigt oder gelöst ist. Was nur ein Lauf schrieb, meldet Belege nicht. Hat aber ein Lauf die Entscheidung einer Person ersetzt, schon.
+- **Wählen.** Der Hinweis steht an der Zahlung oder am Beleg, auf der Startseite und vor dem Export. Er zeigt beide Fassungen mit Gerät oder Mitglied und Zeit. Belege führt nichts von selbst zusammen; „Beide Änderungen übernehmen“ gibt es, wo sich die Entscheidungen nicht widersprechen. Die Wahl ist eine neue Fassung, erledigt den Hinweis auf jedem Gerät und steht im Verlauf. Wer nur liest, sieht den Hinweis ohne Knöpfe.
+- **Was nicht gemeldet wird.** Fassungen aus der Zeit vor dieser Funktion ([`since.js`](../app/src/lib/conflicts/since.js)) und Einträge eines entfernten Mitglieds, die nicht mehr zählen. Auch nicht, wenn jemand ein Formular speichert, das noch den alten Stand zeigt, obwohl die andere Änderung schon da ist. Ordnen zwei Geräte einer Zahlung verschiedene Belege zu, sind das zwei Datensätze.
+
 ## Was gemessen ist
 
 Aus [resilience.de.md](resilience.de.md), zwei Browser-Kontexte auf einer Maschine, erfundene Bücher:

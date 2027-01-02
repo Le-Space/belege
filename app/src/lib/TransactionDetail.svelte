@@ -14,6 +14,8 @@
 	import ReceiptPreview from './ReceiptPreview.svelte';
 	import ReceiptPeek from './ReceiptPeek.svelte';
 	import { canPeek, createPeek, peekHandlers } from './receipts/peek.js';
+	import ConflictNotice from './conflicts/ConflictNotice.svelte';
+	import { transactionOf } from './conflicts/view.js';
 	import BookingBlock from './BookingBlock.svelte';
 	import VatPairBlock from './booking/VatPairBlock.svelte';
 	import TechnicalNote from './TechnicalNote.svelte';
@@ -2720,6 +2722,9 @@
 					{busy}
 				/>
 			{/if}
+			{#each app.conflicts.filter((c) => transactionOf(c) === tx.id) as c (`${c.collection}/${c.id}`)}
+				<ConflictNotice conflict={c} />
+			{/each}
 			{#if tx.importChange}
 				<div
 					class="mt-2 rounded-md border border-l-4 border-red-300 border-l-red-700 bg-red-50 px-3 py-2 text-sm dark:border-red-900 dark:border-l-red-400 dark:bg-red-950/40"

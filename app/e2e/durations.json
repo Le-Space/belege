@@ -30,6 +30,7 @@
 	"device-bridge": 53,
 	"device-catch-up": 16,
 	"device-circuit-close": 5,
+	"device-conflict": 49,
 	"device-files": 38,
 	"device-lan": 7,
 	"device-outage-work": 40,

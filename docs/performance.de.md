@@ -41,6 +41,7 @@ Dieselben Bücher (1 000 Buchungen), derselbe Rechner, sonst nichts laufend. `ap
 
 - **Neuladen einmal nach dem Schub:** Ein Schreiben plant `refresh()` 250 ms nach dem _letzten_ Schreiben (bei einem langen Schub spätestens alle 2 s), nicht 100 ms nach dem ersten; während eines Abgleichs gar nicht, der lädt am Ende selbst; ein Neuladen, das angefordert wird, während eines läuft, läuft danach noch einmal statt daneben.
 - **Der Index:** `SealedDocuments` geht beim ersten Lesen einmal durch das Protokoll in Schlüssel → neueste Fassung und hält das mit den eigenen Schreibvorgängen aktuell; ein Eintrag von außen (Replikation) lässt das nächste Lesen neu durchgehen. Lesen gibt Kopien heraus.
+- **Gleichzeitige Änderungen:** Beim Aufbau des Index fällt mit an, welche Datensätze zwei Geräte gleichzeitig geändert haben (`store/concurrent.js`), ohne zweites Lesen. In Node kostet das bei 50 000 erfundenen Einträgen von drei Geräten, in denen jeder der 10 000 Datensätze betroffen ist, unter 0,12 s. Bei 2 500 versiegelten Einträgen dauerte der Aufbau mit und ohne gleich lang (Median 0,41 s). Im Browser ist es nicht eigens gemessen.
 - Noch offen: das Schreiben (etwa 9 ms je Datensatz: signieren, verschlüsseln, IndexedDB), das einmalige Durchgehen jedes Protokolls beim Entsperren und der Abgleich (24 s bei 1 000 sind noch alle Paare) – die nächsten Schritte aus #78.
 
 ## Die Bücher öffnen (#1110)

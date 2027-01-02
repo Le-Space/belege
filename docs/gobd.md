@@ -66,7 +66,7 @@ The period starts at the end of the calendar year. It does not end while the doc
 ### Changes: what can be traced and what cannot
 
 - **The log.** Every collection of the books is a log in which each entry is signed and refers to earlier ones by hash. A change appends a new version; the old one stays. Deleting is only a mark.
-- **What the app shows.** Only the latest version. No view says what stood there before. Whoever wants to know must read the log with technical means today.
+- **What the app shows.** Only the latest version. No view says what stood there before. Whoever wants to know must read the log with technical means today. One exception: when two devices changed the same record at the same time, Belege shows both versions and lets you choose ([more](architecture.md#which-version-counts)).
 - **The history** (_Verlauf_, the clock icon at the top) names fetches, imports, links, confirmed accounts, exports and more, with a member's name. **It has gaps:** an invoice total corrected by hand is noted only on the receipt itself, changed details of a trip not at all. For a confirmed account it names the new account, not the old one.
 - **Times come from the device's clock.** No independent party confirms them.
 - **Whoever holds the books' keys** can delete the books of this browser or start new ones. So the log does not protect against the owner.

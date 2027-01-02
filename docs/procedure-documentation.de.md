@@ -181,6 +181,7 @@ Belege sperrt einen exportierten Monat nicht. Deshalb gilt:
 
 - Eine Änderung hängt eine neue Fassung an ein signiertes, per Hash verkettetes Log an. Frühere Fassungen bleiben darin. Eine Löschung ist eine Markierung.
 - Die App zeigt nur die neueste Fassung. Eine Ansicht früherer Fassungen gibt es nicht.
+- Haben zwei Geräte dieselbe Zahlung, denselben Beleg oder dieselbe Zuordnung gleichzeitig geändert, zeigt die App beide Fassungen, und eine Person wählt. Die Wahl ist eine neue Fassung und steht im Verlauf.
 - Der Verlauf nennt Abrufe, Importe, Entscheidungen und Exporte. Er enthält nicht jede Änderung.
 - Ein Umzug der Bücher und „Neue Schlüssel für die Bücher“ übernehmen nur die neueste Fassung jedes Datensatzes. Vorher wird ein volles Backup gemacht und aufbewahrt: `[AUSFÜLLEN: Ort]`
 

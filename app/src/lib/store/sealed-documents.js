@@ -30,7 +30,11 @@
 // With `readBlocks` (store/block-reader.js) the sealed blocks come from this
 // browser's blockstore many in one IndexedDB transaction, instead of two
 // transactions each through Helia.
+//
+// With `forksSince`, the same pass also keeps the records with versions written
+// apart on two devices (store/concurrent.js): `forks()` hands them out.
 
+import { forkedRecords, withOwnVersion } from './concurrent.js';
 import { ComposedStorage, Database, Entry, LevelStorage, LRUStorage } from '@orbitdb/core';
 
 const type = 'documents';
@@ -119,12 +123,13 @@ export const ENVELOPE_BYTES = 350;
 /**
  * A documents database with an index of the newest version of every key.
  *
- * @param {{ indexBy?: string, readAhead?: number, readBlocks?: import('./block-reader.js').ReadBlocks, onIndex?: (how: { from: 'hashes' | 'walk', entries: number, ms: number }) => void }} [options]
+ * @param {{ indexBy?: string, readAhead?: number, readBlocks?: import('./block-reader.js').ReadBlocks, forksSince?: string, onIndex?: (how: { from: 'hashes' | 'walk', entries: number, ms: number }) => void }} [options]
  *   `readBlocks`: read many sealed blocks of this device at once (store/block-reader.js);
+ *   `forksSince`: keep the records with two versions written apart since then (ISO 8601); none when absent;
  *   `onIndex`: told how each index was built (tests, the startup benchmark)
  */
 const SealedDocuments =
-	({ indexBy = '_id', readAhead = READ_AHEAD, readBlocks, onIndex } = {}) =>
+	({ indexBy = '_id', readAhead = READ_AHEAD, readBlocks, forksSince, onIndex } = {}) =>
 	async (/** @type {any} */ options) => {
 		// The log's entry hashes: the storage given (tests pass memory), or OrbitDB's default.
 		const hashSet = options.indexStorage ?? (await hashSetStorage(options));
@@ -145,6 +150,8 @@ const SealedDocuments =
 		let index = null;
 		/** @type {Promise<Map<string, { hash: string, key: string, value: any }>> | null} */
 		let building = null;
+		/** @type {Map<string, import('./concurrent.js').ForkedRecord>} records with versions written apart, as the index was built */
+		let forked = new Map();
 		/** Hashes the database reported that no own write has claimed yet: from elsewhere. */
 		const unclaimed = new Set();
 		events.on('update', (/** @type {any} */ entry) => unclaimed.add(entry.hash));
@@ -210,15 +217,18 @@ const SealedDocuments =
 			const seen = new Set();
 			const fromHashes = await entriesFromHashSet();
 			const entries = fromHashes ?? (await entriesByWalk());
+			const counted = [];
 			for (const entry of entries) {
 				// A member taken out (#614): what they wrote after does not count,
 				// even if it came in before the access list said so.
 				if (database.access?.admits && !(await database.access.admits(entry))) continue;
+				counted.push(entry);
 				const { op, key, value } = entry.payload;
 				if (seen.has(key)) continue;
 				seen.add(key);
 				if (op === 'PUT') docs.push({ hash: entry.hash, key, value });
 			}
+			forked = forksSince ? forkedRecords(entries, counted, forksSince) : new Map();
 			onIndex?.({
 				from: fromHashes ? 'hashes' : 'walk',
 				entries: entries.length,
@@ -258,6 +268,8 @@ const SealedDocuments =
 				// Moved to the end: the newest write last, as a rebuild would order it.
 				index.delete(key);
 				index.set(key, { hash, key, value });
+				const fork = forked.get(key);
+				if (fork) forked.set(key, withOwnVersion(fork, { hash, value }));
 			}
 			return hash;
 		};
@@ -268,6 +280,7 @@ const SealedDocuments =
 			const hash = await addOperation({ op: 'DEL', key, value: null });
 			if (!building) unclaimed.delete(hash);
 			index?.delete(key);
+			forked.delete(key);
 			return hash;
 		};
 
@@ -293,6 +306,15 @@ const SealedDocuments =
 			for (const doc of docs.slice(0, end)) yield copy(doc);
 		};
 
+		/** The records with versions written apart since `forksSince`: read with the index, never by a walk of its own. */
+		const forks = async () => {
+			await current();
+			return [...forked.values()].map((record) => ({
+				...record,
+				versions: record.versions.map((v) => ({ hash: v.hash, value: plain(v.value) }))
+			}));
+		};
+
 		const all = async () => [...(await current()).values()].map(copy);
 
 		/**
@@ -311,7 +333,7 @@ const SealedDocuments =
 			return { entries, bytes };
 		};
 
-		return { ...database, type, put, del, get, iterator, query, indexBy, all, stats };
+		return { ...database, type, put, del, get, iterator, query, indexBy, all, forks, stats };
 	};
 
 SealedDocuments.type = type;
