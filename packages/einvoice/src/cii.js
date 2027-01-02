@@ -15,6 +15,11 @@
 // pays nothing in, so its payment means is "not defined" rather than the
 // seller's account.
 //
+// A link the invoice can also be paid at goes into the payment means' text
+// (BT-82), beside the account. EN 16931 has no field of its own for one, and a
+// second payment means with the code for an online payment (68) is refused:
+// all of them must have one code (CII-SR-467).
+//
 // Element order follows the CII schema, which is a sequence: an element out
 // of order is a schema error, not a style question.
 //
@@ -80,6 +85,8 @@ export const VAT_CURRENCY = 'EUR';
  * @property {string} [note] BT-22, one note at most
  * @property {string} [creditNoteFor] the number of the invoice a credit note cancels (BT-25)
  * @property {{ on: string, via?: string, reference?: string } | null} [paid] paid in full before the invoice was written
+ * @property {string} [paymentLink] where it can also be paid online, an https URL (`isPaymentLink`): in BT-82, beside
+ *   the account; left out of a credit note and of an invoice already paid
  * @property {string} [dueDate] BT-9, YYYY-MM-DD; from `paymentTermsDays` when not given
  * @property {number} [paymentTermsDays] 0 for "payable at once"
  * @property {string | null} [vatInEuroCents] BT-111, for an invoice in another currency that shows VAT
@@ -279,6 +286,7 @@ export function ciiXml(invoice, { guideline = XRECHNUNG_GUIDELINE, profile } = {
 			].join('')
 		: '';
 	const termsDays = invoice.paymentTermsDays ?? 0;
+	const paymentLink = String(invoice.paymentLink ?? '').trim();
 	const due = paid ? '' : (invoice.dueDate ?? dueDay(invoice.issueDate, termsDays));
 	const exemption = exemptionFor({ taxMode, taxExemption: invoice.taxExemption });
 	// BR-O-02, BR-O-05: an invoice not subject to VAT names no VAT id on
@@ -358,6 +366,8 @@ export function ciiXml(invoice, { guideline = XRECHNUNG_GUIDELINE, profile } = {
 			: group('ram:SpecifiedTradeSettlementPaymentMeans', [
 					// 58 is a SEPA credit transfer, which carries euros only; 30 any other.
 					el('ram:TypeCode', currency === VAT_CURRENCY ? '58' : '30'),
+					// The link comes last, so nothing after it can be taken for a part of it.
+					el('ram:Information', paymentLink && `Online bezahlen: ${paymentLink}`),
 					group('ram:PayeePartyCreditorFinancialAccount', [
 						el(
 							'ram:IBANID',

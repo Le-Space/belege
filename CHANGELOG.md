@@ -6,6 +6,10 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`@le-space/einvoice` 0.2.0: a payment link in the e-invoice's XML.** An invoice that can also be paid online names the page beside the bank account (`paymentLink`, in BT-82), so a program that reads the XML finds it too. XRechnung and ZUGFeRD / Factur-X alike; an invoice without one is written as before.
+
 ## [0.86.0] – 2027-01-02
 
 ### Added

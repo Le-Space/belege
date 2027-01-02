@@ -12,6 +12,7 @@ import {
 	EN16931_GUIDELINE,
 	einvoiceProblems,
 	isCurrencyCode,
+	isPaymentLink,
 	isSmallAmount,
 	postalFromAddress,
 	unitCode,
@@ -188,6 +189,67 @@ test('payment terms give a due date; XML special characters are escaped', () => 
 	);
 	assert.equal(dueDay('2026-12-20', 14), '2027-01-03');
 	assert.equal(dueDay('2026-03-28', 2), '2026-03-30');
+});
+
+test('a payment link stands beside the account, and is the last of its text', () => {
+	const invoice = sample('14-payment-link');
+	const xml = ciiXml(invoice);
+	assert.match(
+		xml,
+		/<ram:TypeCode>58<\/ram:TypeCode><ram:Information>[^<]*<\/ram:Information><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>/
+	);
+	const text = one(xml, 'ram:Information').replaceAll('&amp;', '&');
+	assert.equal(text, `Online bezahlen: ${invoice.paymentLink}`);
+	assert.equal(/https:\/\/\S+/.exec(text)?.[0], invoice.paymentLink);
+	// The same in a Factur-X, and with another currency's transfer.
+	assert.equal(
+		one(ciiXml(invoice, { guideline: EN16931_GUIDELINE }), 'ram:Information'),
+		one(xml, 'ram:Information')
+	);
+	const dollars = { ...sample('10-usd-vat-in-euro'), paymentLink: invoice.paymentLink };
+	assert.match(ciiXml(dollars), /<ram:TypeCode>30<\/ram:TypeCode><ram:Information>Online bezahlen/);
+});
+
+test('without a payment link, and where nothing is to be paid, the XML is as it was', () => {
+	const { paymentLink, ...without } = sample('14-payment-link');
+	assert.equal(one(ciiXml(without), 'ram:Information'), undefined);
+	assert.equal(ciiXml({ ...without, paymentLink: ' ' }), ciiXml(without));
+	for (const name of ['01-domestic-19', '08-credit-note']) {
+		const invoice = sample(name);
+		assert.equal(ciiXml({ ...invoice, paymentLink }), ciiXml(invoice), name);
+		// Not written, so not checked either.
+		assert.deepEqual(einvoiceProblems({ ...invoice, paymentLink: 'nothing' }), [], name);
+	}
+});
+
+test('a payment link nobody can follow is refused', () => {
+	const invoice = sample('14-payment-link');
+	for (const link of [
+		'pay.example.com/i/1',
+		'http://pay.example.com/i/1',
+		'javascript:alert(1)',
+		'https://',
+		'https://pay.example.com/i/1 2',
+		'https://name:word@pay.example.com/i/1',
+		'https://pay.example.com/\nhttps://other.example.com/',
+		/** @type {any} */ (42)
+	]) {
+		assert.equal(isPaymentLink(link), false, String(link));
+		const bad = { ...invoice, paymentLink: link };
+		assert.deepEqual(
+			einvoiceProblems(bad, { profile: 'en16931' }),
+			[{ code: 'paymentLink', rule: 'BT-82', field: 'paymentLink' }],
+			String(link)
+		);
+		assert.throws(() => ciiXml(bad), /paymentLink \(BT-82\)/);
+	}
+	for (const link of [
+		'https://pay.example.com/i/1#x',
+		' https://pay.example.com ',
+		'http://localhost:3001/i/1'
+	]) {
+		assert.equal(isPaymentLink(link), true, link);
+	}
 });
 
 test('an invoice in dollars states its VAT in euros beside it', () => {

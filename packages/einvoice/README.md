@@ -11,6 +11,8 @@ An invoice as an e-invoice, one writer for Le Space's tools – the [invoice app
 
 Credit notes (type 381, `creditNoteFor`), invoices paid before they were written (`paid`: everything prepaid, nothing due, no IBAN asked for), payment terms with a due date, and an invoice in another ISO currency with its VAT in euros beside it (BT-111) are written too. A crypto currency has no ISO 4217 code, so an invoice in one has no e-invoice (`BR-CL-04`); write it in euros at the rate of the day.
 
+An invoice that can also be paid online names the page (`paymentLink`, an https URL). EN 16931 has no field for a payment link, so it goes into the text of the payment means (BT-82, `ram:Information`) beside the account, in every guideline: `Online bezahlen: https://…`, the link last, so a program finds it as the text's only URL. The account stays, the transfer stays possible, and without a link the XML is the same as before. A credit note and an invoice already paid carry none; a link nobody can follow is a problem (`paymentLink`).
+
 What it does not do: numbering, storage, the PDF's layout, the VIES check of a VAT id. Those are the caller's.
 
 ```js

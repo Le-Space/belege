@@ -41,6 +41,27 @@ export function isEmail(value) {
 }
 
 /**
+ * Whether a payment link (`EInvoice.paymentLink`) is one a reader can follow:
+ * an https URL without spaces and without a name or password in it. http only
+ * for this computer itself, as in a test.
+ *
+ * @param {unknown} value
+ */
+export function isPaymentLink(value) {
+	const text = typeof value === 'string' ? value.trim() : '';
+	if (!text || /\s/.test(text)) return false;
+	let url;
+	try {
+		url = new URL(text);
+	} catch {
+		return false;
+	}
+	const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+	if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return false;
+	return !url.username && !url.password;
+}
+
+/**
  * Country names an address block commonly ends on, so that a block written
  * the way a letter is addressed still yields its post code line.
  */
@@ -109,8 +130,9 @@ export function addressAgrees(address, postcode, city) {
 /**
  * @typedef {object} Problem
  * @property {string} code what is missing or wrong, e.g. `sellerPhone`
- * @property {string} rule the EN 16931, XRechnung or Peppol rule it breaks, or the
- *   paragraph of the UStG where the tax mode itself asks for it
+ * @property {string} rule the EN 16931, XRechnung or Peppol rule it breaks, the
+ *   paragraph of the UStG where the tax mode itself asks for it, or the field
+ *   (BT-82) where no rule looks at what this package writes into it
  * @property {string} field where in the e-invoice, e.g. `seller.phone`
  * @property {number} [line] the line's index, for a line's problem
  */
@@ -185,6 +207,15 @@ export function einvoiceProblems(invoice, { profile = 'xrechnung' } = {}) {
 	// transfer either.
 	if (xr && !invoice?.creditNoteFor && !invoice?.paid && !text(seller.bank?.iban)) {
 		add('iban', 'BR-DE-23', 'seller.bank.iban');
+	}
+	// KoSIT takes any text there; a link nobody can follow helps nobody.
+	if (
+		!invoice?.creditNoteFor &&
+		!invoice?.paid &&
+		String(invoice?.paymentLink ?? '').trim() &&
+		!isPaymentLink(invoice?.paymentLink)
+	) {
+		add('paymentLink', 'BT-82', 'paymentLink');
 	}
 
 	// The buyer (BG-7) and its address (BG-8). Without a buyer there is no
