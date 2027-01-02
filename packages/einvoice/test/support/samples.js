@@ -268,6 +268,17 @@ export function samples() {
 				taxExemption: '§ 4 Nr. 21 UStG',
 				lines: [{ description: 'Schulung', quantity: 1, unit: 'Tag', unitPrice: '80000' }]
 			})
+		},
+		{
+			// Payable by transfer, or online at a link (BT-82).
+			name: '14-payment-link',
+			invoice: invoice('2026-00000-014', {
+				paymentTermsDays: 14,
+				paymentLink: 'https://pay.example.com/i/AAAAAAAAAAAAAAAAAAAAAA?lang=de&from=invoice',
+				lines: [
+					{ description: 'Wartung', quantity: 1, unit: 'Monat', unitPrice: '12000', vatRate: 19 }
+				]
+			})
 		}
 	];
 }

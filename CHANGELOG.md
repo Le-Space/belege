@@ -10,6 +10,8 @@ All notable changes to Le Space Belege. The format follows
 
 - **Mark a token as fake, and take it back** (#1339), by its chain and contract, never by its name, from a payment's detail. It then needs no rate, receipt or account and stays out of exports, holdings and daily balances; the filter _Fake-Token_ under Zahlungen still shows its bookings. Belege suggests the mark for an unlisted token that came in unasked and has no rate, and never decides by itself. If a month exported before would change, it is named first.
 
+- **`@le-space/einvoice` 0.2.0: a payment link in the e-invoice's XML.** An invoice that can also be paid online names the page beside the bank account (`paymentLink`, in BT-82), so a program that reads the XML finds it too. XRechnung and ZUGFeRD / Factur-X alike; an invoice without one is written as before.
+
 ### Changed
 
 - **A token nobody prices is not asked for on every sync** (#1339). Belege remembers for 30 days that no source knows it; _Kurs abrufen_ always asks. A source that was not reached is never remembered as "no rate". With an updated bridge its log shows one line per token, with a count.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An e-invoice in a browser: the CII XML of the four cases of a paid request,
-// a Factur-X made of a blank page and read back, and its file identifier
+// An e-invoice in a browser: the CII XML of the cases of a paid request and of
+// an invoice with a payment link, a Factur-X made of a blank page and read back, and its file identifier
 // (SHA-256 over the XML, no Buffer). browser.test.js runs it in Node and in
 // Chromium and compares.
 import { PDFDocument, PDFHexString, PDFName, PDFString } from 'pdf-lib';
@@ -19,7 +19,8 @@ import {
 import { SMALL_AMOUNT_WITHOUT_BUYER, samples } from '../support/samples.js';
 
 export default async function scenario() {
-	const cases = samples().slice(0, 3);
+	const all = samples();
+	const cases = [...all.slice(0, 3), ...all.filter(({ name }) => name === '14-payment-link')];
 	const xml = Object.fromEntries(
 		cases.map(({ name, invoice }) => [
 			name,

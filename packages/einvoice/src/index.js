@@ -29,6 +29,7 @@ export {
 	isCountryCode,
 	isCurrencyCode,
 	isEmail,
+	isPaymentLink,
 	isSmallAmount,
 	postalFromAddress,
 	SMALL_AMOUNT_LIMIT_EURO_CENTS

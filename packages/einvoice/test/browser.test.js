@@ -10,7 +10,8 @@ test('the CII XML and a Factur-X are the same in Chromium and in Node', async (t
 	assert.deepEqual(Object.keys(r.xml), [
 		'01-domestic-19',
 		'02-reverse-charge-eu',
-		'03-not-taxable-outside-eu'
+		'03-not-taxable-outside-eu',
+		'14-payment-link'
 	]);
 	for (const hash of Object.values(r.xml)) assert.match(hash, /^[0-9a-f]{64}$/);
 	assert.deepEqual(r.facturx, { same: true, profile: 'EN 16931' });
