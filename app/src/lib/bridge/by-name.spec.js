@@ -68,6 +68,20 @@ describe('a call by name', () => {
 				'rates.rate'
 			],
 			[
+				() =>
+					client.rate('XYZ', '2026-12-31', {
+						at: '2026-12-31T22:59:59Z',
+						contract: `0x${'a1'.repeat(20)}`,
+						chain: 'ethereum',
+						decimals: 18,
+						closing: true
+					}),
+				'GET',
+				`/rates?asset=XYZ&date=2026-12-31&contract=0x${'a1'.repeat(20)}&chain=ethereum&decimals=18&at=${encodeURIComponent('2026-12-31T22:59:59Z')}`,
+				null,
+				'rates.rate'
+			],
+			[
 				() => client.rateRange('BTC', '2026-01-01', '2026-02-28'),
 				'GET',
 				'/rates/range?asset=BTC&from=2026-01-01&to=2026-02-28',

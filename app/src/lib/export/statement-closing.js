@@ -28,7 +28,7 @@ import { DOCUMENT_LOCALE } from '../i18n/index.js';
 import { formatQuantity } from '../assets/quantity.js';
 import { formatRate } from '../assets/valuation.js';
 import { marketCents } from '@le-space/holdings/value';
-import { localTime, SOURCE } from '../holdings/rate-text.js';
+import { localTime, poolDetail, SOURCE } from '../holdings/rate-text.js';
 import { amount } from './datev.js';
 
 /** @typedef {import('./statement.js').Statement} Statement */
@@ -617,6 +617,8 @@ function rateNote(v, r, source) {
 		return `Schlusskurs: von Hand gesetzt für ${at}. Begründung: ${String(r.reason ?? '').replace(/\.+$/, '')}.`;
 	if (r.basis === 'peg')
 		return `Schlusskurs: 1 USD je Einheit, umgerechnet zum EZB-Referenzkurs vom ${day(String(r.via?.fxDay ?? r.at).slice(0, 10))}.`;
+	if (r.pool)
+		return `Schlusskurs: ${source}, letzter Block bis zum Stichtag, für ${at}. ${poolDetail(r, (iso) => localTime(iso, zone)).join('. ')}.`;
 	const how = [
 		r.pair ? `Paar ${r.pair}` : '',
 		r.via ? `über ${r.via.quote} zum EZB-Referenzkurs vom ${day(r.via.fxDay)}` : '',

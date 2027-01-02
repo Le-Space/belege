@@ -390,7 +390,8 @@ Where two coins of one symbol are in the list, the page, the PDF and the CSV nam
 
 **The closing rate** (`@le-space/rates` `closingRate`), every one with its basis, source and the time it was asked for:
 
-- **market**: Kraken's EUR price in the minute of the cut-off, asked through the bridge (no new host);
+- **market**: Kraken's EUR price in the minute of the cut-off, asked through the bridge (no new host); a token known by its contract is asked by it at CoinGecko, never by the symbol it claims;
+- **pool**: a token by its contract on Ethereum or Base that no market prices: its deepest Uniswap pool (at least 3,000 EUR on the ETH or USDC side) at the **last block at or before the cut-off**, times the market price of ETH or USDC at that minute. The bridge finds the block by the blocks' own times through Alchemy, which needs the key of `pnpm setup:alchemy`; no new host. Three things are refused, and the page says which: a market source that was not reached or refused (a pool never stands in for it), a pool that is too thin, and **a price that did not hold** – the same pool 30 and 60 minutes before and after (150 and 300 blocks on Ethereum, 900 and 1,800 on Base) must be deep enough and at most 10 % away, as one trade can bend the price of a single block. So the rate can be asked for about an hour and a half after the cut-off at the earliest, once those blocks are final. The list (page, PDF, CSV `kurs_herkunft`) and the yearly statement name chain, contract, pool, block, the price in ETH or USDC, the rate of ETH or USDC with its source and time, the compared blocks and the largest difference: enough for anyone to compute it again;
 - **peg**: USDC and USDT (setting) as 1 USD × the ECB rate of the day;
 - **by hand**: a rate typed with a reason, which wins over the others; where the network is paused or no bridge is paired, rates can only be set this way, and the page says so.
 

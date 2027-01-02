@@ -62,6 +62,13 @@
 //     the day's opening price can be well off that on a volatile day. A
 //     currency has no price at a moment: its day's rate, `precision: 'day'`;
 //     a token priced by its DEX pool at the booking's block, `precision: 'block'`.
+//     A token without a booking's block – a closing rate at a balance-sheet
+//     date – by its pool at the last block at or before the moment, times the
+//     quote's price at that minute (`pool` in the answer keeps both legs).
+//     Only once every market source answered: one that was not reached or
+//     refused is an error, never replaced by a pool. And only a price that
+//     held: the same pool an hour and half an hour before and after may not
+//     be more than MAX_POOL_DEVIATION away.
 //     Prices at a moment are kept under their minute once they cannot
 //     change any more (a CoinGecko point an hour after it).
 //   - a currency: the ECB reference rate of that day, or the last one before
@@ -93,7 +100,7 @@
 // Nothing about the person's bookings leaves the bridge: a request names an
 // asset and a day, nothing else.
 
-import { multiplyRates } from './dex-rate.js';
+import { DEX_CHAINS, POOL_COMPARE_MINUTES, multiplyRates } from './dex-rate.js';
 
 /**
  * @typedef {object} AssetSources
@@ -224,12 +231,55 @@ function notFound(message, problems, tried = []) {
  *                    the block asked; at another block it may have one
  *   NO_RATE_POOLS_UNASKED no source knows it, and its pools were not looked
  *                    for: no key, or no block given. Not an answer to keep
+ *   NO_RATE_POOL_KEY at a moment: no source has one, and its pool there would
+ *                    need an Alchemy key
+ *   NO_RATE_POOL_UNSTEADY at a moment: its pool has a price, but one that did
+ *                    not hold around it (MAX_POOL_DEVIATION)
  */
 export const NO_RATE = Object.freeze({
 	source: 'NO_RATE_SOURCE',
 	atBlock: 'NO_RATE_AT_BLOCK',
-	poolsUnasked: 'NO_RATE_POOLS_UNASKED'
+	poolsUnasked: 'NO_RATE_POOLS_UNASKED',
+	poolKey: 'NO_RATE_POOL_KEY',
+	poolUnsteady: 'NO_RATE_POOL_UNSTEADY'
 });
+
+/**
+ * How far, in percent, a pool's price at a moment may lie from the same
+ * pool's within the hour before and after (POOL_COMPARE_MINUTES). A price of a
+ * single block can be bent by one trade; one that did not hold is refused.
+ */
+export const MAX_POOL_DEVIATION = 10;
+
+/**
+ * What a source that refused said (a key not accepted, no JSON), as against
+ * "not found" or a day outside its range: no answer about the rate.
+ */
+const REFUSED = /^(HTTP (?!404)\d+|no JSON)$/;
+
+/**
+ * The largest distance of `others` from `price`, in percent with two
+ * decimals, rounded up; null when one of them has no price.
+ *
+ * @param {string} price
+ * @param {(string | null)[]} others
+ */
+export function deviationPercent(price, others) {
+	const scaled = (/** @type {string} */ d) => {
+		const [int, frac = ''] = d.split('.');
+		return BigInt(int + frac.slice(0, 18).padEnd(18, '0'));
+	};
+	const base = scaled(price);
+	if (base === 0n) return null;
+	let most = 0n;
+	for (const o of others) {
+		if (o === null) return null;
+		const gap = scaled(o) - base;
+		const part = ((gap < 0n ? -gap : gap) * 10_000n + base - 1n) / base;
+		if (part > most) most = part;
+	}
+	return Number(most) / 100;
+}
 
 export class RateError extends Error {
 	/** @param {string} message @param {number} status @param {string | null} [code] one of NO_RATE */
@@ -1073,6 +1123,96 @@ export function createRateService({
 	}
 
 	/**
+	 * A token's rate from its deepest pool at a moment without a booking: the
+	 * last block at or before it, times the quote's price at that minute – as a
+	 * closing rate of the quote itself (closing-rate.js, Kraken first).
+	 *
+	 * @param {{ contract: string, chain: string, instant: string, decimals: number }} p
+	 * @param {string} day
+	 * @param {string} asset for the message
+	 */
+	async function fromPoolAt({ contract, chain, instant, decimals }, day, asset) {
+		if (!dex) return null;
+		/** @type {Map<string, Rate | null>} */
+		const quotes = new Map();
+		/** @param {'ETH' | 'USDC'} q */
+		const quoteEur = async (q) => {
+			if (!quotes.has(q)) {
+				quotes.set(q, await rate(q, day, { at: instant, prefer: 'kraken' }).catch(() => null));
+			}
+			return quotes.get(q)?.rate ?? null;
+		};
+		/** @type {Awaited<ReturnType<typeof dex.poolPrice>>} */
+		let price;
+		try {
+			const perMinute = 60 / (DEX_CHAINS[chain]?.blockSeconds ?? 60);
+			const ahead = Math.round(Math.max(...POOL_COMPARE_MINUTES) * perMinute);
+			const block = await dex.blockAt(chain, instant, { ahead });
+			price = block
+				? await dex.poolPrice({
+						contract,
+						chain,
+						block,
+						decimals,
+						quoteEur,
+						compare: POOL_COMPARE_MINUTES
+					})
+				: null;
+		} catch (error) {
+			throw new Unreachable('pools', String(/** @type {any} */ (error)?.message ?? error));
+		}
+		// A pool that could not be weighed may have been the deepest one.
+		for (const [q, known] of quotes) {
+			if (!known) throw new Unreachable('pools', `no euro rate for ${q}`);
+		}
+		const quote = price && quotes.get(price.quote);
+		if (!price || !quote) return null;
+		const compared = price.compared ?? [];
+		const deviation = deviationPercent(
+			price.price,
+			compared.map((c) => c.price)
+		);
+		if (deviation === null || deviation > MAX_POOL_DEVIATION) {
+			throw new RateError(
+				deviation === null
+					? `no rate for ${asset}: its pool was not there, or not deep enough, within an hour of the cut-off`
+					: `no rate for ${asset}: its pool's price was up to ${deviation} % away within an hour of the cut-off`,
+				502,
+				NO_RATE.poolUnsteady
+			);
+		}
+		return {
+			rate: multiplyRates(price.price, quote.rate),
+			usdRate: null,
+			source: /** @type {const} */ ('dex'),
+			at: price.at || instant,
+			ref: `uniswap-v${price.version}:${price.pool}@${price.block}`,
+			/** @type {PoolOrigin} */
+			pool: {
+				chain,
+				contract,
+				version: price.version,
+				id: price.pool,
+				block: price.block,
+				quote: price.quote,
+				price: price.price,
+				depth: price.depth,
+				quoteRate: {
+					rate: quote.rate,
+					source: quote.source,
+					at: quote.at,
+					...(quote.ref ? { ref: quote.ref } : {}),
+					...(quote.pair ? { pair: quote.pair } : {}),
+					...(quote.precision ? { precision: quote.precision } : {}),
+					...(quote.via ? { via: quote.via } : {})
+				},
+				compared: compared.map((c) => c.block),
+				deviation: String(deviation)
+			}
+		};
+	}
+
+	/**
 	 * The ECB's reference rates of a currency in a window of days, or null when
 	 * the ECB did not answer with a series.
 	 *
@@ -1370,7 +1510,13 @@ export function createRateService({
 	 */
 
 	/**
-	 * @typedef {{ asset: string, date: string, currency: string, rate: string, usdRate: string | null, source: 'coingecko' | 'kraken' | 'ecb' | 'cbr' | 'nbk' | 'cbr-cross' | 'dex' | 'same', at: string, ref?: string, eurRate?: string, fx?: Fx, precision?: 'time' | 'block' | 'day', askedAt?: string, pair?: string, via?: { quote: 'USD', price: string, perEur: string, fxSource: 'ecb', fxDay: string } }} Rate
+	 * @typedef {import('./rate-store.js').PoolOrigin} PoolOrigin a pool's rate at a moment, to be
+	 *   recomputed: `price` (the quote per token) × `quoteRate.rate` = `rate`; `compared`: the
+	 *   blocks the price was held against, `deviation`: the farthest of them, in percent
+	 */
+
+	/**
+	 * @typedef {{ asset: string, date: string, currency: string, rate: string, usdRate: string | null, source: 'coingecko' | 'kraken' | 'ecb' | 'cbr' | 'nbk' | 'cbr-cross' | 'dex' | 'same', at: string, ref?: string, eurRate?: string, fx?: Fx, precision?: 'time' | 'block' | 'day', askedAt?: string, pair?: string, via?: { quote: 'USD', price: string, perEur: string, fxSource: 'ecb', fxDay: string }, pool?: PoolOrigin }} Rate
 	 *   `ref` for `dex`: `uniswap-v2:<pool>@<block>`, V4 with its pool id; for a
 	 *   price at a moment `kraken-trade:<id>` (Kraken's trade) or
 	 *   `kraken-ohlc:15m` (the open of Kraken's 15-minute candle, which had
@@ -1461,6 +1607,9 @@ export function createRateService({
 	 *   `contract` and `chain`: a token not in the list, by its contract only – its
 	 *   symbol is its own claim and says nothing (issue #115); with `block` and
 	 *   `decimals`, the DEX pool at that block when CoinGecko has no rate (#163);
+	 *   with `decimals` and `at` but no `block` – a closing rate –, the pool at the
+	 *   last block at or before `at` (`pool` says how), when every source answered
+	 *   and none has one;
 	 *   `currency`: one of TARGET_CURRENCIES, the euro rate times that currency's
 	 *   official rate of the day (see the head of this file);
 	 *   `at`: the booking's own moment (ISO 8601, on `date` or a day next to it):
@@ -1490,7 +1639,11 @@ export function createRateService({
 		}
 		const time = await timeRate(asset, date, rest, minute);
 		if (time) return time;
-		const day = await dayRate(asset, date, rest, 'day');
+		// Without a booking's block: the pool at the last block at or before the moment.
+		const instant = new Date(Math.floor(Date.parse(at) / 1000) * 1000)
+			.toISOString()
+			.replace('.000Z', 'Z');
+		const day = await dayRate(asset, date, rest.block ? rest : { ...rest, instant }, 'day');
 		// A token's pool at the booking's block is that moment's price already (#163).
 		return { ...day, precision: day.source === 'dex' ? 'block' : 'day' };
 	}
@@ -1643,14 +1796,22 @@ export function createRateService({
 	 *
 	 * @param {string} asset
 	 * @param {string} date
-	 * @param {{ prefer?: 'kraken' | null, contract?: string | null, chain?: string | null, block?: number | null, decimals?: number | null }} [options]
+	 * @param {{ prefer?: 'kraken' | null, contract?: string | null, chain?: string | null, block?: number | null, decimals?: number | null, instant?: string | null }} [options]
+	 *   `instant`: without a block, the pool at the last block at or before it
 	 * @param {'day'} [precision] told to the log: a moment was asked, its day answered
 	 * @returns {Promise<Rate>}
 	 */
 	async function dayRate(
 		asset,
 		date,
-		{ prefer = null, contract = null, chain = null, block = null, decimals = null } = {},
+		{
+			prefer = null,
+			contract = null,
+			chain = null,
+			block = null,
+			decimals = null,
+			instant = null
+		} = {},
 		precision
 	) {
 		const platform =
@@ -1662,10 +1823,11 @@ export function createRateService({
 		}
 		/** @type {AssetSources | null} the sources by symbol; a token by its contract finds its own */
 		const bySymbol = contract ? null : symbolSources(asset, prefer);
-		const pool =
-			contract && chain && block && decimals !== null && dex
-				? { contract, chain, block, decimals }
-				: null;
+		const byContract = contract && chain && decimals !== null && dex;
+		const pool = byContract && block ? { contract, chain, block, decimals } : null;
+		const poolAt = byContract && !block && instant ? { contract, chain, instant, decimals } : null;
+		/** What tells a pool's rates of one day apart: its block, or the moment asked. */
+		const poolKey = pool ? String(block) : poolAt ? instant : null;
 		if (!contract && !bySymbol && !pool) {
 			throw new RateError(`no rate source for ${asset}`, 400, NO_RATE.source);
 		}
@@ -1675,7 +1837,7 @@ export function createRateService({
 		if (date > now().toISOString().slice(0, 10)) {
 			throw new RateError('date lies in the future', 400);
 		}
-		const key = `${contract ?? asset}@${date}@${prefer ?? ''}@${pool ? block : ''}`;
+		const key = `${contract ?? asset}@${date}@${prefer ?? ''}@${poolKey ?? ''}`;
 		const cached = cache.get(key);
 		if (cached) {
 			tell({
@@ -1696,7 +1858,7 @@ export function createRateService({
 		const kept = contract ? `${chain}:${contract}` : asset;
 		const stored = fromStore(
 			contract
-				? ['coingecko', ...(pool ? ['dex'] : [])]
+				? ['coingecko', ...(poolKey ? ['dex'] : [])]
 				: [
 						...(bySymbol?.ecb ? ['ecb'] : []),
 						...(bySymbol?.cbr ? ['cbr'] : []),
@@ -1708,7 +1870,7 @@ export function createRateService({
 					],
 			kept,
 			date,
-			pool?.block
+			poolKey
 		);
 		if (stored) {
 			/** @type {Rate} */
@@ -1728,6 +1890,8 @@ export function createRateService({
 		const problems = [];
 		/** @type {string[]} each source asked and what it said: with "no rate found", and for the log */
 		const tried = [];
+		/** Whether a source refused to answer: that says nothing about the rate. */
+		let refused = false;
 		/**
 		 * Ask one source; what it said goes into `tried`.
 		 *
@@ -1741,7 +1905,10 @@ export function createRateService({
 			const notes = [];
 			try {
 				const found = await ask((n) => void (notes.includes(n) || notes.push(n)));
-				if (!found) tried.push(`${name}: ${notes.join(', ') || 'no rate'}`);
+				if (!found) {
+					tried.push(`${name}: ${notes.join(', ') || 'no rate'}`);
+					if (notes.some((n) => REFUSED.test(n))) refused = true;
+				}
 				return found;
 			} catch (error) {
 				if (!(error instanceof Unreachable)) throw error;
@@ -1766,7 +1933,14 @@ export function createRateService({
 				: bySymbol;
 			// CoinGecko said it does not know the contract – not: it refused to say.
 			const unknown = Boolean(contract && !sources && unlisted.has(`${platform}:${contract}`));
-			if (!sources && !pool) {
+			if (poolAt && !sources && !unknown) {
+				throw notFound(
+					`no rate found for ${asset} on ${date}`,
+					[],
+					['coingecko: refused to say whether it knows the token']
+				);
+			}
+			if (!sources && !pool && !poolAt) {
 				// Without a block its pools were not looked for, where the chain has any.
 				const noPools = !dex || (await dex.reach(String(chain))) === 'none';
 				throw new RateError(
@@ -1791,9 +1965,25 @@ export function createRateService({
 				(prefer === 'kraken'
 					? ((await kraken()) ?? (await coingecko()))
 					: ((await coingecko()) ?? (await kraken()))) ??
-				(pool ? await attempt('dex', () => fromPool(pool, date)) : null);
+				(pool ? await attempt('dex', () => fromPool(pool, date)) : null) ??
+				// At a moment only once every source answered that it has none: a source that
+				// was not reached is not replaced by a pool without a word.
+				(poolAt && !problems.length && !refused
+					? await attempt('dex', () => fromPoolAt(poolAt, date, asset))
+					: null);
 			if (!found) {
+				const reach =
+					poolAt && !problems.length && !refused ? await dex?.reach(poolAt.chain) : null;
+				if (reach === 'no-key') {
+					throw new RateError(
+						`no rate source for ${asset}; a pool's price would need an Alchemy key`,
+						502,
+						NO_RATE.poolKey
+					);
+				}
 				const error = notFound(`no rate found for ${asset} on ${date}`, problems, tried);
+				if (reach === 'ready') error.code = NO_RATE.atBlock;
+				else if (reach === 'none' && unknown) error.code = NO_RATE.source;
 				if (unknown && pool && !problems.length) {
 					error.code = {
 						none: NO_RATE.source,
@@ -1811,7 +2001,7 @@ export function createRateService({
 			if (found.source !== 'ecb') {
 				store?.put(
 					storeSource(found),
-					found.source === 'dex' ? `${kept}@${block}` : kept,
+					found.source === 'dex' ? `${kept}@${poolKey}` : kept,
 					'EUR',
 					date,
 					found
@@ -1835,7 +2025,7 @@ export function createRateService({
 	 * @param {string[]} order
 	 * @param {string} asset the asset as the store names it
 	 * @param {string} day
-	 * @param {number} [block] a DEX pool's block
+	 * @param {string | null} [block] a DEX pool's block, or the moment it was asked for
 	 * @returns {Omit<Rate, 'asset' | 'date' | 'currency'> | null}
 	 */
 	function fromStore(order, asset, day, block) {

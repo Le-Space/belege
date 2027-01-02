@@ -18,7 +18,10 @@
 //            15-minute candle, else its first trade at or after the minute,
 //            else its USD pair through the ECB), else CoinGecko's nearest
 //            point, else the day's rate (`precision: 'day'`) – as
-//            rates.js's `rate(…, { at })` gives it
+//            rates.js's `rate(…, { at })` gives it. A token by its contract
+//            that no market prices: its Uniswap pool at the last block at or
+//            before the cut-off (`pool`: which one, the block, the price in
+//            ETH or USDC and that one's euro rate at the cut-off minute)
 //
 // `rate` is handed in: a rate service's (createRateService) or a client's
 // that asks one (Belege's bridge), the same signature. Nothing about the
@@ -56,7 +59,7 @@ const DECIMAL = /^\d+(\.\d+)?$/;
  * @property {string} asset
  * @property {string} rate EUR per whole unit
  * @property {'manual' | 'peg' | 'reference' | 'market'} basis how it was set
- * @property {string} source who gave the figure: `manual`, `ecb`, `kraken`, `coingecko`, …
+ * @property {string} source who gave the figure: `manual`, `ecb`, `kraken`, `coingecko`, `dex` (a pool), …
  * @property {string} at the moment the figure is for, ISO 8601
  * @property {string} askedAt the cut-off it was asked for
  * @property {string} [reason] a rate set by hand
@@ -66,6 +69,8 @@ const DECIMAL = /^\d+(\.\d+)?$/;
  * @property {{ quote: 'USD', price: string, perEur: string, fxSource: 'ecb', fxDay: string }} [via]
  * @property {string} [fxDay] a reference rate: the day it is of, YYYY-MM-DD
  * @property {string} [perEur] a reference rate: the currency's units per euro, as the ECB quotes it
+ * @property {import('./rate-store.js').PoolOrigin} [pool] a token's pool (source `dex`): all it
+ *   takes to compute the rate again
  */
 
 /**
@@ -84,6 +89,7 @@ const DECIMAL = /^\d+(\.\d+)?$/;
  * @param {boolean} [p.reference] a currency: the reference rate of the date (§ 256a HGB)
  * @param {string | null} [p.contract] a token by its contract (with `chain`)
  * @param {string | null} [p.chain]
+ * @param {number | null} [p.decimals] the token's: with them its pool counts where no market has a rate
  * @returns {Promise<ClosingRate>}
  */
 export async function closingRate(
@@ -95,7 +101,8 @@ export async function closingRate(
 		pegged = USD_PEGGED,
 		reference = false,
 		contract = null,
-		chain = null
+		chain = null,
+		decimals = null
 	}
 ) {
 	if (
@@ -155,9 +162,11 @@ export async function closingRate(
 	// The minute of the cut-off: 23:59:59 asks 23:59.
 	const minute = new Date(Math.floor(Date.parse(askedAt) / 60_000) * 60_000).toISOString();
 	const r = await rate(asset, cutoff.date, {
-		at: minute,
+		// A pool is read at the last block at or before the cut-off itself, to the second.
+		at: contract ? askedAt : minute,
 		prefer: 'kraken',
-		...(contract ? { contract, chain } : {})
+		...(contract ? { contract, chain } : {}),
+		...(contract && Number.isInteger(decimals) ? { decimals, closing: true } : {})
 	});
 	return {
 		asset,
@@ -169,14 +178,16 @@ export async function closingRate(
 		...(r.ref ? { ref: String(r.ref) } : {}),
 		...(r.pair ? { pair: String(r.pair) } : {}),
 		...(r.precision ? { precision: r.precision } : {}),
-		...(r.via ? { via: r.via } : {})
+		...(r.via ? { via: r.via } : {}),
+		...(r.pool ? { pool: r.pool } : {})
 	};
 }
 
 /**
  * The closing rates of several assets, one after another (a source's limits
  * are the service's to keep). An asset whose rate is not found gets its
- * error instead, so one missing rate does not hide the others.
+ * error instead (with its `code`, rates.js NO_RATE, where it has one), so one
+ * missing rate does not hide the others.
  *
  * @param {RateFn} rate
  * @param {object} p
@@ -185,14 +196,14 @@ export async function closingRate(
  * @param {Record<string, { rate: string, reason: string }>} [p.manual] by asset
  * @param {readonly string[]} [p.pegged]
  * @param {readonly string[]} [p.reference] currencies valued at the reference rate of the date
- * @param {Record<string, { contract: string, chain: string }>} [p.tokens] by asset
- * @returns {Promise<Record<string, ClosingRate | { error: string }>>}
+ * @param {Record<string, { contract: string, chain: string, decimals?: number }>} [p.tokens] by asset
+ * @returns {Promise<Record<string, ClosingRate | { error: string, code?: string }>>}
  */
 export async function closingRates(
 	rate,
 	{ assets, cutoff, manual = {}, pegged, reference = [], tokens = {} }
 ) {
-	/** @type {Record<string, ClosingRate | { error: string }>} */
+	/** @type {Record<string, ClosingRate | { error: string, code?: string }>} */
 	const out = {};
 	for (const asset of [...new Set(assets)].sort()) {
 		try {
@@ -203,10 +214,15 @@ export async function closingRates(
 				pegged,
 				reference: reference.includes(asset),
 				contract: tokens[asset]?.contract ?? null,
-				chain: tokens[asset]?.chain ?? null
+				chain: tokens[asset]?.chain ?? null,
+				decimals: tokens[asset]?.decimals ?? null
 			});
 		} catch (error) {
-			out[asset] = { error: error instanceof Error ? error.message : String(error) };
+			const code = /** @type {any} */ (error)?.code;
+			out[asset] = {
+				error: error instanceof Error ? error.message : String(error),
+				...(typeof code === 'string' ? { code } : {})
+			};
 		}
 	}
 	return out;

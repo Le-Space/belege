@@ -4,7 +4,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createRateService } from '@le-space/rates';
+import { NO_RATE, RateError, createRateService } from '@le-space/rates';
 import { createBridgeServer } from '../src/server.js';
 import { createPairing, hashToken } from '../src/pairing.js';
 import { defaultConfig } from '../src/config.js';
@@ -123,6 +123,47 @@ describe('GET /rates', () => {
 				[ok.json.rate, ok.json.source, ok.json.at, ok.json.ref, ok.json.precision],
 				['310.75', 'kraken', '2026-03-10T20:05:12.000Z', 'kraken-trade:4242', 'time']
 			);
+		} finally {
+			await new Promise((resolve) => bridge.server.close(resolve));
+		}
+	});
+
+	test('a closing rate: a token’s decimals go through without a block, beside the moment', async () => {
+		const token = 'paired-token-for-the-rates-test';
+		/** @type {any[]} */
+		const asked = [];
+		const bridge = createBridgeServer({
+			legacyRoutes: true,
+			config: { ...defaultConfig(), appOrigins: [] },
+			pairing: createPairing({
+				getHashes: () => [{ hash: hashToken(token), createdAt: '2026-09-01T00:00:00Z' }],
+				saveHashes: async () => {}
+			}),
+			hibiscus: null,
+			rates: /** @type {any} */ ({
+				rate: async (/** @type {any[]} */ ...args) => {
+					asked.push(args);
+					throw new RateError('its price did not hold', 502, NO_RATE.poolUnsteady);
+				}
+			})
+		});
+		const { port } = await bridge.listen({ port: 0 });
+		try {
+			const contract = `0x${'5e'.repeat(20)}`;
+			const at = '2026-08-31T21:59:59Z';
+			const res = await request(
+				port,
+				`/rates?asset=XYZ&date=2026-08-31&at=${at}&prefer=kraken&contract=${contract}&chain=ethereum&decimals=18`,
+				{ headers: { authorization: `Bearer ${token}` } }
+			);
+			assert.deepEqual(asked, [
+				[
+					'XYZ',
+					'2026-08-31',
+					{ prefer: 'kraken', contract, chain: 'ethereum', block: null, decimals: 18, at }
+				]
+			]);
+			assert.deepEqual([res.status, res.json.code], [502, NO_RATE.poolUnsteady]);
 		} finally {
 			await new Promise((resolve) => bridge.server.close(resolve));
 		}

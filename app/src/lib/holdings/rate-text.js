@@ -7,6 +7,7 @@
 
 import { formatRate } from '../assets/valuation.js';
 import { DOCUMENT_LOCALE } from '../i18n/index.js';
+import { walletChain } from '../wallets/chains.js';
 
 export const BASIS = /** @type {Record<string, string>} */ ({
 	market: 'Marktkurs',
@@ -19,6 +20,7 @@ export const SOURCE = /** @type {Record<string, string>} */ ({
 	kraken: 'Kraken',
 	coingecko: 'CoinGecko',
 	ecb: 'EZB',
+	dex: 'Uniswap-Pool',
 	manual: 'von Hand',
 	explorer: 'Explorer',
 	history: 'Wallet-Historie',
@@ -54,6 +56,35 @@ export function localTime(iso, timeZone) {
 }
 
 /**
+ * How the closing rate of a token from its pool came about, a sentence each:
+ * enough for anyone to compute it again. Nothing for any other rate.
+ *
+ * @param {import('@le-space/rates/closing-rate').ClosingRate} r
+ * @param {(iso: string) => string} local the instant in the books' time zone
+ * @returns {string[]}
+ */
+export function poolDetail(r, local) {
+	const p = r.pool;
+	if (!p) return [];
+	const q = p.quoteRate;
+	const number = (/** @type {string} */ n) => formatRate(n, DOCUMENT_LOCALE);
+	const source = [
+		SOURCE[q.source] ?? q.source,
+		q.pair ? `Paar ${q.pair}` : '',
+		q.via ? `über ${q.via.quote} zum EZB-Referenzkurs vom ${q.via.fxDay}` : '',
+		local(q.at),
+		q.precision === 'day' ? 'Kurs des Tages' : ''
+	].filter(Boolean);
+	return [
+		`Uniswap V${p.version} auf ${walletChain(p.chain)?.shortName ?? p.chain}, Pool ${p.id}, Block ${p.block}`,
+		`Token-Vertrag ${p.contract}`,
+		`${number(p.price)} ${p.quote} je ${r.asset} × ${number(q.rate)} EUR je ${p.quote} (${source.join(', ')})`,
+		`Derselbe Pool in den Blöcken ${p.compared.join(', ')}: höchstens ${p.deviation.replace('.', ',')} % Abweichung`,
+		`Tiefe des Pools ${number(p.depth)} ${p.quote}`
+	];
+}
+
+/**
  * Everything said about one closing rate, in parts to be joined with ` · `.
  *
  * @param {import('@le-space/rates/closing-rate').ClosingRate} r
@@ -80,7 +111,7 @@ export function rateDetail(r, local, { rate = true } = {}) {
 		BASIS[r.basis] ?? r.basis,
 		r.source === r.basis ? '' : `Quelle ${SOURCE[r.source] ?? r.source}`,
 		`Kurs für ${local(r.at)} (${r.at})`,
-		r.ref ? `Ref. ${r.ref}` : '',
+		r.ref && !r.pool ? `Ref. ${r.ref}` : '',
 		r.pair ? `Paar ${r.pair}` : '',
 		r.via
 			? `${r.via.price} ${r.via.quote} je Einheit, EZB-Referenzkurs ${r.via.fxDay}: ${r.via.perEur.replace('.', ',')} ${r.via.quote} je EUR`
