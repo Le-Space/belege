@@ -10,10 +10,19 @@ All notable changes to Le Space Belege. The format follows
 
 - **`@le-space/einvoice` 0.2.0: a payment link in the e-invoice's XML.** An invoice that can also be paid online names the page beside the bank account (`paymentLink`, in BT-82), so a program that reads the XML finds it too. XRechnung and ZUGFeRD / Factur-X alike; an invoice without one is written as before.
 
+### Changed
+
+- **Tokens that only share a symbol are kept apart** (#1343). Holdings went by the symbol alone, so two different tokens of one name shared their acquisition cost, their closing rate and their write-down. A token Belege does not list now goes by its chain and contract; a listed asset stays one holding wherever it is held. The holdings page names tokens that share a symbol, and you can confirm two as the same coin and take it back. **Figures of periods already exported can change** if your books hold such tokens: exported files stay as they are, and the comparison with the earlier export names the reason.
+
+### Fixed
+
+- **Two devices no longer keep each other matching without end** (#1344). With a linked swap in the books and two devices online, each matching run wrote the same value again and made the other device run in turn, every few seconds, each with an empty entry under Verlauf. A run that changes nothing now writes nothing. Entries already there stay.
+
 ## [0.86.0] – 2027-01-02
 
 ### Added
 
+- **Closing rates from a Uniswap pool** (#1341), for tokens on Ethereum and Base that no other source prices. Only a pool with at least 3,000 € in it counts, and a price more than 10 % away from the one an hour or half an hour before or after is refused. Update the bridge too. (Left out of these notes at first.)
 - **Mark a token as fake, and take it back** (#1339), by its chain and contract, never by its name, from a payment's detail. It then needs no rate, receipt or account and stays out of exports, holdings and daily balances; the filter _Fake-Token_ under Zahlungen still shows its bookings. Belege suggests the mark for an unlisted token that came in unasked and has no rate, and never decides by itself. If a month exported before would change, it is named first.
 
 ### Changed
