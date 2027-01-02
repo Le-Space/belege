@@ -9,6 +9,7 @@ import { STOP_WORDS, dayNumber, vendorWords } from './normalize.js';
 import { partnerOfTx } from './partners.js';
 import { isOwnName } from './classify.js';
 import { MIRROR_DAYS, normalizeTxRef } from './context.js';
+import { namedPayment } from './chain-payments.js';
 import { settledPairs } from '../receipts/cancelled.js';
 import { findDuplicates } from '../receipts/duplicates.js';
 import { quantitiesOf } from '../assets/quantity.js';
@@ -96,17 +97,20 @@ export function activeMatchesByReceipt(matches) {
 }
 
 /**
- * What ties a receipt to a crypto payment, if anything: the transaction hash,
- * the other address, or the quantity together with the asset's symbol,
- * somewhere in its subject, mail text, read text, file name or number.
+ * What ties a receipt to a crypto payment, if anything: that it is the
+ * transaction the invoicing app names as the payment of our own invoice
+ * (chain-payments.js), the transaction hash, the other address, or the
+ * quantity together with the asset's symbol, somewhere in its subject, mail
+ * text, read text, file name or number.
  * Without one of them, a receipt is no candidate for a wallet booking –
  * however close its euro amount (#95).
  *
  * @param {Rec} tx
  * @param {Rec} r
- * @returns {'hash' | 'address' | 'amount' | null}
+ * @returns {'payment' | 'hash' | 'address' | 'amount' | null}
  */
 export function cryptoEvidence(tx, r) {
+	if (namedPayment(r, tx)) return 'payment';
 	const hay = [
 		r.subject,
 		r.excerpt,
@@ -205,7 +209,9 @@ export function receiptChoices(tx, receipts, matches, ctx = {}) {
 					suggested: false,
 					cancelled: true
 				};
-			const reasons = evidence ? [...s.reasons, `crypto-${evidence}`] : s.reasons;
+			// `crypto-payment` has points of its own (score.js) and is among the reasons already.
+			const code = evidence ? `crypto-${evidence}` : '';
+			const reasons = code && !s.reasons.includes(code) ? [...s.reasons, code] : s.reasons;
 			return {
 				receipt: r,
 				score: s.score,

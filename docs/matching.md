@@ -48,6 +48,17 @@ An invoice can be paid in parts: a customer pays our 10.000 € invoice as 3.500
   - Belege shows "teilweise bezahlt · 7.000 von 10.000 (2×)", then "in 3 Raten bezahlt".
 - **Export:** every instalment carries the invoice's number in Belegfeld 1, and its file goes into the package once. The paired invoice app is told each payment and works out "teilweise bezahlt" itself.
 
+## An own invoice paid on its payment page, in USDC or bitcoin
+
+An invoice of the paired invoicing app can have a payment page where the customer pays in USDC on Base or in bitcoin. The app knows which transaction paid it and says so when Belege asks for the invoices ([`ucep/issued.js`](../app/src/lib/ucep/issued.js)); Belege keeps the transaction on the receipt.
+
+- **What links the two is the transaction, not the app's word.** When a booking on an own wallet came in with exactly that transaction, it is this invoice's payment (65 points, _Zahlung laut Rechnungs-App_). Without such a booking nothing is linked. A network fee in the same transaction, which an own wallet pays when it hands the payment in itself, is a fee as before and no payment; nor is money that went out. The day does not count against it.
+- **The amount.** The page asks for the invoice's euros at the price of that moment; the booking is worth the market price of the minute it came in, a few cents more or less. Up to 5 % apart (25 points) the pair is sure, and the payment counts with what the page asked for: the invoice reads as paid, not "0,43 € offen", the VAT card counts its VAT whole (Ist), and the invoicing app is told the same amount. Further apart it is a question for a person (_Betrag weicht ab_), and a payment linked by hand counts with its value.
+- **The booking keeps its value.** Belege books what the coins were worth when they came in, as for every arrival. The cents between that and the invoice are shown, not booked: with two bookings (invoice, payment) they stay on the customer's personal account. Whether to book the value or the invoice's amount is for your tax adviser.
+- **Undo** as for every link: _Verknüpfung lösen_, and the pair is not proposed again.
+
+What follows – sent on to an exchange, sold, paid out to the bank – needs no receipt: the transfer is paired by its hash, the sale and the payout by the exchange's reference ([crypto.md](crypto.md)). The rule is in [`app/src/lib/matching/chain-payments.js`](../app/src/lib/matching/chain-payments.js).
+
 ## An invoice before its payment (issue #934)
 
 Many invoices come weeks before their money: a subscription invoiced in one month and collected by direct debit in the next, with an advice of the debit in between. The payment of a month then belongs to the invoice of the month before, and the vendor's next invoice is already in the books when it arrives.

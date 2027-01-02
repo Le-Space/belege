@@ -2881,6 +2881,8 @@ export default {
 			'amount-differs': 'Amount differs',
 			manual: 'by hand',
 			eigenbeleg: 'Eigenbeleg',
+			'amount-value': 'Value fits',
+			'crypto-payment': 'Payment per the invoicing app',
 			'crypto-hash': 'Tx hash in receipt',
 			'crypto-address': 'Address in receipt',
 			'crypto-amount': 'Quantity in receipt'
@@ -2975,6 +2977,10 @@ export default {
 			otherInvoiceValue: 'the purpose names invoice {named}, not {number}',
 			'amount-differs': 'amount differs from the invoice',
 			amountDiffersValue: 'amount differs: {paid} paid, invoice for {invoice}',
+			'amount-value': 'the value on arrival fits the invoice',
+			amountValueNear: 'worth {worth} on arrival, {invoice} of the invoice paid with it',
+			'crypto-payment':
+				'the invoice was paid on its payment page in exactly this transaction, the invoicing app says',
 			'crypto-hash': 'the transaction hash is on the receipt',
 			'crypto-address': 'the counterparty address is on the receipt',
 			'crypto-amount': 'the quantity with asset is on the receipt'
@@ -3917,7 +3923,8 @@ export default {
 			bases: {
 				original: '{count}× amount in {currency} as the bank states it',
 				'usd-rate': '{count}× {source} USD rate of the payment’s day',
-				fx: '{count}× euro value at the day’s {source} (EUR→{currency})'
+				fx: '{count}× euro value at the day’s {source} (EUR→{currency})',
+				page: '{count}× the payment page’s amount'
 			}
 		},
 		recheck: {
@@ -5805,7 +5812,8 @@ export default {
 				basis: {
 					original: 'amount in {currency} as the bank states it',
 					'usd-rate': 'counted in {currency} at the {source} USD rate of the payment’s day',
-					fx: 'counted in {currency}: euro value at the day’s {source} (EUR→{currency})'
+					fx: 'counted in {currency}: euro value at the day’s {source} (EUR→{currency})',
+					page: 'counts with the payment page’s amount, not its value on arrival'
 				}
 			},
 			ownIban: {

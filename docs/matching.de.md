@@ -48,6 +48,17 @@ Eine Rechnung kann in Teilen bezahlt werden: Ein Kunde zahlt unsere Rechnung üb
   - in Belege „teilweise bezahlt · 7.000 von 10.000 (2×)“, dann „in 3 Raten bezahlt“.
 - **Export:** Jede Rate trägt die Nummer der Rechnung in Belegfeld 1, und ihre Datei kommt einmal ins Paket. Die gekoppelte Rechnungs-App erfährt jede Zahlung und erkennt „teilweise bezahlt“ selbst.
 
+## Eine eigene Rechnung, auf ihrer Bezahlseite in USDC oder Bitcoin bezahlt
+
+Eine Rechnung der gekoppelten Rechnungs-App kann eine Bezahlseite haben, auf der der Kunde in USDC auf Base oder in Bitcoin zahlt. Die App weiß, mit welcher Transaktion bezahlt wurde, und sagt es, wenn Belege die Rechnungen abgleicht ([`ucep/issued.js`](../app/src/lib/ucep/issued.js)). Belege hält die Transaktion am Beleg fest.
+
+- **Was die beiden verbindet, ist die Transaktion, nicht das Wort der App.** Kam auf einer eigenen Wallet eine Buchung mit genau dieser Transaktion herein, ist sie die Zahlung dieser Rechnung (65 Punkte, _Zahlung laut Rechnungs-App_). Ohne so eine Buchung wird nichts verknüpft. Eine Netzwerkgebühr in derselben Transaktion, die eine eigene Wallet zahlt, wenn sie die Zahlung selbst einreicht, bleibt eine Gebühr und ist keine Zahlung; ebenso Geld, das hinausging. Das Datum spricht nicht dagegen.
+- **Der Betrag.** Die Seite verlangt die Euro der Rechnung zum Kurs dieses Moments; die Buchung ist den Marktkurs der Minute wert, in der das Geld kam, ein paar Cent mehr oder weniger. Bis 5 % Abstand (25 Punkte) ist das Paar sicher, und die Zahlung zählt mit dem, was die Seite verlangt hat: Die Rechnung gilt als bezahlt und nicht als „0,43 € offen“, die Umsatzsteuer-Karte zählt ihre Umsatzsteuer ganz (Ist), und die Rechnungs-App bekommt denselben Betrag gemeldet. Bei größerem Abstand wird es eine Frage (_Betrag weicht ab_), und eine von Hand verknüpfte Zahlung zählt mit ihrem Wert.
+- **Die Buchung behält ihren Wert.** Belege bucht, was die Coins bei Eingang wert waren, wie bei jedem Zugang. Die Cent zwischen diesem Wert und der Rechnung werden gezeigt, nicht gebucht: Bei zwei Buchungen (Rechnung, Zahlung) bleiben sie auf dem Personenkonto des Kunden. Ob der Wert oder der Rechnungsbetrag zu buchen ist, entscheidet die Steuerberatung.
+- **Zurück** wie bei jeder Verknüpfung: _Verknüpfung lösen_, und das Paar wird nicht wieder vorgeschlagen.
+
+Was danach kommt – weiter an eine Börse, verkauft, auf die Bank ausgezahlt –, braucht keinen Beleg: Die Umbuchung wird an ihrem Hash gepaart, der Verkauf und die Auszahlung an der Referenz der Börse ([crypto.de.md](crypto.de.md)). Die Regel steht in [`app/src/lib/matching/chain-payments.js`](../app/src/lib/matching/chain-payments.js).
+
 ## Eine Rechnung vor ihrer Zahlung (Issue #934)
 
 Viele Rechnungen kommen Wochen vor ihrem Geld: ein Abo, in einem Monat berechnet und im nächsten per Lastschrift eingezogen, dazwischen eine Ankündigung der Lastschrift. Die Zahlung eines Monats gehört dann zur Rechnung des Vormonats, und die nächste Rechnung des Anbieters ist schon in den Büchern, wenn sie kommt.

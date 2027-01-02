@@ -539,7 +539,8 @@ Eine Wallet mit eigenem `api`-Endpunkt wird dort gelesen, nie über Alchemy. _In
    - `eth_getTransactionReceipt`: das Gas (`gasUsed × effectiveGasPrice`) und `status`.
 4. Transaktionen der Adresse, die nichts bewegten, stehen in keiner Überweisungsliste. Beispiele: eine fehlgeschlagene, eine Freigabe, ein Claim, der nur etwas hereinbrachte. Der Nonce zählt jede davon. So findet die Bridge sie:
    - Sie fragt `eth_blockNumber` und `eth_getTransactionCount` am Kopf der Chain.
-   - Steigt der Zähler stärker, als die bekannten Transaktionen erklären, schneidet sie den Blockbereich in 16 Teile. An jedem Schnitt fragt sie den Zähler (ein Batch). Das wiederholt sie, bis einzelne Blöcke übrig sind.
+   - Zählt er mehr, als bekannt sind, fragt sie zuerst nach den Transaktionen, die einen gelisteten Token hereinbrachten (`eth_getTransactionByHash`). Eine Zahlung, die der Zahlende nur unterschrieben hat (EIP-3009) und die diese Adresse selbst einreichte, kostet diese Adresse das Gas. Davon kann es beliebig viele geben.
+   - Steigt der Zähler danach noch stärker, als die bekannten Transaktionen erklären, schneidet sie den Blockbereich in 16 Teile. An jedem Schnitt fragt sie den Zähler (ein Batch). Das wiederholt sie, bis einzelne Blöcke übrig sind.
    - `eth_getBlockByNumber` mit Transaktionen findet sie. `eth_getTransactionReceipt` liefert ihr Gas.
    - Höchstens 300 solche Blöcke je Abruf. Darüber meldet die Bridge `WALLET_TOO_MANY`.
 5. Für Wert aus der Transaktion eines anderen: `eth_getTransactionReceipt` (im Batch). Eine zurückgesetzte Transaktion bucht nichts. Alchemy listete keine zurückgesetzten Transaktionen. Es sagt aber nicht, dass es das nie tut.
@@ -1112,6 +1113,6 @@ Ein Eingang mit Memo, den sonst nichts erklärt, sagt dir: Meist ist das deine e
 - der Gegenadresse,
 - oder der Menge zusammen mit dem Asset-Kürzel, mit mindestens drei signifikanten Ziffern.
 
-Das steht in `cryptoEvidence` in `matching/view.js`. Ein naher Euro-Betrag ist kein Zeichen, denn Krypto wird zum Tageskurs bewertet. Von Hand lässt sich jeder Beleg unter _Alle Belege_ zuordnen.
+Das steht in `cryptoEvidence` in `matching/view.js`. Auch eine eigene Rechnung kommt in Frage, von der die Rechnungs-App sagt, dass sie mit genau dieser Transaktion bezahlt wurde ([matching.de.md](matching.de.md#eine-eigene-rechnung-auf-ihrer-bezahlseite-in-usdc-oder-bitcoin-bezahlt)). Ein naher Euro-Betrag ist kein Zeichen, denn Krypto wird zum Tageskurs bewertet. Von Hand lässt sich jeder Beleg unter _Alle Belege_ zuordnen.
 
 Ein Link in einer Mail wird vor dem Versand an das Sprachmodell auf seinen Host gekürzt (`[LINK host]`). Ein Hash, der nur in einem Explorer-Link steht, wird darum im Mailtext gefunden, nicht in einer PDF.

@@ -5,6 +5,7 @@
 
 import { accountLabel, formatDate, formatMoney } from '../bank/format.js';
 import { intlLocale, t } from '../i18n/index.js';
+import { namedPayment } from './chain-payments.js';
 import { POINTS, SURE, LEAD } from './score.js';
 import { namedInvoices } from './invoice-refs.js';
 
@@ -15,6 +16,8 @@ const POINT_KEY = /** @type {Record<string, keyof typeof POINTS>} */ ({
 	amount: 'amount',
 	'amount-original': 'amount',
 	'amount-converted': 'amountConverted',
+	'amount-value': 'amountConverted',
+	'crypto-payment': 'namedPayment',
 	'invoice-number': 'invoiceNumber',
 	'customer-number': 'customerNumber',
 	iban: 'iban',
@@ -94,6 +97,16 @@ export function reasonPhrase(code, { tx = null, receipt = null } = {}) {
 				})
 			});
 		}
+		case 'amount-value': {
+			// Our invoice paid on a chain: what came in was worth about what the page asked for.
+			const named = receipt && tx ? namedPayment(receipt, tx) : null;
+			return named && tx && typeof tx.amountCents === 'number'
+				? t('explain.reason.amountValueNear', {
+						worth: formatMoney(Math.abs(tx.amountCents), tx.currency ?? 'EUR'),
+						invoice: formatMoney(named.cents, receipt?.currency ?? 'EUR')
+					})
+				: t('explain.reason.amount-value');
+		}
 		case 'invoice-number':
 			return invoice
 				? t('explain.reason.invoiceValue', { number: invoice })
@@ -142,6 +155,7 @@ export function reasonPhrase(code, { tx = null, receipt = null } = {}) {
 		case 'date':
 		case 'far-date':
 		case 'wrong-direction':
+		case 'crypto-payment':
 		case 'crypto-hash':
 		case 'crypto-address':
 		case 'crypto-amount':

@@ -12,7 +12,9 @@
 //         invoice carries its share of the invoice's VAT to the payment's
 //         month; what is not paid yet is not due yet, and is shown apart
 //         (open), as is a share paid in another fiscal year, which counts
-//         there (elsewhere, #539)
+//         there (elsewhere, #539). A payment through the invoice's payment page
+//         (matching/chain-payments.js) counts with what the page asked for, not
+//         with what the coins were worth when they came in, a few cents off
 //         An invoice cancelled unpaid and its Storno (#1319) are no turnover, and
 //         nothing of them is open
 //   soll  on the invoice date, paid or not – a cancelled invoice on its date, its
@@ -23,6 +25,7 @@
 //
 // A help for the advance return, as the invoices say it – not the return.
 
+import { paidOnPage } from '../matching/chain-payments.js';
 import { isActive } from '../matching/engine.js';
 import { settledPairs } from '../receipts/cancelled.js';
 import { euroOf, receiptCurrency } from '../travel/view.js';
@@ -258,7 +261,7 @@ export function outputVat({
 			let left = Math.abs(vat.gross);
 			for (const tx of payments) {
 				if (left <= 0) break;
-				const paid = Math.min(Math.abs(Number(tx.amountCents)), left);
+				const paid = Math.min(paidOnPage(r, tx) ?? Math.abs(Number(tx.amountCents)), left);
 				left -= paid;
 				when.push({ day: String(tx.bookedOn), share: paid / Math.abs(vat.gross) });
 			}

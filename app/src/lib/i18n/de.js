@@ -2938,6 +2938,8 @@ export default {
 			'amount-differs': 'Betrag weicht ab',
 			manual: 'von Hand',
 			eigenbeleg: 'Eigenbeleg',
+			'amount-value': 'Wert passt',
+			'crypto-payment': 'Zahlung laut Rechnungs-App',
 			'crypto-hash': 'Tx-Hash im Beleg',
 			'crypto-address': 'Adresse im Beleg',
 			'crypto-amount': 'Menge im Beleg'
@@ -3030,6 +3032,10 @@ export default {
 			otherInvoiceValue: 'der Verwendungszweck nennt Rechnung {named}, nicht {number}',
 			'amount-differs': 'Betrag weicht von der Rechnung ab',
 			amountDiffersValue: 'Betrag weicht ab: {paid} gezahlt, Rechnung über {invoice}',
+			'amount-value': 'der Wert bei Eingang passt zur Rechnung',
+			amountValueNear: 'bei Eingang {worth} wert, bezahlt sind {invoice} der Rechnung',
+			'crypto-payment':
+				'mit genau dieser Transaktion wurde die Rechnung auf ihrer Bezahlseite bezahlt, sagt die Rechnungs-App',
 			'crypto-hash': 'der Transaktions-Hash steht im Beleg',
 			'crypto-address': 'die Gegenadresse steht im Beleg',
 			'crypto-amount': 'die Menge mit Asset steht im Beleg'
@@ -3980,7 +3986,8 @@ export default {
 			bases: {
 				original: '{count}× Betrag in {currency} laut Bank',
 				'usd-rate': '{count}× USD-Kurs von {source} am Tag der Zahlung',
-				fx: '{count}× Eurowert zum {source} des Tages (EUR→{currency})'
+				fx: '{count}× Eurowert zum {source} des Tages (EUR→{currency})',
+				page: '{count}× Betrag der Bezahlseite'
 			}
 		},
 		recheck: {
@@ -5892,7 +5899,8 @@ export default {
 				basis: {
 					original: 'Betrag in {currency} laut Bank',
 					'usd-rate': 'in {currency} gerechnet mit dem USD-Kurs von {source} am Tag der Zahlung',
-					fx: 'in {currency} gerechnet: Eurowert zum {source} des Tages (EUR→{currency})'
+					fx: 'in {currency} gerechnet: Eurowert zum {source} des Tages (EUR→{currency})',
+					page: 'zählt mit dem Betrag der Bezahlseite, nicht mit dem Wert bei Eingang'
 				}
 			},
 			ownIban: {

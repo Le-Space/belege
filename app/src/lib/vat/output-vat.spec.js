@@ -229,6 +229,30 @@ describe('output VAT: credit notes, other currencies, rounding, no date (review 
 		expect(out.year.r19).toBe(101);
 	});
 
+	it('Ist: paid in coins on its payment page, the invoice’s VAT counts whole', () => {
+		const tx = `0x${'ab'.repeat(32)}`;
+		const paid = { ...RECEIPTS[0], chainPayments: [{ tx, cents: 119000 }] };
+		const arrival = {
+			...pay('C', '2026-04-03', 118957),
+			source: 'base',
+			movement: 'transfer',
+			txRef: tx
+		};
+		const vatOf = (/** @type {any} */ receipt, /** @type {any} */ payment) => {
+			const out = run({
+				basis: 'ist',
+				receipts: [receipt],
+				transactions: [payment],
+				matches: [link('R1', 'C')]
+			});
+			return [out.year.r19, out.open.cents];
+		};
+		expect(vatOf(paid, arrival)).toEqual([19000, 0]);
+		// Not the transaction the page was paid in, or worth something else: its own amount.
+		expect(vatOf(RECEIPTS[0], arrival)).toEqual([18993, 7]);
+		expect(vatOf(paid, { ...arrival, amountCents: 95200 })).toEqual([15200, 3800]);
+	});
+
 	it('Soll: an own invoice without a date is shown, not lost', () => {
 		const undated = invoice('D', '', 119, [{ rate: 19, amount: 19 }]);
 		delete (/** @type {any} */ (undated).documentDate);
