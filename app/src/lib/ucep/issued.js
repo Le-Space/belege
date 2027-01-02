@@ -19,7 +19,13 @@
 // account, the payer's IBAN or the purpose text. Who links a payment is the
 // matching's rules or the person, as for every receipt; nothing is linked
 // because the app said so.
+//
+// An invoice paid through its payment page – in USDC, in bitcoin – names the
+// transaction that paid it (the payment's reference, system `payout-service`).
+// It is kept on the receipt, and ties it to the booking that came in with that
+// transaction on an own wallet, where there is one (matching/chain-payments.js).
 
+import { chainPaymentsOf, isTransaction, paidOnPage } from '../matching/chain-payments.js';
 import { isActive } from '../matching/engine.js';
 import { confirmMatch } from '../matching/actions.js';
 import { cancellationsOf } from '../receipts/cancelled.js';
@@ -27,12 +33,15 @@ import { importFile } from '../receipts/import.js';
 import { INVOICE_EXTENSION, decimalFromUnits, reach } from './consumer.js';
 import { t } from '../i18n/index.js';
 import { categoryOf, sniffEInvoice } from '../receipts/einvoice.js';
+import { sameValue } from '../same-value.js';
 import { vatIdCountry } from '../vat/vat-kind.js';
 
 /** The receipts' `source` for an issued invoice, and its `sourceRef` prefix. */
 export const ISSUED_SOURCE = 'invoice-app';
 /** What a payment is keyed by in the app: `{ system, id }` with the booking's id. */
 export const REFERENCE_SYSTEM = 'belege';
+/** The app's name for a payment its payment service confirmed: `id` is the transaction. */
+export const PAGE_SYSTEM = 'payout-service';
 
 /**
  * @typedef {{ value: string, currency: string }} Money
@@ -82,12 +91,36 @@ export const offersXRechnung = (inv) =>
 	Array.isArray(inv.formats) && inv.formats.includes('xrechnung');
 
 /**
+ * The transactions an invoice's payment page was paid in, as the receipt keeps
+ * them (matching/chain-payments.js). A payment the service confirmed without
+ * one is named by something else, and left out.
+ *
+ * @param {IssuedInvoice} inv
+ * @returns {import('../matching/chain-payments.js').ChainPayment[]}
+ */
+export function pagePaymentsOf(inv) {
+	const currency = String(inv.total?.currency ?? 'EUR');
+	return (inv.payments ?? []).flatMap((p) => {
+		const tx = p.reference?.id;
+		const cents = centsOf(p.amount?.value);
+		return p.reference?.system === PAGE_SYSTEM &&
+			isTransaction(tx) &&
+			p.amount?.currency === currency &&
+			cents !== null &&
+			cents > 0
+			? [{ tx: tx.toLowerCase(), cents }]
+			: [];
+	});
+}
+
+/**
  * What the receipt of an issued invoice carries: ours by where it came from,
  * the customer to compare with the payer, and the due date for the window.
  *
  * @param {IssuedInvoice} inv
  */
 export function receiptFieldsOf(inv) {
+	const chainPayments = pagePaymentsOf(inv);
 	return {
 		confirmedByUser: true,
 		ownInvoice: true,
@@ -99,7 +132,8 @@ export function receiptFieldsOf(inv) {
 		...(inv.dueOn ? { dueOn: String(inv.dueOn) } : {}),
 		amountCents: centsOf(inv.total?.value) ?? 0,
 		currency: String(inv.total?.currency ?? 'EUR'),
-		issuedBy: { documentId: inv.documentId, number: inv.number }
+		issuedBy: { documentId: inv.documentId, number: inv.number },
+		...(chainPayments.length ? { chainPayments } : {})
 	};
 }
 
@@ -160,7 +194,10 @@ export function vatOf(inv) {
 /**
  * What to tell the app about one invoice: the payments linked to its receipt
  * now, against those Belege reported before. A payment that paid several
- * invoices at once counts each invoice's total, not the whole transfer.
+ * invoices at once counts each invoice's total, not the whole transfer. One
+ * the app named itself (its payment page was paid) is told with the amount the
+ * app has for it: its booking is worth a few cents more or less, and the app
+ * would call the invoice over-paid by them.
  *
  * @param {IssuedInvoice} inv
  * @param {{ tx: Record<string, any>, shared: boolean }[]} linked the receipt's active links
@@ -173,10 +210,11 @@ export function paymentPlan(inv, linked) {
 	if (total <= 0) return { record: [], remove: [] };
 	/** @type {Map<string, Payment>} */
 	const wanted = new Map();
+	const page = { chainPayments: pagePaymentsOf(inv) };
 	for (const { tx, shared } of linked) {
 		const cents = Number(tx.amountCents ?? 0);
 		if (cents <= 0 || String(tx.currency ?? 'EUR') !== currency) continue;
-		const amount = shared ? Math.min(cents, total) : cents;
+		const amount = paidOnPage(page, tx, currency) ?? (shared ? Math.min(cents, total) : cents);
 		wanted.set(String(tx.id), {
 			paidOn: String(tx.bookedOn),
 			amount: { value: decimalFromUnits(amount, 2), currency },
@@ -328,6 +366,12 @@ export async function syncIssuedInvoices({ consumer, app, store, blobs, match })
 	for (const inv of invoices) {
 		const known = byRef.get(sourceRefOf(inv.documentId));
 		if (known) {
+			// Most often the invoice is here long before it is paid: what paid it comes now.
+			const chainPayments = pagePaymentsOf(inv);
+			if (!known.deleted && !sameValue(chainPaymentsOf(known), chainPayments)) {
+				const put = await store.receipts.put({ id: known.id, chainPayments });
+				byRef.set(sourceRefOf(inv.documentId), put);
+			}
 			// Taken over before the app sent XRechnungen, or before this one came
 			// through. The receipt is there either way: an XML the app cannot
 			// deliver, or delivers wrong, is counted and asked for next time, and

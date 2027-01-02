@@ -22,7 +22,12 @@
 // else every card payment of a USD invoice would read "überzahlt um 1,26 USD",
 // and an invoice a few cents short would be offered for the next payment.
 
+// Our own invoice paid on a chain through its payment page is the one case where
+// euros are not simply the booking's euros (chain-payments.js): the payment counts
+// with what the page asked for, while the booking keeps its market value.
+
 import { valueCents } from '../assets/quantity.js';
+import { paidOnPage } from './chain-payments.js';
 
 /** @typedef {Record<string, any>} Rec */
 
@@ -65,8 +70,9 @@ export const FX_TOLERANCE = 0.05;
  *   `same`      booked in that currency;
  *   `original`  the bank's original amount in it;
  *   `usd-rate`  a crypto payment's quantity at the USD rate of its own valuation;
- *   `fx`        its euro amount at the day's rate kept for that currency (`fx[currency]`).
- * @typedef {'same' | 'original' | 'usd-rate' | 'fx'} PaidBasis
+ *   `fx`        its euro amount at the day's rate kept for that currency (`fx[currency]`);
+ *   `page`      what the invoice's payment page asked for (chain-payments.js).
+ * @typedef {'same' | 'original' | 'usd-rate' | 'fx' | 'page'} PaidBasis
  */
 
 /** `"123.45"` → true. @param {unknown} v */
@@ -166,7 +172,12 @@ export function settlement(receipt, matches, transactions) {
 	const sign = Math.sign(Number(payments[0]?.amountCents ?? 0));
 	const currency = currencyOf(receipt);
 	const counted = payments.filter((t) => Math.sign(Number(t.amountCents ?? 0)) === sign);
-	const paid = counted.map((t) => paidWith(t, currency));
+	const paid = counted.map((t) => {
+		const page = paidOnPage(receipt, t, currency);
+		return page === null
+			? paidWith(t, currency)
+			: { cents: page, basis: /** @type {const} */ ('page') };
+	});
 	const amounts = paid.map((p) => p?.cents ?? null);
 	/** @type {Record<string, { basis: PaidBasis, source?: string }>} */
 	const bases = {};

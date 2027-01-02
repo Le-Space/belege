@@ -27,6 +27,12 @@
 //                         receipt's (#934): the number decides before vendor
 //                         and date, so the vendor's next invoice does not
 //                         take the debit of the one before
+//   named payment     65  our own invoice, paid through its payment page: the
+//                         invoicing app names the transaction, and this is the
+//                         booking that came in with it (chain-payments.js). Its
+//                         value near the amount the page asked for (25, as a
+//                         converted amount) makes the pair sure; a value far
+//                         off leaves a question. A late day takes nothing off
 //   amount differs     0  a finding, no points: the purpose names this
 //                         receipt's number and the amount is another (a
 //                         price change, a fee, a discount, a partial payment)
@@ -40,10 +46,11 @@
 // second-best receipt. Sage bills 7,47 € every month; only the invoice number
 // tells the two debits apart, and without it neither may be taken.
 
-import { compactIban, dayNumber, normalizeRef, sameVendor } from './normalize.js';
+import { compactIban, dayNumber, normalizeRef, normalizeTxRef, sameVendor } from './normalize.js';
 import { txAlias } from './partners.js';
 import { isOwnName } from './classify.js';
 import { INSTALMENT_WORDS } from './instalments.js';
+import { arrivalOf, chainPaymentsOf, worthNamed } from './chain-payments.js';
 import { ADVICE_KINDS, MIN_NAMED_REF, namesInvoice, purposeInvoiceRefs } from './invoice-refs.js';
 
 export const POINTS = Object.freeze({
@@ -59,6 +66,7 @@ export const POINTS = Object.freeze({
 	farDate: -30,
 	wrongDirection: -40,
 	otherInvoice: -50,
+	namedPayment: 65,
 	// A part of an invoice (issue #258): below what is open, and the invoice
 	// partly paid already or the purpose saying so (instalments.js).
 	instalment: 30
@@ -98,6 +106,8 @@ export const FX_MATCH_TOLERANCE = 0.03;
  * @property {string} customer who our own invoice is to, when known ('' otherwise)
  * @property {number} openCents what is still open of it (absCents unless partly paid, issue #258)
  * @property {boolean} partial it carries a payment already and is not paid in full
+ * @property {import('./chain-payments.js').ChainPayment[]} [chainPayments] the transactions its payment
+ *   page was paid in (chain-payments.js), each as it is compared
  */
 
 /**
@@ -115,6 +125,7 @@ export const FX_MATCH_TOLERANCE = 0.03;
  * @property {{ currency: string, cents: number } | null} [original] what the bank says was paid in
  *   another currency (a card payment "USD 87,00")
  * @property {Record<string, number>} [fx] the ECB rate of the booking day by currency, EUR per unit (fx.js)
+ * @property {string} [arrival] the transaction that brought it to an own wallet (chain-payments.js)
  */
 
 /** @typedef {{ score: number, reasons: string[] }} Score */
@@ -147,6 +158,7 @@ export function receiptFacts(r, ctx = {}, paidCents = 0) {
 		r.ownInvoice === true || (ctx.companyNames ?? []).some((name) => isOwnName(vendor, name));
 	const creditNote = cents < 0 || x.document_type === 'credit_note';
 	const documentType = String(x.document_type ?? 'other');
+	const named = chainPaymentsOf(r).map((p) => ({ tx: normalizeTxRef(p.tx), cents: p.cents }));
 	return {
 		id: r.id,
 		absCents: Math.abs(cents),
@@ -169,7 +181,8 @@ export function receiptFacts(r, ctx = {}, paidCents = 0) {
 		ours,
 		customer: ours ? String(r.customer ?? '') : '',
 		openCents: Math.max(0, Math.abs(cents) - paidCents),
-		partial: paidCents > 0 && paidCents < Math.abs(cents)
+		partial: paidCents > 0 && paidCents < Math.abs(cents),
+		...(named.length ? { chainPayments: named } : {})
 	};
 }
 
@@ -186,6 +199,7 @@ export function txFacts(t, ctx = {}) {
 		/(?:^|\s)IBAN\s*[:+]\s*(.*?)(?=\s+(?:BIC|EREF|KREF|MREF|CRED|DEBT|SVWZ|ABWA|ABWE|PURP)\s*[:+]|$)/i.exec(
 			purpose
 		)?.[1];
+	const arrival = arrivalOf(t);
 	return {
 		id: t.id,
 		amountCents: Number(t.amountCents ?? 0),
@@ -198,7 +212,8 @@ export function txFacts(t, ctx = {}) {
 		day: dayNumber(t.bookedOn),
 		learnedVendors: ctx.learnedVendors?.get(txAlias(t)) ?? [],
 		original: originalOf(t.original),
-		fx: ratesOf(t.fx)
+		fx: ratesOf(t.fx),
+		...(arrival ? { arrival } : {})
 	};
 }
 
@@ -255,6 +270,8 @@ export function scorePair(r, t) {
 	const sameCurrency = t.currency === r.currency;
 	const currency = r.currency.toUpperCase();
 	const converted = sameCurrency ? null : convertedCents(t, currency);
+	// The transaction the invoicing app names as this invoice's payment.
+	const paidIn = t.arrival ? r.chainPayments?.find((p) => p.tx === t.arrival) : undefined;
 	// What is open is the amount to meet: the whole invoice, or – partly paid – its rest.
 	if (sameCurrency && cents === open) add('amount', r.partial ? 'remaining-amount' : 'amount');
 	// Paid from euros: what the bank says went out in the receipt's currency,
@@ -267,12 +284,18 @@ export function scorePair(r, t) {
 		Math.abs(converted - open) <= open * FX_MATCH_TOLERANCE
 	) {
 		add('amountConverted', 'amount-converted');
+	} else if (sameCurrency && paidIn) {
+		// Worth what the page asked for, near enough; far off, a person decides.
+		if (worthNamed(cents, paidIn)) add('amountConverted', 'amount-value');
+		// (No rate yet: nothing to say about the amount.)
+		else if (cents > 0) reasons.push('amount-differs');
 	} else if (sameCurrency && cents > 0 && cents < open) {
 		// A part: the invoice is paid in part already, or the purpose names it and
 		// says "Teilzahlung" – the word alone is too common ("Abschlag", "Rate").
 		const named = r.invoiceNumber.length >= MIN_REF && t.text.includes(r.invoiceNumber);
 		if (r.partial || (named && INSTALMENT_WORDS.test(t.purpose))) add('instalment', 'instalment');
 	}
+	if (paidIn) add('namedPayment', 'crypto-payment');
 	const refs = t.invoiceRefs ?? [];
 	const named =
 		(r.invoiceNumber.length >= MIN_REF && t.text.includes(r.invoiceNumber)) ||
@@ -312,8 +335,9 @@ export function scorePair(r, t) {
 	}
 	if (r.from !== null && r.to !== null && t.day !== null) {
 		if (t.day >= r.from && t.day <= r.to) add('date', 'date');
-		// Instalments run long: a later one is no sign against the invoice.
-		else if (r.partial && t.day > r.to) {
+		// Instalments run long: a later one is no sign against the invoice. Nor is
+		// the day of the very transaction that paid it.
+		else if (paidIn || (r.partial && t.day > r.to)) {
 			/* no points either way */
 		} else if (Math.min(Math.abs(t.day - r.from), Math.abs(t.day - r.to)) > 60) {
 			add('farDate', 'far-date');

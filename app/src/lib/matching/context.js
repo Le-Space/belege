@@ -11,7 +11,7 @@ import { ibanKey } from '../bank/fingerprint.js';
 import { refundIndex } from './refunds.js';
 import { isVendorPayment, isVendorReceipt } from './vendor-account.js';
 import { cleanMatchingSettings } from './classify.js';
-import { compactIban, dayNumber } from './normalize.js';
+import { compactIban, dayNumber, normalizeTxRef } from './normalize.js';
 import { addressKindOf, learnedVendors } from './partners.js';
 import { cosmosChainOf, normalizeAddress, walletChain } from '../wallets/chains.js';
 import { markableToken } from '../wallets/fake-tokens.js';
@@ -37,23 +37,7 @@ export const BRIDGE_DAYS = 8;
 /** What a bridge may keep as its fee: the received quantity is at least 97 % of the sent. */
 export const BRIDGE_KEEPS_PERCENT = 3;
 
-/**
- * A reference as compared: case does not matter, a leading `0x` neither
- * (`0xAB…` from one explorer is `ab…` from another). A Hedera transaction id
- * in the Mirror Node's form (`0.0.<payer>-<s>-<ns>`) is the explorers' form
- * (`0.0.<payer>@<s>.<ns>`), the one an own Hedera wallet's booking carries.
- *
- * @param {unknown} ref
- */
-export const normalizeTxRef = (ref) =>
-	String(ref ?? '')
-		.trim()
-		.toLowerCase()
-		.replace(/^0x/, '')
-		.replace(
-			/^(0\.0\.\d{1,18})[@-](\d{1,12})[.-](\d{1,9})$/,
-			(_, payer, s, ns) => `${payer}@${s}.${ns.padStart(9, '0')}`
-		);
+export { normalizeTxRef };
 
 /**
  * What a booking can be paired by: its reference (an exchange's refid, a

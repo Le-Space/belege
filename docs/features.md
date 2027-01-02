@@ -105,7 +105,7 @@ What Le Space Belege does today, by category. The app shows the same list, short
 
   You can take a member out at any time. See [keys.md](keys.md#members).
 
-- **Invoicing app (UCEP):** it makes Eigenbelege for Belege and learns which of its invoices were paid. An invoice cancelled there comes with its Storno, as a pair that cancels out ([#1319](https://github.com/Le-Space/belege/issues/1319)). An invoice it issued as XRechnung comes with its XML, kept beside the PDF as the original and exported with it ([#515](https://github.com/Le-Space/belege/issues/515)).
+- **Invoicing app (UCEP):** it makes Eigenbelege for Belege and learns which of its invoices were paid. An invoice cancelled there comes with its Storno, as a pair that cancels out ([#1319](https://github.com/Le-Space/belege/issues/1319)). One paid on its payment page in USDC or bitcoin is linked to the booking that came in with that transaction ([matching.md](matching.md#an-own-invoice-paid-on-its-payment-page-in-usdc-or-bitcoin)). An invoice it issued as XRechnung comes with its XML, kept beside the PDF as the original and exported with it ([#515](https://github.com/Le-Space/belege/issues/515)).
 - **A view for an AI assistant** on this computer, Claude Code say: it sees a year's payments, receipts and questions instead of working from screenshots. You choose what it sees and for how long; the bridge keeps the share in memory only and counts every read. What it reads goes to its provider as conversation content.
 
 ## Language
