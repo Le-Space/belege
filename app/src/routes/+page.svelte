@@ -41,6 +41,7 @@
 	import SetupChecklist from '#lib/setup/SetupChecklist.svelte';
 	import SafetyCard from '#lib/storage/SafetyCard.svelte';
 	import CloudBanner from '#lib/storage/CloudBanner.svelte';
+	import HomeConflicts from '#lib/conflicts/HomeConflicts.svelte';
 	import TotalsCard from '#lib/dashboard/TotalsCard.svelte';
 	import { integrationFacts, loadIntegrationFacts } from '#lib/integrations/facts.svelte.js';
 	import { integrationsOverview } from '#lib/integrations/overview.js';
@@ -285,6 +286,8 @@
 {#if resumeNote}
 	<p class="mt-2 text-sm text-danger" role="alert">{resumeNote}</p>
 {/if}
+
+<HomeConflicts />
 
 {#if wrongFees.bookings.length}
 	<section class="mt-4 {card}" aria-labelledby="wrong-fees-h" data-testid="home-wrong-fees">

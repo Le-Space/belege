@@ -22,6 +22,7 @@ import { deriveDatabaseName, deriveSealedDatabaseName } from '../database-keys.j
 import { moveLog } from './migrate.js';
 import { retryLostHeads } from './heads-retry.js';
 import { passOnHeads } from './pass-on-heads.js';
+import { FORKS_SINCE, FORKS_IN } from '../conflicts/since.js';
 import { ulid, isUlid } from './ids.js';
 import SealedDocuments from './sealed-documents.js';
 import { sealRestrictedSettings, withRestrictedSettings } from './restricted-settings.js';
@@ -73,6 +74,8 @@ export const OLD_COLLECTIONS = /** @type {const} */ ([
  * @property {(listener: (entry: { hash: string, payload: { op: string, key: string, value: any } }) => void) => () => void} onEntry
  *   every entry the log takes – written here or come by sync – opened; returns an unsubscribe
  * @property {(hash: string) => boolean} wroteHere whether this session wrote that entry (the sync log, sync/sync-log.js)
+ * @property {() => Promise<import('./concurrent.js').ForkedRecord[]>} forks the records with versions two
+ *   devices wrote apart (store/concurrent.js); empty for a collection that is not watched for them
  * @property {() => Promise<{ entries: number, bytes: number }>} stats what its log takes: every version written, and about how many bytes
  */
 
@@ -202,6 +205,7 @@ export function createCollection(db, name, { author, now = () => new Date() }) {
 		onChange,
 		onEntry,
 		wroteHere: (hash) => written.has(hash),
+		forks: async () => (await db.forks?.()) ?? [],
 		stats
 	};
 }
@@ -304,6 +308,7 @@ export async function oldBooksNames(prfOutput) {
  * @param {import('./restricted-settings.js').RestrictedSettingsKeys} [params.settingsKeys] the keys of the
  *   settings not every member gets (restricted-settings.js) this device may open; none when absent. With
  *   the owner's, what was written in the clear before is sealed at open.
+ * @param {string} [params.forksSince] versions written apart are told from this moment on (conflicts/since.js)
  * @returns {Promise<{ transactions: Collection, receipts: Collection, partners: Collection, accounts: Collection, settings: Collection, matches: Collection, questions: Collection, events: Collection, travel: Collection, moved: Record<string, { total: number, moved: number }>, movedFromPasskey: Record<string, { total: number, moved: number }>, databases: () => Record<string, any>, resync: (options?: { lists?: boolean }) => Promise<void>, close: () => Promise<void> }>}
  */
 export async function openStore({
@@ -323,7 +328,8 @@ export async function openStore({
 	author: writtenBy,
 	formerWriter,
 	moveFromPasskey = false,
-	settingsKeys = {}
+	settingsKeys = {},
+	forksSince = FORKS_SINCE
 }) {
 	if (!(encryptionKey instanceof Uint8Array) || encryptionKey.length !== 32) {
 		throw new Error('The store cannot be opened without its 32-byte encryption key.');
@@ -362,7 +368,11 @@ export async function openStore({
 		if (!where) throw new Error(`No name for ${name}.`);
 		dbs[name] = await orbitdb.open(where, {
 			type: SealedDocuments.type,
-			Database: SealedDocuments({ indexBy: 'id', readBlocks }),
+			Database: SealedDocuments({
+				indexBy: 'id',
+				readBlocks,
+				...(FORKS_IN.includes(name) ? { forksSince } : {})
+			}),
 			encryption,
 			...(accessController ? { AccessController: accessController } : {}),
 			...(await extra(name))

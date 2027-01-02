@@ -33,6 +33,17 @@ Steps 1–3 are built and measured ([resilience-report.md](resilience-report.md)
 
 What this protects against, and what it cannot: [threat-model.md](threat-model.md). What it means for keeping books in Germany: [gobd.md](gobd.md).
 
+## Which version counts
+
+When two devices change the same record one after the other, the later version counts. When they change it before either has the other's change, OrbitDB picks the same whole version on every device: the one with the higher counter of the log, not the one later by the time of day. The other stays in the log.
+
+When a person decided something in the replaced version, Belege says so and lets a person choose ([`conflicts/`](../app/src/lib/conflicts/detect.js)):
+
+- **What counts as at the same time.** Every entry names the entries its device had when it wrote. Two versions were written at the same time when neither can be reached from the other. Neither the counter nor the time of day decides that.
+- **What it is about.** For a payment: account, tax key and private share, "Kein Beleg nötig", what is private, the kind of payment, a loan, a rate by hand, and deleting. For a receipt: the corrected amount, setting it aside, releasing its sender, trip and hospitality. For a link: whether it is confirmed or undone. What only a run wrote is not told. When a run replaced a person's decision, it is.
+- **Choosing.** The notice is on the payment or the receipt, on Home and before the export. It shows both versions with the device or member and the time. Belege merges nothing by itself; "Take both changes" is there where the decisions do not contradict each other. The choice is a new version, settles the notice on every device and is in the history. Who only reads sees the notice without the buttons.
+- **What is not told.** Versions from before this feature ([`since.js`](../app/src/lib/conflicts/since.js)), and entries of a member taken out that no longer count. Nor when someone saves a form that still shows the old state although the other change is already there. Two devices that link different receipts to one payment make two records.
+
 ## What is measured
 
 From [resilience-report.md](resilience-report.md), two browser contexts on one machine, made-up books:

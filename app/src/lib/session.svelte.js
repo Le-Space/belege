@@ -220,6 +220,8 @@ export const app = $state({
 	travel: [],
 	/** @type {Record<string, import('./matching/classify.js').Classification>} bookings that need no receipt, by id */
 	classifications: {},
+	/** @type {import('./conflicts/detect.js').Conflict[]} records changed on two devices at the same time (conflicts/detect.js) */
+	conflicts: [],
 	/** @type {any} the stored "Eigene Anweisungen" (settings key `matching`) */
 	matchingSettings: null,
 	/** @type {any} the stored DATEV values (settings key `datev`, booking/settings.js) */

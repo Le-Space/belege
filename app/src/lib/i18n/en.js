@@ -2776,6 +2776,90 @@ export default {
 			'Keys and database names come via HKDF-SHA-256 from the passkey’s PRF response and are derived afresh at every unlock.'
 		]
 	},
+	// Changed on two devices at the same time (conflicts/).
+	conflict: {
+		title: 'Changed on two devices at the same time',
+		what: {
+			transactions: 'This payment was changed on two devices at the same time',
+			receipts: 'This receipt was changed on two devices at the same time',
+			matches: 'This link was changed on two devices at the same time'
+		},
+		home: 'Changed on two devices at the same time: {count}',
+		intro: 'Neither device knew of the other’s change. Choose which version should count.',
+		exported:
+			'Already exported: {months}. The exported file stays as it is. If your choice changes a line, the export page shows it.',
+		current: 'Counts now',
+		other: 'Was replaced',
+		owner: 'Own device',
+		run: 'Written automatically',
+		keep: 'Keep this one',
+		both: 'Take both changes',
+		changed: 'Another change has come in meanwhile. Please look at the versions again.',
+		none: 'nothing set',
+		field: {
+			booking: 'Account',
+			noReceipt: 'Receipt required',
+			private: 'Private',
+			kind: 'Kind of payment',
+			loan: 'Loan',
+			rate: 'Rate',
+			deleted: 'In the books',
+			total: 'Amount',
+			setAside: 'Set aside',
+			sender: 'Sender',
+			travel: 'Trip',
+			hospitality: 'Hospitality',
+			link: 'Link'
+		},
+		value: {
+			account: 'Account {account}',
+			taxKey: 'tax key {key}',
+			privateShare: 'private share {percent}%',
+			vatPair: 'pair of fee and VAT',
+			unconfirmed: 'not confirmed',
+			noReceipt: 'no receipt needed',
+			private: 'private',
+			repaid: 'repayment linked',
+			repayment: 'repayment of a private payment',
+			kind: {
+				vendor: 'Business partner',
+				private: 'Private',
+				custodian: 'Own money at an exchange'
+			},
+			income: {
+				service: 'Service of ours',
+				prize: 'Prize',
+				grant: 'Grant',
+				donation: 'Donation',
+				other: 'Other income'
+			},
+			loan: 'loan {name}',
+			interest: 'interest only',
+			interestPart: 'of which interest {amount}',
+			rate: 'by hand: {rate} EUR',
+			rateFound: 'no rate by hand',
+			deleted: 'deleted',
+			kept: 'there',
+			corrected: 'corrected by hand',
+			asRead: 'as read',
+			notSetAside: 'not set aside',
+			setAside: {
+				duplicate: 'duplicate',
+				private: 'private',
+				'not-needed': 'not needed',
+				replaced: 'replaced'
+			},
+			sender: 'released',
+			senderOpen: 'not released',
+			trip: 'assigned to a trip',
+			paidPrivately: 'paid privately',
+			paidByUs: 'paid by the company',
+			tip: 'tip {amount}',
+			linked: 'confirmed',
+			unlinked: 'undone',
+			linkedByRun: 'linked by matching'
+		}
+	},
 	matching: {
 		reason: {
 			'swap-receipt': 'swap receipt',
@@ -4302,6 +4386,7 @@ export default {
 			'receipt-restore': 'Receipt taken back in',
 			'needs-receipt': '“No receipt needed” withdrawn',
 			'booking-kind': 'Said what one booking was',
+			'conflict-settled': 'Changed on two devices at the same time: version chosen',
 			'booking-kind-cleared': 'Answer for one booking undone',
 			'confirm-sender': 'Sender released',
 			'scam-cleared': 'Scam suspicion marked as unfounded',
@@ -4624,6 +4709,8 @@ export default {
 				'{count} cancelled invoices from this month have a payment: money was received that you may have to refund.',
 			copies:
 				'{count} receipts from this month are copies of receipts already linked and do not count as open – sort them out as duplicates under Belege.',
+			conflicts:
+				'{count} records of this month were changed on two devices at the same time – first choose which version counts.',
 			unverifiedOk: 'No receipt is waiting for the sender check.',
 			unverified: '{count} receipts with an unconfirmed sender – they are not included in the ZIP.',
 			more: '… and {count} more'

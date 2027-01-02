@@ -183,6 +183,7 @@ Belege does not lock an exported month. So:
 
 - A change appends a new version to a signed log chained by hashes. Earlier versions stay in it. A deletion is a mark.
 - The app shows only the latest version. There is no view of earlier versions.
+- When two devices changed the same payment, receipt or link at the same time, the app shows both versions and a person chooses. The choice is a new version and appears in the history.
 - The history names fetches, imports, decisions and exports. It does not contain every change.
 - Moving the books and "new keys for the books" take over only each record's latest version. Before that, a full backup is made and kept: `[FILL IN: place]`
 

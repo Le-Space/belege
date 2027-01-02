@@ -23,6 +23,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import TechnicalNote from '#lib/TechnicalNote.svelte';
+	import ConflictNotice from '#lib/conflicts/ConflictNotice.svelte';
 	import { scamContext, scamSigns } from '#lib/receipts/scam.js';
 	import MonthPicker from '#lib/MonthPicker.svelte';
 	import AiMark from '#lib/AiMark.svelte';
@@ -1261,6 +1262,9 @@
 							>
 						{/if}
 
+						{#each app.conflicts.filter((c) => c.collection === 'receipts' && c.id === selected.id) as c (c.id)}
+							<ConflictNotice conflict={c} />
+						{/each}
 						{#if selectedScam?.suspicious}
 							<div
 								class="mt-3 rounded-md border border-l-4 border-red-300 border-l-red-700 bg-red-50 px-3 py-2 text-sm dark:border-red-900 dark:border-l-red-400 dark:bg-red-950/40"

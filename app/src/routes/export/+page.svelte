@@ -27,6 +27,7 @@
 	} from '#lib/session.svelte.js';
 	import { yearEndDateOf } from '#lib/holdings/datev-lines.js';
 	import { EXPORT_SCOPES, planMonth } from '#lib/export/plan.js';
+	import { monthsOf, subjectText, transactionOf } from '#lib/conflicts/view.js';
 	import { compareWithRecord, exportHistory, lastExport, recordLines } from '#lib/export/record.js';
 	import { cleanDatevSettings } from '#lib/booking/settings.js';
 	import { transitAccounts } from '#lib/booking/chart.js';
@@ -372,6 +373,8 @@
 		accountLength: String(settings.accountLength),
 		fiscalYearStart: String(settings.fiscalYearStartMonth)
 	});
+	/** Changed on two devices at the same time and not settled: shown before the export, no lock. */
+	let conflicts = $derived(app.conflicts.filter((c) => month && monthsOf(c, app).includes(month)));
 	/** The month's exports so far, newest first (#1238). */
 	let history = $derived(month ? exportHistory(app.events, month) : []);
 	/** The last export of the same package: what the plan is compared with. */
@@ -1385,6 +1388,18 @@
 					'warning',
 					t('export.consumption.check', { count: consumptionPending }),
 					[]
+				)}
+			{/if}
+			{#if conflicts.length}
+				{@render item(
+					'conflicts',
+					'warning',
+					t('export.check.conflicts', { count: conflicts.length }),
+					conflicts.map((c) => ({
+						id: `${c.collection}/${c.id}`,
+						text: subjectText(c, app),
+						href: c.collection === 'receipts' ? receiptLink(c.id) : txLink(transactionOf(c) ?? '')
+					}))
 				)}
 			{/if}
 			{#if plan.checks.copies.length}

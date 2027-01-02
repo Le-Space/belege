@@ -66,7 +66,7 @@ Die Frist beginnt mit dem Schluss des Kalenderjahres. Sie läuft nicht ab, solan
 ### Änderungen: was nachvollziehbar ist und was nicht
 
 - **Das Log.** Jede Sammlung der Bücher ist ein Log, in dem jeder Eintrag signiert ist und per Hash auf frühere verweist. Eine Änderung hängt eine neue Fassung an, die alte bleibt. Gelöscht wird nur als Markierung.
-- **Was die App zeigt.** Nur die neueste Fassung. Es gibt keine Ansicht, die sagt, was vorher dort stand. Wer das wissen will, muss heute das Log technisch auslesen.
+- **Was die App zeigt.** Nur die neueste Fassung. Es gibt keine Ansicht, die sagt, was vorher dort stand. Wer das wissen will, muss heute das Log technisch auslesen. Eine Ausnahme: Haben zwei Geräte denselben Datensatz gleichzeitig geändert, zeigt Belege beide Fassungen und lässt dich wählen ([mehr dazu](architecture.de.md#welche-fassung-gilt)).
 - **Der Verlauf** (das Uhr-Symbol oben) nennt Abrufe, Importe, Zuordnungen, bestätigte Konten, Exporte und mehr, bei Mitgliedern mit Namen. **Er ist nicht lückenlos:** Ein von Hand berichtigter Rechnungsbetrag steht nur am Beleg selbst, geänderte Angaben einer Reise gar nicht. Bei einem bestätigten Konto steht das neue Konto da, nicht das alte.
 - **Die Zeiten kommen von der Uhr des Geräts.** Eine unabhängige Stelle bestätigt sie nicht.
 - **Wer die Schlüssel der Bücher hat,** kann die Bücher dieses Browsers löschen oder neue anlegen. Das Log schützt also nicht vor dem Inhaber selbst.

@@ -5,6 +5,7 @@ import { getSetting } from '#lib/store/settings.js';
 import { classifyTransaction } from '#lib/matching/classify.js';
 import { buildMatchingContext } from '#lib/matching/context.js';
 import { cleanChart } from '#lib/booking/chart.js';
+import { openConflicts } from '#lib/conflicts/settle.js';
 import { cleanLoanSettings } from '#lib/loans/lenders.js';
 
 /**
@@ -68,7 +69,8 @@ async function readAll() {
 		chart,
 		alephSettings,
 		holdingsSettings,
-		loanSettings
+		loanSettings,
+		conflicts
 	] = await Promise.all([
 		host.session.store.transactions.list(),
 		host.session.store.receipts.list(),
@@ -83,7 +85,8 @@ async function readAll() {
 		getSetting(host.session.store.settings, 'chart'),
 		getSetting(host.session.store.settings, 'aleph'),
 		getSetting(host.session.store.settings, 'holdings'),
-		getSetting(host.session.store.settings, 'loans')
+		getSetting(host.session.store.settings, 'loans'),
+		openConflicts(host.session.store)
 	]);
 	const ctx = await buildMatchingContext({
 		accounts,
@@ -108,6 +111,7 @@ async function readAll() {
 	host.app.events = events;
 	host.app.travel = travel;
 	host.app.classifications = classifications;
+	host.app.conflicts = conflicts;
 	host.app.matchingSettings = matchingSettings;
 	host.app.datevSettings = datevSettings;
 	host.app.chart = cleanChart(chart);

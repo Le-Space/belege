@@ -2832,6 +2832,91 @@ export default {
 			'Schlüssel und Datenbanknamen kommen per HKDF-SHA-256 aus der PRF-Antwort des Passkeys und werden bei jedem Entsperren neu abgeleitet.'
 		]
 	},
+	// Changed on two devices at the same time (conflicts/).
+	conflict: {
+		title: 'Auf zwei Geräten gleichzeitig geändert',
+		what: {
+			transactions: 'Diese Zahlung wurde auf zwei Geräten gleichzeitig geändert',
+			receipts: 'Dieser Beleg wurde auf zwei Geräten gleichzeitig geändert',
+			matches: 'Diese Zuordnung wurde auf zwei Geräten gleichzeitig geändert'
+		},
+		home: 'Auf zwei Geräten gleichzeitig geändert: {count}',
+		intro: 'Keines der Geräte kannte die Änderung des anderen. Wähle, welche Fassung gelten soll.',
+		exported:
+			'Schon exportiert: {months}. Die exportierte Datei bleibt, wie sie ist. Ändert deine Wahl eine Zeile, zeigt es die Export-Seite.',
+		current: 'Gilt jetzt',
+		other: 'Wurde ersetzt',
+		owner: 'Eigenes Gerät',
+		run: 'Automatisch geschrieben',
+		keep: 'Diese behalten',
+		both: 'Beide Änderungen übernehmen',
+		changed:
+			'Inzwischen kam eine weitere Änderung dazu. Bitte sieh dir die Fassungen noch einmal an.',
+		none: 'nichts festgelegt',
+		field: {
+			booking: 'Konto',
+			noReceipt: 'Belegpflicht',
+			private: 'Privat',
+			kind: 'Art der Zahlung',
+			loan: 'Darlehen',
+			rate: 'Kurs',
+			deleted: 'In den Büchern',
+			total: 'Betrag',
+			setAside: 'Aussortiert',
+			sender: 'Absender',
+			travel: 'Reise',
+			hospitality: 'Bewirtung',
+			link: 'Zuordnung'
+		},
+		value: {
+			account: 'Konto {account}',
+			taxKey: 'BU-Schlüssel {key}',
+			privateShare: 'Privatanteil {percent} %',
+			vatPair: 'Paar aus Gebühr und Umsatzsteuer',
+			unconfirmed: 'nicht bestätigt',
+			noReceipt: 'kein Beleg nötig',
+			private: 'privat',
+			repaid: 'Rückzahlung verknüpft',
+			repayment: 'Rückzahlung einer privaten Zahlung',
+			kind: {
+				vendor: 'Geschäftspartner',
+				private: 'Privat',
+				custodian: 'Eigenes Geld bei einer Börse'
+			},
+			income: {
+				service: 'Leistung von uns',
+				prize: 'Preisgeld',
+				grant: 'Förderung',
+				donation: 'Spende',
+				other: 'Sonstige Einnahme'
+			},
+			loan: 'Darlehen {name}',
+			interest: 'nur Zinsen',
+			interestPart: 'davon Zinsen {amount}',
+			rate: 'von Hand: {rate} EUR',
+			rateFound: 'kein Kurs von Hand',
+			deleted: 'gelöscht',
+			kept: 'vorhanden',
+			corrected: 'von Hand berichtigt',
+			asRead: 'wie ausgelesen',
+			notSetAside: 'nicht aussortiert',
+			setAside: {
+				duplicate: 'Duplikat',
+				private: 'privat',
+				'not-needed': 'nicht gebraucht',
+				replaced: 'ersetzt'
+			},
+			sender: 'freigegeben',
+			senderOpen: 'nicht freigegeben',
+			trip: 'einer Reise zugeordnet',
+			paidPrivately: 'privat bezahlt',
+			paidByUs: 'von der Firma bezahlt',
+			tip: 'Trinkgeld {amount}',
+			linked: 'bestätigt',
+			unlinked: 'gelöst',
+			linkedByRun: 'vom Abgleich verknüpft'
+		}
+	},
 	matching: {
 		reason: {
 			'swap-receipt': 'Tauschbeleg',
@@ -4372,6 +4457,7 @@ export default {
 			'receipt-restore': 'Beleg wieder aufgenommen',
 			'needs-receipt': '„Kein Beleg nötig“ zurückgenommen',
 			'booking-kind': 'Für eine Buchung gesagt, was sie war',
+			'conflict-settled': 'Auf zwei Geräten gleichzeitig geändert: Fassung gewählt',
 			'booking-kind-cleared': 'Antwort für eine Buchung aufgehoben',
 			'confirm-sender': 'Absender freigegeben',
 			'scam-cleared': 'Scam-Verdacht als unbegründet markiert',
@@ -4699,6 +4785,8 @@ export default {
 				'{count} stornierte Rechnungen dieses Monats haben eine Zahlung: Es ging Geld ein, das du vielleicht zurückzahlen musst.',
 			copies:
 				'{count} Belege dieses Monats sind Kopien bereits zugeordneter Belege und zählen nicht als offen – unter Belege als Duplikat aussortieren.',
+			conflicts:
+				'{count} Datensätze dieses Monats wurden auf zwei Geräten gleichzeitig geändert – wähle zuerst, welche Fassung gilt.',
 			unverifiedOk: 'Kein Beleg wartet auf die Absenderprüfung.',
 			unverified: '{count} Belege mit unbestätigtem Absender – sie kommen nicht ins ZIP.',
 			more: '… und {count} weitere'
