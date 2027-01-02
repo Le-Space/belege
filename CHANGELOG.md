@@ -6,6 +6,19 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Mark a token as fake, and take it back** (#1339), by its chain and contract, never by its name, from a payment's detail. It then needs no rate, receipt or account and stays out of exports, holdings and daily balances; the filter _Fake-Token_ under Zahlungen still shows its bookings. Belege suggests the mark for an unlisted token that came in unasked and has no rate, and never decides by itself. If a month exported before would change, it is named first.
+
+### Changed
+
+- **A token nobody prices is not asked for on every sync** (#1339). Belege remembers for 30 days that no source knows it; _Kurs abrufen_ always asks. A source that was not reached is never remembered as "no rate". With an updated bridge its log shows one line per token, with a count.
+
+### Fixed
+
+- **Entries reach your other device through a relay alone** (#1337). When two devices got no direct connection, for example behind a strict router, most entries never arrived. They do now, still sealed. Receipt files still need a direct connection, and Belege says so. The consent screen names what goes through the relay. Update Belege on both devices.
+- **A sync no longer takes away a rate a booking already has** (#1339). When a rate source was down, the booking could turn to _Kurs fehlt_ with an amount of 0 and lose its confirmed account.
+
 ## [0.85.2] – 2027-01-01
 
 ### Added
