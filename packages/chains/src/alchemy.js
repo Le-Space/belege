@@ -468,7 +468,22 @@ export function createAlchemyReader({
 			}
 		});
 
-		await findHidden({ url, key, address, sent });
+		// Listed tokens that came in: this address may have submitted the transaction
+		// itself (a payment its payer only signed, EIP-3009), which costs its gas.
+		/** @type {Map<string, string>} hash → block time in seconds */
+		const arrivals = new Map();
+		const asked = new Set(candidates);
+		for (const t of all) {
+			const hash = lowerAddress(t.hash);
+			if (
+				t.category === 'erc20' &&
+				lowerAddress(t.to) === address &&
+				Object.hasOwn(chain.tokens, lowerAddress(t.rawContract?.address)) &&
+				!asked.has(hash)
+			)
+				arrivals.set(hash, /** @type {string} */ (timeOf.get(hash)));
+		}
+		await findHidden({ url, key, address, sent, arrivals });
 
 		// Value received from someone else's transaction: whether it went through.
 		// Alchemy was not seen to list a reverted one, but does not say it never does.
@@ -622,8 +637,10 @@ export function createAlchemyReader({
 	}
 
 	/**
-	 * The transactions this address sent that no transfer shows: the nonce
-	 * (eth_getTransactionCount) rises by one for each. A block range in which
+	 * The transactions this address sent that no transfer shows as sent: the nonce
+	 * (eth_getTransactionCount) rises by one for each. When some are missing, those
+	 * that brought a listed token in are asked for by their hash first – one call
+	 * each, where the search costs a block each and has a limit. A block range in which
 	 * it rises more than the known transactions explain is cut into parts,
 	 * the count asked at every cut in one batch, until single blocks are left;
 	 * those are fetched and their transactions from this address taken.
@@ -633,17 +650,23 @@ export function createAlchemyReader({
 	 * @param {string} params.key
 	 * @param {string} params.address
 	 * @param {Map<string, { tx: any, receipt: any, time: string }>} params.sent grows
+	 * @param {Map<string, string>} params.arrivals hash → block time of listed tokens that came in
 	 */
-	async function findHidden({ url, key, address, sent }) {
+	async function findHidden({ url, key, address, sent, arrivals }) {
 		const head = Number(big(await call(url, key, 'eth_blockNumber', [])));
 		const total = Number(
 			big(await call(url, key, 'eth_getTransactionCount', [address, `0x${head.toString(16)}`]))
 		);
-		/** @type {number[]} */
-		const known = [...sent.values()]
-			.map((s) => Number(big(s.receipt.blockNumber)))
-			.filter((b) => b <= head)
-			.sort((a, b) => a - b);
+		const blocksKnown = () =>
+			[...sent.values()]
+				.map((s) => Number(big(s.receipt.blockNumber)))
+				.filter((b) => b <= head)
+				.sort((a, b) => a - b);
+		let known = blocksKnown();
+		if (total > known.length && arrivals.size) {
+			await takeOwn({ url, key, address, sent, arrivals });
+			known = blocksKnown();
+		}
 		const knownIn = (/** @type {number} */ lo, /** @type {number} */ hi) =>
 			known.filter((b) => b > lo && b <= hi).length;
 
@@ -733,6 +756,40 @@ export function createAlchemyReader({
 				throw new WalletError('Alchemy has no receipt for a transaction', 'WALLET_ALCHEMY');
 			}
 			sent.set(lowerAddress(tx.hash), { tx, receipt: receipts[i], time });
+		});
+	}
+
+	/**
+	 * Of the transactions that brought a token in, those this address sent itself.
+	 *
+	 * @param {object} params
+	 * @param {string} params.url
+	 * @param {string} params.key
+	 * @param {string} params.address
+	 * @param {Map<string, { tx: any, receipt: any, time: string }>} params.sent grows
+	 * @param {Map<string, string>} params.arrivals
+	 */
+	async function takeOwn({ url, key, address, sent, arrivals }) {
+		const hashes = [...arrivals.keys()];
+		const txs = await batch(
+			url,
+			key,
+			hashes.map((hash) => ({ method: 'eth_getTransactionByHash', params: [hash] }))
+		);
+		const own = hashes.flatMap((hash, i) =>
+			lowerAddress(txs[i]?.from) === address ? [{ hash, tx: txs[i] }] : []
+		);
+		const receipts = await batch(
+			url,
+			key,
+			own.map(({ hash }) => ({ method: 'eth_getTransactionReceipt', params: [hash] }))
+		);
+		own.forEach(({ hash, tx }, i) => {
+			if (!receipts[i]) {
+				throw new WalletError('Alchemy has no receipt for a transaction', 'WALLET_ALCHEMY');
+			}
+			const time = /** @type {string} */ (arrivals.get(hash));
+			sent.set(hash, { tx, receipt: receipts[i], time });
 		});
 	}
 
