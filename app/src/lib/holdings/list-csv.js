@@ -5,6 +5,7 @@
 // spreadsheet opens it. Quantities and rates in full, amounts in euros.
 
 import { inert } from '../export/inert.js';
+import { localTime, poolDetail } from './rate-text.js';
 
 export const CSV_COLUMNS = /** @type {const} */ ([
 	'nr',
@@ -37,7 +38,9 @@ export const CSV_COLUMNS = /** @type {const} */ ([
 	'art',
 	'buchwert_eur',
 	'kursdifferenz_eur',
-	'kursdifferenz_buchen_eur'
+	'kursdifferenz_buchen_eur',
+	// A rate from a token's pool: how it came about, to be computed again.
+	'kurs_herkunft'
 ]);
 
 /** `1234.5`-style units → `1234,5`. @param {string} units @param {number} decimals */
@@ -104,7 +107,10 @@ export function holdingsCsv(list) {
 			art: 'krypto',
 			buchwert_eur: '',
 			kursdifferenz_eur: '',
-			kursdifferenz_buchen_eur: ''
+			kursdifferenz_buchen_eur: '',
+			kurs_herkunft: l.rate
+				? inert(poolDetail(l.rate, (iso) => localTime(iso, c.timeZone)).join(' | '))
+				: ''
 		};
 		return CSV_COLUMNS.map((k) => quoted(row[k])).join(';');
 	});
@@ -140,7 +146,8 @@ export function holdingsCsv(list) {
 			art: 'fremdwaehrung',
 			buchwert_eur: euroText(l.bookCents),
 			kursdifferenz_eur: euroText(l.difference),
-			kursdifferenz_buchen_eur: euroText(l.change)
+			kursdifferenz_buchen_eur: euroText(l.change),
+			kurs_herkunft: ''
 		};
 		return CSV_COLUMNS.map((k) => quoted(row[k])).join(';');
 	});

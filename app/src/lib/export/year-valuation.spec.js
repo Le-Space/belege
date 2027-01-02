@@ -122,7 +122,7 @@ const fetcher =
 			cutoff,
 			manual,
 			pegged: settings.pegged,
-			accounts
+			books
 		});
 
 const yearOf = () => statementsOfYear({ year: 2026, ...books });

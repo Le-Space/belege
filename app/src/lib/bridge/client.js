@@ -753,14 +753,16 @@ export function createBridgeClient({
 		 *
 		 * @param {string} asset a symbol from assets/registry.js, e.g. `BTC`
 		 * @param {string} date YYYY-MM-DD
-		 * @param {{ prefer?: 'kraken', contract?: string, chain?: string, block?: number, decimals?: number, at?: string }} [options] a Kraken
+		 * @param {{ prefer?: 'kraken', contract?: string, chain?: string, block?: number, decimals?: number, at?: string, closing?: boolean }} [options] a Kraken
 		 *   booking: Kraken's own EUR price first; a token not in the list: by its contract (#115),
 		 *   and with the booking's block and its decimals by its DEX pool there (#163);
 		 *   `at`: the booking's own moment (ISO 8601) – the price at that minute where a source
-		 *   has one (`precision: 'time'`), else the day's rate (`precision: 'day'`)
+		 *   has one (`precision: 'time'`), else the day's rate (`precision: 'day'`);
+		 *   `closing`: a closing rate – a token's `decimals` go without a block, which asks for its
+		 *   pool at the last block at or before `at` where no market has a rate
 		 * @returns {Promise<import('../assets/valuation.js').Rate>}
 		 */
-		async rate(asset, date, { prefer, contract, chain, block, decimals, at } = {}) {
+		async rate(asset, date, { prefer, contract, chain, block, decimals, at, closing } = {}) {
 			const args = {
 				asset,
 				date,
@@ -768,7 +770,9 @@ export function createBridgeClient({
 				...(contract && chain ? { contract, chain } : {}),
 				...(contract && chain && Number.isSafeInteger(block) && Number.isInteger(decimals)
 					? { block, decimals }
-					: {})
+					: closing && contract && chain && at && Number.isInteger(decimals)
+						? { decimals }
+						: {})
 			};
 			const moment = typeof at === 'string' && isMoment(at) ? at : null;
 			if (!moment) return command('rates.rate', args);

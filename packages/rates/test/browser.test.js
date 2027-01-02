@@ -40,6 +40,15 @@ test('rates from every kind of source are the same in Chromium and in Node', asy
 		],
 		['52000.5', 'market', '2026-09-25T20:05:59Z', '0.909090909091', 'peg', '1.1']
 	);
+	assert.deepEqual(
+		[
+			r.closingPool.rate,
+			r.closingPool.source,
+			r.closingPool.at,
+			r.closingPool.pool?.quoteRate.rate
+		],
+		['0.02', 'dex', '2026-12-31T22:59:59Z', '2000']
+	);
 	assert.deepEqual(r.keys, ['demo-key-for-tests']);
 	assert.equal(r.alephEur, '0');
 	assert.match(r.pool, /^0x[0-9a-f]{64}$/);

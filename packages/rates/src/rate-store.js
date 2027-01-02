@@ -14,7 +14,9 @@
 //     day: `kraken|BTC|EUR|2026-01-02T20:05` → { rate, …, at, ref, pair,
 //     via? }, once the minute is over (`via`: a USD price turned into euros
 //     with the ECB's rate of a day). Kraken's daily VWAP is kept as its own
-//     source, `kraken-vwap`.
+//     source, `kraken-vwap`. A pool's rate at a moment has the moment in
+//     its asset (`<chain>:<contract>@2026-12-31T22:59:59Z`) and keeps how it
+//     came about (`pool`).
 //   - `ecb`: the ECB's reference rates per currency (units per euro, by the
 //     day of publication) and the spans of days for which the store holds
 //     every rate the ECB published. A day is answered from it only when a
@@ -51,7 +53,11 @@ const addDays = (day, n) =>
 
 /**
  * @typedef {{ quote: 'USD', price: string, perEur: string, fxSource: 'ecb', fxDay: string }} StoredVia
- * @typedef {{ rate: string, usdRate: string | null, source: string, at: string, ref?: string, pair?: string, via?: StoredVia }} StoredRate
+ * @typedef {{ rate: string, source: string, at: string, ref?: string, pair?: string, precision?: 'time' | 'block' | 'day', via?: StoredVia }} QuoteRate
+ * @typedef {{ chain: string, contract: string, version: 2 | 3 | 4, id: string, block: number, quote: 'ETH' | 'USDC', price: string, depth: string, quoteRate: QuoteRate, compared: number[], deviation: string }} PoolOrigin
+ *   a pool's rate at a moment (rates.js): the pool, its block, the price in its quote, and the
+ *   quote's own euro rate
+ * @typedef {{ rate: string, usdRate: string | null, source: string, at: string, ref?: string, pair?: string, via?: StoredVia, pool?: PoolOrigin }} StoredRate
  * @typedef {{ perEur: string, source: string, at: string }} StoredFx
  * @typedef {{ days: Map<string, string>, spans: [string, string][] }} EcbSeries
  */
@@ -72,6 +78,28 @@ function validVia(v) {
 	);
 }
 
+/** How a pool's rate at a moment came about. @param {unknown} v */
+function validPool(v) {
+	if (!v || typeof v !== 'object') return false;
+	const o = /** @type {Record<string, any>} */ (v);
+	const q = o.quoteRate;
+	return (
+		/^[a-z]{2,20}$/.test(o.chain) &&
+		/^0x[0-9a-f]{40}$/.test(o.contract) &&
+		[2, 3, 4].includes(o.version) &&
+		/^0x([0-9a-f]{40}|[0-9a-f]{64})$/.test(o.id) &&
+		Number.isSafeInteger(o.block) &&
+		(o.quote === 'ETH' || o.quote === 'USDC') &&
+		[o.price, o.depth, o.deviation].every((d) => typeof d === 'string' && DECIMAL.test(d)) &&
+		Array.isArray(o.compared) &&
+		o.compared.length <= 20 &&
+		o.compared.every((b) => Number.isSafeInteger(b)) &&
+		Boolean(q) &&
+		(q.precision === undefined || ['time', 'block', 'day'].includes(q.precision)) &&
+		validValue({ ...q, usdRate: null })
+	);
+}
+
 /** @param {unknown} v @returns {v is StoredRate | StoredFx} */
 function validValue(v) {
 	if (!v || typeof v !== 'object') return false;
@@ -83,6 +111,7 @@ function validValue(v) {
 		return false;
 	}
 	if (o.via !== undefined && !validVia(o.via)) return false;
+	if (o.pool !== undefined && !validPool(o.pool)) return false;
 	if (typeof o.perEur === 'string') return DECIMAL.test(o.perEur);
 	if (typeof o.rate !== 'string' || !DECIMAL.test(o.rate)) return false;
 	return o.usdRate === null || (typeof o.usdRate === 'string' && DECIMAL.test(o.usdRate));
@@ -108,7 +137,31 @@ function pick(v) {
 						fxDay: v.via.fxDay
 					}
 				}
-			: {})
+			: {}),
+		...(v.pool ? { pool: pickPool(v.pool) } : {})
+	};
+}
+
+/** Only the fields of a pool's origin that are kept. @param {PoolOrigin} p @returns {PoolOrigin} */
+function pickPool(p) {
+	const { usdRate: _, ...quoteRate } = /** @type {StoredRate} */ (
+		pick({ ...p.quoteRate, usdRate: null })
+	);
+	return {
+		chain: p.chain,
+		contract: p.contract,
+		version: p.version,
+		id: p.id,
+		block: p.block,
+		quote: p.quote,
+		price: p.price,
+		depth: p.depth,
+		quoteRate: {
+			...quoteRate,
+			...(p.quoteRate.precision ? { precision: p.quoteRate.precision } : {})
+		},
+		compared: [...p.compared],
+		deviation: p.deviation
 	};
 }
 

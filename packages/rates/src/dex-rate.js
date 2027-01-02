@@ -25,6 +25,12 @@
 // Every call is an `eth_call` at that block, so the result can be recomputed
 // by anyone: pool (or V4 pool id) and block go with the rate.
 //
+// A closing rate has no booking and so no block: `blockAt` finds the last
+// block at or before the cut-off by the blocks' own times, through the same
+// node. A price of one block is easily bent – a large trade, liquidity lent
+// for a moment –, so `poolPrice` can read the same pool also at blocks around
+// it (`compare`); the caller refuses a price that did not hold (rates.js).
+//
 // Addresses checked against the chains: V2/V3 on 2026-09-28 (`getPair` /
 // `getPool` of USDC/WETH give the well-known pools), V4's StateView on
 // 2026-09-29 (the ETH/USDC pools at 0.05 % and 0.3 % give ~2,700 USDC per ETH).
@@ -40,6 +46,7 @@ import { fromHex, toHex, utf8 } from '@le-space/ledger/bytes';
  * @property {string} v2Factory Uniswap V2
  * @property {string} v3Factory Uniswap V3
  * @property {string} v4StateView Uniswap V4's read-only view of its PoolManager
+ * @property {number} blockSeconds the time from one block to the next
  */
 
 /** @type {Readonly<Record<string, DexChain>>} */
@@ -50,7 +57,8 @@ export const DEX_CHAINS = Object.freeze({
 		usdc: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
 		v2Factory: '0x5c69bee701ef814a2b6a3edd4b1652cb9cc5aa6f',
 		v3Factory: '0x1f98431c8ad98523631ae4a59f267346ea31f984',
-		v4StateView: '0x7ffe42c4a5deea5b0fec41c94c136cf115597227'
+		v4StateView: '0x7ffe42c4a5deea5b0fec41c94c136cf115597227',
+		blockSeconds: 12
 	},
 	base: {
 		network: 'base-mainnet',
@@ -58,7 +66,8 @@ export const DEX_CHAINS = Object.freeze({
 		usdc: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
 		v2Factory: '0x8909dc15e40173ff4699343b6eb8132c65e18ec6',
 		v3Factory: '0x33128a8fc17869897dce68ed026d694621f6fdfd',
-		v4StateView: '0xa3c0c9b65bad0b08107aa264b0f3db444b867a71'
+		v4StateView: '0xa3c0c9b65bad0b08107aa264b0f3db444b867a71',
+		blockSeconds: 2
 	}
 });
 
@@ -73,6 +82,13 @@ const V4_TIERS = [
 ];
 /** The least a pool must hold on its quote side, in euros, for its price to count. */
 export const MIN_POOL_EUR = 3000;
+/**
+ * How far from a cut-off, in minutes, its pool is read again. Counted in
+ * blocks (`blockSeconds`), so anyone can name the same ones.
+ */
+export const POOL_COMPARE_MINUTES = Object.freeze([-60, -30, 30, 60]);
+/** Waits before the node is asked again after "too many requests", in ms. */
+const RETRIES = Object.freeze([1000, 2000, 4000]);
 
 /** @param {string} signature */
 const selectorOf = (signature) => `0x${toHex(keccak_256(utf8(signature))).slice(0, 8)}`;
@@ -99,8 +115,16 @@ const word = (a) => a.replace(/^0x/, '').padStart(64, '0');
 const uint = (n) => n.toString(16).padStart(64, '0');
 /** The n-th 32-byte word of an ABI answer. @param {string} hex @param {number} n */
 const nth = (hex, n) => BigInt(`0x${hex.replace(/^0x/, '').slice(n * 64, (n + 1) * 64) || '0'}`);
-/** An address in an ABI answer's first word. @param {string} hex */
-const addressOf = (hex) => `0x${hex.replace(/^0x/, '').slice(24, 64)}`.toLowerCase();
+/**
+ * An address in an ABI answer's first word; none (ZERO) where the answer is
+ * empty – at a block before the contract asked was there.
+ *
+ * @param {string} hex
+ */
+const addressOf = (hex) => {
+	const a = `0x${hex.replace(/^0x/, '').slice(24, 64)}`.toLowerCase();
+	return ADDRESS.test(a) ? a : ZERO;
+};
 
 /**
  * A Uniswap V4 pool's id: keccak256 of its key (currency0, currency1, fee,
@@ -193,54 +217,132 @@ export function virtualReserve(liquidity, sqrtPriceX96, ofToken0) {
  * @param {() => Promise<string | null>} options.alchemyKey
  * @param {(network: string) => string} [options.alchemyBaseUrl]
  * @param {number} [options.minEur]
+ * @param {(ms: number) => Promise<void>} [options.delay] the wait after "too many requests"
  */
 export function createDexRates({
 	fetch: f = fetch,
 	alchemyKey,
 	alchemyBaseUrl = (network) => `https://${network}.g.alchemy.com/v2`,
-	minEur = MIN_POOL_EUR
+	minEur = MIN_POOL_EUR,
+	delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 }) {
+	/**
+	 * The chain's node behind the key; null for a chain without pools here, or
+	 * without a key.
+	 *
+	 * @param {string} chain
+	 */
+	async function nodeOf(chain) {
+		const dex = Object.hasOwn(DEX_CHAINS, chain) ? DEX_CHAINS[chain] : null;
+		if (!dex) return null;
+		const key = await alchemyKey().catch(() => null);
+		if (typeof key !== 'string' || !ALCHEMY_KEY.test(key)) return null;
+		const url = `${alchemyBaseUrl(dex.network)}/${key}`;
+		const host = `${dex.network}.g.alchemy.com`;
+		/** @param {string} method @param {unknown[]} params @returns {Promise<any>} its result */
+		return async function rpc(method, params) {
+			for (let attempt = 0; ; attempt++) {
+				let res;
+				try {
+					res = await f(url, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
+					});
+				} catch {
+					// The URL holds the key: the message names the host only.
+					throw new Error(`${host} is not reachable`);
+				}
+				if (res.status === 429 && attempt < RETRIES.length) {
+					await delay(RETRIES[attempt]);
+					continue;
+				}
+				const body = await res.json().catch(() => null);
+				if (!res.ok || !body || body.error) throw new Error(`${host} refused ${method}`);
+				return body.result;
+			}
+		};
+	}
+
+	/** @type {Map<string, Promise<number | null>>} `<chain>@<second>+<ahead>` → its block */
+	const blocks = new Map();
+
+	/**
+	 * The last block of a chain at or before an instant, by the blocks' own
+	 * times; null where there is none (no pools read there, no key, before the
+	 * chain's first block). Only final blocks count, so an answer never
+	 * changes and is kept; an instant whose block – or the `ahead` blocks after
+	 * it – is not final yet is an error, to ask again later.
+	 *
+	 * @param {string} chain
+	 * @param {string} instant ISO 8601
+	 * @param {{ ahead?: number }} [options]
+	 * @returns {Promise<number | null>}
+	 */
+	async function blockAt(chain, instant, { ahead = 0 } = {}) {
+		const time = Math.floor(Date.parse(instant) / 1000);
+		if (!Number.isFinite(time)) throw new Error('blockAt needs an instant');
+		const rpc = await nodeOf(chain);
+		if (!rpc) return null;
+		const key = `${chain}@${time}+${ahead}`;
+		const known = blocks.get(key);
+		if (known) return known;
+		/** @param {string} tag */
+		const read = async (tag) => {
+			const b = await rpc('eth_getBlockByNumber', [tag, false]);
+			if (!/^0x[0-9a-f]+$/i.test(b?.number) || !/^0x[0-9a-f]+$/i.test(b?.timestamp)) {
+				throw new Error(`${DEX_CHAINS[chain].network}.g.alchemy.com has no block ${tag}`);
+			}
+			return { number: Number(BigInt(b.number)), time: Number(BigInt(b.timestamp)) };
+		};
+		const search = (async () => {
+			const final = await read('finalized');
+			const notYet = () => new Error('the blocks around the cut-off are not final yet');
+			if (final.time <= time) throw notYet();
+			const first = await read('0x1');
+			if (first.time > time) return null;
+			// The block looked for is `low` or after it, and before `high`.
+			let low = first.number;
+			let high = final.number;
+			while (high - low > 1) {
+				const mid = Math.floor((low + high) / 2);
+				if ((await read(`0x${mid.toString(16)}`)).time <= time) low = mid;
+				else high = mid;
+			}
+			if (low + ahead > final.number) throw notYet();
+			return low;
+		})();
+		blocks.set(key, search);
+		// A failure is not kept.
+		search.catch(() => blocks.delete(key));
+		return search;
+	}
+
 	/**
 	 * The token's price in a quote at a block, from its deepest pool; null when
 	 * there is no pool, no key, or none deep enough.
 	 *
-	 * @param {{ chain: string, contract: string, block: number, decimals: number, quoteEur: (quote: 'ETH' | 'USDC') => Promise<string | null> }} params
-	 *   `quoteEur`: the quote's euro rate of the day, to weigh the pools
-	 * @returns {Promise<{ price: string, quote: 'ETH' | 'USDC', pool: string, version: 2 | 3 | 4, block: number, at: string, depth: string } | null>}
+	 * @param {{ chain: string, contract: string, block: number, decimals: number, quoteEur: (quote: 'ETH' | 'USDC') => Promise<string | null>, compare?: readonly number[] }} params
+	 *   `quoteEur`: the quote's euro rate of the day, to weigh the pools;
+	 *   `compare`: minutes before (< 0) and after the block at which the same pool is read again
+	 * @returns {Promise<{ price: string, quote: 'ETH' | 'USDC', pool: string, version: 2 | 3 | 4, block: number, at: string, depth: string, compared?: { block: number, price: string | null }[] } | null>}
+	 *   `compared`: the price at those blocks, null where the pool was not there or not deep enough
 	 */
-	async function poolPrice({ chain, contract, block, decimals, quoteEur }) {
+	async function poolPrice({ chain, contract, block, decimals, quoteEur, compare = [] }) {
 		const dex = Object.hasOwn(DEX_CHAINS, chain) ? DEX_CHAINS[chain] : null;
 		const token = String(contract).toLowerCase();
 		if (!dex || !ADDRESS.test(token) || !Number.isSafeInteger(block) || block <= 0) return null;
 		if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) return null;
-		const key = await alchemyKey().catch(() => null);
-		if (typeof key !== 'string' || !ALCHEMY_KEY.test(key)) return null;
-		const url = `${alchemyBaseUrl(dex.network)}/${key}`;
-		const tag = `0x${block.toString(16)}`;
+		const rpc = await nodeOf(chain);
+		if (!rpc) return null;
+		const tagOf = (/** @type {number} */ n) => `0x${n.toString(16)}`;
 
-		/** @param {string} to @param {string} data @returns {Promise<string>} */
-		async function ethCall(to, data) {
-			let res;
-			try {
-				res = await f(url, {
-					method: 'POST',
-					headers: { 'content-type': 'application/json' },
-					body: JSON.stringify({
-						jsonrpc: '2.0',
-						id: 1,
-						method: 'eth_call',
-						params: [{ to, data }, tag]
-					})
-				});
-			} catch {
-				// The URL holds the key: the message names the host only.
-				throw new Error(`${dex.network}.g.alchemy.com is not reachable`);
-			}
-			const body = await res.json().catch(() => null);
-			if (!res.ok || body?.error || typeof body?.result !== 'string') {
-				throw new Error(`${dex.network}.g.alchemy.com refused eth_call`);
-			}
-			return body.result;
+		/** @param {string} to @param {string} data @param {number} [at] the block @returns {Promise<string>} */
+		async function ethCall(to, data, at = block) {
+			const result = await rpc?.('eth_call', [{ to, data }, tagOf(at)]);
+			if (typeof result !== 'string')
+				throw new Error(`${dex?.network}.g.alchemy.com refused eth_call`);
+			return result;
 		}
 
 		const quotes = /** @type {const} */ ([
@@ -258,24 +360,26 @@ export function createDexRates({
 			return eurOf.get(q) ?? null;
 		};
 
-		// Each pool's depth first; its price only for the one that counts.
-		/** @type {{ pool: string, version: 2 | 3 | 4, quote: (typeof quotes)[number], depthRaw: bigint, state: () => Promise<PoolState> }[]} */
-		const found = [];
+		/** A pool's quote side and its price at a block. @typedef {{ depthRaw: bigint, state: () => Promise<PoolState> }} Reading */
+		/** @type {{ pool: string, version: 2 | 3 | 4, quote: (typeof quotes)[number], read: (at: number) => Promise<Reading> }[]} */
+		const pools = [];
 		for (const q of quotes) {
 			const v2 = addressOf(
 				await ethCall(dex.v2Factory, SELECTOR.getPair + word(token) + word(q.erc20))
 			);
 			if (v2 !== ZERO) {
-				found.push({
+				pools.push({
 					pool: v2,
 					version: 2,
 					quote: q,
-					depthRaw: nth(await ethCall(q.erc20, SELECTOR.balanceOf + word(v2)), 0),
-					state: async () => {
-						const tokenIsToken0 = addressOf(await ethCall(v2, SELECTOR.token0)) === token;
-						const r = await ethCall(v2, SELECTOR.getReserves);
-						return { version: 2, tokenIsToken0, reserve0: nth(r, 0), reserve1: nth(r, 1) };
-					}
+					read: async (at) => ({
+						depthRaw: nth(await ethCall(q.erc20, SELECTOR.balanceOf + word(v2), at), 0),
+						state: async () => {
+							const tokenIsToken0 = addressOf(await ethCall(v2, SELECTOR.token0, at)) === token;
+							const r = await ethCall(v2, SELECTOR.getReserves, at);
+							return { version: 2, tokenIsToken0, reserve0: nth(r, 0), reserve1: nth(r, 1) };
+						}
+					})
 				});
 			}
 			for (const fee of V3_FEES) {
@@ -286,68 +390,90 @@ export function createDexRates({
 					)
 				);
 				if (v3 === ZERO) continue;
-				const tokenIsToken0 = addressOf(await ethCall(v3, SELECTOR.token0)) === token;
-				const sqrt = nth(await ethCall(v3, SELECTOR.slot0), 0);
-				const liquidity = nth(await ethCall(v3, SELECTOR.liquidity), 0);
-				found.push({
+				pools.push({
 					pool: v3,
 					version: 3,
 					quote: q,
-					depthRaw: virtualReserve(liquidity, sqrt, !tokenIsToken0),
-					state: async () => ({ version: 3, tokenIsToken0, sqrtPriceX96: sqrt })
+					read: async (at) => {
+						const tokenIsToken0 = addressOf(await ethCall(v3, SELECTOR.token0, at)) === token;
+						const sqrt = nth(await ethCall(v3, SELECTOR.slot0, at), 0);
+						const liquidity = nth(await ethCall(v3, SELECTOR.liquidity, at), 0);
+						return {
+							depthRaw: virtualReserve(liquidity, sqrt, !tokenIsToken0),
+							state: async () => ({ version: 3, tokenIsToken0, sqrtPriceX96: sqrt })
+						};
+					}
 				});
 			}
 			for (const [fee, spacing] of V4_TIERS) {
 				const id = v4PoolId(token, q.v4, fee, spacing);
-				const sqrt = nth(await ethCall(dex.v4StateView, SELECTOR.getSlot0 + id.slice(2)), 0);
-				// An empty slot: no such pool.
-				if (sqrt === 0n) continue;
-				const liquidity = nth(
-					await ethCall(dex.v4StateView, SELECTOR.getLiquidity + id.slice(2)),
-					0
-				);
-				const tokenIsToken0 = BigInt(token) < BigInt(q.v4);
-				found.push({
+				pools.push({
 					pool: id,
 					version: 4,
 					quote: q,
-					// The quote is the other currency.
-					depthRaw: virtualReserve(liquidity, sqrt, !tokenIsToken0),
-					state: async () => ({ version: 4, tokenIsToken0, sqrtPriceX96: sqrt })
+					read: async (at) => {
+						const sqrt = nth(
+							await ethCall(dex.v4StateView, SELECTOR.getSlot0 + id.slice(2), at),
+							0
+						);
+						const tokenIsToken0 = BigInt(token) < BigInt(q.v4);
+						// An empty slot: no such pool.
+						const liquidity =
+							sqrt === 0n
+								? 0n
+								: nth(await ethCall(dex.v4StateView, SELECTOR.getLiquidity + id.slice(2), at), 0);
+						return {
+							// The quote is the other currency.
+							depthRaw: virtualReserve(liquidity, sqrt, !tokenIsToken0),
+							state: async () => ({ version: 4, tokenIsToken0, sqrtPriceX96: sqrt })
+						};
+					}
 				});
 			}
 		}
 
+		/** Euros on the quote side, scaled by 10^18. @param {bigint} raw @param {bigint} rate @param {number} digits */
+		const euros = (raw, rate, digits) => (raw * rate) / 10n ** BigInt(digits);
+		const floor = BigInt(minEur) * 10n ** 18n;
+
+		// Each pool's depth first; its price only for the one that counts.
 		let best = null;
 		let bestEur = 0n;
-		for (const c of found) {
+		for (const c of pools) {
+			const reading = await c.read(block);
+			if (reading.depthRaw === 0n) continue;
 			const rate = await eurRate(c.quote.symbol);
 			if (rate === null) continue;
-			// Euros on the quote side, scaled by 10^18.
-			const eur = (c.depthRaw * rate) / 10n ** BigInt(c.quote.decimals);
+			const eur = euros(reading.depthRaw, rate, c.quote.decimals);
 			if (eur > bestEur) {
-				best = c;
+				best = { ...c, ...reading, rate };
 				bestEur = eur;
 			}
 		}
-		if (!best || bestEur < BigInt(minEur) * 10n ** 18n) return null;
+		if (!best || bestEur < floor) return null;
 		const price = quotePerToken(await best.state(), decimals, best.quote.decimals);
 		if (price <= 0n) return null;
+
+		/** @type {{ block: number, price: string | null }[]} */
+		const compared = [];
+		for (const minutes of compare) {
+			const at = block + Math.round((minutes * 60) / dex.blockSeconds);
+			if (at <= 0) {
+				compared.push({ block: at, price: null });
+				continue;
+			}
+			const then = await best.read(at);
+			const deep = euros(then.depthRaw, best.rate, best.quote.decimals) >= floor;
+			const p = deep ? quotePerToken(await then.state(), decimals, best.quote.decimals) : 0n;
+			compared.push({ block: at, price: p > 0n ? decimalOf(p, 18) : null });
+		}
 
 		// When: the block's own time.
 		let at = '';
 		try {
-			const res = await f(url, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({
-					jsonrpc: '2.0',
-					id: 1,
-					method: 'eth_getBlockByNumber',
-					params: [tag, false]
-				})
-			});
-			const ts = Number(BigInt((await res.json())?.result?.timestamp ?? '0x0'));
+			const ts = Number(
+				BigInt((await rpc('eth_getBlockByNumber', [tagOf(block), false]))?.timestamp ?? '0x0')
+			);
 			if (ts > 0) at = new Date(ts * 1000).toISOString().replace(/\.000Z$/, 'Z');
 		} catch {
 			at = '';
@@ -359,7 +485,8 @@ export function createDexRates({
 			version: best.version,
 			block,
 			at,
-			depth: decimalOf(best.depthRaw, best.quote.decimals)
+			depth: decimalOf(best.depthRaw, best.quote.decimals),
+			...(compare.length ? { compared } : {})
 		};
 	}
 
@@ -378,7 +505,7 @@ export function createDexRates({
 		return typeof key === 'string' && ALCHEMY_KEY.test(key) ? 'ready' : 'no-key';
 	}
 
-	return { poolPrice, reach };
+	return { poolPrice, blockAt, reach };
 }
 
 /**

@@ -145,7 +145,7 @@ function client() {
 const fetcher = (c, paused = false) =>
 	/** @type {import('./report.js').FetchRates} */ (
 		(assets, cutoff, manual) =>
-			fetchClosingRates({ client: c, paused, assets, cutoff, manual, accounts })
+			fetchClosingRates({ client: c, paused, assets, cutoff, manual, books })
 	);
 
 const manual = { '2026-12-31': { CHF: { rate: '1.05', reason: 'made-up figure for the test' } } };

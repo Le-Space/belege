@@ -1096,6 +1096,7 @@ export function createCommands({
 					return json(400, { error: 'contract must be 0x + 40 hex' });
 				}
 				// With the booking's block and the token's decimals: its DEX pool, when CoinGecko has no rate (#163).
+				// With decimals and `at`, without a block – a closing rate: the pool at the last block before `at`.
 				const blockText = query.get('block');
 				const decimalsText = query.get('decimals');
 				if (blockText !== null && !/^[1-9]\d{0,11}$/.test(blockText)) {
@@ -1123,7 +1124,11 @@ export function createCommands({
 					);
 				} catch (/** @type {any} */ error) {
 					// A token nobody prices, asked for each of its bookings: one line with a count.
-					if (Object.values(NO_RATE).includes(error?.code)) {
+					// A pool whose price did not hold is no unknown token: logged where the call fails.
+					if (
+						error?.code !== NO_RATE.poolUnsteady &&
+						Object.values(NO_RATE).includes(error?.code)
+					) {
 						misses.miss({ asset, chain, contract });
 						error.logged = true;
 					}
