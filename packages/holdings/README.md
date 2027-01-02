@@ -24,6 +24,7 @@ It prepares figures from the books. Which method counts, and which rate, is for 
   transfer: false }                  // true: an own transfer between two accounts
 ```
 
+- `coin` (optional) says what the asset is where its symbol does not: any string, the same on every movement of one coin. Movements share a pool, a rate and a write-down only when they are of one coin; without `coin` the `asset` stands. Two tokens that both call themselves `XYZ` need two (`XYZ@ethereum:0x…`); one coin on two chains needs the same. Whatever is computed from such a movement carries its `coin`; `coinOf(x)` (`@le-space/holdings/coin`) gives it, or the asset. `rates`, `assets` and the pools' keys go by it.
 - `decimals` may differ between the accounts of one asset (an exchange keeps 10 where the chain has 8 or 18). Everything is computed on one scale, the largest number of decimals among the asset's movements, with integers and without rounding: **no movement is left out for its decimals**, whatever the order of the list. A row and a disposal are given in their own account's decimals, a pool and a transfer in the asset's; `decimals` beside each `units` says which. To compare two of them use `onOneScale(a, b)` or `scaleUnits(units, from, to)` (`@le-space/holdings/scale`), which are exact or throw.
 - The only movement left out is one that cannot be counted at all (no whole number of `units`, no date, a value that is no number): it is reported as `invalid`, with its `id`, account and asset.
 - What comes in is an acquisition at its booked value: a purchase, the incoming side of a swap, a reward.
@@ -53,7 +54,7 @@ The euro values booked plus the results come to the cost of what is still held: 
 
 ## Value
 
-`valueHoldings({ holdings, rates, method?, previous? })`, `rates` by asset: `{ rate: '3.21', source: 'kraken', at: '2026-12-31T22:59:00Z', ref?, reason?, via? }`, EUR per whole unit.
+`valueHoldings({ holdings, rates, method?, previous? })`, `rates` by asset (by `coin` where the movements name one): `{ rate: '3.21', source: 'kraken', at: '2026-12-31T22:59:00Z', ref?, reason?, via? }`, EUR per whole unit.
 
 For each pool and both methods: `cost`, `market` (quantity × rate), `value` = the lower of the two (strict lower of cost or market, as for current assets), `writeDown` = cost − value, `carried` (the write-down of the earlier date still on what is held from it) and `change` = value − (cost − carried): below zero a write-down to book now, above zero a write-up, which never goes beyond cost.
 

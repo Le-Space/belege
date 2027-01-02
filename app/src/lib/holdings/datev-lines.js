@@ -134,10 +134,10 @@ function postingText({ kind, asset, date, positions, manual }) {
  * The rate of an asset set by hand, with its reason, or null.
  *
  * @param {HoldingsList} list
- * @param {string} asset
+ * @param {string} coin
  */
-function manualOf(list, asset) {
-	const r = list.assets.find((a) => a.asset === asset)?.rate;
+function manualOf(list, coin) {
+	const r = list.assets.find((a) => a.coin === coin)?.rate;
 	return r && (r.source === 'manual' || r.basis === 'manual')
 		? { reason: String(r.reason ?? '').trim() }
 		: null;
@@ -181,12 +181,18 @@ export function valuationLines({ list, accounts, realised = null, now = new Date
 		blocked.push('no-accounts');
 	if (blocked.length || !accounts) return { list: list.number, lines: [], blocked, noLedger };
 
-	/** @type {Map<string, { asset: string, ledger: string, cents: number, positions: number[] }>} */
+	/** @type {Map<string, { asset: string, coin: string, ledger: string, cents: number, positions: number[] }>} */
 	const groups = new Map();
 	for (const l of held) {
 		const change = /** @type {number} */ (l.change);
-		const key = list.scope === 'wallet' ? `${l.position}` : `${l.asset}\u0000${l.ledger}`;
-		const g = groups.get(key) ?? { asset: l.asset, ledger: l.ledger, cents: 0, positions: [] };
+		const key = list.scope === 'wallet' ? `${l.position}` : `${l.coin}\u0000${l.ledger}`;
+		const g = groups.get(key) ?? {
+			asset: l.asset,
+			coin: l.coin,
+			ledger: l.ledger,
+			cents: 0,
+			positions: []
+		};
 		g.cents += change;
 		g.positions.push(l.position);
 		groups.set(key, g);
@@ -198,7 +204,7 @@ export function valuationLines({ list, accounts, realised = null, now = new Date
 		if (g.cents === 0) continue;
 		const kind = g.cents < 0 ? 'writeDown' : 'writeUp';
 		const positions = [...g.positions].sort((a, b) => a - b);
-		const manual = manualOf(list, g.asset);
+		const manual = manualOf(list, g.coin);
 		const receiptNumber = receiptField(list.number, positions);
 		/** @type {{ kind: string, text: string }[]} */
 		const info = [];

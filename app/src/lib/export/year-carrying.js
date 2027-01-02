@@ -36,7 +36,14 @@
 //
 // This prepares the figures from the books. It is not tax advice.
 
-import { countsBy, cutoffAt, earlierDates, holdingsAt, onOneScale } from '@le-space/holdings';
+import {
+	coinOf,
+	countsBy,
+	cutoffAt,
+	earlierDates,
+	holdingsAt,
+	onOneScale
+} from '@le-space/holdings';
 import { holdingsReport } from '../holdings/report.js';
 import { isCryptoAccount, movementsOf } from '../holdings/books.js';
 import { listNumber, listPositions } from '../holdings/list.js';
@@ -130,6 +137,9 @@ export function carryingValue(statement, { report, movements }) {
 	const scope = settings.scope;
 	const id = String(statement.account.id);
 	const asset = String(statement.account.asset);
+	/** The pool is the coin's: another token of the same symbol is none of it. */
+	const coin = report.coins.of(id) ?? asset;
+	const inPool = (/** @type {Rec} */ x) => coinOf(/** @type {any} */ (x)) === coin;
 	const previousDate = earlierDates(cutoff.date, Number(cutoff.date.slice(0, 4)) - 1)[0];
 	const since = cutoffAt({
 		date: previousDate,
@@ -174,8 +184,7 @@ export function carryingValue(statement, { report, movements }) {
 	/** An addition without a euro value in the pool the account's cost is kept in. */
 	const missingIn = (/** @type {Rec[] | undefined} */ warnings) =>
 		(warnings ?? []).some(
-			(w) =>
-				w.code === 'cost-missing' && w.asset === asset && (scope === 'asset' || w.account === id)
+			(w) => w.code === 'cost-missing' && inPool(w) && (scope === 'asset' || w.account === id)
 		);
 	/** Held at a cost an addition without a euro value is part of: the figure would be too low. */
 	const unknownCost = {
@@ -207,7 +216,7 @@ export function carryingValue(statement, { report, movements }) {
 	]);
 	const leftOut =
 		invalid.some((w) =>
-			scope === 'asset' ? !w.asset || w.asset === asset : !w.account || w.account === id
+			scope === 'asset' ? !w.asset || inPool(w) : !w.account || w.account === id
 		) ||
 		statement.lines.some(
 			(l) => l.quantity !== null && !/^-?0+$/.test(l.quantity) && !contained.has(String(l.tx.id))
@@ -287,7 +296,7 @@ export function carryingValue(statement, { report, movements }) {
 							...holdings.transfers,
 							...movements.filter((x) => countsBy(x, cutoff))
 						]
-							.filter((x) => x.asset === asset)
+							.filter(inPool)
 							.map((x) => x.account)
 					])
 				].map(partsOf)

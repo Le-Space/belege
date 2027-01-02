@@ -81,7 +81,8 @@ export function holdingsCsv(list) {
 			methode: methodName(list.method),
 			konto: inert(l.account),
 			sachkonto: l.ledger,
-			asset: inert(l.asset),
+			// Two tokens of one symbol: with the contract.
+			asset: inert(l.name),
 			menge: quantityText(l.units, l.decimals),
 			kurs_eur: l.rate ? l.rate.rate.replace('.', ',') : '',
 			kurs_grundlage: l.rate?.basis ?? '',

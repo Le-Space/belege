@@ -10,7 +10,7 @@
 	// difference (§ 256a HGB).
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { app, currentStore, pairedClient } from '#lib/session.svelte.js';
+	import { app, currentStore, pairedClient, refreshNow } from '#lib/session.svelte.js';
 	import { getSetting, setSetting } from '#lib/store/settings.js';
 	import { intlLocale, t } from '#lib/i18n/index.js';
 	import { formatMoney } from '#lib/bank/format.js';
@@ -26,7 +26,9 @@
 	import { valuationLines, valuationStapel } from '#lib/holdings/datev-lines.js';
 	import { encodeWindows1252 } from '#lib/export/cp1252.js';
 	import { cleanDatevSettings } from '#lib/booking/settings.js';
-	import { movementsOf } from '#lib/holdings/books.js';
+	import { coinsOf, movementsOf } from '#lib/holdings/books.js';
+	import { coinNames } from '#lib/holdings/coins.js';
+	import { joinCoins, joinedByHand, separateCoins } from '#lib/holdings/coin-actions.js';
 	import { fiscalYears, holdingsReport } from '#lib/holdings/report.js';
 	import { holdingsList } from '#lib/holdings/list.js';
 	import { DAILY_KEY } from '#lib/holdings/daily.js';
@@ -124,7 +126,7 @@
 		try {
 			const paused = Boolean(app.network.paused);
 			const client = paused ? null : await pairedClient();
-			const accounts = $state.snapshot(app.accounts);
+			const b = books();
 			const s = $state.snapshot(settings);
 			/** @type {import('#lib/holdings/report.js').FetchRates} */
 			const fetchRates = (assets, cutoff, manual) =>
@@ -135,9 +137,8 @@
 					cutoff,
 					manual,
 					pegged: s.pegged,
-					accounts
+					books: b
 				});
-			const b = books();
 			// Since when accounts exist, as stated by hand on the daily balances.
 			const store = currentStore();
 			const daily = store ? await getSetting(store.settings, DAILY_KEY) : null;
@@ -277,18 +278,63 @@
 		);
 	}
 
-	let manualHere = $derived(Object.entries(settings.manualRates[date] ?? {}));
 	/** The list as computed last (typed: TypeScript narrows the `null` it starts with). */
 	const current = () => /** @type {import('#lib/holdings/list.js').HoldingsList | null} */ (list);
 	let fxLines = $derived(current()?.foreign?.lines ?? []);
 	let hasRows = $derived(Boolean((current()?.lines.length ?? 0) || fxLines.length));
 	/** The assets a rate can be set by hand for: the crypto assets and the currencies. */
 	let manualAssets = $derived([
-		...new Set([
-			...(current()?.assets ?? []).map((a) => a.asset),
-			...fxLines.map((l) => l.currency)
-		])
+		...new Set([...(current()?.assets ?? []).map((a) => a.coin), ...fxLines.map((l) => l.currency)])
 	]);
+	let coins = $derived(
+		coinsOf({
+			transactions: app.transactions,
+			accounts: app.accounts,
+			classifications: app.classifications
+		})
+	);
+	/** A coin as the list names it; a rate set for one that is not in it by its contract. @param {string} key */
+	const coinName = (key) =>
+		current()?.assets.find((a) => a.coin === coins.coin(key).key)?.name ??
+		coinNames(coins, [key]).get(coins.coin(key).key) ??
+		key;
+	let manualHere = $derived(Object.entries(settings.manualRates[date] ?? {}));
+
+	/** Coins a person joined, to be taken apart again. */
+	let joined = $derived(
+		// Once per coin: until the list is computed again it may still have two that are one by now.
+		[...new Set((current()?.assets ?? []).map((a) => coins.coin(a.coin).key))]
+			.map((key) => coins.coin(key))
+			.filter((c) => joinedByHand(c, app.accounts))
+	);
+	/** What is asked before the books' figures change: two coins to join, or one to take apart. @type {{ one: string, other: string | null } | null} */
+	let asking = $state(null);
+	let changing = $state(false);
+
+	async function changeCoins() {
+		const store = currentStore();
+		const what = asking;
+		if (!store || !what || changing) return;
+		changing = true;
+		try {
+			const one = coins.coin(what.one);
+			if (what.other === null) await separateCoins(store, one);
+			else await joinCoins(store, one, coins.coin(what.other));
+			asking = null;
+			await refreshNow();
+			await compute();
+		} catch (error) {
+			failed = error instanceof Error ? error.message : String(error);
+		} finally {
+			changing = false;
+		}
+	}
+
+	/** The pairs of a symbol's coins that can be joined: an unlisted one with any after it or the listed one. @param {import('#lib/holdings/list.js').SameSymbol} s */
+	const pairsOf = (s) =>
+		s.coins.flatMap((a, i) =>
+			s.coins.slice(i + 1).map((b) => (a.listed ? { one: b, other: a } : { one: a, other: b }))
+		);
 	let fxDatev = $derived.by(() => {
 		const foreign = current()?.foreign;
 		const fx = yearEndSaved.fx;
@@ -338,12 +384,12 @@
 	const warningText = (w) => {
 		const key = `bestaende.warning.${w.code}`;
 		const text = t(key, {
-			asset: w.asset ?? '',
+			asset: w.name ?? w.asset ?? '',
 			account: w.label,
 			quantity:
 				w.units !== undefined && Number.isInteger(w.decimals)
 					? qty(String(w.units).replace('-', ''), w.decimals, w.asset)
-					: (w.asset ?? '')
+					: (w.name ?? w.asset ?? '')
 		});
 		return text === key ? w.code : text;
 	};
@@ -595,7 +641,7 @@
 				{/each}
 				{#each list.missingRates as m (m.asset)}
 					<li data-testid="holdings-missing-rate">
-						{t('bestaende.missingRate', { asset: m.asset, error: m.error })}
+						{t('bestaende.missingRate', { asset: m.name, error: m.error })}
 					</li>
 				{/each}
 				{#each Object.entries(list.rateErrors) as [key, error] (key)}
@@ -626,6 +672,81 @@
 		</section>
 	{/if}
 
+	{#if list.sameSymbol.length || joined.length}
+		<section class="mt-4 {card} text-sm text-text" data-testid="holdings-same-symbol">
+			{#each list.sameSymbol as s (s.symbol)}
+				<h2 class="text-sm font-semibold text-heading">
+					{t('bestaende.sameSymbol.title', { symbol: s.symbol })}
+				</h2>
+				<p class="mt-1 text-xs text-faint">{t('bestaende.sameSymbol.intro')}</p>
+				<ul class="mt-2 list-disc space-y-1 pl-5">
+					{#each s.coins as c (c.coin)}
+						<li class="wrap-anywhere">{c.name}: {c.accounts.join(', ')}</li>
+					{/each}
+				</ul>
+				<div class="mt-2 mb-3 flex flex-wrap gap-2">
+					{#each pairsOf(s) as p (p.one.coin + p.other.coin)}
+						<button
+							type="button"
+							class="{button} wrap-anywhere"
+							disabled={changing}
+							onclick={() => (asking = { one: p.one.coin, other: p.other.coin })}
+							data-testid="holdings-join"
+							>{t('bestaende.sameSymbol.join', { one: p.one.name, other: p.other.name })}</button
+						>
+					{/each}
+				</div>
+			{/each}
+			{#each joined as c (c.key)}
+				<p class="mt-1 flex flex-wrap items-center gap-2" data-testid="holdings-joined">
+					<span class="wrap-anywhere"
+						>{t('bestaende.sameSymbol.joined', {
+							symbol: c.symbol,
+							tokens: [...(c.listed ? [c.symbol] : []), ...c.tokens.map((x) => x.label)].join(', ')
+						})}</span
+					>
+					<button
+						type="button"
+						class="text-xs underline"
+						disabled={changing}
+						onclick={() => (asking = { one: c.key, other: null })}
+						data-testid="holdings-separate">{t('bestaende.sameSymbol.separate')}</button
+					>
+				</p>
+			{/each}
+			{#if asking}
+				<div
+					class="mt-3 rounded-md border border-warning/40 bg-warning/10 px-3 py-2"
+					data-testid="holdings-coins-confirm"
+				>
+					<p class="wrap-anywhere">
+						{asking.other === null
+							? t('bestaende.sameSymbol.separateConfirm')
+							: t('bestaende.sameSymbol.confirm', {
+									one: coinName(asking.one),
+									other: coinName(asking.other)
+								})}
+					</p>
+					<div class="mt-2 flex gap-2">
+						<button
+							type="button"
+							class={button}
+							disabled={changing}
+							onclick={changeCoins}
+							data-testid="holdings-coins-yes"
+							>{asking.other === null
+								? t('bestaende.sameSymbol.separate')
+								: t('bestaende.sameSymbol.yes')}</button
+						>
+						<button type="button" class={button} disabled={changing} onclick={() => (asking = null)}
+							>{t('bestaende.sameSymbol.cancel')}</button
+						>
+					</div>
+				</div>
+			{/if}
+		</section>
+	{/if}
+
 	<section class="mt-4 {card} overflow-x-auto" data-testid="holdings-table">
 		{#if !list.lines.length}
 			<p class="text-sm text-faint" data-testid="holdings-empty">{t('bestaende.empty')}</p>
@@ -649,6 +770,10 @@
 							<td class="py-1.5 pr-3 text-heading">
 								{l.account}
 								{#if l.ledger}<span class="block text-xs text-faint">{l.ledger}</span>{/if}
+								{#if l.name !== l.asset}<span
+										class="block text-xs wrap-anywhere text-faint"
+										data-testid="holdings-token">{l.name}</span
+									>{/if}
 							</td>
 							<td class="py-1.5 pr-3 text-right tabular-nums" data-testid="holdings-quantity"
 								>{qty(l.units, l.decimals, l.asset)}</td
@@ -691,9 +816,9 @@
 					{/each}
 				</tbody>
 				<tfoot>
-					{#each list.assets as a (a.asset)}
+					{#each list.assets as a (a.coin)}
 						<tr class="text-xs text-text" data-testid="holdings-asset-total">
-							<td class="py-1 pr-3">{t('bestaende.assetTotal', { asset: a.asset })}</td>
+							<td class="py-1 pr-3">{t('bestaende.assetTotal', { asset: a.name })}</td>
 							<td class="py-1 pr-3 text-right tabular-nums">{qty(a.units, a.decimals, a.asset)}</td>
 							<td></td>
 							<td class="py-1 pr-3 text-right tabular-nums"
@@ -911,7 +1036,7 @@
 				<ul class="mt-2 space-y-1 text-sm">
 					{#each manualHere as [asset, m] (asset)}
 						<li class="flex flex-wrap items-center gap-2" data-testid="holdings-manual-rate">
-							<span class="text-heading">{asset}: {formatRate(m.rate)}</span>
+							<span class="text-heading">{coinName(asset)}: {formatRate(m.rate)}</span>
 							<span class="text-faint">{m.reason}</span>
 							<button
 								type="button"
@@ -931,7 +1056,7 @@
 						data-testid="holdings-manual-asset"
 					>
 						<option value=""></option>
-						{#each manualAssets as a (a)}<option value={a}>{a}</option>{/each}
+						{#each manualAssets as a (a)}<option value={a}>{coinName(a)}</option>{/each}
 					</select>
 				</label>
 				<label class="text-sm text-faint">

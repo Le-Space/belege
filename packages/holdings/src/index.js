@@ -6,6 +6,7 @@
 // Browser and Node; no network, rates handed in.
 
 export { cutoffAt, countsBy, localDay, isTimeZone, earlierDates } from './cutoff.js';
+export { coinOf } from './coin.js';
 export { holdingsAt, allocate } from './holdings.js';
 export { valueHoldings, marketCents, METHODS } from './value.js';
 export { scaleUnits, commonDecimals, onOneScale, MAX_DECIMALS } from './scale.js';

@@ -966,11 +966,22 @@ _Zahlungen → Export → Bestandsliste zum Stichtag_ öffnet die Seite **Krypto
 - **Anschaffungskosten nach beiden Verfahren nebeneinander**: FIFO-Posten und gleitender Durchschnitt. Das Verfahren der Bücher (_Einstellungen → Buchhaltung (DATEV)_, #1224) wählt, welches in den Wert eingeht; voreingestellt ist **FIFO**. Die Zahlen des anderen Verfahrens stehen daneben.
 - **Strenges Niederstwertprinzip** (Krypto als Umlaufvermögen, § 253 Abs. 4 HGB): je Asset (voreingestellt) oder je Wallet der niedrigere Wert aus Anschaffungskosten und Menge × Stichtagskurs. Eine Abschreibung eines früheren Stichtags bleibt für die noch gehaltenen Einheiten bestehen; steigt der Kurs wieder, wird zugeschrieben, nie über die Anschaffungskosten (§ 253 Abs. 5 HGB). Die Seite zeigt die Abschreibung des Jahres, die Zuschreibung und die Summe.
 
+**Was ein Asset ist** (`app/src/lib/holdings/coins.js`): Das Symbol sagt es nicht, denn jeder Vertrag kann sich jedes Symbol geben.
+
+- Ein **gelistetes** Asset – an einer Börse gehalten, die eigene Münze einer Chain oder ein Token mit dem Vertrag, den Belege für die Chain führt – ist sein Symbol, egal wo es liegt: USDC bei Kraken, auf Ethereum und auf Base ist ein Topf.
+- **Jeder andere Token** ist seine Chain und sein Vertrag. Zwei mit demselben Symbol haben je eigene Anschaffungskosten, einen eigenen Stichtagskurs und eine eigene Abschreibung; ebenso ein gelistetes Asset und ein Token, der nur dessen Symbol trägt.
+- Eine **eigene Umbuchung**, deren beide Seiten in den Büchern stehen, verbindet ihre zwei Konten: Was die Börse verließ und in der Wallet ankam, ist eine Münze. Ist nur eine Seite bekannt, wird nichts verbunden; ein solcher Eingang wird als empfangen ohne Versand genannt.
+- **Von Hand zusammengeführt**: Die Seite listet Tokens mit gleichem Symbol und bietet _… und … sind dieselbe Münze_ an, etwa für eine Münze, die auf zwei Chains gekauft und nie dazwischen bewegt wurde. Das steht an den Konten in den versiegelten Büchern und lässt sich mit _Wieder trennen_ zurücknehmen. Beides ändert Ergebnisse und Abschreibungen aller Jahre; die Seite sagt das vorher.
+
+Stehen zwei Münzen mit demselben Symbol in der Liste, nennen Seite, PDF und CSV Chain und Vertrag (gekürzt; vollständig, wo zwei gleich aussehen) und je eine Summe. Bücher ohne solche Tokens behalten ihre Zahlen. Exportierte Dateien ändern sich nicht; ein erneuter Export eines Zeitraums kann andere Beträge ergeben, und der Vergleich mit dem früheren Export nennt das gemeinsame Symbol als Grund. Ob etwas Eingereichtes zu berichtigen ist, entscheidet die Steuerberatung.
+
 **Der Stichtagskurs** (`@le-space/rates` `closingRate`), jeder mit Grundlage, Quelle und dem Zeitpunkt, für den er gefragt wurde:
 
 - **Markt**: Krakens EUR-Preis in der Minute des Stichtags, über die Bridge gefragt (kein neuer Host);
 - **Bindung**: USDC und USDT (Einstellung) als 1 USD × EZB-Kurs des Tages;
 - **von Hand**: ein eingetragener Kurs mit Begründung, der vor den anderen gilt; ist das Netz pausiert oder keine Bridge gekoppelt, gehen Kurse nur so, und die Seite sagt es.
+
+Ein Kurs gehört zu einer Münze. Ein Kurs, der für ein Symbol gesetzt wurde, bevor Tokens unterschieden wurden, gilt für das gelistete Asset; für einen nicht gelisteten Token nur, wenn am Stichtag keine andere Münze mit diesem Symbol gehalten wird. Die Stablecoin-Einstellung gilt genauso. Ein nicht gelisteter Token wird über seinen Vertrag gefragt, nie über das Symbol, das er sich gibt.
 
 **Der Stichtag**: Datum, Uhrzeit (voreingestellt 23:59:59) und Zeitzone (IANA-Name, voreingestellt Europe/Berlin) ergeben einen Zeitpunkt, der auch in UTC gedruckt wird; Sommer- und Winterzeit sind berücksichtigt. Bilanzstichtag ist der letzte Tag des Geschäftsjahres der Bücher (Startmonat unter _Einstellungen → Buchhaltung (DATEV)_), ein anderes Datum lässt sich eintragen.
 

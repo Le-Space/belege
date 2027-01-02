@@ -4335,6 +4335,8 @@ export default {
 			'no-receipt': '„Kein Beleg nötig“ gesetzt',
 			'bank-fee': 'Als Bankgebühr eingeordnet',
 			'fake-token': 'Token als Fake-Token markiert',
+			'same-coin': 'Tokens als dieselbe Münze zusammengeführt',
+			'same-coin-undo': 'Zusammengeführte Tokens wieder getrennt',
 			'fake-token-undo': 'Markierung als Fake-Token zurückgenommen',
 			'vat-pair-confirmed': 'Gebühr und Umsatzsteuer als Paar gebucht',
 			'vat-pair-lifted': 'Paar aus Gebühr und Umsatzsteuer aufgehoben',
@@ -4736,6 +4738,8 @@ export default {
 				bookingAdded: 'Die Buchung kam nach dem Export in die Bücher.',
 				bookingDeleted: 'Die Buchung wurde gelöscht.',
 				fakeToken: 'Die Buchung gehört zu einem Fake-Token und steht nicht mehr im Export.',
+				sameSymbol:
+					'Mehrere Tokens haben dieses Symbol. Jeder Token hat jetzt seine eigenen Anschaffungskosten, oder du hast Tokens zusammengeführt oder getrennt.',
 				takeover:
 					'Die Buchung liegt vor der Übernahme ihres Kontos und ist nicht mehr in den Büchern.',
 				transferCost:
@@ -5492,6 +5496,20 @@ export default {
 			'no-bookings':
 				'{account}: nicht in der Liste – es hat keine Buchung, die Quelle meldet aber einen Saldo.',
 			where: 'Beginn unter Tagessalden angeben'
+		},
+		sameSymbol: {
+			title: 'Gleiches Symbol, verschiedene Tokens: {symbol}',
+			intro:
+				'Jeder dieser Tokens hat eigene Anschaffungskosten, einen eigenen Kurs und eine eigene Abschreibung. Ist es in Wahrheit dieselbe Münze, etwa auf zwei Chains, führe sie zusammen. Ein Fake-Token gehört nicht dazu: Markiere ihn in der Zahlung.',
+			join: '{one} und {other} sind dieselbe Münze',
+			confirm:
+				'{one} und {other} bekommen gemeinsame Anschaffungskosten und einen gemeinsamen Kurs. Das ändert Ergebnisse und Abschreibungen in allen Jahren, auch in schon exportierten Zeiträumen. Exportierte Dateien bleiben, wie sie sind.',
+			yes: 'Zusammenführen',
+			cancel: 'Abbrechen',
+			joined: 'Von dir zusammengeführt: {symbol} ({tokens}).',
+			separate: 'Wieder trennen',
+			separateConfirm:
+				'Die Tokens bekommen wieder getrennte Anschaffungskosten und Kurse. Das ändert Ergebnisse und Abschreibungen in allen Jahren, auch in schon exportierten Zeiträumen. Exportierte Dateien bleiben, wie sie sind.'
 		},
 		missingEarlierRate:
 			'{what}: kein Kurs zum früheren Stichtag ({error}); eine Abschreibung von damals fehlt.',

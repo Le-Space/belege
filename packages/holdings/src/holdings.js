@@ -36,6 +36,9 @@
 // twice, once as the write-down and once in the disposal's result against
 // cost. What is still on the lots at the cut-off is `carried`.
 //
+// What is one asset is the movement's `coin`, its `asset` (the symbol) where
+// it names none: two tokens of one symbol are two (coin.js).
+//
 // Integers only: quantities as BigInt of the smallest unit, cost in cents.
 //
 // An exchange and a wallet keep the same asset with different numbers of
@@ -45,6 +48,7 @@
 // – is given in that account's own decimals, what spans accounts – a pool, a
 // transfer – in the asset's; each says which in `decimals`.
 
+import { coinOf, sameCoin } from './coin.js';
 import { countsBy } from './cutoff.js';
 import { isDecimals, scaleUnits } from './scale.js';
 
@@ -53,6 +57,8 @@ import { isDecimals, scaleUnits } from './scale.js';
  * @property {string} id
  * @property {string} account
  * @property {string} asset
+ * @property {string} [coin] what the asset is, where its symbol does not say it: movements share a
+ *   pool, a rate and a write-down only when they are of one coin. The `asset` by default
  * @property {number} decimals
  * @property {string} units signed integer of the smallest unit of `decimals`; two accounts may
  *   keep one asset with different decimals
@@ -74,6 +80,7 @@ import { isDecimals, scaleUnits } from './scale.js';
  *   `unpaired-in`: received without a send, booked as an acquisition at its value;
  *   `cost-missing`: an acquisition without a euro value, at nothing
  * @property {string} [asset]
+ * @property {string} [coin] the movement's, where it is not the asset (coin.js)
  * @property {string} [account]
  * @property {string} [id]
  * @property {string} [units]
@@ -90,16 +97,18 @@ import { isDecimals, scaleUnits } from './scale.js';
  * @typedef {object} Row one account and asset
  * @property {string} account
  * @property {string} asset
+ * @property {string} [coin] the movements', where it is not the asset (coin.js)
  * @property {number} decimals the account's own: the largest among its movements of the asset
  * @property {string} units the quantity the bookings give at the date
  * @property {Costs} cost of that quantity
- * @property {string} pool the pool's key: the asset, or `<account>|<asset>`
+ * @property {string} pool the pool's key: the coin, or `<account>|<coin>`
  */
 
 /**
  * @typedef {object} Pool
  * @property {string} key
  * @property {string} asset
+ * @property {string} [coin] the movements', where it is not the asset (coin.js)
  * @property {number} decimals the largest among all movements of the asset
  * @property {string} units
  * @property {Costs} cost
@@ -128,6 +137,7 @@ import { isDecimals, scaleUnits } from './scale.js';
  * @property {string} id the movement's
  * @property {string} account
  * @property {string} asset
+ * @property {string} [coin] the movements', where it is not the asset (coin.js)
  * @property {number} decimals
  * @property {string} units what went out, positive
  * @property {string} [at]
@@ -147,6 +157,7 @@ import { isDecimals, scaleUnits } from './scale.js';
  * @property {string} id the movement's
  * @property {string} account
  * @property {string} asset
+ * @property {string} [coin] the movements', where it is not the asset (coin.js)
  * @property {number} decimals of `units` and `paired`: the largest among all movements of the
  *   asset, so the two sides compare
  * @property {'out' | 'in'} side sent or received
@@ -401,6 +412,7 @@ function valid(m) {
 		m.account !== '' &&
 		typeof m.asset === 'string' &&
 		m.asset !== '' &&
+		(m.coin === undefined || (typeof m.coin === 'string' && m.coin !== '')) &&
 		isDecimals(m.decimals) &&
 		typeof m.units === 'string' &&
 		INT.test(m.units) &&
@@ -416,6 +428,18 @@ function momentOf(/** @type {Movement} */ m) {
 		if (Number.isFinite(ms)) return ms;
 	}
 	return Date.parse(`${String(m.day ?? m.at).slice(0, 10)}T12:00:00Z`);
+}
+
+/**
+ * The order of the rows: by asset, the coins of one symbol apart, then account.
+ *
+ * @param {{ account: string, asset: string, coin?: string }} a
+ * @param {{ account: string, asset: string, coin?: string }} b
+ */
+function byCoinAndAccount(a, b) {
+	if (a.asset !== b.asset) return a.asset < b.asset ? -1 : 1;
+	if (coinOf(a) !== coinOf(b)) return coinOf(a) < coinOf(b) ? -1 : 1;
+	return a.account < b.account ? -1 : 1;
 }
 
 /**
@@ -460,9 +484,9 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 	};
 	/** @type {Warning[]} */
 	const warnings = [];
-	/** @type {Map<string, number>} the largest number of decimals, by asset */
+	/** @type {Map<string, number>} the largest number of decimals, by coin */
 	const decimalsOf = new Map();
-	/** @type {Map<string, number>} the same per account and asset */
+	/** @type {Map<string, number>} the same per account and coin */
 	const ownDecimals = new Map();
 	/** @param {Map<string, number>} map @param {string} key @param {number} d */
 	const atLeast = (map, key, d) => map.set(key, Math.max(map.get(key) ?? 0, d));
@@ -476,24 +500,25 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 				code: 'invalid',
 				id: typeof x?.id === 'string' ? x.id : String(i),
 				...(typeof x?.account === 'string' && x.account ? { account: x.account } : {}),
-				...(typeof x?.asset === 'string' && x.asset ? { asset: x.asset } : {})
+				...(typeof x?.asset === 'string' && x.asset ? { asset: x.asset } : {}),
+				...(typeof x?.coin === 'string' && x.coin ? { coin: x.coin } : {})
 			});
 			continue;
 		}
-		atLeast(decimalsOf, m.asset, m.decimals);
-		atLeast(ownDecimals, `${m.account}|${m.asset}`, m.decimals);
+		atLeast(decimalsOf, coinOf(m), m.decimals);
+		atLeast(ownDecimals, `${m.account}|${coinOf(m)}`, m.decimals);
 		if (!countsBy(m, cutoff)) continue;
 		if (BigInt(m.units) === 0n) continue;
 		list.push({ m, i, t: momentOf(m), r: rankOf(m) });
 	}
 	list.sort((a, b) => a.t - b.t || a.r - b.r || a.i - b.i);
-	const scaleOf = (/** @type {string} */ asset) => /** @type {number} */ (decimalsOf.get(asset));
-	/** A movement's units on the asset's scale. @param {Movement} m */
-	const unitsOf = (m) => scaleUnits(m.units, m.decimals, scaleOf(m.asset));
+	const scaleOf = (/** @type {Movement} */ m) => /** @type {number} */ (decimalsOf.get(coinOf(m)));
+	/** A movement's units on its coin's scale. @param {Movement} m */
+	const unitsOf = (m) => scaleUnits(m.units, m.decimals, scaleOf(m));
 
 	const fifo = new Fifo();
 	const avg = new Average();
-	/** @type {Map<string, Lot[]>} lots on their way, by asset */
+	/** @type {Map<string, Lot[]>} lots on their way, by coin */
 	const fifoTransit = new Map();
 	/** @type {Map<string, Share[]>} */
 	const avgTransit = new Map();
@@ -508,13 +533,14 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 		id: m.id,
 		account: m.account,
 		asset: m.asset,
-		decimals: scaleOf(m.asset),
+		...sameCoin(m),
+		decimals: scaleOf(m),
 		side,
 		units: n.toString(),
 		...(m.at !== undefined ? { at: m.at } : {}),
 		...(m.day !== undefined ? { day: m.day } : {})
 	});
-	/** @type {Map<string, { account: string, asset: string, units: bigint }>} */
+	/** @type {Map<string, { m: Movement, units: bigint }>} */
 	const quantities = new Map();
 	/** @type {Disposal[]} */
 	const disposals = [];
@@ -522,7 +548,7 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 	let marked = !since;
 
 	const keyOf = (/** @type {Movement} */ m) =>
-		scope === 'wallet' ? `${m.account}|${m.asset}` : m.asset;
+		scope === 'wallet' ? `${m.account}|${coinOf(m)}` : coinOf(m);
 
 	for (const { m } of list) {
 		if (!marked && since && !countsBy(m, since)) {
@@ -532,8 +558,8 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 			marked = true;
 		}
 		const units = unitsOf(m);
-		const q = `${m.account}|${m.asset}`;
-		const held = quantities.get(q) ?? { account: m.account, asset: m.asset, units: 0n };
+		const q = `${m.account}|${coinOf(m)}`;
+		const held = quantities.get(q) ?? { m, units: 0n };
 		held.units += units;
 		quantities.set(q, held);
 		const key = keyOf(m);
@@ -541,9 +567,15 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 		if (units > 0n) {
 			const cost = BigInt(Math.abs(Math.round(Number(m.costCents ?? 0))));
 			if (m.costMissing && !m.transfer)
-				warnings.push({ code: 'cost-missing', asset: m.asset, account: m.account, id: m.id });
+				warnings.push({
+					code: 'cost-missing',
+					asset: m.asset,
+					...sameCoin(m),
+					account: m.account,
+					id: m.id
+				});
 			if (m.transfer) {
-				const { lots, shares, short } = receive(m.asset, units);
+				const { lots, shares, short } = receive(coinOf(m), units);
 				const part = short > 0n ? mulDiv(cost, short, units) : 0n;
 				const noValue = short > 0n && Boolean(m.costMissing);
 				/** @type {Map<string, { fifo: bigint, average: bigint }>} write-downs by sender */
@@ -595,10 +627,11 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 					warnings.push({
 						code: 'unpaired-in',
 						asset: m.asset,
+						...sameCoin(m),
 						account: m.account,
 						id: m.id,
 						units: short.toString(),
-						decimals: scaleOf(m.asset)
+						decimals: scaleOf(m)
 					});
 					const missing = Boolean(m.costMissing);
 					fifo.put(key, { units: short, cost: part, seq: seq++, prev: false, missing });
@@ -642,9 +675,10 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 			transfers.push(t);
 			for (const l of f.parts) l.from = m.account;
 			a.part.from = m.account;
-			fifoTransit.set(m.asset, [...(fifoTransit.get(m.asset) ?? []), ...f.parts]);
-			avgTransit.set(m.asset, [...(avgTransit.get(m.asset) ?? []), a.part]);
-			sends.set(m.asset, [...(sends.get(m.asset) ?? []), { m, units: out, t }]);
+			const coin = coinOf(m);
+			fifoTransit.set(coin, [...(fifoTransit.get(coin) ?? []), ...f.parts]);
+			avgTransit.set(coin, [...(avgTransit.get(coin) ?? []), a.part]);
+			sends.set(coin, [...(sends.get(coin) ?? []), { m, units: out, t }]);
 		} else {
 			const proceeds = Math.abs(Math.round(Number(m.costCents ?? 0)));
 			const fifoCost = f.parts.reduce((s, l) => s + l.cost, 0n);
@@ -667,6 +701,7 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 				id: m.id,
 				account: m.account,
 				asset: m.asset,
+				...sameCoin(m),
 				decimals: m.decimals,
 				units: (-BigInt(m.units)).toString(),
 				...(m.at !== undefined ? { at: m.at } : {}),
@@ -686,12 +721,12 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 	/**
 	 * What an own transfer received takes from what was sent, oldest send first.
 	 *
-	 * @param {string} asset @param {bigint} units
+	 * @param {string} coin @param {bigint} units
 	 */
-	function receive(asset, units) {
+	function receive(coin, units) {
 		const lots = [];
 		const shares = [];
-		const ft = fifoTransit.get(asset) ?? [];
+		const ft = fifoTransit.get(coin) ?? [];
 		let need = units;
 		while (need > 0n && ft.length) {
 			const { taken, left } = splitLot(ft[0], need);
@@ -700,7 +735,7 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 			if (left) ft[0] = left;
 			else ft.shift();
 		}
-		const at = avgTransit.get(asset) ?? [];
+		const at = avgTransit.get(coin) ?? [];
 		let needA = units;
 		while (needA > 0n && at.length) {
 			const s = at[0];
@@ -730,7 +765,7 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 				needA = 0n;
 			}
 		}
-		const sent = sends.get(asset) ?? [];
+		const sent = sends.get(coin) ?? [];
 		let needS = units;
 		while (needS > 0n && sent.length) {
 			const took = sent[0].units <= needS ? sent[0].units : needS;
@@ -761,40 +796,40 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 	for (const [t, n] of pairedOf) t.paired = n.toString();
 	// What is still on its way stays out of every pool (reported below).
 
-	for (const [asset, sent] of sends) {
+	for (const sent of sends.values()) {
 		for (const s of sent) {
 			if (s.units > 0n)
 				warnings.push({
 					code: 'unpaired-out',
-					asset,
+					asset: s.m.asset,
+					...sameCoin(s.m),
 					account: s.m.account,
 					id: s.m.id,
 					units: s.units.toString(),
-					decimals: scaleOf(asset)
+					decimals: scaleOf(s.m)
 				});
 		}
 	}
 
 	const held = [...quantities.values()]
 		.filter((h) => h.units !== 0n)
-		.sort((a, b) =>
-			a.asset === b.asset ? (a.account < b.account ? -1 : 1) : a.asset < b.asset ? -1 : 1
-		);
+		.sort((a, b) => byCoinAndAccount(a.m, b.m));
 	for (const h of held) {
 		if (h.units < 0n)
 			warnings.push({
 				code: 'negative',
-				asset: h.asset,
-				account: h.account,
+				asset: h.m.asset,
+				...sameCoin(h.m),
+				account: h.m.account,
 				units: h.units.toString(),
-				decimals: scaleOf(h.asset)
+				decimals: scaleOf(h.m)
 			});
 	}
 
 	/** @type {Map<string, typeof held>} */
 	const byPool = new Map();
 	for (const h of held) {
-		const key = scope === 'wallet' ? `${h.account}|${h.asset}` : h.asset;
+		const key = keyOf(h.m);
 		byPool.set(key, [...(byPool.get(key) ?? []), h]);
 	}
 
@@ -803,8 +838,8 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 	/** @type {Pool[]} */
 	const pools = [];
 	for (const [key, members] of byPool) {
-		const asset = members[0].asset;
-		const decimals = scaleOf(asset);
+		const { m } = members[0];
+		const decimals = scaleOf(m);
 		const fs = fifo.state(key);
 		const as = avg.state(key);
 		const weights = members.map((h) => (h.units > 0n ? h.units : 0n));
@@ -812,10 +847,11 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 		const avgParts = allocate(as.cost, weights);
 		members.forEach((h, i) => {
 			// The sum of an account's own movements is exact in its own decimals.
-			const own = /** @type {number} */ (ownDecimals.get(`${h.account}|${asset}`));
+			const own = /** @type {number} */ (ownDecimals.get(`${h.m.account}|${coinOf(m)}`));
 			rows.push({
-				account: h.account,
-				asset,
+				account: h.m.account,
+				asset: h.m.asset,
+				...sameCoin(h.m),
 				decimals: own,
 				units: scaleUnits(h.units, decimals, own).toString(),
 				cost: { fifo: Number(fifoParts[i]), average: Number(avgParts[i]) },
@@ -824,7 +860,8 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 		});
 		pools.push({
 			key,
-			asset,
+			asset: m.asset,
+			...sameCoin(m),
 			decimals,
 			units: members.reduce((s, h) => s + h.units, 0n).toString(),
 			cost: { fifo: Number(fs.cost), average: Number(as.cost) },
@@ -835,9 +872,7 @@ export function holdingsAt({ movements, cutoff, since, scope = 'asset', previous
 			...(before ? { carried: { fifo: Number(fs.wd), average: Number(as.wd) } } : {})
 		});
 	}
-	rows.sort((a, b) =>
-		a.asset === b.asset ? (a.account < b.account ? -1 : 1) : a.asset < b.asset ? -1 : 1
-	);
+	rows.sort(byCoinAndAccount);
 	pools.sort((a, b) => (a.key < b.key ? -1 : 1));
 	return { cutoff, scope, rows, pools, disposals, transfers, warnings };
 }

@@ -15,12 +15,16 @@
 // so does what moved before an account was taken over (takeover/rule.js).
 // That rule is `ownTransferRule`, the one the export plan and the statements
 // ask too (#1256).
+//
+// Two tokens of one symbol are two coins (coins.js): a movement whose symbol
+// does not say which one it is of names it (`coin`).
 
 import { cutoffAt, holdingsAt } from '@le-space/holdings';
 import { hasQuantity } from '../assets/valuation.js';
 import { lastDay } from '../export/statement.js';
 import { toUnits } from '../assets/quantity.js';
 import { beforeTakeover, monthBalancesInBooks } from '../takeover/rule.js';
+import { groupCoins, symbolOf } from './coins.js';
 
 /** @typedef {Record<string, any>} Rec */
 
@@ -106,6 +110,24 @@ export function ownTransferRule({ transactions, accounts, classifications }) {
 }
 
 /**
+ * Which accounts hold the same coin (coins.js). An own transfer that moves
+ * cost joins its two sides, so it never crosses from one pool into another.
+ *
+ * @param {{ transactions: Rec[], accounts: Rec[], classifications: Record<string, any> }} books
+ * @returns {import('./coins.js').Coins}
+ */
+export function coinsOf(books) {
+	const rule = ownTransferRule(books);
+	/** @type {[string, string][]} */
+	const transfers = [];
+	for (const tx of books.transactions) {
+		const own = tx.deleted ? null : rule(tx);
+		if (own?.cost && own.other) transfers.push([String(tx.accountId), String(own.other.accountId)]);
+	}
+	return groupCoins(books.accounts.filter(isCryptoAccount), transfers);
+}
+
+/**
  * @param {object} p
  * @param {Rec[]} p.transactions
  * @param {Rec[]} p.accounts
@@ -117,6 +139,7 @@ export function movementsOf({ transactions, accounts, classifications }) {
 	const rule = ownTransferRule({ transactions, accounts, classifications });
 	/** An own transfer that moves cost, by the one rule. @param {Rec} tx */
 	const movesCost = (tx) => rule(tx)?.cost === true;
+	const coins = coinsOf({ transactions, accounts, classifications });
 	// Before the account was taken over it held nothing of the company's.
 	const before = beforeTakeover(accounts);
 	/** @type {import('@le-space/holdings/holdings').Movement[]} */
@@ -127,10 +150,13 @@ export function movementsOf({ transactions, accounts, classifications }) {
 		const kind = classifications[tx.id]?.kind ?? null;
 		if (kind && NOT_HELD.has(kind)) continue;
 		const at = typeof tx.bookedAt === 'string' && tx.bookedAt.includes('T') ? tx.bookedAt : null;
+		const asset = String(tx.asset);
+		const coin = coins.of(tx.accountId);
 		out.push({
 			id: String(tx.id),
 			account: String(tx.accountId),
-			asset: String(tx.asset),
+			asset,
+			...(coin && coin !== asset && symbolOf(coin) === asset ? { coin } : {}),
 			// Not said is not 0: such a booking, and one without a day, is `invalid` and named.
 			decimals: Number.isInteger(tx.decimals) ? tx.decimals : NaN,
 			units: String(tx.quantity),
