@@ -38,6 +38,7 @@
 // this record replaced (`replaces`). An empty device shown only an old record
 // still opens it; nothing says it was replaced.
 
+import { canonicalJson } from './same-value.js';
 import {
 	createVault,
 	deriveAesKey,
@@ -1074,18 +1075,7 @@ export function replaceVaultRecord(oldId, record, storage) {
  */
 export const sameJson = (a, b) => canonicalJson(a) === canonicalJson(b);
 
-/** @param {unknown} value */
-export function canonicalJson(value) {
-	return JSON.stringify(value, (_key, v) =>
-		v && typeof v === 'object' && !Array.isArray(v)
-			? Object.fromEntries(
-					Object.keys(v)
-						.sort()
-						.map((k) => [k, v[k]])
-				)
-			: v
-	);
-}
+export { canonicalJson };
 
 /**
  * The record as the books keep it for every own device (#962): what is

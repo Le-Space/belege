@@ -1,6 +1,9 @@
 // Test helper: the real `createCollection` over a database kept in a Map, so
 // import logic is tested with the store's own put/list semantics, fast.
-// Like dag-cbor under OrbitDB, it refuses `undefined` anywhere in a record.
+// Like dag-cbor under OrbitDB, it refuses `undefined` anywhere in a record and
+// hands a record back with its keys in the codec's order, not as written.
+import * as dagCbor from '@ipld/dag-cbor';
+
 import { createCollection } from '../store/repository.js';
 
 /** @param {unknown} value @param {string} path */
@@ -24,7 +27,7 @@ export function memoryCollection(name) {
 		/** @param {any} doc */
 		put: async (doc) => {
 			assertEncodable(doc, name);
-			docs.set(doc.id, structuredClone(doc));
+			docs.set(doc.id, dagCbor.decode(dagCbor.encode(doc)));
 		},
 		all: async () => [...docs.values()].map((value) => ({ value: structuredClone(value) })),
 		events: { on() {}, off() {} }

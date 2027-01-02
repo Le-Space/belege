@@ -8,6 +8,7 @@
 // by the scoring (score.js: "vendor-learned") and by the private-mailbox
 // search (the vendor's name and mail domains as search terms).
 
+import { sameValue } from '../same-value.js';
 import { sameVendor, vendorWords } from './normalize.js';
 import { normalizeAddress, walletChain } from '../wallets/chains.js';
 import { chainNamed, chainOfHash } from '../assets/hash-chain.js';
@@ -349,9 +350,7 @@ export async function learnAccount(partners, receipt, tx, booking, { companyName
 		existing &&
 		existing.account === booking.account &&
 		(existing.taxKey ?? '') === booking.taxKey &&
-		(!('privateShare' in booking) ||
-			JSON.stringify(existing.privateShare ?? null) ===
-				JSON.stringify(booking.privateShare ?? null)) &&
+		(!('privateShare' in booking) || sameValue(existing.privateShare, booking.privateShare)) &&
 		aliases.length === (existing.aliases ?? []).length
 	) {
 		return existing;

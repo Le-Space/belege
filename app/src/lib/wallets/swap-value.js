@@ -18,6 +18,7 @@ import { LIQUID_FIRST } from '@le-space/eigenbeleg/value';
 
 import { tradeRate } from '../assets/valuation.js';
 import { valueCents } from '../assets/quantity.js';
+import { sameValue } from '../same-value.js';
 
 /**
  * Assets by how liquid their EUR market is, the most liquid first; any other
@@ -126,9 +127,6 @@ export function undoneFields(leg) {
 		: { amountCents: 0, valuation: null, rateMissing: { reason: UNLINKED_REASON } };
 }
 
-/** @param {unknown} a @param {unknown} b */
-const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-
 /**
  * What to write so that every linked swap is valued from one side, and no
  * booking keeps a swap valuation whose swap is gone.
@@ -163,7 +161,7 @@ export function swapValuations(transactions, pairs, valueFrom = {}) {
 		const fields =
 			wanted.get(String(tx.id)) ?? (tx.valuation?.source === 'swap' ? undoneFields(tx) : null);
 		if (!fields) continue;
-		const changed = Object.entries(fields).some(([k, v]) => !same(tx[k], v));
+		const changed = Object.entries(fields).some(([k, v]) => !sameValue(tx[k], v));
 		if (changed) writes.push({ id: String(tx.id), fields });
 	}
 	return writes;
