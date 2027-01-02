@@ -6,6 +6,8 @@ All notable changes to Le Space Belege. The format follows
 
 ## [Unreleased]
 
+## [0.87.0] – 2027-01-02
+
 ### Added
 
 - **An invoice paid on its payment page, in USDC or bitcoin, is linked to its payment.** The paired invoicing app names the transaction that paid an invoice; the booking that came in on an own wallet with that transaction is linked to it by the matching, and can be unlinked like any other. Before, such an arrival asked for a receipt, and the invoice's VAT stayed open. A value up to 5 % off what the page asked for counts as paid in full; the booking itself keeps the value of its minute. Needs an invoicing app that lists the payment (0.12.0 for USDC).
