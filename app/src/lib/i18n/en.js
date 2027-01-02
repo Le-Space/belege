@@ -4265,6 +4265,8 @@ export default {
 			'no-receipt': '“No receipt needed” set',
 			'bank-fee': 'Classed as bank fee',
 			'fake-token': 'Token marked as fake',
+			'same-coin': 'Tokens joined as one coin',
+			'same-coin-undo': 'Joined tokens separated again',
 			'fake-token-undo': 'Fake token mark taken back',
 			'vat-pair-confirmed': 'Fee and VAT booked as a pair',
 			'vat-pair-lifted': 'Pair of fee and VAT undone',
@@ -4661,6 +4663,8 @@ export default {
 				bookingAdded: 'The booking came into the books after the export.',
 				bookingDeleted: 'The booking was deleted.',
 				fakeToken: 'The booking belongs to a fake token and is no longer in the export.',
+				sameSymbol:
+					'Several tokens have this symbol. Each token now has its own acquisition cost, or you joined or separated tokens.',
 				takeover:
 					'The booking lies before the take-over of its account and is no longer in the books.',
 				transferCost:
@@ -5409,9 +5413,7 @@ export default {
 			unsteady:
 				'no market rate, and the price in the Uniswap pool moved by up to {percent} % in the hour before and after the cut-off – too much for a rate to rely on',
 			fleeting:
-				'no market rate, and the Uniswap pool was not there, or not deep enough, throughout the hour before and after the cut-off',
-			several:
-				'{asset} stands for several different tokens ({tokens}) that have no rate in common; mark fake tokens as such, a rate set by hand counts for all of them'
+				'no market rate, and the Uniswap pool was not there, or not deep enough, throughout the hour before and after the cut-off'
 		},
 		pool: {
 			title: 'Where the rate is from',
@@ -5431,6 +5433,20 @@ export default {
 			'no-bookings':
 				'{account}: not in the list – it has no booking, but its source reports a balance.',
 			where: 'State the start under Daily balances'
+		},
+		sameSymbol: {
+			title: 'Same symbol, different tokens: {symbol}',
+			intro:
+				'Each of these tokens has its own acquisition cost, rate and write-down. If they are really one coin, for example on two chains, join them. A fake token does not belong here: mark it in the payment.',
+			join: '{one} and {other} are the same coin',
+			confirm:
+				'{one} and {other} get a common acquisition cost and a common rate. This changes results and write-downs in every year, also in periods already exported. Exported files stay as they are.',
+			yes: 'Join',
+			cancel: 'Cancel',
+			joined: 'Joined by you: {symbol} ({tokens}).',
+			separate: 'Separate again',
+			separateConfirm:
+				'The tokens get separate acquisition costs and rates again. This changes results and write-downs in every year, also in periods already exported. Exported files stay as they are.'
 		},
 		missingEarlierRate:
 			'{what}: no rate at the earlier balance-sheet date ({error}); a write-down of then is missing.',

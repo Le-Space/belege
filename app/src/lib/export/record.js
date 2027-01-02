@@ -29,7 +29,8 @@
 import { bookingLine } from './datev.js';
 import { beforeTakeover } from '../takeover/rule.js';
 import { hasQuantity } from '../assets/valuation.js';
-import { isCryptoAccount } from '../holdings/books.js';
+import { coinsOf, isCryptoAccount } from '../holdings/books.js';
+import { ownCoin } from '../holdings/coins.js';
 import { encodeWindows1252 } from './cp1252.js';
 
 /** @typedef {Record<string, any>} Rec */
@@ -38,9 +39,11 @@ import { encodeWindows1252 } from './cp1252.js';
  * 1: until the holdings left bookings out where an exchange and a wallet keep one asset with
  *    different numbers of decimals: which side counted hung on the order of the list;
  * 2: every booking counts, whatever its decimals.
- * The fields are the same; a comparison with a record of 1 names the reason (`decimals`).
+ * 3: two tokens of one symbol each have their own acquisition cost; until 2 they shared one.
+ * The fields are the same; a comparison with an older record names the reason (`decimals`,
+ * `sameSymbol`).
  */
-export const RECORD_VERSION = 2;
+export const RECORD_VERSION = 3;
 
 /**
  * @typedef {'booking' | 'result' | 'yearEnd'} LineKind a booking's line, a crypto
@@ -323,7 +326,7 @@ export const COMPARED = /** @type {const} */ ([
 ]);
 
 /**
- * @typedef {'method' | 'earlier' | 'rate' | 'valuation' | 'loan' | 'settings' | 'accounts' | 'bookingAdded' | 'bookingDeleted' | 'transferCost' | 'transferSide' | 'takeover' | 'decimals' | 'fakeToken'} Reason
+ * @typedef {'method' | 'earlier' | 'rate' | 'valuation' | 'loan' | 'settings' | 'accounts' | 'bookingAdded' | 'bookingDeleted' | 'transferCost' | 'transferSide' | 'takeover' | 'decimals' | 'sameSymbol' | 'fakeToken'} Reason
  *   method: the cost method changed; earlier: a booking with an earlier date came into the books
  *   after the export; rate: the booking's rate changed; valuation: rates or holdings behind a
  *   result or a year-end line changed; loan: a loan's movements, rate or day count changed, so the
@@ -428,6 +431,32 @@ export function compareWithRecord({
 		const t = live(l.tx);
 		return Boolean(t) && !after_(/** @type {Rec} */ (t)) && mixed.has(String(t?.asset));
 	};
+	// Symbols several tokens share: told apart since version 3, or joined or taken apart by a
+	// person since the export (holdings/coins.js).
+	const coins = coinsOf({ transactions, accounts, classifications });
+	/** @type {Map<string, { own: Set<string>, coins: Set<string>, changed: boolean }>} */
+	const symbols = new Map();
+	for (const a of accounts.filter(isCryptoAccount)) {
+		const s = symbols.get(a.asset) ?? { own: new Set(), coins: new Set(), changed: false };
+		s.own.add(ownCoin(a));
+		s.coins.add(String(coins.of(a.id)));
+		if (String(a.sameCoinChangedAt ?? '') > at) s.changed = true;
+		symbols.set(a.asset, s);
+	}
+	const shared = new Set(
+		[...symbols]
+			.filter(
+				([, s]) => s.own.size > 1 && (s.changed || (Number(record.v ?? 1) < 3 && s.coins.size > 1))
+			)
+			.map(([symbol]) => symbol)
+	);
+	/** What the holdings compute differently now, where that is why a line differs. @param {RecordedLine} l @returns {Reason | null} */
+	const byHoldings = (l) => {
+		if (byDecimals(l)) return 'decimals';
+		if (l.kind === 'yearEnd')
+			return shared.size > 0 && !/^ye:(fx|loan):/.test(l.id) ? 'sameSymbol' : null;
+		return shared.has(String(live(l.tx)?.asset)) ? 'sameSymbol' : null;
+	};
 	// The line that now contains a booking as the other side of its transfer.
 	/** @type {Map<string, RecordedLine>} */
 	const containedIn = new Map();
@@ -448,7 +477,7 @@ export function compareWithRecord({
 			// The year's interest on a loan (#1258) has nothing to do with rates of exchange.
 			if (l.id.startsWith('ye:loan:')) return 'loan';
 			if (old && now && methodChanged) return 'method';
-			if (byDecimals(l)) return 'decimals';
+			if (byHoldings(l)) return byHoldings(l);
 			if (methodChanged) return 'method';
 			if (earliestLate !== null && earliestLate <= l.date) return 'earlier';
 			return 'valuation';
@@ -456,7 +485,7 @@ export function compareWithRecord({
 		if (!old) {
 			const t = live(l.tx);
 			if (t && after_(t)) return 'bookingAdded';
-			if (now?.cost && byDecimals(l)) return 'decimals';
+			if (now?.cost && byHoldings(l)) return byHoldings(l);
 			return settings.length ? 'settings' : null;
 		}
 		if (!now) {
@@ -466,16 +495,16 @@ export function compareWithRecord({
 			if (gone && classifications[gone.id]?.kind === 'token-spam') return 'fakeToken';
 			// Its other side's line holds it now: at cost both sides carry the same amount (#1234).
 			const holder = l.tx ? containedIn.get(l.tx) : undefined;
-			if (holder?.cost && byDecimals(l)) return 'decimals';
+			if (holder?.cost && byHoldings(l)) return byHoldings(l);
 			if (holder) return holder.cost && !l.cost ? 'transferCost' : 'transferSide';
 			return settings.length ? 'settings' : null;
 		}
 		// An own crypto transfer at cost (#1234): exported at its day's value before, or its cost
 		// moved for what moves any cost – the method, a booking found later, the holdings before it.
-		if (now.cost && !old.cost) return byDecimals(l) ? 'decimals' : 'transferCost';
+		if (now.cost && !old.cost) return byHoldings(l) ?? 'transferCost';
 		if (now.cost && fields.includes('amountCents')) {
 			if (methodChanged) return 'method';
-			if (byDecimals(l)) return 'decimals';
+			if (byHoldings(l)) return byHoldings(l);
 			if (earliestLate !== null && earliestLate <= l.date) return 'earlier';
 			return 'valuation';
 		}

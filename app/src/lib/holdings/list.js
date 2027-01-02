@@ -6,6 +6,7 @@
 //
 // Pure: from a holdings report (report.js).
 
+import { coinOf } from '@le-space/holdings';
 import { accountLabel } from '../bank/format.js';
 import { ledgerOf } from '../booking/settings.js';
 import { formatQuantity } from '../assets/quantity.js';
@@ -20,6 +21,8 @@ import { DOCUMENT_LOCALE } from '../i18n/index.js';
  * @property {string} account its label
  * @property {string} ledger its ledger account, '' when none
  * @property {string} asset
+ * @property {string} coin what the asset is (coins.js): the symbol, or an unlisted token's key
+ * @property {string} name the asset, with its contract where the list has two of its symbol
  * @property {number} decimals
  * @property {string} units
  * @property {import('@le-space/rates/closing-rate').ClosingRate | null} rate
@@ -37,6 +40,8 @@ import { DOCUMENT_LOCALE } from '../i18n/index.js';
 /**
  * @typedef {object} AssetTotal
  * @property {string} asset
+ * @property {string} coin
+ * @property {string} name as on the lines; one per coin
  * @property {number} decimals
  * @property {string} units
  * @property {import('@le-space/rates/closing-rate').ClosingRate | null} rate
@@ -59,7 +64,8 @@ import { DOCUMENT_LOCALE } from '../i18n/index.js';
  * @property {AssetTotal[]} assets
  * @property {import('@le-space/holdings/value').Totals} total
  * @property {{ fifo: import('@le-space/holdings/value').Totals, average: import('@le-space/holdings/value').Totals }} byMethod
- * @property {{ asset: string, error: string }[]} missingRates at the date
+ * @property {{ asset: string, name: string, error: string }[]} missingRates at the date
+ * @property {SameSymbol[]} sameSymbol the symbols several coins of the list share
  * @property {string[]} earlier the earlier dates write-downs were carried through
  * @property {Record<string, string>} rateErrors the earlier dates' missing rates
  * @property {import('@le-space/holdings/balance-check').BalanceCheck[]} differences checks that do not add up
@@ -82,8 +88,15 @@ import { DOCUMENT_LOCALE } from '../i18n/index.js';
  */
 
 /**
+ * @typedef {object} SameSymbol coins that share a symbol and nothing else (coins.js)
+ * @property {string} symbol
+ * @property {{ coin: string, name: string, listed: boolean, accounts: string[] }[]} coins each with
+ *   the labels of its accounts in the list
+ */
+
+/**
  * @typedef {object} Release what the disposals of one asset on one ledger account released (#1232)
- * @property {string} asset
+ * @property {string} asset the name, as on the lines
  * @property {string} ledger the ledger account of the accounts the units went out of, '' when none
  * @property {string[]} accounts their labels
  * @property {number} cents by the method that counts, > 0
@@ -92,7 +105,7 @@ import { DOCUMENT_LOCALE } from '../i18n/index.js';
 
 /**
  * @typedef {object} Move a write-down that went with transferred units to another ledger account (#1234)
- * @property {string} asset
+ * @property {string} asset the name, as on the lines
  * @property {string} from the ledger account of the accounts the units left, '' when none
  * @property {string} to the ledger account of the accounts they arrived on, '' when none
  * @property {string[]} accounts `<from> → <to>`, their labels
@@ -129,6 +142,8 @@ export function listPositions(rows) {
 export function holdingsList(report) {
 	const { valuation: v, cutoff } = report;
 	const m = v.method;
+	const nameOf = (/** @type {{ asset: string, coin?: string }} */ x) =>
+		report.names.get(coinOf(x)) ?? x.asset;
 	/** The check whose balance is nearest after the date, else the latest before it. */
 	const checkOf = (/** @type {string} */ account, /** @type {string} */ asset) => {
 		const mine = report.checks
@@ -139,13 +154,15 @@ export function holdingsList(report) {
 	const positionOf = listPositions(v.rows);
 	const lines = v.rows.map((r) => {
 		const a = report.accounts.get(r.account) ?? { id: r.account, name: r.account };
-		const rate = report.rates[r.asset];
+		const rate = report.rates[coinOf(r)];
 		return {
 			position: /** @type {number} */ (positionOf(r.account, r.asset)),
 			accountId: r.account,
 			account: accountLabel(a),
 			ledger: String(ledgerOf(a) ?? ''),
 			asset: r.asset,
+			coin: coinOf(r),
+			name: nameOf(r),
 			decimals: r.decimals,
 			units: r.units,
 			rate: rate && !('error' in rate) ? rate : null,
@@ -161,10 +178,25 @@ export function holdingsList(report) {
 	});
 	const assets = Object.entries(v.assets)
 		.sort(([a], [b]) => (a < b ? -1 : 1))
-		.map(([asset, t]) => {
-			const rate = report.rates[asset];
-			return { asset, ...t, rate: rate && !('error' in rate) ? rate : null };
+		.map(([coin, t]) => {
+			const rate = report.rates[coin];
+			const name = nameOf({ asset: t.asset, coin });
+			return { ...t, coin, name, rate: rate && !('error' in rate) ? rate : null };
 		});
+	/** @type {Map<string, SameSymbol>} */
+	const symbols = new Map();
+	for (const a of assets) {
+		const mine = lines.filter((l) => l.coin === a.coin);
+		if (!mine.length) continue;
+		const s = symbols.get(a.asset) ?? { symbol: a.asset, coins: [] };
+		s.coins.push({
+			coin: a.coin,
+			name: a.name,
+			listed: report.coins.coin(a.coin).listed,
+			accounts: mine.map((l) => l.account)
+		});
+		symbols.set(a.asset, s);
+	}
 	/** @type {Map<string, Release>} */
 	const releases = new Map();
 	for (const d of v.released ?? []) {
@@ -172,8 +204,8 @@ export function holdingsList(report) {
 		if (cents <= 0) continue;
 		const a = report.accounts.get(d.account) ?? { id: d.account, name: d.account };
 		const ledger = String(ledgerOf(a) ?? '');
-		const key = `${d.asset}\u0000${ledger}`;
-		const r = releases.get(key) ?? { asset: d.asset, ledger, accounts: [], cents: 0, count: 0 };
+		const key = `${nameOf(d)}\u0000${ledger}`;
+		const r = releases.get(key) ?? { asset: nameOf(d), ledger, accounts: [], cents: 0, count: 0 };
 		const label = accountLabel(a);
 		if (!r.accounts.includes(label)) r.accounts.push(label);
 		r.cents += cents;
@@ -192,8 +224,15 @@ export function holdingsList(report) {
 		const to = String(ledgerOf(toAccount) ?? '');
 		// On one ledger account there is nothing to move.
 		if (from && from === to) continue;
-		const key = `${x.asset}\u0000${from}\u0000${to}`;
-		const g = moves.get(key) ?? { asset: x.asset, from, to, accounts: [], noLedger: [], cents: 0 };
+		const key = `${nameOf(x)}\u0000${from}\u0000${to}`;
+		const g = moves.get(key) ?? {
+			asset: nameOf(x),
+			from,
+			to,
+			accounts: [],
+			noLedger: [],
+			cents: 0
+		};
 		const label = `${accountLabel(fromAccount)} → ${accountLabel(toAccount)}`;
 		if (!g.accounts.includes(label)) g.accounts.push(label);
 		for (const [ledger, a] of /** @type {const} */ ([
@@ -223,7 +262,12 @@ export function holdingsList(report) {
 		byMethod: v.byMethod,
 		missingRates: Object.entries(report.rates)
 			.filter(([, r]) => 'error' in r)
-			.map(([asset, r]) => ({ asset, error: /** @type {{ error: string }} */ (r).error })),
+			.map(([coin, r]) => ({
+				asset: coin,
+				name: report.names.get(coin) ?? coin,
+				error: /** @type {{ error: string }} */ (r).error
+			})),
+		sameSymbol: [...symbols.values()].filter((s) => s.coins.length > 1),
 		earlier: report.earlier,
 		rateErrors: report.rateErrors,
 		differences: lines.map((l) => l.check).filter((c) => c !== null && !c.ok),
@@ -232,6 +276,7 @@ export function holdingsList(report) {
 			const a = x.account ? report.accounts.get(x.account) : null;
 			return {
 				...x,
+				...(x.asset ? { name: nameOf(/** @type {any} */ (x)) } : {}),
 				label: a ? accountLabel(a) : String(x.account ?? ''),
 				quantity:
 					x.units !== undefined && Number.isInteger(x.decimals)

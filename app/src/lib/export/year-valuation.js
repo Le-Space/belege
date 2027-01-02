@@ -31,6 +31,7 @@ import { listNumber } from '../holdings/list.js';
 import { realisedResults, realisedSum } from '../holdings/realised.js';
 import { foreignList, isForeignBankAccount } from '../holdings/foreign.js';
 import { cryptoRowCount } from '../holdings/report.js';
+import { coinsOf } from '../holdings/books.js';
 import { withCarryingValues } from './year-carrying.js';
 
 /** @typedef {Record<string, any>} Rec */
@@ -59,9 +60,10 @@ import { withCarryingValues } from './year-carrying.js';
 /**
  * @typedef {object} ClosingRates
  * @property {Cutoff} cutoff
- * @property {Record<string, ClosingRate | { error: string }>} rates by asset
+ * @property {Record<string, ClosingRate | { error: string }>} rates by coin (holdings/coins.js)
  * @property {(account: string, asset: string) => number | null} [position] the list's row
  * @property {'average' | 'fifo'} [method]
+ * @property {(account: string) => string | null} [coin] an account's coin; its asset by default
  */
 
 /**
@@ -89,17 +91,18 @@ const cryptoYear = (statement) =>
 	Number.isInteger(statement.account.decimals);
 
 /**
- * The assets the statements hold at their end, to be asked for besides those
+ * The coins the statements hold at their end, to be asked for besides those
  * the bookings give (a balance the source reports that no booking explains).
  *
  * @param {import('./statement.js').Statement[]} statements
+ * @param {ClosingRates['coin']} [coin]
  * @returns {string[]}
  */
-export function closingAssets(statements) {
+export function closingAssets(statements, coin = () => null) {
 	const out = new Set();
 	for (const s of statements)
 		if (valued(s) && BigInt(/** @type {string} */ (s.balances?.closing.units)) > 0n)
-			out.add(String(s.account.asset));
+			out.add(coin(String(s.account.id)) ?? String(s.account.asset));
 	return [...out];
 }
 
@@ -149,14 +152,17 @@ export function foreignValuation(list, statement, method) {
  * @param {ClosingRates} closing
  * @returns {ClosingValuation | null}
  */
-export function closingValuation(statement, { cutoff, rates, position, method = 'average' }) {
+export function closingValuation(
+	statement,
+	{ cutoff, rates, position, method = 'average', coin = () => null }
+) {
 	if (!valued(statement)) return null;
 	const asset = String(statement.account.asset);
 	const decimals = Number(statement.account.decimals);
 	const units = /** @type {string} */ (statement.balances?.closing.units);
 	const row = position ? position(String(statement.account.id), asset) : null;
 	const base = { cutoff, list: listNumber(cutoff.date), row, method, asset, units, decimals };
-	const r = rates[asset];
+	const r = rates[coin(String(statement.account.id)) ?? asset];
 	const none = (/** @type {string} */ missing) => ({ ...base, rate: null, cents: null, missing });
 	// Nothing held: worth nothing, whatever the rate.
 	if (BigInt(units) === 0n)
@@ -281,23 +287,23 @@ async function cryptoValuations(statements, { books, settings, fetchRates }) {
 	const first = statements.find(valued);
 	if (!first) return statements;
 	const date = first.period.to;
+	const { of: coin } = coinsOf(books);
+	const also = closingAssets(statements, coin);
 	/** @type {ClosingRates} */
 	let closing;
 	try {
-		closing = await closingRatesAt({
-			books,
-			settings,
-			date,
-			fetchRates,
-			also: closingAssets(statements)
-		});
+		closing = {
+			...(await closingRatesAt({ books, settings, date, fetchRates, also })),
+			coin
+		};
 	} catch (error) {
 		const why = error instanceof Error ? error.message : String(error);
 		const cutoff = cutoffAt({ date, time: settings.cutoffTime, timeZone: settings.timeZone });
 		closing = {
 			cutoff,
 			method: settings.method,
-			rates: Object.fromEntries(closingAssets(statements).map((a) => [a, { error: why }]))
+			coin,
+			rates: Object.fromEntries(also.map((a) => [a, { error: why }]))
 		};
 	}
 	return statements.map((s) => {

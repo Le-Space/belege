@@ -9,7 +9,7 @@ import {
 	holdingsAt,
 	valuationSeries
 } from '../../src/index.js';
-import { mv } from '../support.js';
+import { mv, sameSymbol } from '../support.js';
 
 export default async function scenario() {
 	const movements = [
@@ -59,7 +59,19 @@ export default async function scenario() {
 			{ account: 'Wallet C', asset: 'FIL', start: { day: '2025-01-01' } }
 		]
 	});
+	// Two tokens that both call themselves FIL, and the listed FIL: three pools, one rate each.
+	const coins = valuationSeries({
+		movements: sameSymbol(),
+		method: 'fifo',
+		dates: [
+			{
+				cutoff: cutoffAt({ date: '2025-12-31' }),
+				rates: { FIL: rate('4'), 'FIL@x:a': rate('1'), 'FIL@x:b': rate('0.5') }
+			}
+		]
+	})[0];
 	return {
+		coins: coins.pools.map((p) => [p.key, p.asset, p.fifo.cost, p.fifo.value, p.average.cost]),
 		mixed,
 		daily: daily.series.map((s) => [s.account, s.asset, s.days.map((d) => d.units)]),
 		without: on.without.map((w) => [w.account, w.asset, w.reason]),

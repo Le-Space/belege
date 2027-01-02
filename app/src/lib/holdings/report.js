@@ -9,6 +9,7 @@
 
 import {
 	checkBalances,
+	coinOf,
 	countsBy,
 	cutoffAt,
 	earlierDates,
@@ -20,7 +21,14 @@ import { balancesOn } from '@le-space/holdings/daily';
 import { toUnits } from '../assets/quantity.js';
 import { accountStart, manualStarts } from './first-seen.js';
 import { listPositions } from './list.js';
-import { isCryptoAccount, movementsOf, reportedBalances, withoutFakeAccounts } from './books.js';
+import {
+	coinsOf,
+	isCryptoAccount,
+	movementsOf,
+	reportedBalances,
+	withoutFakeAccounts
+} from './books.js';
+import { coinNames } from './coins.js';
 import { fiscalYearOf } from '../year/year.js';
 
 /** @typedef {Record<string, any>} Rec */
@@ -33,8 +41,11 @@ import { fiscalYearOf } from '../year/year.js';
  * @property {import('@le-space/holdings/value').Valuation} valuation at the date
  * @property {import('@le-space/holdings/value').Valuation | null} previous at the date a year before
  * @property {string[]} earlier the earlier dates the write-downs were carried through, oldest first
- * @property {Record<string, ClosingRate | { error: string }>} rates at the date, by asset
- * @property {Record<string, string>} rateErrors earlier dates' missing rates: `<date> <asset>` → why
+ * @property {Record<string, ClosingRate | { error: string }>} rates at the date, by coin
+ * @property {Record<string, string>} rateErrors earlier dates' missing rates: `<date> <name>` → why
+ * @property {import('./coins.js').Coins} coins which accounts hold the same coin
+ * @property {Map<string, string>} names of the coins booked by the date: the symbol, with the
+ *   contract where two share one (coins.js coinNames)
  * @property {import('@le-space/holdings/balance-check').BalanceCheck[]} checks
  * @property {Map<string, Rec>} accounts by id
  * @property {Absent[]} absent crypto accounts not in the list that may have held something
@@ -178,14 +189,14 @@ export function fiscalYears(movements, startMonth = 1, now = new Date()) {
  * @param {import('./settings.js').HoldingsSettings} p.settings
  * @param {string} p.date YYYY-MM-DD
  * @param {FetchRates} p.fetchRates
- * @param {string[]} [p.also] assets to ask for besides those held by the bookings
+ * @param {string[]} [p.also] coins to ask for besides those held by the bookings
  * @returns {Promise<{ cutoff: import('@le-space/holdings/cutoff').Cutoff, rates: Record<string, ClosingRate | { error: string }> }>}
  */
 async function ratesAt({ movements, settings, date, fetchRates, also = [] }) {
 	const cutoff = cutoffAt({ date, time: settings.cutoffTime, timeZone: settings.timeZone });
 	const held = holdingsAt({ movements, cutoff, scope: settings.scope })
 		.pools.filter((p) => BigInt(p.units) > 0n)
-		.map((p) => p.asset);
+		.map(coinOf);
 	const assets = [...new Set([...held, ...also])];
 	const rates = assets.length
 		? await fetchRates(assets, cutoff, settings.manualRates[date] ?? {})
@@ -205,7 +216,7 @@ async function ratesAt({ movements, settings, date, fetchRates, also = [] }) {
  * @param {import('./settings.js').HoldingsSettings} p.settings
  * @param {string} p.date YYYY-MM-DD, the balance-sheet date
  * @param {FetchRates} p.fetchRates
- * @param {string[]} [p.also] assets the statements hold besides those the bookings give
+ * @param {string[]} [p.also] coins the statements hold besides those the bookings give
  */
 export async function closingRatesAt({ books, settings, date, fetchRates, also = [] }) {
 	const movements = movementsOf(books);
@@ -250,6 +261,8 @@ export async function holdingsReport({ books, settings, date, fetchRates, starts
 	const at = (/** @type {string} */ d) =>
 		cutoffAt({ date: d, time: settings.cutoffTime, timeZone: settings.timeZone });
 	const cutoff = at(date);
+	const coins = coinsOf(books);
+	const names = coinNames(coins, movements.filter((m) => countsBy(m, cutoff)).map(coinOf));
 	const firstDay = movements.map((m) => String(m.at ?? m.day).slice(0, 10)).sort()[0];
 	const firstYear = firstDay ? Number(firstDay.slice(0, 4)) : Number(date.slice(0, 4));
 	const earlier = earlierDates(date, firstYear)
@@ -274,7 +287,7 @@ export async function holdingsReport({ books, settings, date, fetchRates, starts
 		for (const [asset, r] of Object.entries(answer)) {
 			if ('error' in r) {
 				usable[asset] = null;
-				if (d !== date) rateErrors[`${d} ${asset}`] = r.error;
+				if (d !== date) rateErrors[`${d} ${names.get(asset) ?? asset}`] = r.error;
 			} else usable[asset] = r;
 		}
 		dates.push({ cutoff: c, rates: usable });
@@ -297,6 +310,8 @@ export async function holdingsReport({ books, settings, date, fetchRates, starts
 		earlier,
 		rates,
 		rateErrors,
+		coins,
+		names,
 		checks: checkBalances({ movements, balances: reportedBalances(held, cutoff) }),
 		...absentAt({
 			movements,

@@ -29,6 +29,7 @@
 //
 // This prepares the figures from the books. It is not tax advice.
 
+import { coinOf, sameCoin } from './coin.js';
 import { allocate } from './holdings.js';
 import { scaleUnits } from './scale.js';
 
@@ -59,6 +60,7 @@ export const METHODS = Object.freeze(/** @type {const} */ (['fifo', 'average']))
  * @typedef {object} ValuedPool
  * @property {string} key
  * @property {string} asset
+ * @property {string} [coin] the holdings', where it is not the asset (coin.js)
  * @property {number} decimals
  * @property {string} units
  * @property {ClosingRate | null} rate
@@ -70,6 +72,7 @@ export const METHODS = Object.freeze(/** @type {const} */ (['fifo', 'average']))
  * @typedef {object} ValuedRow
  * @property {string} account
  * @property {string} asset
+ * @property {string} [coin] the holdings', where it is not the asset (coin.js)
  * @property {number} decimals
  * @property {string} units
  * @property {string} pool
@@ -95,6 +98,7 @@ export const METHODS = Object.freeze(/** @type {const} */ (['fifo', 'average']))
  * @property {string} id the movement's
  * @property {string} account
  * @property {string} asset
+ * @property {string} [coin] the holdings', where it is not the asset (coin.js)
  * @property {number} decimals
  * @property {string} units
  * @property {string} [at]
@@ -109,6 +113,7 @@ export const METHODS = Object.freeze(/** @type {const} */ (['fifo', 'average']))
  * @property {string} from the account it left
  * @property {string} to the account it arrived on
  * @property {string} asset
+ * @property {string} [coin] the holdings', where it is not the asset (coin.js)
  * @property {number} decimals
  * @property {string} [at]
  * @property {string} [day]
@@ -129,14 +134,15 @@ export const METHODS = Object.freeze(/** @type {const} */ (['fifo', 'average']))
  * @property {import('./cutoff.js').Cutoff} cutoff
  * @property {ValuedRow[]} rows
  * @property {ValuedPool[]} pools
- * @property {Record<string, Totals & { units: string, decimals: number }>} assets totals per asset
+ * @property {Record<string, Totals & { units: string, decimals: number, asset: string }>} assets totals per coin: by its key, the
+ *   asset where the movements name no other
  * @property {Totals} total
  * @property {{ fifo: Totals, average: Totals }} byMethod the totals of both methods
  * @property {Released[]} released the disposals since the earlier date whose units were
  *   written down then, in time order; empty unless holdingsAt was given the earlier `carry`
  * @property {Moved[]} moved the write-downs of the earlier date that own transfers took to
  *   another account since, in time order; empty unless holdingsAt was given the earlier `carry`
- * @property {Array<import('./holdings.js').Warning | { code: 'no-rate' | 'bad-rate' | 'carry-mismatch', asset?: string, pool?: string }>} warnings
+ * @property {Array<import('./holdings.js').Warning | { code: 'no-rate' | 'bad-rate' | 'carry-mismatch', asset?: string, coin?: string, pool?: string }>} warnings
  * @property {Carry} carry
  */
 
@@ -219,7 +225,7 @@ function add(t, f) {
  *
  * @param {object} p
  * @param {import('./holdings.js').Holdings} p.holdings
- * @param {Record<string, ClosingRate | null | undefined>} p.rates by asset
+ * @param {Record<string, ClosingRate | null | undefined>} p.rates by coin
  * @param {'fifo' | 'average'} [p.method] the method that counts; `average` by default
  * @param {Carry} [p.previous] the earlier date's `carry`, computed with the same scope
  *   (holdingsAt's `since` must be that date, and it should have been given this `carry`
@@ -237,15 +243,16 @@ export function valueHoldings({ holdings, rates, method = 'average', previous })
 	/** @type {Map<string, ClosingRate | null>} */
 	const rateOf = new Map();
 	for (const p of holdings.pools) {
-		if (rateOf.has(p.asset)) continue;
-		const r = rates[p.asset];
+		const coin = coinOf(p);
+		if (rateOf.has(coin)) continue;
+		const r = Object.hasOwn(rates, coin) ? rates[coin] : null;
 		if (!r) {
-			warnings.push({ code: 'no-rate', asset: p.asset });
-			rateOf.set(p.asset, null);
+			warnings.push({ code: 'no-rate', asset: p.asset, ...sameCoin(p) });
+			rateOf.set(coin, null);
 		} else if (typeof r.rate !== 'string' || !RATE.test(r.rate)) {
-			warnings.push({ code: 'bad-rate', asset: p.asset });
-			rateOf.set(p.asset, null);
-		} else rateOf.set(p.asset, r);
+			warnings.push({ code: 'bad-rate', asset: p.asset, ...sameCoin(p) });
+			rateOf.set(coin, null);
+		} else rateOf.set(coin, r);
 	}
 
 	/** @type {ValuedPool[]} */
@@ -255,7 +262,7 @@ export function valueHoldings({ holdings, rates, method = 'average', previous })
 	/** @type {Carry['pools']} */
 	const carry = {};
 	for (const p of holdings.pools) {
-		const rate = rateOf.get(p.asset) ?? null;
+		const rate = rateOf.get(coinOf(p)) ?? null;
 		const units = BigInt(p.units);
 		const market = rate && units >= 0n ? marketCents(units, p.decimals, rate.rate) : null;
 		const before = previous?.pools[p.key];
@@ -279,6 +286,7 @@ export function valueHoldings({ holdings, rates, method = 'average', previous })
 		pools.push({
 			key: p.key,
 			asset: p.asset,
+			...sameCoin(p),
 			decimals: p.decimals,
 			units: p.units,
 			rate,
@@ -323,6 +331,7 @@ export function valueHoldings({ holdings, rates, method = 'average', previous })
 			rows.push({
 				account: r.account,
 				asset: r.asset,
+				...sameCoin(r),
 				decimals: r.decimals,
 				units: r.units,
 				pool: r.pool,
@@ -333,11 +342,16 @@ export function valueHoldings({ holdings, rates, method = 'average', previous })
 		);
 	}
 
-	/** @type {Record<string, Totals & { units: string, decimals: number }>} */
+	/** @type {Record<string, Totals & { units: string, decimals: number, asset: string }>} */
 	const assets = {};
 	const byMethod = { fifo: zero(), average: zero() };
 	for (const p of pools) {
-		const a = (assets[p.asset] ??= { ...zero(), units: '0', decimals: p.decimals });
+		const a = (assets[coinOf(p)] ??= {
+			...zero(),
+			asset: p.asset,
+			units: '0',
+			decimals: p.decimals
+		});
 		a.units = (BigInt(a.units) + BigInt(p.units)).toString();
 		add(a, p[method]);
 		add(byMethod.fifo, p.fifo);
@@ -352,6 +366,7 @@ export function valueHoldings({ holdings, rates, method = 'average', previous })
 				id: d.id,
 				account: d.account,
 				asset: d.asset,
+				...sameCoin(d),
 				decimals: d.decimals,
 				units: d.units,
 				...(d.at !== undefined ? { at: d.at } : {}),
@@ -359,7 +374,12 @@ export function valueHoldings({ holdings, rates, method = 'average', previous })
 				released: { ...d.released }
 			});
 			// An asset sold altogether has no pool left, but its release still counts.
-			const a = (assets[d.asset] ??= { ...zero(), units: '0', decimals: d.decimals });
+			const a = (assets[coinOf(d)] ??= {
+				...zero(),
+				asset: d.asset,
+				units: '0',
+				decimals: d.decimals
+			});
 			a.released += d.released[method];
 			byMethod.fifo.released += d.released.fifo;
 			byMethod.average.released += d.released.average;
@@ -375,6 +395,7 @@ export function valueHoldings({ holdings, rates, method = 'average', previous })
 					from: f.account,
 					to: t.account,
 					asset: t.asset,
+					...sameCoin(t),
 					decimals: t.decimals,
 					...(t.at !== undefined ? { at: t.at } : {}),
 					...(t.day !== undefined ? { day: t.day } : {}),

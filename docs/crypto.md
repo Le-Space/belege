@@ -379,6 +379,15 @@ _Zahlungen → Export → Bestandsliste zum Stichtag_ opens the page **Krypto-Be
 - **Acquisition cost by both methods, side by side**: FIFO lots and the moving weighted average. The books' cost method (_Einstellungen → Buchhaltung (DATEV)_, #1224) chooses which one goes into the value; the default is **FIFO**. The other method's figures are shown beside it.
 - **Lower of cost or market** (crypto as current assets, § 253 (4) HGB): per asset (default) or per wallet, the lower of cost and quantity × closing rate. A write-down from an earlier balance-sheet date is carried for the units still held; when the rate recovers, it is written up again, never above cost (§ 253 (5) HGB). Units that went out since took their part of the write-down with them: the list names it (_Auflösung der Abschreibung des Vorjahres_), and the export books it back at the date (#1232). The page shows the write-down of this year, the write-up and the total.
 
+**What is one asset** (`app/src/lib/holdings/coins.js`): a symbol does not say it, as any contract can claim any symbol.
+
+- A **listed** asset – held at an exchange, a chain's own coin, or a token by the contract Belege lists for the chain – is its symbol, wherever it is held: USDC at Kraken, on Ethereum and on Base is one pool.
+- **Any other token** is its chain and contract. Two of one symbol each have their own acquisition cost, closing rate and write-down, and so do a listed asset and a token that only uses its symbol.
+- An **own transfer** whose two sides are both in the books joins its two accounts: what left the exchange and arrived in the wallet is one coin. Where only one side is known, nothing is joined; such a receipt is named as received without a send.
+- **Joined by hand**: the page lists tokens that share a symbol and offers _… und … sind dieselbe Münze_, for a coin bought on two chains and never moved between them. This is kept on the accounts in the sealed books and can be taken back with _Wieder trennen_. Both change results and write-downs of every year, and the page says so before it does it.
+
+Where two coins of one symbol are in the list, the page, the PDF and the CSV name the chain and the contract (shortened; in full where two look alike), with a sum each. Books without such tokens keep their figures. Exported files are not changed; exporting a period again can give other amounts, and the comparison with the earlier export names the shared symbol as the reason. Whether anything filed has to be corrected is for the tax adviser.
+
 **The closing rate** (`@le-space/rates` `closingRate`), every one with its basis, source and the time it was asked for:
 
 - **market**: Kraken's EUR price in the minute of the cut-off, asked through the bridge (no new host); a token known by its contract is asked by it at CoinGecko, never by the symbol it claims;
@@ -386,7 +395,7 @@ _Zahlungen → Export → Bestandsliste zum Stichtag_ opens the page **Krypto-Be
 - **peg**: USDC and USDT (setting) as 1 USD × the ECB rate of the day;
 - **by hand**: a rate typed with a reason, which wins over the others; where the network is paused or no bridge is paired, rates can only be set this way, and the page says so.
 
-**Two tokens, one symbol**: where accounts that hold something at the cut-off carry different contracts under one symbol (or a contract and a listed asset), each is asked, and a rate is used only when all have the same one (one coin on two chains). Otherwise there is none, and the page names the contracts: mark a fake token as such, or set a rate by hand, which then counts for all of them. `app/src/lib/holdings/closing-rates.js`.
+A rate belongs to one coin. One set for a symbol before tokens were told apart is the listed asset's; it counts for an unlisted token only where no other coin of that symbol is held at the date. The stablecoin setting works the same way. An unlisted token is asked for by its contract, never by the symbol it claims.
 
 **The cut-off**: date, time (default 23:59:59) and time zone (IANA name, default Europe/Berlin) give one instant, also printed in UTC; daylight saving time is taken into account. The balance-sheet date is the last day of the books' fiscal year (start month in _Einstellungen → Buchhaltung (DATEV)_), another date can be typed.
 

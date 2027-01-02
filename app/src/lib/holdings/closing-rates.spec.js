@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fetchClosingRates, tokensOf } from './closing-rates.js';
+import { fetchClosingRates } from './closing-rates.js';
 import { localTime, poolDetail, rateDetail } from './rate-text.js';
 import { closingPart } from '../export/statement-closing.js';
 
@@ -57,27 +57,31 @@ describe('closing rates through the bridge', () => {
 
 	const A = `0x${'a1'.repeat(20)}`;
 	const B = `0x${'b2'.repeat(20)}`;
-	/** @param {string} id @param {Record<string, any>} more */
-	const wallet = (id, more) => ({
+	/** @param {string} id @param {Record<string, any>} [more] */
+	const wallet = (id, more = {}) => ({
 		id,
 		kind: 'wallet',
 		source: 'ethereum',
 		asset: 'XYZ',
-		decimals: 18,
+		decimals: 0,
 		...more
 	});
-	/** An inflow of one unit on an account. @param {string} accountId @param {Record<string, any>} [more] */
-	const inflow = (accountId, more = {}) => ({
-		id: `tx-${accountId}-${more.bookedOn ?? ''}`,
-		accountId,
-		asset: 'XYZ',
-		decimals: 18,
-		quantity: '1000000000000000000',
-		amountCents: 100,
-		bookedOn: '2026-05-01',
-		...more
+	const kraken = { id: 'k', kind: 'exchange', source: 'kraken', asset: 'XYZ', decimals: 0 };
+	/** One unit in on each account. @param {any[]} accounts @param {string} [day] */
+	const holding = (accounts, day = '2026-05-01') => ({
+		accounts,
+		transactions: accounts.map((a) => ({
+			id: `tx-${a.id}`,
+			accountId: a.id,
+			asset: a.asset,
+			decimals: 0,
+			quantity: '1',
+			amountCents: 100,
+			bookedOn: day
+		})),
+		classifications: {}
 	});
-	/** A client whose tokens have the rates given, by contract or symbol. @param {Record<string, string | { code: string, message: string }>} rates */
+	/** A client that knows these rates, by contract or symbol. @param {Record<string, string | { code: string, message: string }>} rates */
 	const priced = (rates) => {
 		/** @type {any[]} */
 		const asked = [];
@@ -85,120 +89,115 @@ describe('closing rates through the bridge', () => {
 			asked,
 			/** @param {string} asset @param {string} date @param {any} [options] */
 			async rate(asset, date, options) {
-				asked.push(options);
-				const r = rates[options?.contract ?? asset];
-				if (typeof r !== 'string')
-					throw Object.assign(new Error(r?.message ?? `no rate source for ${asset}`), {
-						code: r?.code
+				asked.push([asset, options?.contract ?? null, options?.decimals ?? null]);
+				const rate = rates[options?.contract ?? asset];
+				if (typeof rate !== 'string')
+					throw Object.assign(new Error(rate?.message ?? 'no rate found'), {
+						code: rate?.code ?? 'NO_RATE_SOURCE'
 					});
-				return { rate: r, source: 'coingecko', at: '2026-12-31T23:00:00Z', precision: 'time' };
+				return { rate, source: 'coingecko', at: date };
 			}
 		};
 	};
-	/** @param {any} c @param {any[]} accounts @param {any[]} transactions @param {any} [more] */
-	const fetched = async (c, accounts, transactions, more = {}) =>
-		(
-			await fetchClosingRates({
-				client: c,
-				paused: false,
-				assets: ['XYZ'],
-				cutoff,
-				books: { accounts, transactions, classifications: more.classifications ?? {} },
-				...(more.manual ? { manual: more.manual } : {})
-			})
-		).XYZ;
+	const keyA = `XYZ@ethereum:${A}`;
+	const keyB = `XYZ@base:${B}`;
+	/** @param {any} c @param {any} books @param {string[]} assets @param {any} [more] */
+	const ask = (c, books, assets, more = {}) =>
+		fetchClosingRates({ client: c, paused: false, assets, cutoff, books, ...more });
 
-	it('a token known by its contract is asked by its contract, with its decimals', async () => {
-		const accounts = [wallet('a', { tokenContract: A.toUpperCase().replace('0X', '0x') })];
-		expect(tokensOf(accounts)).toEqual({
-			XYZ: [
-				{
-					key: `ethereum:${A}`,
-					label: 'Ethereum 0xa1a1…a1a1',
-					by: { contract: A, chain: 'ethereum', decimals: 18 }
-				}
-			]
-		});
-		const c = priced({ [A]: '0.02' });
-		expect(await fetched(c, accounts, [inflow('a')])).toMatchObject({ rate: '0.02' });
-		expect(c.asked).toEqual([
-			{
-				at: '2026-12-31T22:59:59Z',
-				prefer: 'kraken',
-				contract: A,
-				chain: 'ethereum',
-				decimals: 18,
-				closing: true
-			}
+	it('each of two tokens of one symbol is asked by its own contract, the listed one by the symbol', async () => {
+		const books = holding([
+			wallet('a', { tokenContract: A.toUpperCase().replace('0X', '0x') }),
+			wallet('b', { tokenContract: B, source: 'base' }),
+			kraken
 		]);
-	});
-
-	it('two tokens of one symbol: no rate of one for the other', async () => {
-		const accounts = [
-			wallet('a', { tokenContract: A }),
-			wallet('b', { tokenContract: B, source: 'base' })
-		];
-		const both = [inflow('a'), inflow('b')];
-		const r = /** @type {any} */ (await fetched(priced({ [A]: '0.02', [B]: '7' }), accounts, both));
-		expect(r.rate).toBeUndefined();
-		expect(r.error).toContain('Ethereum 0xa1a1…a1a1, Base 0xb2b2…b2b2');
-		// Nor where one of them has none.
-		expect(await fetched(priced({ [A]: '0.02' }), accounts, both)).not.toHaveProperty('rate');
-		// One coin on two chains has one rate.
-		expect(await fetched(priced({ [A]: '3', [B]: '3' }), accounts, both)).toMatchObject({
-			rate: '3'
+		const c = priced({ [A]: '0.02', XYZ: '250' });
+		const r = await ask(c, books, [keyA, keyB, 'XYZ']);
+		expect(r).toMatchObject({
+			XYZ: { rate: '250', asset: 'XYZ' },
+			[keyA]: { rate: '0.02', asset: 'XYZ' },
+			// Nobody prices it: it gets none of the others' rates.
+			[keyB]: { code: 'NO_RATE_SOURCE' }
 		});
-		// By hand stands for all, and asks nobody.
-		const c = priced({});
-		expect(
-			await fetched(c, accounts, both, { manual: { XYZ: { rate: '1', reason: 'made up' } } })
-		).toMatchObject({ rate: '1', basis: 'manual' });
-		expect(c.asked).toEqual([]);
-	});
-
-	it('a listed asset is not valued by a token that claims its symbol', async () => {
-		const accounts = [
-			wallet('fake', { tokenContract: A }),
-			{ id: 'real', kind: 'exchange', source: 'kraken', asset: 'XYZ', decimals: 10 }
-		];
-		const both = [inflow('fake'), inflow('real', { decimals: 10, quantity: '10000000000' })];
-		const c = priced({ [A]: '0.001', XYZ: '250' });
-		expect(await fetched(c, accounts, both)).not.toHaveProperty('rate');
-		// Marked as fake, it is no holding, and the listed one has its own rate.
-		expect(
-			await fetched(c, accounts, both, {
-				classifications: { [both[0].id]: { kind: 'token-spam' } }
-			})
-		).toMatchObject({ rate: '250' });
-	});
-
-	it('a token that came after the cut-off does not count at it', async () => {
-		const accounts = [
-			wallet('a', { tokenContract: A }),
-			wallet('later', { tokenContract: B, balance: '1' })
-		];
-		expect(
-			await fetched(priced({ [A]: '0.02', [B]: '7' }), accounts, [
-				inflow('a'),
-				inflow('later', { bookedOn: '2027-01-01' })
-			])
-		).toMatchObject({ rate: '0.02' });
+		expect(c.asked).toEqual([
+			['XYZ', null, null],
+			['XYZ', B, 0],
+			['XYZ', A, 0]
+		]);
 	});
 
 	it('a contract no source is asked by is never asked by its symbol', async () => {
 		const c = priced({ XYZ: '250' });
-		const accounts = [wallet('s', { source: 'solana', tokenContract: 'MadeUpMint1111111111' })];
-		expect(await fetched(c, accounts, [inflow('s')])).toMatchObject({ code: 'NO_RATE_SOURCE' });
+		const r = await ask(
+			c,
+			holding([wallet('s', { source: 'solana', tokenContract: 'MadeUpMint1111111111' })]),
+			['XYZ@solana:MadeUpMint1111111111']
+		);
+		expect(Object.values(r)[0]).toMatchObject({ code: 'NO_RATE_SOURCE' });
 		expect(c.asked).toEqual([]);
 	});
 
+	it('a rate by hand for the symbol is the listed asset’s where a token of its symbol is held too', async () => {
+		const manual = { XYZ: { rate: '3', reason: 'made-up figure' } };
+		const c = priced({ [A]: '0.02' });
+		const both = holding([wallet('a', { tokenContract: A }), kraken]);
+		expect(await ask(c, both, ['XYZ', keyA], { manual })).toMatchObject({
+			XYZ: { rate: '3', basis: 'manual' },
+			[keyA]: { rate: '0.02', basis: 'market' }
+		});
+		// Two tokens and no listed asset: it is neither's.
+		const tokens = holding([
+			wallet('a', { tokenContract: A }),
+			wallet('b', { tokenContract: B, source: 'base' })
+		]);
+		const r = await ask(priced({}), tokens, [keyA, keyB], { manual });
+		expect(r[keyA]).not.toHaveProperty('rate');
+		expect(r[keyB]).not.toHaveProperty('rate');
+		// A rate set for the token itself is its own.
+		const own = { ...manual, [keyA]: { rate: '7', reason: 'made-up figure' } };
+		expect(await ask(priced({}), tokens, [keyA], { manual: own })).toMatchObject({
+			[keyA]: { rate: '7', basis: 'manual' }
+		});
+	});
+
+	it('a rate by hand or a peg for the symbol stays a token’s that is the only one held', async () => {
+		const books = holding([wallet('a', { tokenContract: A })]);
+		// Another of its symbol came after the date: that changes nothing at the date.
+		const later = holding([wallet('b', { tokenContract: B })], '2027-01-05');
+		const all = {
+			accounts: [...books.accounts, ...later.accounts],
+			transactions: [...books.transactions, ...later.transactions],
+			classifications: {}
+		};
+		for (const b of [books, all]) {
+			expect(
+				await ask(priced({}), b, [keyA], {
+					manual: { XYZ: { rate: '3', reason: 'made-up figure' } }
+				})
+			).toMatchObject({ [keyA]: { rate: '3', basis: 'manual' } });
+			expect(await ask(priced({ USD: '0.85' }), b, [keyA], { pegged: ['XYZ'] })).toMatchObject({
+				[keyA]: { rate: '0.85', basis: 'peg' }
+			});
+		}
+	});
+
+	it('one coin known by two contracts takes the first one priced, but never past a source not reached', async () => {
+		const books = holding([
+			wallet('a', { tokenContract: A, sameCoinAs: [keyB] }),
+			wallet('b', { tokenContract: B, source: 'base' })
+		]);
+		expect(await ask(priced({ [A]: '3' }), books, [keyB])).toMatchObject({ [keyB]: { rate: '3' } });
+		const down = priced({ [A]: '3', [B]: { code: '', message: 'source unreachable' } });
+		expect(await ask(down, books, [keyB])).toMatchObject({
+			[keyB]: { error: 'source unreachable' }
+		});
+	});
+
 	it('says in words why there is no pool rate, and keeps what a source said', async () => {
-		const accounts = [wallet('a', { tokenContract: A })];
+		const books = holding([wallet('a', { tokenContract: A })]);
 		/** @param {string} code @param {string} message */
 		const why = async (code, message) =>
-			/** @type {any} */ (
-				await fetched(priced({ [A]: { code, message } }), accounts, [inflow('a')])
-			).error;
+			/** @type {any} */ (await ask(priced({ [A]: { code, message } }), books, [keyA]))[keyA].error;
 		expect(await why('NO_RATE_POOL_KEY', 'x')).toContain('pnpm setup:alchemy');
 		expect(await why('NO_RATE_AT_BLOCK', 'x')).toContain('Uniswap');
 		expect(await why('NO_RATE_POOL_UNSTEADY', 'was up to 34.2 % away')).toContain('34.2 %');

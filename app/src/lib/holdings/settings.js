@@ -36,7 +36,8 @@ export const SETTINGS_KEY = 'holdings';
  * @property {'asset' | 'wallet'} scope
  * @property {string[]} pegged stablecoins valued as 1 USD
  * @property {Record<string, Record<string, { rate: string, reason: string }>>} manualRates
- *   by balance-sheet date, then asset
+ *   by balance-sheet date, then coin (coins.js); one set for a symbol before unlisted tokens had
+ *   keys of their own is the listed asset's (closing-rates.js)
  * @property {{ writeDown: string, writeUp: string }} datevAccounts the write-down accounts set
  *   here before #1230; kept for year-end-accounts.js to move, not used otherwise
  * @property {FxSettings} fx bank accounts in another currency (#1222)
@@ -66,6 +67,8 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const RATE = /^\d+(\.\d+)?$/;
 const ASSET = /^[A-Za-z0-9.-]{1,20}$/;
+/** A coin (coins.js): an asset, or an unlisted token `<symbol>@<chain>:<contract>`. */
+const COIN = /^[^\s@|]{1,40}@[a-z0-9-]{1,20}:[^\s:|]{3,128}$/;
 
 /**
  * The cost method of the books (#1224): the one chosen in the DATEV settings;
@@ -100,7 +103,8 @@ export function holdingsSettings(raw, datev = null) {
 		if (!DATE.test(date) || !byAsset || typeof byAsset !== 'object') continue;
 		for (const [asset, m] of Object.entries(byAsset)) {
 			const reason = String(m?.reason ?? '').trim();
-			if (!ASSET.test(asset) || !RATE.test(String(m?.rate ?? '')) || !reason) continue;
+			if (!(ASSET.test(asset) || COIN.test(asset)) || !RATE.test(String(m?.rate ?? '')) || !reason)
+				continue;
 			(manualRates[date] ??= {})[asset] = { rate: String(m.rate), reason: reason.slice(0, 500) };
 		}
 	}
@@ -147,7 +151,7 @@ export function balanceSheetDate(year, startMonth = 1) {
 }
 
 /**
- * A rate set by hand for one date and asset, or taken away (null).
+ * A rate set by hand for one date and coin, or taken away (null).
  *
  * @param {HoldingsSettings} s
  * @param {string} date

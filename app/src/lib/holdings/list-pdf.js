@@ -197,11 +197,15 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 						: `${l.change < 0 ? 'Ab.' : 'Zu.'} ${euro(Math.abs(l.change))}`,
 			check: !l.check ? '—' : l.check.ok ? 'stimmt' : 'Differenz'
 		});
-		if (l.rate) {
+		// Two tokens of one symbol: which one, under the account.
+		const token = l.name === l.asset ? '' : l.name;
+		if (l.rate || token) {
 			y += 2;
 			let x = MARGIN;
 			for (const col of columns) {
-				if (col.key === 'source') cell(local(l.rate.at), x, col.width, 'left', regular, 6.5, GREY);
+				if (col.key === 'account' && token) cell(token, x, col.width, 'left', regular, 6.5, GREY);
+				if (col.key === 'source' && l.rate)
+					cell(local(l.rate.at), x, col.width, 'left', regular, 6.5, GREY);
 				x += col.width;
 			}
 			y -= ROW;
@@ -210,10 +214,10 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 	rule();
 	for (const a of list.assets) {
 		room(1, true);
-		const mine = list.lines.filter((l) => l.asset === a.asset);
+		const mine = list.lines.filter((l) => l.coin === a.coin);
 		row(
 			{
-				account: `Summe ${a.asset}`,
+				account: `Summe ${a.name}`,
 				quantity: qty(a.units, a.decimals, a.asset),
 				market: a.complete ? euro(a.market) : '—',
 				fifo: euro(mine.reduce((n, l) => n + l.costFifo, 0)),
@@ -338,11 +342,11 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 	for (const a of list.assets) {
 		const r = a.rate;
 		if (!r) {
-			line(`${a.asset}: ${NO_RATE}.`);
+			line(`${a.name}: ${NO_RATE}.`);
 			continue;
 		}
 		const detail = rateDetail(r, local);
-		line(detail.join(' · '));
+		line(`${a.name === a.asset ? '' : `${a.name} – `}${detail.join(' · ')}`);
 		for (const text of poolDetail(r, local)) line(`    ${text}`);
 	}
 	for (const what of Object.keys(list.rateErrors))
@@ -362,7 +366,7 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 		}
 		for (const w of list.warnings) {
 			line(
-				`${[w.label, w.quantity || w.asset].filter(Boolean).join(' ')}: ${WARNING[w.code] ?? w.code}`
+				`${[w.label, w.quantity || w.name].filter(Boolean).join(' ')}: ${WARNING[w.code] ?? w.code}`
 			);
 		}
 		// Not in the list, and not known to be new at the date (first-seen.js).
