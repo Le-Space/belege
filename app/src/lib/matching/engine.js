@@ -22,6 +22,7 @@
 import { privateKind } from './private-kind.js';
 import { scamContext, scamSigns } from '../receipts/scam.js';
 import { recordEvent } from '../activity/events.js';
+import { sameValue } from '../same-value.js';
 import { settledPairs } from '../receipts/cancelled.js';
 import { needsConfirmation } from '../receipts/import.js';
 import { getSetting } from '../store/settings.js';
@@ -93,9 +94,6 @@ export function matchable(r) {
 }
 
 /** Same JSON, same value (for "did anything change"). */
-const same = (/** @type {unknown} */ a, /** @type {unknown} */ b) =>
-	JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-
 /**
  * Bring `transactions.receiptId` and `receipts.status` in step with the
  * active matches. Writes only what differs.
@@ -411,7 +409,7 @@ export async function runMatching({
 			writes++;
 			created++;
 		} else if (found.state === 'open') {
-			if (!same(found.candidates, q.candidates)) {
+			if (!sameValue(found.candidates, q.candidates)) {
 				await store.questions.put({ ...found, candidates: q.candidates });
 				writes++;
 			}
