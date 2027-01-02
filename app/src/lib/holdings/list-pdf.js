@@ -18,7 +18,7 @@ import { formatQuantity } from '../assets/quantity.js';
 import { formatRate } from '../assets/valuation.js';
 import { DOCUMENT_LOCALE } from '../i18n/index.js';
 import { methodName } from './list-csv.js';
-import { SOURCE, localTime, rateBasis, rateDetail } from './rate-text.js';
+import { SOURCE, localTime, poolDetail, rateBasis, rateDetail } from './rate-text.js';
 
 const PAGE = /** @type {[number, number]} */ ([841.89, 595.28]);
 const MARGIN = 36;
@@ -343,6 +343,7 @@ export async function holdingsPdf(list, { created = new Date(), company = '' } =
 		}
 		const detail = rateDetail(r, local);
 		line(detail.join(' · '));
+		for (const text of poolDetail(r, local)) line(`    ${text}`);
 	}
 	for (const what of Object.keys(list.rateErrors))
 		line(`${what}: kein Kurs zum früheren Stichtag; eine Abschreibung von damals fehlt.`);

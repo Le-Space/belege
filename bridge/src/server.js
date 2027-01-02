@@ -25,7 +25,7 @@
 //   GET  /llm/status                                              token → provider (name, country), models, key present?, redaction on/off, the TEE pin and its last proof, Ollama there?, the old-default question
 //   POST /llm/choice { answer: 'local' | 'keep' }                 token → the answer to the question about the old DeepSeek default, kept in bridge.json
 //   POST /extract      { text, hints, source, confirmedByUser }   token
-//   GET  /rates?asset=BTC&date=YYYY-MM-DD[&prefer=kraken][&contract=0x…&chain=ethereum[&block=N&decimals=D]]  token → EUR per unit, source (rates.js; the DEX pool at the block: dex-rate.js)
+//   GET  /rates?asset=BTC&date=YYYY-MM-DD[&prefer=kraken][&contract=0x…&chain=ethereum[&decimals=D&(block=N|at=…)]]  token → EUR per unit, source (rates.js; the DEX pool at the block, or the last one before `at`: dex-rate.js)
 //   GET  /rates/range?asset=BTC&from=YYYY-MM-DD&to=YYYY-MM-DD    token → { rates }: EUR per unit for each day of a period that has one, at most 100 days (rates.js)
 //   GET  /enablebanking/banks?country=DE                          token → the banks Enable Banking offers (enablebanking-links.js)
 //   POST /enablebanking/link { bank, country, psuType? }         token → { url, state, validUntil }: the bank's page

@@ -39,6 +39,7 @@
 	import { saveFile } from '#lib/ui/save-file.js';
 	import { startMonth } from '#lib/year/year.svelte.js';
 	import { yearLabel } from '#lib/year/year.js';
+	import { walletChain } from '#lib/wallets/chains.js';
 
 	/** @type {import('#lib/holdings/settings.js').HoldingsSettings} */
 	let settings = $state(holdingsSettings(null));
@@ -124,8 +125,8 @@
 		try {
 			const paused = Boolean(app.network.paused);
 			const client = paused ? null : await pairedClient();
-			const accounts = $state.snapshot(app.accounts);
 			const s = $state.snapshot(settings);
+			const b = books();
 			/** @type {import('#lib/holdings/report.js').FetchRates} */
 			const fetchRates = (assets, cutoff, manual) =>
 				fetchClosingRates({
@@ -135,9 +136,8 @@
 					cutoff,
 					manual,
 					pegged: s.pegged,
-					accounts
+					books: b
 				});
-			const b = books();
 			// Since when accounts exist, as stated by hand on the daily balances.
 			const store = currentStore();
 			const daily = store ? await getSetting(store.settings, DAILY_KEY) : null;
@@ -329,6 +329,37 @@
 		const name = t(key);
 		return name === key ? source : name;
 	};
+	/**
+	 * How a pool's closing rate came about, a line each.
+	 *
+	 * @param {NonNullable<import('@le-space/rates/closing-rate').ClosingRate['pool']>} p
+	 * @param {string} asset
+	 */
+	const poolLines = (p, asset) => [
+		t('bestaende.pool.where', {
+			version: p.version,
+			chain: walletChain(p.chain)?.shortName ?? p.chain,
+			id: p.id,
+			block: p.block
+		}),
+		t('bestaende.pool.token', { contract: p.contract }),
+		t('bestaende.pool.price', {
+			price: formatRate(p.price),
+			quote: p.quote,
+			asset,
+			rate: formatRate(p.quoteRate.rate),
+			source: [
+				sourceName(p.quoteRate.source),
+				p.quoteRate.pair,
+				when(p.quoteRate.at),
+				p.quoteRate.precision === 'day' ? t('bestaende.pool.day') : ''
+			]
+				.filter(Boolean)
+				.join(', ')
+		}),
+		t('bestaende.pool.held', { blocks: p.compared.join(', '), percent: p.deviation }),
+		t('bestaende.pool.depth', { depth: formatRate(p.depth), quote: p.quote })
+	];
 	/** @param {import('@le-space/rates/closing-rate').ClosingRate} r */
 	const rateLabel = (r) =>
 		r.basis === 'manual'
@@ -661,6 +692,15 @@
 									</span>
 									{#if l.rate.reason}<span class="block text-xs text-faint">{l.rate.reason}</span
 										>{/if}
+									{#if l.rate.pool}
+										<!-- A pool's price: all it takes to compute it again. -->
+										<details class="text-xs text-faint" data-testid="holdings-rate-pool">
+											<summary class="cursor-pointer">{t('bestaende.pool.title')}</summary>
+											{#each poolLines(l.rate.pool, l.asset) as text (text)}
+												<span class="block max-w-64 wrap-anywhere">{text}</span>
+											{/each}
+										</details>
+									{/if}
 								{:else}—{/if}
 							</td>
 							<td class="py-1.5 pr-3 text-right tabular-nums">{money(l.market)}</td>

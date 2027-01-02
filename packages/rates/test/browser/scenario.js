@@ -8,10 +8,13 @@
 import {
 	alephCreditPrice,
 	alephCreditsInEur,
+	closingRate,
 	closingRates,
+	createDexRates,
 	createRateService,
 	v4PoolId
 } from '../../src/index.js';
+import { KEY, TOKEN, markets, poolChain } from './pool-chain.js';
 
 const DAY_START = Date.parse('2026-09-01T00:00:00Z') / 1000;
 /** `Евро` in windows-1251, as the Bank of Russia sends it. */
@@ -131,6 +134,21 @@ export default async function scenario() {
 				cutoff: { date: '2026-08-31', instant: '2026-08-31T21:59:59Z' }
 			}))
 		},
+		// A token no market prices: its pool at the last block before the cut-off.
+		closingPool: await closingRate(
+			createRateService({
+				fetch: markets(),
+				now: () => new Date('2027-01-02T12:00:00Z'),
+				dex: createDexRates({ fetch: poolChain().fetch, alchemyKey: async () => KEY })
+			}).rate,
+			{
+				asset: 'XYZ',
+				cutoff: { date: '2026-12-31', instant: '2026-12-31T22:59:59Z' },
+				contract: TOKEN,
+				chain: 'ethereum',
+				decimals: 18
+			}
+		),
 		pool: v4PoolId(`0x${'5e'.repeat(20)}`, `0x${'00'.repeat(20)}`, 3000, 60)
 	};
 }

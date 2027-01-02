@@ -126,7 +126,7 @@
 					cutoff,
 					manual,
 					pegged: settings.pegged,
-					accounts: b.accounts
+					books: b
 				})
 		});
 	}

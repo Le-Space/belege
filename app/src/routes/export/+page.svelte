@@ -507,7 +507,7 @@
 						cutoff,
 						manual,
 						pegged: hs.pegged,
-						accounts: books.accounts
+						books
 					})
 			});
 			if (!out) return { lines: [], note: '' };
@@ -603,13 +603,13 @@
 		);
 		if (holdings.fx.difference !== 'datev') return none;
 		const paused = Boolean(app.network.paused);
-		const accounts = $state.snapshot(app.accounts);
+		const books = {
+			transactions: $state.snapshot(app.transactions),
+			accounts: $state.snapshot(app.accounts),
+			classifications: $state.snapshot(app.classifications)
+		};
 		return fxLinesAt({
-			books: {
-				transactions: $state.snapshot(app.transactions),
-				accounts,
-				classifications: $state.snapshot(app.classifications)
-			},
+			books,
 			settings: holdings,
 			accounts: yearEndSaved.fx,
 			date,
@@ -621,7 +621,7 @@
 					cutoff,
 					manual,
 					pegged: holdings.pegged,
-					accounts
+					books
 				})
 		});
 	}

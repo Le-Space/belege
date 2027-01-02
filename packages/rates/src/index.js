@@ -12,6 +12,7 @@ export {
 	COINGECKO_PLATFORMS,
 	ECB_CURRENCIES,
 	ECB_FIRST_DAY,
+	MAX_POOL_DEVIATION,
 	MAX_RANGE_DAYS,
 	NO_RATE,
 	RATE_SOURCES,
@@ -24,6 +25,7 @@ export {
 export {
 	DEX_CHAINS,
 	MIN_POOL_EUR,
+	POOL_COMPARE_MINUTES,
 	createDexRates,
 	decimalOf,
 	ethPerToken,

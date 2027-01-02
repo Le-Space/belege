@@ -328,6 +328,57 @@ describe('the Bestandsliste', () => {
 	});
 });
 
+describe('a closing rate from a pool in the Bestandsliste', () => {
+	const pool = {
+		chain: 'ethereum',
+		contract: `0x${'a1'.repeat(20)}`,
+		version: 4,
+		id: `0x${'c3'.repeat(32)}`,
+		block: 1000,
+		quote: 'USDC',
+		price: '5',
+		depth: '50000',
+		quoteRate: { rate: '0.9', source: 'kraken', at: '2026-12-31T22:45:00Z', precision: 'time' },
+		compared: [700, 850, 1150, 1300],
+		deviation: '1.25'
+	};
+	const priced = async (/** @type {string[]} */ assets, /** @type {any} */ cutoff) =>
+		Object.fromEntries(
+			assets.map((asset) => [
+				asset,
+				/** @type {any} */ ({
+					asset,
+					rate: '4.5',
+					basis: 'market',
+					source: 'dex',
+					at: cutoff.instant,
+					askedAt: cutoff.instant,
+					pool
+				})
+			])
+		);
+
+	it('the CSV says how it came about, the PDF is made with it', async () => {
+		const { holdingsList } = await import('./list.js');
+		const { holdingsPdf } = await import('./list-pdf.js');
+		const { holdingsCsv } = await import('./list-csv.js');
+		const report = await holdingsReport({
+			books: BOOKS,
+			settings: holdingsSettings({ method: 'average' }),
+			date: '2026-12-31',
+			fetchRates: priced
+		});
+		const list = holdingsList(report);
+		const [head, first] = holdingsCsv(list).replace('\uFEFF', '').split('\r\n');
+		expect(head.split(';').at(-1)).toBe('kurs_herkunft');
+		const origin = first.split(';').at(-1);
+		expect(origin).toContain(`Pool ${pool.id}, Block 1000`);
+		expect(origin).toContain('5,00 USDC je FIL × 0,90 EUR je USDC');
+		const { bytes } = await holdingsPdf(list, { created: new Date('2027-01-10T09:00:00Z') });
+		expect(bytes.length).toBeGreaterThan(1000);
+	});
+});
+
 describe('the Bestandsliste as PDF/A', () => {
 	it('draws every page with the number and the note, as PDF/A', async () => {
 		const { holdingsList } = await import('./list.js');
